@@ -17,6 +17,11 @@ import {
 
 import { IndicatorApprovalStatus } from "../../../types/laboratoryTask";
 import { useHeaderHeight } from "../../../hooks";
+import {
+  getSampleLogDeadlineDays,
+  nearestDeadlineByGroup,
+} from "../../../utils/requestDeadline";
+import { DeadlineGroupText, SampleLogColorLegend } from "./SampleLogDeadline";
 
 import "../../../styles/ListCard.css";
 import "./SampleAssignmentLogTab.css";
@@ -44,11 +49,23 @@ interface ProcessedLogItem extends SampleAssignmentLogDto {
   technicianRowSpan: number;
   entryDateRowSpan: number;
   qlktApprovalDateRowSpan: number;
+  /** Số ngày tới hạn của dòng nếu đang trong vùng cảnh báo, ngược lại null */
+  _deadlineDays: number | null;
+  /** Hạn gần nhất trong Số HĐ / trong mẫu (undefined = không cảnh báo) */
+  _contractDeadlineDays?: number;
+  _sampleDeadlineDays?: number;
   _rowKey: string;
   _rowIndex: number;
   _contractGroupStart: number;
   _contractGroupEnd: number;
 }
+
+// Trang QLCL: dòng đã xong (đã/chờ phát hành, hủy yêu cầu) → không tô màu, không cảnh báo hạn
+const isQlclRowDone = (record: SampleAssignmentLogDto): boolean =>
+  record.isReportPublished ||
+  record.qlclDisplayStatus === QLCLDisplayStatus.Published ||
+  record.qlclDisplayStatus === QLCLDisplayStatus.WaitingForPublishing ||
+  record.qlclDisplayStatus === QLCLDisplayStatus.RequestCancelled;
 
 const processDataForRowSpan = (
   data: SampleAssignmentLogDto[],
@@ -72,6 +89,20 @@ const processDataForRowSpan = (
     contractGroups.push({ start: i, end: j - 1 });
     i = j;
   }
+
+  const deadlineDays = data.map((item) =>
+    getSampleLogDeadlineDays(item, isQlclRowDone(item)),
+  );
+  const contractDeadlines = nearestDeadlineByGroup(
+    data,
+    (_, idx) => deadlineDays[idx],
+    (item) => item.contractNumber || "",
+  );
+  const sampleDeadlines = nearestDeadlineByGroup(
+    data,
+    (_, idx) => deadlineDays[idx],
+    (item) => String(item.sampleId),
+  );
 
   // Helper: calculate consecutive spans for a field within contract boundaries
   const calculateFieldSpansWithinContract = (
@@ -189,7 +220,10 @@ const processDataForRowSpan = (
         technicianRowSpan: technicianSpans[idx],
         entryDateRowSpan: entryDateSpan,
         qlktApprovalDateRowSpan: qlktApprovalDateSpan,
-        _rowKey: `${currentItem.indicatorId}_${idx}`,
+        _deadlineDays: deadlineDays[idx],
+        _contractDeadlineDays: contractDeadlines.get(currentItem.contractNumber || ""),
+        _sampleDeadlineDays: sampleDeadlines.get(String(currentItem.sampleId)),
+        _rowKey:`${currentItem.indicatorId}_${idx}`,
         _rowIndex: idx,
         _contractGroupStart: group.start,
         _contractGroupEnd: group.end,
@@ -203,12 +237,13 @@ const processDataForRowSpan = (
 // Determine row color class based on highlighting rules (QLCL page)
 const getRowColorClass = (record: ProcessedLogItem): string => {
   // Skip if report published or completed
-  if (
-    record.isReportPublished ||
-    record.qlclDisplayStatus === QLCLDisplayStatus.Published ||
-    record.qlclDisplayStatus === QLCLDisplayStatus.WaitingForPublishing
-  ) {
+  if (isQlclRowDone(record)) {
     return "";
+  }
+
+  // Red: sắp tới hạn / trễ hạn (≤ 14 ngày tới Ngày YC xong) — ưu tiên hơn vàng/tím (BA TIHE_3011)
+  if (record._deadlineDays !== null) {
+    return "row-red";
   }
 
   // Purple: Chờ QLCL duyệt
@@ -339,8 +374,8 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             ? "cell-hover"
             : undefined,
         }),
-        render: (text: string) => (
-          <EllipsisTooltip title={text || "-"}>{text || "-"}</EllipsisTooltip>
+        render: (text: string, record) => (
+          <DeadlineGroupText text={text} deadlineDays={record._contractDeadlineDays} />
         ),
       },
       {
@@ -354,8 +389,8 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             ? "cell-hover"
             : undefined,
         }),
-        render: (text: string) => (
-          <EllipsisTooltip title={text || "-"}>{text || "-"}</EllipsisTooltip>
+        render: (text: string, record) => (
+          <DeadlineGroupText text={text} deadlineDays={record._sampleDeadlineDays} />
         ),
       },
       {
@@ -641,6 +676,8 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
           </Select>
         </Col>
       </Row>
+
+      <SampleLogColorLegend showQlclPending />
 
       {/* Table - pagination disabled because we do server-side contract pagination */}
       <Table<ProcessedLogItem>

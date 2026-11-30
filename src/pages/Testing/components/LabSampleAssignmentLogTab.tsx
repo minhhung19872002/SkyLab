@@ -18,6 +18,12 @@ import {
   QLKTDisplayStatusColors,
 } from '../../../types/laboratoryTask';
 
+import { getSampleLogDeadlineDays, nearestDeadlineByGroup } from '../../../utils/requestDeadline';
+import {
+  DeadlineGroupText,
+  SampleLogColorLegend,
+} from '../../QualityManagement/components/SampleLogDeadline';
+
 import { useHeaderHeight } from '../../../hooks';
 import ResultFilterControl from './ResultFilterControl';
 import { getResultSearchCandidates } from './resultFilterUtils';
@@ -50,7 +56,18 @@ interface ProcessedLogItem extends SampleAssignmentLogDto {
   _rowIndex: number;
   _contractGroupStart: number;
   _contractGroupEnd: number;
+  /** Số ngày tới hạn nếu dòng đang trong vùng cảnh báo ≤ 14 ngày (BA TIHE_3011), ngược lại null */
+  _deadlineDays: number | null;
+  /** Hạn gần nhất trong cùng Số HĐ / cùng mẫu → tô chữ đỏ đậm cho ô gộp */
+  _contractDeadlineDays?: number;
+  _sampleDeadlineDays?: number;
 }
+
+/** Trang Testing: QLKT đã duyệt (Hoàn thành) là xong, không cảnh báo hạn. */
+const isLabRowDone = (item: SampleAssignmentLogDto): boolean =>
+  item.isReportPublished ||
+  item.testRequestStatus === TestRequestStatus.Completed ||
+  item.qlktDisplayStatus === QLKTDisplayStatus.Completed;
 
 const processDataForRowSpan = (data: SampleAssignmentLogDto[]): ProcessedLogItem[] => {
   if (data.length === 0) return [];
@@ -130,6 +147,18 @@ const processDataForRowSpan = (data: SampleAssignmentLogDto[]): ProcessedLogItem
     (item) => item.technicianName || ''
   );
 
+  const deadlineDays = data.map((item) => getSampleLogDeadlineDays(item, isLabRowDone(item)));
+  const contractDeadlines = nearestDeadlineByGroup(
+    data,
+    (_, idx) => deadlineDays[idx],
+    (item) => item.contractNumber || '',
+  );
+  const sampleDeadlines = nearestDeadlineByGroup(
+    data,
+    (_, idx) => deadlineDays[idx],
+    (item) => String(item.sampleId),
+  );
+
 
   // Process each row within its contract group
   for (const group of contractGroups) {
@@ -192,6 +221,9 @@ const processDataForRowSpan = (data: SampleAssignmentLogDto[]): ProcessedLogItem
         _rowIndex: idx,
         _contractGroupStart: group.start,
         _contractGroupEnd: group.end,
+        _deadlineDays: deadlineDays[idx],
+        _contractDeadlineDays: contractDeadlines.get(currentItem.contractNumber || ''),
+        _sampleDeadlineDays: sampleDeadlines.get(String(currentItem.sampleId)),
       };
     }
   }
@@ -201,14 +233,14 @@ const processDataForRowSpan = (data: SampleAssignmentLogDto[]): ProcessedLogItem
 
 // Determine row color class based on highlighting rules (Testing page - không check QLCL)
 const getRowColorClass = (record: ProcessedLogItem): string => {
-  // Skip if report published or completed
-  if (record.isReportPublished || record.testRequestStatus === TestRequestStatus.Completed) {
+  // Skip if report published / completed / QLKT đã duyệt (Hoàn thành trên trang Testing)
+  if (isLabRowDone(record)) {
     return '';
   }
 
-  // Skip if QLKT đã duyệt (Hoàn thành trên trang Testing)
-  if (record.qlktDisplayStatus === QLKTDisplayStatus.Completed) {
-    return '';
+  // Red: sắp tới hạn / trễ hạn (≤ 14 ngày tới Ngày YC xong) — ưu tiên hơn vàng (BA TIHE_3011)
+  if (record._deadlineDays !== null) {
+    return 'row-red';
   }
 
   // Yellow: Waiting for result approval (Entered - chờ QLKT duyệt)
@@ -495,8 +527,8 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({
         key: 'contractNumber',
         fixed: 'left',
         onCell: (record: ProcessedLogItem) => mergedCellProps(record, record.contractRowSpan),
-        render: (text: string) => (
-          <EllipsisTooltip title={text || '-'}>{text || '-'}</EllipsisTooltip>
+        render: (text: string, record: ProcessedLogItem) => (
+          <DeadlineGroupText text={text} deadlineDays={record._contractDeadlineDays} />
         ),
       }),
       withResize('sampleCode', {
@@ -504,8 +536,8 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({
         dataIndex: 'sampleCode',
         key: 'sampleCode',
         onCell: (record: ProcessedLogItem) => mergedCellProps(record, record.sampleRowSpan),
-        render: (text: string) => (
-          <EllipsisTooltip title={text || '-'}>{text || '-'}</EllipsisTooltip>
+        render: (text: string, record: ProcessedLogItem) => (
+          <DeadlineGroupText text={text} deadlineDays={record._sampleDeadlineDays} />
         ),
       }),
       withResize('sampleName', {
@@ -916,6 +948,8 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({
           </Select>
         </Col>
       </Row>
+
+      <SampleLogColorLegend />
 
       {/* Table - pagination disabled because we do server-side contract pagination */}
       <div ref={tableContainerRef}>

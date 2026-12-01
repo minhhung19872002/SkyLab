@@ -676,6 +676,10 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
             column.Width = 70;
         }
 
+        // === Sheet "Sổ nhận mẫu" theo file BA (cùng lab + cùng kỳ với "Dữ liệu chi tiết") ===
+        var receiptLogRows = await GetSampleReceiptLogRowsAsync(labId, fromDate, toDateExclusive);
+        SampleReceiptLogSheet.Write(workbook.Worksheets.Add(SampleReceiptLogSheet.SheetName), receiptLogRows);
+
         // === 5 sheet pivot từ "Dữ liệu chi tiết" theo file mẫu của BA (Excel tự refresh khi mở file) ===
         var totalMoney = new PivotValue("Đơn giá (VNĐ)", "Tổng tiền", XLPivotSummary.Sum, AccountingFormat);
         var statusCount = new PivotValue("Trạng thái", "Count of Trạng thái", XLPivotSummary.Count);
@@ -717,6 +721,95 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
 
         var fileName = $"BaoCaoPhongLab_ChiTiet_{fromDate:yyyyMMdd}_{toDate:yyyyMMdd}.xlsx";
         return new RemoteStreamContent(memoryStream, fileName, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    /// <summary>
+    /// Dữ liệu tab "Sổ nhận mẫu giao việc" (QLKT, /tasks) của 1 lab — lấy hết, kể cả phiếu hủy / từ chối TN / thầu phụ.
+    /// Lọc kỳ theo ngày tạo phiếu như sheet "Dữ liệu chi tiết".
+    /// </summary>
+    private async Task<List<SampleReceiptLogRow>> GetSampleReceiptLogRowsAsync(Guid labId, DateTime fromDate, DateTime toDateExclusive)
+    {
+        var ltiQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
+        var ltQuery = await _laboratoryTaskRepository.GetQueryableAsync();
+        var trsiQuery = await _sampleIndicatorRepository.GetQueryableAsync();
+        var trsQuery = await _sampleRepository.GetQueryableAsync();
+        var trQuery = await _testRequestRepository.GetQueryableAsync();
+        var indQuery = await _indicatorRepository.GetQueryableAsync();
+        var tmQuery = await _testMethodRepository.GetQueryableAsync();
+        var qmiQuery = await _qualityManagementIndicatorRepository.GetQueryableAsync();
+
+        var query = from lti in ltiQuery
+                    join lt in ltQuery on lti.LaboratoryTaskId equals lt.Id
+                    join trsi in trsiQuery on lti.TestRequestSampleIndicatorId equals trsi.Id
+                    join trs in trsQuery on trsi.TestRequestSampleId equals trs.Id
+                    join tr in trQuery on lt.TestRequestId equals tr.Id
+                    join ind in indQuery on trsi.IndicatorId equals ind.Id into indGroup
+                    from ind in indGroup.DefaultIfEmpty()
+                    join tm in tmQuery on lti.MethodId equals (Guid?)tm.Id into tmGroup
+                    from tm in tmGroup.DefaultIfEmpty()
+                    join qmi in qmiQuery on lti.Id equals qmi.LaboratoryTaskIndicatorId into qmiGroup
+                    from qmi in qmiGroup.DefaultIfEmpty()
+                    where lt.LaboratoryId == labId
+                        && tr.CreationTime >= fromDate && tr.CreationTime < toDateExclusive
+                    let indicatorName = trsi.IndicatorName ?? (ind != null ? ind.Name : null)
+                    orderby tr.ContractDate descending, tr.ContractNumber, trs.SortOrder, trs.SampleCode, trs.Id, indicatorName
+                    select new
+                    {
+                        SampleId = trs.Id,
+                        tr.ContractNumber,
+                        trs.SampleCode,
+                        trs.SampleName,
+                        trs.SampleQuantity,
+                        SampleStatusText = trs.StatusText,
+                        // Ngày nhận mẫu = ngày in phiếu thử nghiệm (BM05), giống màn hình
+                        TransferDate = tr.FormPrintedDate,
+                        RequestCompletionDate = trsi.RequestDate ?? tr.ExpectedCompletionDate ?? lt.RequestCompletionDate,
+                        lti.TestDate,
+                        IndicatorName = indicatorName,
+                        MethodName = lti.MethodName ?? (tm != null ? tm.Name : null),
+                        lti.Unit,
+                        lti.Result,
+                        lt.TechnicalManagerId,
+                        lti.TechnicianId,
+                        lti.EntryDate,
+                        lti.ApprovalDate,
+                        lti.ApprovalStatus,
+                        lti.MethodId,
+                        QualityApprovalStatus = qmi != null ? (QualityIndicatorApprovalStatus?)qmi.ApprovalStatus : null,
+                        TestRequestStatus = tr.Status,
+                        lt.LaboratoryName,
+                    };
+
+        var raw = await AsyncExecuter.ToListAsync(query);
+
+        var userNames = await LazyServiceProvider.LazyGetRequiredService<IUserNameProvider>()
+            .GetUserNamesAsync(raw.SelectMany(x => new[] { x.TechnicalManagerId, x.TechnicianId }));
+        string? UserName(Guid? id) => id.HasValue ? userNames.GetValueOrDefault(id.Value) : null;
+
+        return raw.Select(x => new SampleReceiptLogRow
+        {
+            SampleId = x.SampleId,
+            ContractNumber = x.ContractNumber,
+            SampleCode = x.SampleCode,
+            SampleName = x.SampleName,
+            SampleQuantity = x.SampleQuantity,
+            SampleStatusText = x.SampleStatusText,
+            TransferDate = x.TransferDate,
+            RequestCompletionDate = x.RequestCompletionDate,
+            TestDate = x.TestDate,
+            IndicatorName = x.IndicatorName,
+            MethodName = x.MethodName,
+            Unit = x.Unit,
+            Result = x.Result,
+            TechnicalManagerName = UserName(x.TechnicalManagerId),
+            TechnicianName = UserName(x.TechnicianId),
+            EntryDate = x.EntryDate,
+            ApprovalDate = x.ApprovalDate,
+            Status = SampleReceiptLogSheet.GetStatusLabel(LaboratoryTaskAppService.MapQLKTDisplayStatus(
+                x.ApprovalStatus, x.MethodId, x.TechnicianId, x.TestDate, x.Result,
+                x.QualityApprovalStatus, x.TestRequestStatus)),
+            LaboratoryName = x.LaboratoryName,
+        }).ToList();
     }
 
     private static void WriteSheetHeaders(IXLWorksheet ws, string[] headers)

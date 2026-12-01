@@ -3555,7 +3555,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     /// Map indicator data to QLKTDisplayStatus for "Sổ nhận việc" tab
     /// Based on KH flow diagram
     /// </summary>
-    private static QLKTDisplayStatus MapQLKTDisplayStatus(
+    internal static QLKTDisplayStatus MapQLKTDisplayStatus(
         IndicatorApprovalStatus approvalStatus,
         Guid? methodId,
         Guid? technicianId,

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using LabSpecimenManagement.LaboratoryTasks;
@@ -170,6 +171,11 @@ internal static class SampleReceiptLogSheet
     private static void WriteValue(IXLCell cell, Column column, SampleReceiptLogRow row)
     {
         var value = column.Value(row);
+        if (value is string raw)
+        {
+            // Tên trên phiếu có thể lưu dạng dấu tách rời (NFD) → chuẩn NFC để Ctrl+F / lọc trong Excel khớp chữ gõ từ bàn phím
+            value = raw.Normalize(NormalizationForm.FormC);
+        }
         switch (value)
         {
             case null:

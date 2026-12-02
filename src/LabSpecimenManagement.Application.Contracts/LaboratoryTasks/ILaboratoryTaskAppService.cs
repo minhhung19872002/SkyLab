@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using LabSpecimenManagement.Users;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Content;
 using QualityManagement = LabSpecimenManagement.QualityManagement;
 
 namespace LabSpecimenManagement.LaboratoryTasks;
@@ -303,6 +304,11 @@ public interface ILaboratoryTaskAppService : IApplicationService
     /// Thống kê Sổ nhận mẫu giao việc cho QLKT theo QLKTDisplayStatus
     /// </summary>
     Task<QualityManagement.SampleAssignmentLogStatisticsDto> GetSampleAssignmentLogStatisticsAsync();
+
+    /// <summary>
+    /// Xuất Excel Sổ nhận mẫu giao việc (QLKT) theo filter đang chọn, không phân trang
+    /// </summary>
+    Task<IRemoteStreamContent> ExportSampleAssignmentLogAsync(QualityManagement.GetSampleAssignmentLogInput input);
 
     #endregion
 }

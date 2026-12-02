@@ -505,5 +505,15 @@ public class LaboratoryTaskController : LabSpecimenManagementController
         return await _laboratoryTaskAppService.GetSampleAssignmentLogStatisticsAsync();
     }
 
+    /// <summary>
+    /// Xuất Excel Sổ nhận mẫu giao việc cho QLKT theo filter đang chọn (không phân trang)
+    /// </summary>
+    [HttpGet("sample-assignment-log/export")]
+    public virtual async Task<IActionResult> ExportSampleAssignmentLogAsync([FromQuery] GetSampleAssignmentLogInput input)
+    {
+        var result = await _laboratoryTaskAppService.ExportSampleAssignmentLogAsync(input);
+        return File(result.GetStream(), result.ContentType, result.FileName);
+    }
+
     #endregion
 }

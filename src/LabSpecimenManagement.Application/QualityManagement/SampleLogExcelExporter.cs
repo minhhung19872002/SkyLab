@@ -221,9 +221,9 @@ internal static class SampleLogExcelExporter
             row.TransferDate,
             row.RequestCompletionDate,
             row.TestDate,
-            PlainText(item.IndicatorName),
-            PlainText(item.MethodName),
-            PlainText(item.Unit),
+            HtmlCell(item.IndicatorFormattedName, item.IndicatorName),
+            HtmlCell(item.MethodFormattedName, item.MethodName),
+            HtmlCell(item.Unit, null),
             PlainText(item.Result),
             PlainText(item.TechnicalManagerName),
             PlainText(item.TechnicianName),
@@ -233,10 +233,23 @@ internal static class SampleLogExcelExporter
         };
     }
 
+    /// <summary>Ô hiển thị HTML như màn hình (chỉ số trên/dưới) → ghi rich text.</summary>
+    private sealed record HtmlCellValue(string Html);
+
+    /// <summary>Giống FE: có tên định dạng thì dùng, không thì tên thường.</summary>
+    private static HtmlCellValue HtmlCell(string? formatted, string? plain)
+    {
+        var html = !string.IsNullOrWhiteSpace(formatted) ? formatted : plain;
+        return new HtmlCellValue(string.IsNullOrWhiteSpace(html) ? "" : html.Trim().Normalize(NormalizationForm.FormC));
+    }
+
     private static void SetCellValue(IXLCell cell, object? value)
     {
         switch (value)
         {
+            case HtmlCellValue { Html.Length: > 0 } html:
+                ExcelHtmlText.Write(cell, html.Html);
+                break;
             case DateTime date:
                 cell.Value = date;
                 cell.Style.DateFormat.Format = "dd/MM/yyyy";

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Content;
 
 namespace LabSpecimenManagement.QualityManagement;
 
@@ -143,6 +144,11 @@ public interface IQualityManagementAppService : IApplicationService
     /// Thống kê Sổ nhận mẫu giao việc cho QLCL theo QLCLDisplayStatus
     /// </summary>
     Task<QLCLSampleAssignmentLogStatisticsDto> GetSampleAssignmentLogStatisticsAsync();
+
+    /// <summary>
+    /// Xuất Excel Sổ nhận mẫu giao việc QLCL theo filter đang chọn (không phân trang)
+    /// </summary>
+    Task<IRemoteStreamContent> ExportSampleAssignmentLogAsync(GetSampleAssignmentLogInput input);
 
     #endregion
 }

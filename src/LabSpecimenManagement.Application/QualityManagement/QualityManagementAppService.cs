@@ -2900,7 +2900,11 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                         MethodId = li != null ? (Guid?)li.MethodId : null,
 
                         // Laboratory info (for filtering)
-                        LaboratoryId = lt != null ? (Guid?)lt.LaboratoryId : null
+                        LaboratoryId = lt != null ? (Guid?)lt.LaboratoryId : null,
+
+                        // Lọc chỉ tiêu / phương pháp (phương pháp: theo PTN nếu đã gửi, ngược lại theo phiếu YC)
+                        IndicatorId = si.IndicatorId,
+                        FilterMethodId = li != null ? li.MethodId : si.TestMethodId
                     };
 
         // Apply filters
@@ -2933,6 +2937,18 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         if (input.LaboratoryIds != null && input.LaboratoryIds.Count > 0)
         {
             query = query.Where(x => x.LaboratoryId.HasValue && input.LaboratoryIds.Contains(x.LaboratoryId.Value));
+        }
+
+        if (input.IndicatorIds is { Count: > 0 })
+        {
+            var indicatorIds = input.IndicatorIds.ToList();
+            query = query.Where(x => indicatorIds.Contains(x.IndicatorId));
+        }
+
+        if (input.MethodIds is { Count: > 0 })
+        {
+            var methodIds = input.MethodIds.ToList();
+            query = query.Where(x => x.FilterMethodId.HasValue && methodIds.Contains(x.FilterMethodId.Value));
         }
 
         // Apply sorting - CRITICAL: Must sort by ContractNumber then SampleId first to ensure row spanning works correctly

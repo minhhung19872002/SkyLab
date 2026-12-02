@@ -40,6 +40,11 @@ public class GetSampleAssignmentLogInput : PagedAndSortedResultRequestDto
     public List<Guid>? IndicatorIds { get; set; }
 
     /// <summary>
+    /// Lọc theo phương pháp - Method IDs (multi-select, trang QLCL)
+    /// </summary>
+    public List<Guid>? MethodIds { get; set; }
+
+    /// <summary>
     /// Lọc theo thử nghiệm viên - Technician IDs (multi-select)
     /// </summary>
     public List<Guid>? TechnicianIds { get; set; }

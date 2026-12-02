@@ -256,5 +256,15 @@ public class QualityManagementController : LabSpecimenManagementController
         return _qualityManagementAppService.GetSampleAssignmentLogStatisticsAsync();
     }
 
+    /// <summary>
+    /// Xuất Excel Sổ nhận mẫu giao việc QLCL theo filter đang chọn (không phân trang)
+    /// </summary>
+    [HttpGet("sample-assignment-log/export")]
+    public virtual async Task<IActionResult> ExportSampleAssignmentLogAsync([FromQuery] GetSampleAssignmentLogInput input)
+    {
+        var result = await _qualityManagementAppService.ExportSampleAssignmentLogAsync(input);
+        return File(result.GetStream(), result.ContentType, result.FileName);
+    }
+
     #endregion
 }

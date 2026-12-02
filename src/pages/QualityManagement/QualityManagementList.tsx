@@ -13,6 +13,7 @@ import {
   DatePicker,
 } from "antd";
 import Icon, {
+  FileExcelOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   ReloadOutlined,
@@ -48,6 +49,30 @@ import "./QualityManagement.css";
 const { Text } = Typography;
 const { RangePicker } = DatePicker;
 
+/** Nút "Xuất Excel" tự quản loading (onExport không throw → finally luôn chạy). */
+const ExportExcelButton = React.memo<{ onExport: () => Promise<void> }>(
+  function ExportExcelButton({ onExport }) {
+    const [loading, setLoading] = useState(false);
+    return (
+      <Button
+        icon={<FileExcelOutlined />}
+        loading={loading}
+        disabled={loading}
+        onClick={async () => {
+          setLoading(true);
+          try {
+            await onExport();
+          } finally {
+            setLoading(false);
+          }
+        }}
+      >
+        Xuất Excel
+      </Button>
+    );
+  },
+);
+
 const QualityManagementList: React.FC = () => {
   const headerHeight = useHeaderHeight();
   const [activeTab, setActiveTab] = useState<string>("reports");
@@ -70,6 +95,10 @@ const QualityManagementList: React.FC = () => {
     },
     [],
   );
+
+  const handleAssignmentLogExport = useCallback(async () => {
+    await assignmentLogControlsRef.current?.exportExcel();
+  }, []);
 
   const {
     loading,
@@ -286,14 +315,19 @@ const QualityManagementList: React.FC = () => {
           </Space>
         }
         extra={
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={
-              activeTab === "reports"
-                ? loadData
-                : () => assignmentLogControlsRef.current?.reload()
-            }
-          />
+          <Space>
+            {activeTab === "assignment-log" && (
+              <ExportExcelButton onExport={handleAssignmentLogExport} />
+            )}
+            <Button
+              icon={<ReloadOutlined />}
+              onClick={
+                activeTab === "reports"
+                  ? loadData
+                  : () => assignmentLogControlsRef.current?.reload()
+              }
+            />
+          </Space>
         }
       >
         {/* Tabs */}

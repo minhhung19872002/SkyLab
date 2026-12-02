@@ -280,6 +280,8 @@ export interface AssignmentLogControls {
   laboratories: import("../../../services/masterDataService").LaboratoryDto[];
   handleDateRangeChange: (dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null) => void;
   handleLaboratoryChange: (values: string[]) => void;
+  /** Xuất Excel theo filter đang chọn (Promise luôn resolve, lỗi đã báo trong hook) */
+  exportExcel: () => Promise<void>;
 }
 
 interface SampleAssignmentLogTabProps {
@@ -298,11 +300,18 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
     dateRange,
     laboratoryIds,
     laboratories,
+    indicatorIds,
+    indicators,
+    methodIds,
+    methods,
     handleSearch,
     handleSortChange,
     handleQlclStatusFilter,
     handleDateRangeChange,
     handleLaboratoryChange,
+    handleIndicatorChange,
+    handleMethodChange,
+    handleExportExcel,
     handleTableChange,
     handleRowDoubleClick,
     handleReload,
@@ -320,8 +329,25 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
       laboratories,
       handleDateRangeChange,
       handleLaboratoryChange,
+      exportExcel: handleExportExcel,
     });
-  }, [onRegisterControls, handleReload, statistics, qlclDisplayStatuses, handleQlclStatusFilter, dateRange, laboratoryIds, laboratories, handleDateRangeChange, handleLaboratoryChange]);
+  }, [onRegisterControls, handleReload, statistics, qlclDisplayStatuses, handleQlclStatusFilter, dateRange, laboratoryIds, laboratories, handleDateRangeChange, handleLaboratoryChange, handleExportExcel]);
+
+  // Dropdown lọc: tất cả chỉ tiêu / phương pháp, mục ngừng có ghi chú
+  const indicatorOptions = useMemo(
+    () => indicators.map((ind) => ({
+      value: ind.id,
+      label: ind.isActive ? ind.name : `${ind.name} (ngừng)`,
+    })),
+    [indicators],
+  );
+  const methodOptions = useMemo(
+    () => methods.map((m) => ({
+      value: m.id,
+      label: m.isActive ? m.name : `${m.name} (ngừng)`,
+    })),
+    [methods],
+  );
 
   // Process data for row spanning
   const processedData = useMemo(() => processDataForRowSpan(data), [data]);
@@ -624,7 +650,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
     <div className="sample-assignment-log-tab">
       {/* Toolbar */}
       <Row gutter={[16, 16]} align="middle" style={{ padding: 16 }}>
-        <Col xs={24} sm={12} md={8}>
+        <Col xs={24} sm={12} xl={5}>
           <Input.Search
             placeholder="Tìm theo số HĐ, mã mẫu, tên mẫu, chỉ tiêu..."
             prefix={<SearchOutlined />}
@@ -633,7 +659,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             enterButton
           />
         </Col>
-        <Col xs={24} sm={12} md={6}>
+        <Col xs={24} sm={12} xl={4}>
           <RangePicker
             value={dateRange}
             onChange={handleDateRangeChange}
@@ -643,7 +669,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             allowClear
           />
         </Col>
-        <Col xs={24} sm={12} md={6}>
+        <Col xs={24} sm={12} xl={4}>
           <ResponsiveSelect
             mode="multiple"
             style={{ width: "100%" }}
@@ -660,6 +686,42 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
               value: lab.id,
               label: lab.name,
             }))}
+            maxTagCount="responsive"
+            allowClear
+          />
+        </Col>
+        <Col xs={24} sm={12} xl={4}>
+          <ResponsiveSelect
+            mode="multiple"
+            style={{ width: "100%" }}
+            placeholder="Chọn chỉ tiêu"
+            value={indicatorIds}
+            onChange={handleIndicatorChange}
+            showSearch
+            filterOption={(input, option) =>
+              ((option?.label as string) ?? "")
+                .toLowerCase()
+                .includes(input.toLowerCase())
+            }
+            options={indicatorOptions}
+            maxTagCount="responsive"
+            allowClear
+          />
+        </Col>
+        <Col xs={24} sm={12} xl={4}>
+          <ResponsiveSelect
+            mode="multiple"
+            style={{ width: "100%" }}
+            placeholder="Chọn phương pháp"
+            value={methodIds}
+            onChange={handleMethodChange}
+            showSearch
+            filterOption={(input, option) =>
+              ((option?.label as string) ?? "")
+                .toLowerCase()
+                .includes(input.toLowerCase())
+            }
+            options={methodOptions}
             maxTagCount="responsive"
             allowClear
           />

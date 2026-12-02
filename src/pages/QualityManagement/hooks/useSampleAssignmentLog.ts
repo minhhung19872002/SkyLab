@@ -1,9 +1,17 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { qualityManagementService } from '../../../services/qualityManagementService';
-import { laboratoryService, LaboratoryDto } from '../../../services/masterDataService';
+import {
+  laboratoryService,
+  LaboratoryDto,
+  indicatorService,
+  IndicatorDto,
+  testMethodService,
+  TestMethodDto,
+} from '../../../services/masterDataService';
+import { downloadBlobAsFile } from '../../../services/importService';
 import {
   SampleAssignmentLogDto,
   GetSampleAssignmentLogInput,
@@ -25,6 +33,10 @@ interface UseSampleAssignmentLogResult {
   dateRange: [dayjs.Dayjs, dayjs.Dayjs] | null;
   laboratoryIds: string[];
   laboratories: LaboratoryDto[];
+  indicatorIds: string[];
+  indicators: IndicatorDto[];
+  methodIds: string[];
+  methods: TestMethodDto[];
 
   // Pagination
   pagination: {
@@ -40,6 +52,9 @@ interface UseSampleAssignmentLogResult {
   handleQlclStatusFilter: (statuses: number[] | undefined) => void;
   handleDateRangeChange: (dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null) => void;
   handleLaboratoryChange: (values: string[]) => void;
+  handleIndicatorChange: (values: string[]) => void;
+  handleMethodChange: (values: string[]) => void;
+  handleExportExcel: () => Promise<void>;
   handleTableChange: (pagination: { current?: number; pageSize?: number }) => void;
   handleRowDoubleClick: (record: SampleAssignmentLogDto) => void;
   handleReload: () => void;
@@ -60,6 +75,10 @@ export const useSampleAssignmentLog = (): UseSampleAssignmentLogResult => {
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null);
   const [laboratoryIds, setLaboratoryIds] = useState<string[]>([]);
   const [laboratories, setLaboratories] = useState<LaboratoryDto[]>([]);
+  const [indicatorIds, setIndicatorIds] = useState<string[]>([]);
+  const [indicators, setIndicators] = useState<IndicatorDto[]>([]);
+  const [methodIds, setMethodIds] = useState<string[]>([]);
+  const [methods, setMethods] = useState<TestMethodDto[]>([]);
   const [pagination, setPagination] = useState({
     current: 1,
     pageSize: 20,
@@ -69,22 +88,32 @@ export const useSampleAssignmentLog = (): UseSampleAssignmentLogResult => {
   // Load master data
   useEffect(() => {
     laboratoryService.getActive().then(setLaboratories).catch(console.error);
+    // Lọc chỉ tiêu / phương pháp: liệt kê tất cả, gồm cả mục ngừng (phiếu cũ vẫn dùng)
+    indicatorService.getActive(true).then(setIndicators).catch(console.error);
+    testMethodService.getAll().then(setMethods).catch(console.error);
   }, []);
+
+  // Filter đang chọn (dùng chung cho danh sách và Xuất Excel)
+  const filterInput = useMemo<GetSampleAssignmentLogInput>(() => ({
+    sorting,
+    search: searchText || undefined,
+    testRequestStatus: statusFilter,
+    qlclDisplayStatuses,
+    fromDate: dateRange?.[0]?.startOf('day').format('YYYY-MM-DD') || undefined,
+    toDate: dateRange?.[1]?.endOf('day').format('YYYY-MM-DD') || undefined,
+    laboratoryIds: laboratoryIds.length > 0 ? laboratoryIds : undefined,
+    indicatorIds: indicatorIds.length > 0 ? indicatorIds : undefined,
+    methodIds: methodIds.length > 0 ? methodIds : undefined,
+  }), [sorting, searchText, statusFilter, qlclDisplayStatuses, dateRange, laboratoryIds, indicatorIds, methodIds]);
 
   // Load data
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const input: GetSampleAssignmentLogInput = {
+        ...filterInput,
         skipCount: (pagination.current - 1) * pagination.pageSize,
         maxResultCount: pagination.pageSize,
-        sorting,
-        search: searchText || undefined,
-        testRequestStatus: statusFilter,
-        qlclDisplayStatuses,
-        fromDate: dateRange?.[0]?.startOf('day').format('YYYY-MM-DD') || undefined,
-        toDate: dateRange?.[1]?.endOf('day').format('YYYY-MM-DD') || undefined,
-        laboratoryIds: laboratoryIds.length > 0 ? laboratoryIds : undefined,
       };
 
       const [result, statsResult] = await Promise.all([
@@ -102,7 +131,18 @@ export const useSampleAssignmentLog = (): UseSampleAssignmentLogResult => {
     } finally {
       setLoading(false);
     }
-  }, [pagination.current, pagination.pageSize, searchText, sorting, statusFilter, qlclDisplayStatuses, dateRange, laboratoryIds]);
+  }, [pagination.current, pagination.pageSize, filterInput]);
+
+  // Xuất Excel: cùng filter + tình trạng + sắp xếp như màn hình, không phân trang (không chọn ngày → xuất hết)
+  const handleExportExcel = useCallback(async () => {
+    try {
+      const blob = await qualityManagementService.exportSampleAssignmentLog(filterInput);
+      downloadBlobAsFile(blob, `SoNhanMauGiaoViec_${dayjs().format('YYYYMMDD_HHmm')}.xlsx`);
+    } catch (error) {
+      console.error('Failed to export sample assignment log:', error);
+      message.error('Không thể xuất Excel sổ nhận mẫu giao việc');
+    }
+  }, [filterInput]);
 
   // Initial load and reload on filter changes
   useEffect(() => {
@@ -144,6 +184,16 @@ export const useSampleAssignmentLog = (): UseSampleAssignmentLogResult => {
     setPagination(prev => ({ ...prev, current: 1 }));
   }, []);
 
+  const handleIndicatorChange = useCallback((values: string[]) => {
+    setIndicatorIds(values);
+    setPagination(prev => ({ ...prev, current: 1 }));
+  }, []);
+
+  const handleMethodChange = useCallback((values: string[]) => {
+    setMethodIds(values);
+    setPagination(prev => ({ ...prev, current: 1 }));
+  }, []);
+
   const handleTableChange = useCallback((paginationInfo: { current?: number; pageSize?: number }) => {
     setPagination(prev => ({
       ...prev,
@@ -182,6 +232,10 @@ export const useSampleAssignmentLog = (): UseSampleAssignmentLogResult => {
     dateRange,
     laboratoryIds,
     laboratories,
+    indicatorIds,
+    indicators,
+    methodIds,
+    methods,
     pagination,
     handleSearch,
     handleSortChange,
@@ -189,6 +243,9 @@ export const useSampleAssignmentLog = (): UseSampleAssignmentLogResult => {
     handleQlclStatusFilter,
     handleDateRangeChange,
     handleLaboratoryChange,
+    handleIndicatorChange,
+    handleMethodChange,
+    handleExportExcel,
     handleTableChange,
     handleRowDoubleClick,
     handleReload,

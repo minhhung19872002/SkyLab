@@ -453,6 +453,8 @@ export interface GetSampleAssignmentLogInput {
   toDate?: string;
   laboratoryIds?: string[];
   indicatorIds?: string[];
+  /** Lọc theo phương pháp (trang QLCL) */
+  methodIds?: string[];
   technicianIds?: string[];
   qlclDisplayStatuses?: number[];
   qlktDisplayStatuses?: number[];

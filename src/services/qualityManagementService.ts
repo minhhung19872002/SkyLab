@@ -20,6 +20,30 @@ import {
 
 const BASE_URL = '/api/v1/quality-management';
 
+/** Query params Sổ nhận mẫu giao việc (dùng chung cho danh sách và Xuất Excel) */
+const toSampleAssignmentLogParams = (params: GetSampleAssignmentLogInput) => {
+  const queryParams: Record<string, string | number | (string | number)[] | undefined> = {
+    SkipCount: params.skipCount,
+    MaxResultCount: params.maxResultCount,
+    Sorting: params.sorting,
+    Search: params.search,
+    TestRequestStatus: params.testRequestStatus,
+    FromDate: params.fromDate,
+    ToDate: params.toDate,
+    QlclDisplayStatuses: params.qlclDisplayStatuses?.length ? params.qlclDisplayStatuses : undefined,
+    LaboratoryIds: params.laboratoryIds?.length ? params.laboratoryIds : undefined,
+    IndicatorIds: params.indicatorIds?.length ? params.indicatorIds : undefined,
+    MethodIds: params.methodIds?.length ? params.methodIds : undefined,
+  };
+
+  Object.keys(queryParams).forEach(key => {
+    if (queryParams[key] === undefined) {
+      delete queryParams[key];
+    }
+  });
+  return queryParams;
+};
+
 export const qualityManagementService = {
   // List & Detail
   getList: async (params: GetQualityManagementListInput): Promise<PagedQualityManagementResult> => {
@@ -263,37 +287,26 @@ export const qualityManagementService = {
 
   // Sample Assignment Log
   getSampleAssignmentLog: async (params: GetSampleAssignmentLogInput): Promise<PagedSampleAssignmentLogResult> => {
-    const queryParams: Record<string, string | number | undefined> = {
-      SkipCount: params.skipCount,
-      MaxResultCount: params.maxResultCount,
-      Sorting: params.sorting,
-      Search: params.search,
-      TestRequestStatus: params.testRequestStatus !== undefined ? params.testRequestStatus : undefined,
-      FromDate: params.fromDate,
-      ToDate: params.toDate,
-    };
-
-    // Remove undefined values
-    Object.keys(queryParams).forEach(key => {
-      if (queryParams[key] === undefined) {
-        delete queryParams[key];
-      }
-    });
-
-    // Handle array params (QlclDisplayStatuses, LaboratoryIds)
-    const arrayParams: Record<string, (number | string)[]> = {};
-    if (params.qlclDisplayStatuses?.length) {
-      arrayParams.QlclDisplayStatuses = params.qlclDisplayStatuses;
-    }
-    if (params.laboratoryIds?.length) {
-      arrayParams.LaboratoryIds = params.laboratoryIds;
-    }
-
     const response = await api.get<PagedSampleAssignmentLogResult>(`${BASE_URL}/sample-assignment-log`, {
-      params: { ...queryParams, ...arrayParams },
+      params: toSampleAssignmentLogParams(params),
       paramsSerializer: {
         indexes: null, // ABP expects repeated param format
       },
+    });
+    return response.data;
+  },
+
+  /**
+   * Xuất Excel Sổ nhận mẫu giao việc QLCL theo filter đang chọn (không phân trang)
+   */
+  exportSampleAssignmentLog: async (params: GetSampleAssignmentLogInput): Promise<Blob> => {
+    const response = await api.get<Blob>(`${BASE_URL}/sample-assignment-log/export`, {
+      params: toSampleAssignmentLogParams(params),
+      paramsSerializer: {
+        indexes: null, // ABP expects repeated param format
+      },
+      responseType: 'blob',
+      timeout: 300000, // xuất toàn bộ sổ (không chọn ngày) có thể lâu hơn 30s mặc định
     });
     return response.data;
   },

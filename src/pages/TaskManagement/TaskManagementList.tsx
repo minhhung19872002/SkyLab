@@ -13,6 +13,7 @@ import {
 } from "antd";
 import Icon, {
   ExperimentOutlined,
+  FileExcelOutlined,
   SearchOutlined,
   ReloadOutlined,
   SortAscendingOutlined,
@@ -37,6 +38,30 @@ const { Text } = Typography;
 
 // Tab types
 type TaskManagementTabType = "tasks" | "sample-assignment-log";
+
+/** Nút "Xuất Excel" tự quản loading (onExport không throw → finally luôn chạy). */
+const ExportExcelButton = React.memo<{ onExport: () => Promise<void> }>(
+  function ExportExcelButton({ onExport }) {
+    const [loading, setLoading] = useState(false);
+    return (
+      <Button
+        icon={<FileExcelOutlined />}
+        loading={loading}
+        disabled={loading}
+        onClick={async () => {
+          setLoading(true);
+          try {
+            await onExport();
+          } finally {
+            setLoading(false);
+          }
+        }}
+      >
+        Xuất Excel
+      </Button>
+    );
+  },
+);
 
 const TaskManagementList: React.FC = () => {
   const headerHeight = useHeaderHeight();
@@ -72,6 +97,11 @@ const TaskManagementList: React.FC = () => {
 
   // SAL reload ref
   const salReloadRef = useRef<(() => void) | null>(null);
+  // SAL export ref (tab Sổ nhận mẫu giao việc tự giữ filter, header chỉ gọi)
+  const salExportRef = useRef<(() => Promise<void>) | null>(null);
+  const handleSalExport = useCallback(async () => {
+    await salExportRef.current?.();
+  }, []);
 
   // Determine if showing task list or sample assignment log
   const isShowingSampleAssignmentLog = currentTab === "sample-assignment-log";
@@ -296,6 +326,9 @@ const TaskManagementList: React.FC = () => {
                 Thêm người hỗ trợ
               </Button>
             )}
+            {isShowingSampleAssignmentLog && (
+              <ExportExcelButton onExport={handleSalExport} />
+            )}
             <Button
               icon={<ReloadOutlined />}
               onClick={() => {
@@ -334,6 +367,7 @@ const TaskManagementList: React.FC = () => {
           <LabSampleAssignmentLogTab
             displayStatusFilter={salDisplayStatusFilter}
             onReloadRef={salReloadRef}
+            onExportRef={salExportRef}
           />
         ) : (
           <>

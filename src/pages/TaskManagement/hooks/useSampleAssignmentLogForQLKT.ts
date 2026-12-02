@@ -1,9 +1,10 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { laboratoryTaskService } from '../../../services/laboratoryTaskService';
 import { indicatorService, IndicatorDto } from '../../../services/masterDataService';
+import { downloadBlobAsFile } from '../../../services/importService';
 import {
   SampleAssignmentLogDto,
   GetSampleAssignmentLogInput,
@@ -47,6 +48,8 @@ interface UseSampleAssignmentLogForQLKTResult {
   handleTableChange: (pagination: { current?: number; pageSize?: number }) => void;
   handleRowDoubleClick: (record: SampleAssignmentLogDto) => void;
   handleReload: () => void;
+  /** Xuất Excel toàn bộ theo filter đang chọn (không phân trang). Không throw. */
+  handleExportExcel: () => Promise<void>;
 }
 
 /**
@@ -111,20 +114,25 @@ export const useSampleAssignmentLogForQLKT = (
     loadMasterData();
   }, []);
 
+  // Filter đang chọn (dùng chung cho danh sách và Xuất Excel)
+  const filterInput = useMemo<GetSampleAssignmentLogInput>(() => ({
+    sorting,
+    search: debouncedSearchText || undefined,
+    fromDate: dateRange?.[0]?.startOf('day').format('YYYY-MM-DD') || undefined,
+    toDate: dateRange?.[1]?.endOf('day').format('YYYY-MM-DD') || undefined,
+    indicatorIds: selectedIndicatorIds.length > 0 ? selectedIndicatorIds : undefined,
+    technicianIds: selectedTechnicianIds.length > 0 ? selectedTechnicianIds : undefined,
+    qlktDisplayStatuses: displayStatusFilter !== undefined ? [displayStatusFilter] : undefined,
+  }), [sorting, debouncedSearchText, dateRange, selectedIndicatorIds, selectedTechnicianIds, displayStatusFilter]);
+
   // Load data
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const input: GetSampleAssignmentLogInput = {
+        ...filterInput,
         skipCount: (pagination.current - 1) * pagination.pageSize,
         maxResultCount: pagination.pageSize,
-        sorting,
-        search: debouncedSearchText || undefined,
-        fromDate: dateRange?.[0]?.startOf('day').format('YYYY-MM-DD') || undefined,
-        toDate: dateRange?.[1]?.endOf('day').format('YYYY-MM-DD') || undefined,
-        indicatorIds: selectedIndicatorIds.length > 0 ? selectedIndicatorIds : undefined,
-        technicianIds: selectedTechnicianIds.length > 0 ? selectedTechnicianIds : undefined,
-        qlktDisplayStatuses: displayStatusFilter !== undefined ? [displayStatusFilter] : undefined,
       };
 
       const result = await laboratoryTaskService.getSampleAssignmentLog(input);
@@ -138,7 +146,22 @@ export const useSampleAssignmentLogForQLKT = (
     } finally {
       setLoading(false);
     }
-  }, [pagination.current, pagination.pageSize, debouncedSearchText, displayStatusFilter, dateRange, selectedIndicatorIds, selectedTechnicianIds, sorting]);
+  }, [pagination.current, pagination.pageSize, filterInput]);
+
+  // Xuất Excel: cùng filter + sắp xếp như màn hình, không phân trang (không chọn ngày → xuất hết)
+  const handleExportExcel = useCallback(async () => {
+    try {
+      // Ô tìm kiếm có debounce → lấy giá trị đang gõ để khớp đúng những gì người dùng thấy
+      const blob = await laboratoryTaskService.exportSampleAssignmentLog({
+        ...filterInput,
+        search: searchText.trim() || undefined,
+      });
+      downloadBlobAsFile(blob, `SoNhanMauGiaoViec_${dayjs().format('YYYYMMDD_HHmm')}.xlsx`);
+    } catch (error) {
+      console.error('Failed to export sample assignment log:', error);
+      message.error('Không thể xuất Excel sổ nhận mẫu giao việc');
+    }
+  }, [filterInput, searchText]);
 
   // Initial load and reload on filter changes
   useEffect(() => {
@@ -220,6 +243,7 @@ export const useSampleAssignmentLogForQLKT = (
     handleTableChange,
     handleRowDoubleClick,
     handleReload,
+    handleExportExcel,
   };
 };
 

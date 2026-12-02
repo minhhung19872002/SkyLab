@@ -46,6 +46,44 @@ const toApiParams = (params: GetLaboratoryTaskListDto) => {
   return apiParams;
 };
 
+export interface SampleAssignmentLogQuery {
+  skipCount?: number;
+  maxResultCount?: number;
+  sorting?: string;
+  search?: string;
+  testRequestStatus?: number;
+  fromDate?: string;
+  toDate?: string;
+  laboratoryId?: string;
+  indicatorIds?: string[];
+  technicianIds?: string[];
+  qlktDisplayStatuses?: number[];
+}
+
+/** Query params ABP cho Sổ nhận mẫu giao việc (mảng dạng Ids[0], Ids[1]...) */
+const toSampleAssignmentLogParams = (input: SampleAssignmentLogQuery): Record<string, any> => {
+  const params: Record<string, any> = {
+    SkipCount: input.skipCount,
+    MaxResultCount: input.maxResultCount,
+    Sorting: input.sorting,
+    Search: input.search,
+    TestRequestStatus: input.testRequestStatus,
+    FromDate: input.fromDate,
+    ToDate: input.toDate,
+    LaboratoryId: input.laboratoryId,
+  };
+  input.indicatorIds?.forEach((id, index) => {
+    params[`IndicatorIds[${index}]`] = id;
+  });
+  input.technicianIds?.forEach((id, index) => {
+    params[`TechnicianIds[${index}]`] = id;
+  });
+  input.qlktDisplayStatuses?.forEach((status, index) => {
+    params[`QlktDisplayStatuses[${index}]`] = status;
+  });
+  return params;
+};
+
 export const laboratoryTaskService = {
   /**
    * Get filtered and paged list of laboratory tasks
@@ -558,48 +596,25 @@ export const laboratoryTaskService = {
   /**
    * Lấy danh sách Sổ nhận mẫu giao việc cho QLKT - hiển thị tất cả công việc của Lab mà user quản lý
    */
-  getSampleAssignmentLog: async (input: {
-    skipCount?: number;
-    maxResultCount?: number;
-    sorting?: string;
-    search?: string;
-    testRequestStatus?: number;
-    fromDate?: string;
-    toDate?: string;
-    laboratoryId?: string;
-    indicatorIds?: string[];
-    technicianIds?: string[];
-    qlktDisplayStatuses?: number[];
-  }): Promise<{ items: any[]; totalCount: number }> => {
-    const params: Record<string, any> = {
-      SkipCount: input.skipCount,
-      MaxResultCount: input.maxResultCount,
-      Sorting: input.sorting,
-      Search: input.search,
-      TestRequestStatus: input.testRequestStatus,
-      FromDate: input.fromDate,
-      ToDate: input.toDate,
-      LaboratoryId: input.laboratoryId,
-    };
-    if (input.indicatorIds && input.indicatorIds.length > 0) {
-      input.indicatorIds.forEach((id, index) => {
-        params[`IndicatorIds[${index}]`] = id;
-      });
-    }
-    if (input.technicianIds && input.technicianIds.length > 0) {
-      input.technicianIds.forEach((id, index) => {
-        params[`TechnicianIds[${index}]`] = id;
-      });
-    }
-    if (input.qlktDisplayStatuses && input.qlktDisplayStatuses.length > 0) {
-      input.qlktDisplayStatuses.forEach((status, index) => {
-        params[`QlktDisplayStatuses[${index}]`] = status;
-      });
-    }
+  getSampleAssignmentLog: async (
+    input: SampleAssignmentLogQuery
+  ): Promise<{ items: any[]; totalCount: number }> => {
     const response = await api.get<{ items: any[]; totalCount: number }>(
       `${BASE_URL}/sample-assignment-log`,
-      { params }
+      { params: toSampleAssignmentLogParams(input) }
     );
+    return response.data;
+  },
+
+  /**
+   * Xuất Excel Sổ nhận mẫu giao việc (QLKT) theo filter đang chọn, không phân trang
+   */
+  exportSampleAssignmentLog: async (input: SampleAssignmentLogQuery): Promise<Blob> => {
+    const response = await api.get<Blob>(`${BASE_URL}/sample-assignment-log/export`, {
+      params: toSampleAssignmentLogParams(input),
+      responseType: 'blob',
+      timeout: 300000, // xuất toàn bộ sổ (không chọn ngày) có thể lâu hơn 30s mặc định
+    });
     return response.data;
   },
 

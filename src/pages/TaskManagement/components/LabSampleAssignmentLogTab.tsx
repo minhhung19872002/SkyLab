@@ -280,9 +280,11 @@ const getRowColorClass = (record: ProcessedLogItem): string => {
 interface LabSampleAssignmentLogTabProps {
   displayStatusFilter?: QLKTDisplayStatus;
   onReloadRef?: React.MutableRefObject<(() => void) | null>;
+  /** Cho header trang gọi Xuất Excel theo filter đang chọn của tab */
+  onExportRef?: React.MutableRefObject<(() => Promise<void>) | null>;
 }
 
-const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({ displayStatusFilter, onReloadRef }) => {
+const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({ displayStatusFilter, onReloadRef, onExportRef }) => {
   const headerHeight = useHeaderHeight();
   const {
     loading,
@@ -303,7 +305,17 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({ d
     handleTableChange,
     handleRowDoubleClick,
     handleReload,
+    handleExportExcel,
   } = useSampleAssignmentLogForQLKT({ displayStatusFilter });
+
+  // Expose export to parent (nút Xuất Excel nằm trên header trang)
+  React.useEffect(() => {
+    if (!onExportRef) return;
+    onExportRef.current = handleExportExcel;
+    return () => {
+      onExportRef.current = null;
+    };
+  }, [onExportRef, handleExportExcel]);
 
   // Expose reload to parent
   React.useEffect(() => {

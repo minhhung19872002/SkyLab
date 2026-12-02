@@ -649,8 +649,8 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
   return (
     <div className="sample-assignment-log-tab">
       {/* Toolbar */}
-      <Row gutter={[16, 16]} align="middle" style={{ padding: 16 }}>
-        <Col xs={24} sm={12} xl={5}>
+      <Row gutter={[8, 8]} align="middle" style={{ padding: 16 }}>
+        <Col xs={24} sm={12} lg={5}>
           <Input.Search
             placeholder="Tìm theo số HĐ, mã mẫu, tên mẫu, chỉ tiêu..."
             prefix={<SearchOutlined />}
@@ -659,7 +659,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             enterButton
           />
         </Col>
-        <Col xs={24} sm={12} xl={4}>
+        <Col xs={24} sm={12} lg={3}>
           <RangePicker
             value={dateRange}
             onChange={handleDateRangeChange}
@@ -669,7 +669,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             allowClear
           />
         </Col>
-        <Col xs={24} sm={12} xl={4}>
+        <Col xs={24} sm={12} lg={4}>
           <ResponsiveSelect
             mode="multiple"
             style={{ width: "100%" }}
@@ -690,7 +690,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             allowClear
           />
         </Col>
-        <Col xs={24} sm={12} xl={4}>
+        <Col xs={24} sm={12} lg={4}>
           <ResponsiveSelect
             mode="multiple"
             style={{ width: "100%" }}
@@ -708,7 +708,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
             allowClear
           />
         </Col>
-        <Col xs={24} sm={12} xl={4}>
+        <Col xs={24} sm={12} lg={4}>
           <ResponsiveSelect
             mode="multiple"
             style={{ width: "100%" }}

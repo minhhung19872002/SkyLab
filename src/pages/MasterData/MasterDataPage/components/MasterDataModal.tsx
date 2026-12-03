@@ -3,6 +3,7 @@ import { Modal, Form, Input, Select, Row, Col } from "antd";
 import type { FormInstance } from "antd";
 import { MasterDataItem, UserLookupDto } from "../types";
 import { categoryLabels } from "../constants";
+import type { LaboratoryDto } from "../../../../services/masterDataService";
 
 interface MasterDataModalProps {
   open: boolean;
@@ -27,6 +28,11 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
   onOk,
   onCancel,
 }) => {
+  const editingLab =
+    activeCategory === "laboratories" ? (editingItem as LaboratoryDto | null) : null;
+  const currentManagerId = editingLab?.technicalManagerId;
+  const currentManagerName = editingLab?.technicalManagerName || "(Không xác định)";
+
   return (
     <Modal
       title={
@@ -243,6 +249,12 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                     {user.displayName}
                   </Select.Option>
                 ))}
+                {/* QLKT đang gán nhưng không còn trong danh sách (tài khoản bị khóa) → vẫn hiện tên, không cho chọn lại */}
+                {currentManagerId && !users.some((u) => u.id === currentManagerId) && (
+                  <Select.Option key={currentManagerId} value={currentManagerId} disabled>
+                    {currentManagerName}
+                  </Select.Option>
+                )}
               </Select>
             </Form.Item>
             <Form.Item name="isActive" label="Trạng thái">

@@ -947,14 +947,35 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
 
         // For parent with subs: show technician from first sub
         let displayValue = value;
+        let displayName = record.technicianName;
         if (record._isParentWithSubs) {
           const firstSubId = Object.entries(subToParentMapping).find(
             ([, parentId]) => parentId === record.id,
           )?.[0];
           if (firstSubId) {
             const firstSub = indicators.find((ind) => ind.id === firstSubId);
-            displayValue = firstSub?.technicianId || value;
+            if (firstSub?.technicianId) {
+              displayValue = firstSub.technicianId;
+              displayName = firstSub.technicianName;
+            }
           }
+        }
+
+        const technicianOptions: { value: string; label: string; disabled?: boolean }[] =
+          (technicians || []).map((t) => ({
+            value: t.id,
+            label: t.displayName || t.userName,
+          }));
+        // TNV đã gán nhưng không còn trong danh sách TNV (vd: bị bỏ role TNV) → vẫn hiện tên, không cho chọn lại
+        if (
+          displayValue &&
+          !technicianOptions.some((o) => o.value === displayValue)
+        ) {
+          technicianOptions.push({
+            value: displayValue,
+            label: displayName || "(Không xác định)",
+            disabled: true,
+          });
         }
 
         return (
@@ -965,10 +986,7 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
               value={displayValue}
               placeholder="Chọn TNV"
               onChange={(val) => onTechnicianChange(record.id, val)}
-              options={(technicians || []).map((t) => ({
-                value: t.id,
-                label: t.displayName || t.userName,
-              }))}
+              options={technicianOptions}
               disabled={!canEditIndicator}
               allowClear
             />

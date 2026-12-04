@@ -296,10 +296,10 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
   useEffect(() => {
     if (visible) {
       loadTemplates();
-      loadVicePresidents();
+      const vicePresidentsPromise = loadVicePresidents();
       loadResultCopyCount();
       loadMasterNotes();
-      loadLastPrintConfig();
+      loadLastPrintConfig(vicePresidentsPromise);
     }
   }, [visible]);
 
@@ -401,13 +401,15 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
     }
   };
 
-  const loadVicePresidents = async () => {
+  const loadVicePresidents = async (): Promise<UserLookupDto[]> => {
     setLoadingVicePresidents(true);
     try {
       const result = await userService.getVicePresidents();
       setVicePresidents(result);
+      return result;
     } catch (error) {
       console.error("Error loading vice presidents:", error);
+      return [];
     } finally {
       setLoadingVicePresidents(false);
     }
@@ -423,9 +425,10 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
     }
   };
 
-  const loadLastPrintConfig = async () => {
+  const loadLastPrintConfig = async (vicePresidentsPromise: Promise<UserLookupDto[]>) => {
     try {
       const config = await qualityManagementService.getLastPrintConfig(taskId);
+      const currentVicePresidents = await vicePresidentsPromise;
       if (config) {
         if (config.selectedMasterNoteIds?.length) {
           setSelectedMasterNoteIds(new Set(config.selectedMasterNoteIds));
@@ -433,7 +436,12 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
         if (config.freeTextNote) {
           setNote(config.freeTextNote);
         }
-        if (config.vicePresidentId) {
+        // Chỉ điền lại PGĐ lần in trước nếu người đó vẫn còn trong danh sách PGĐ
+        // (bị khóa / đổi chức vụ → bỏ trống để chọn lại, tránh hiện ID và in sai người ký)
+        if (
+          config.vicePresidentId &&
+          currentVicePresidents.some((vp) => vp.id === config.vicePresidentId)
+        ) {
           setSelectedVicePresidentId(config.vicePresidentId);
         }
       }

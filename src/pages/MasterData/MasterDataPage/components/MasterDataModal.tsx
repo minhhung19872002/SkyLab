@@ -32,6 +32,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
     activeCategory === "laboratories" ? (editingItem as LaboratoryDto | null) : null;
   const currentManagerId = editingLab?.technicalManagerId;
   const currentManagerName = editingLab?.technicalManagerName || "(Không xác định)";
+  const currentDepartmentId = editingLab?.departmentId;
 
   return (
     <Modal
@@ -222,12 +223,27 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                     }
                   >
                     {departments
-                      .filter((d) => d.isActive)
-                      .map((dept) => (
-                        <Select.Option key={dept.id} value={dept.id}>
-                          {dept.name}
+                      .filter((d) => d.isActive || d.id === currentDepartmentId)
+                      .map((dept) =>
+                        dept.isActive ? (
+                          <Select.Option key={dept.id} value={dept.id}>
+                            {dept.name}
+                          </Select.Option>
+                        ) : (
+                          // Phòng ban đang gán đã ngừng → vẫn hiện tên, không cho chọn lại
+                          <Select.Option key={dept.id} value={dept.id} disabled>
+                            {`${dept.name} (Ngừng)`}
+                          </Select.Option>
+                        ),
+                      )}
+                    {/* Phòng ban đang gán không còn trong danh sách (đã xóa) → hiện tên khoa phòng, không cho chọn lại */}
+                    {currentDepartmentId &&
+                      departments.length > 0 &&
+                      !departments.some((d) => d.id === currentDepartmentId) && (
+                        <Select.Option key={currentDepartmentId} value={currentDepartmentId} disabled>
+                          {`${editingLab?.name || "(Không xác định)"} (Ngừng)`}
                         </Select.Option>
-                      ))}
+                      )}
                   </Select>
                 </Form.Item>
               </Col>

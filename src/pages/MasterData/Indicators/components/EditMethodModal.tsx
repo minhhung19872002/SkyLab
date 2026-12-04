@@ -86,14 +86,19 @@ const EditMethodModal: React.FC<EditMethodModalProps> = ({
     }
   }, [selectedTestMethodId, selectedSpecimenTypeId, record, existingMethodKeys, specimenTypes, indicatorName]);
 
-  const specimenTypeOptions = specimenTypes
+  const specimenTypeOptions: { value: string; label: string; disabled?: boolean }[] = specimenTypes
     .filter((st) => st.isActive)
     .map((st) => ({
       value: st.id,
       label: `${st.code} - ${st.name}`,
     }));
 
-  const testMethodOptions = testMethods
+  const testMethodOptions: {
+    value: string;
+    label: React.ReactNode;
+    searchText: string;
+    disabled?: boolean;
+  }[] = testMethods
     .filter((tm) => tm.isActive)
     .map((tm) => ({
       value: tm.id,
@@ -104,6 +109,31 @@ const EditMethodModal: React.FC<EditMethodModalProps> = ({
       ),
       searchText: `${tm.code} ${tm.name}`,
     }));
+
+  // Nền mẫu / phương pháp đang gán đã ngừng → không có trong danh sách đang hoạt động.
+  // Thêm option dự phòng (tên lấy từ dòng phương pháp, không cho chọn lại) để ô không hiện chuỗi ID.
+  // Danh sách chưa tải được thì chỉ hiện tên, không gắn nhãn "Ngừng".
+  if (record?.specimenTypeId && !specimenTypeOptions.some((o) => o.value === record.specimenTypeId)) {
+    const name = record.specimenTypeName
+      ? [record.specimenTypeCode, record.specimenTypeName].filter(Boolean).join(" - ")
+      : "(Không xác định)";
+    specimenTypeOptions.push({
+      value: record.specimenTypeId,
+      label: specimenTypes.length > 0 ? `${name} (Ngừng)` : name,
+      disabled: true,
+    });
+  }
+  if (record?.testMethodId && !testMethodOptions.some((o) => o.value === record.testMethodId)) {
+    const name = record.testMethodName
+      ? [record.testMethodCode, record.testMethodName].filter(Boolean).join(" - ")
+      : "(Không xác định)";
+    testMethodOptions.push({
+      value: record.testMethodId,
+      label: testMethods.length > 0 ? `${name} (Ngừng)` : name,
+      searchText: name,
+      disabled: true,
+    });
+  }
 
   const handleOk = async () => {
     if (duplicateError) return;

@@ -33,6 +33,24 @@ const GroupModal: React.FC<GroupModalProps> = ({
     formState: { errors },
   } = form;
 
+  // Khoa phòng đang gán cho nhóm đã ngừng → không có trong danh sách khoa đang hoạt động.
+  // Thêm option dự phòng (tên lấy từ nhóm, không cho chọn lại) để ô không hiện chuỗi ID.
+  const currentLabId = editingGroup?.laboratoryId;
+  const labOptions =
+    currentLabId && !laboratoryOptions.some((o) => o.value === currentLabId)
+      ? [
+          ...laboratoryOptions,
+          {
+            value: currentLabId,
+            label:
+              laboratoryOptions.length > 0
+                ? `${editingGroup?.laboratoryName || "(Không xác định)"} (Ngừng)`
+                : editingGroup?.laboratoryName || "(Không xác định)",
+            disabled: true,
+          },
+        ]
+      : laboratoryOptions;
+
   return (
     <Modal
       title={editingGroup ? "Sửa nhóm chỉ tiêu" : "Thêm nhóm chỉ tiêu mới"}
@@ -72,7 +90,7 @@ const GroupModal: React.FC<GroupModalProps> = ({
                 showSearch
                 placeholder="Chọn khoa phòng (không bắt buộc)"
                 optionFilterProp="label"
-                options={laboratoryOptions}
+                options={labOptions}
               />
             )}
           />

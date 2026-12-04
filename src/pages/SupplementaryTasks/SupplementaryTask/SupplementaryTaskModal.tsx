@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Button, Checkbox, Col, Form, Image, Input, Modal, Row, Select, Space, Upload, message,
 } from "antd";
@@ -52,6 +52,19 @@ const SupplementaryTaskModal: React.FC<SupplementaryTaskModalProps> = ({
   onUpdate,
 }) => {
   const isEdit = !!editingItem;
+
+  // Người được giao đã bị khóa tài khoản → không còn trong danh sách nhân viên đang hoạt động.
+  // Thêm option dự phòng (lấy tên đã lưu trên công việc, không cho chọn lại) để ô không hiện chuỗi ID.
+  const assigneeOptions = useMemo(() => {
+    const assignedId = editingItem?.assignedToId;
+    if (!assignedId || employeeOptions.some((o) => o.value === assignedId)) return employeeOptions;
+    const name = editingItem.assignedToName || "(Không xác định)";
+    return [
+      ...employeeOptions,
+      // Danh sách chưa tải được thì chỉ hiện tên, không gắn nhãn "Đã khóa"
+      { label: employeeOptions.length > 0 ? `${name} (Đã khóa)` : name, value: assignedId, disabled: true },
+    ];
+  }, [employeeOptions, editingItem]);
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [images, setImages] = useState<UploadedImage[]>([]);
@@ -216,7 +229,7 @@ const SupplementaryTaskModal: React.FC<SupplementaryTaskModalProps> = ({
                 render={({ field }) => (
                   <Select
                     {...clearableSelectProps(field)}
-                    options={employeeOptions}
+                    options={assigneeOptions}
                     showSearch
                     optionFilterProp="label"
                     placeholder="Chọn nhân viên"

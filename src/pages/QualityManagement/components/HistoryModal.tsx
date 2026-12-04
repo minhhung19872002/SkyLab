@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Modal, Timeline, Typography, Tag, Spin, Empty, Collapse, Card, Button } from 'antd';
 import { HistoryOutlined, CheckCircleOutlined, CloseCircleOutlined, EditOutlined, EyeOutlined, ExperimentOutlined } from '../../../components/common/Icon';
 import dayjs from 'dayjs';
@@ -14,6 +14,7 @@ import {
   ChangeApprovalBatchDto,
 } from '../../../types/qualityManagement';
 import ChangeApprovalModal from './ChangeApprovalModal';
+import { useChangeUserNames, isUserIdField, resolveUserIdValue } from '../hooks/useChangeUserNames';
 import StatusTag from '../../../components/common/StatusTag';
 import { IndicatorName } from '../../../components/common';
 
@@ -76,6 +77,21 @@ const HistoryModal: React.FC<HistoryModalProps> = ({ visible, task, onClose }) =
   const [selectedBatch, setSelectedBatch] = useState<ChangeApprovalBatchDto | null>(null);
   const [commentModalVisible, setCommentModalVisible] = useState(false);
   const [selectedComment, setSelectedComment] = useState<string>('');
+
+  // Họ tên cho ID Người giám sát / Giám đốc trong lịch sử thay đổi (kể cả tài khoản đã bị khóa)
+  const changeFields = useMemo(
+    () => [
+      ...(historyData?.changeHistoryBatches || []).flatMap((b) => b.fields),
+      ...(historyData?.changeHistories || []),
+    ],
+    [historyData],
+  );
+  const userNames = useChangeUserNames(changeFields);
+
+  const formatFieldValue = (value: string | undefined | null, fieldName?: string): string =>
+    value && isUserIdField(fieldName)
+      ? resolveUserIdValue(value, userNames)
+      : formatDisplayValue(value);
 
   useEffect(() => {
     if (visible && task) {
@@ -264,11 +280,11 @@ const HistoryModal: React.FC<HistoryModalProps> = ({ visible, task, onClose }) =
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                     <Text delete type="secondary" style={{ maxWidth: '40%' }} ellipsis>
-                      {formatDisplayValue(field.oldValue)}
+                      {formatFieldValue(field.oldValue, field.fieldName)}
                     </Text>
                     <span>→</span>
                     <Text strong style={{ maxWidth: '40%', color: '#52c41a' }} ellipsis>
-                      {formatDisplayValue(field.newValue)}
+                      {formatFieldValue(field.newValue, field.fieldName)}
                     </Text>
                   </div>
                 </div>

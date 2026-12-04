@@ -34,7 +34,7 @@ import {
 } from '../../../types/testRequest';
 import { testRequestService } from '../../../services/testRequestService';
 import { qualityManagementService } from '../../../services/qualityManagementService';
-import { userService, UserLookupDto } from '../../../services/userService';
+import { useChangeUserNames, resolveUserIdValue } from '../hooks/useChangeUserNames';
 import {
   QualityManagementTaskDto,
   QualityTaskType,
@@ -257,7 +257,8 @@ const ChangeApprovalModal: React.FC<ChangeApprovalModalProps> = ({
   const [pendingChanges, setPendingChanges] = useState<TestRequestChangeHistoryDto[]>([]);
   const [rejectModalVisible, setRejectModalVisible] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [users, setUsers] = useState<UserLookupDto[]>([]);
+  // Họ tên cho ID Người phụ trách / Giám đốc trong các thay đổi (cả chế độ batchData)
+  const userNames = useChangeUserNames(pendingChanges);
   // State for attachment preview modal
   const [previewImages, setPreviewImages] = useState<AttachmentInfo[]>([]);
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -276,10 +277,7 @@ const ChangeApprovalModal: React.FC<ChangeApprovalModalProps> = ({
       setTask(taskData);
 
       // Load change history from TestRequest
-      const [history, usersData] = await Promise.all([
-        testRequestService.getChangeHistory(taskData.testRequestId),
-        userService.getLookup(),
-      ]);
+      const history = await testRequestService.getChangeHistory(taskData.testRequestId);
 
       // In readonly mode, show all history for this task's batch
       // In edit mode, only show pending changes
@@ -291,7 +289,6 @@ const ChangeApprovalModal: React.FC<ChangeApprovalModalProps> = ({
         const pending = history.filter(h => h.approvalStatus === ChangeApprovalStatus.Pending);
         setPendingChanges(pending);
       }
-      setUsers(usersData);
     } catch (error) {
       console.error('Error loading data:', error);
       message.error('Không thể tải thông tin thay đổi');
@@ -644,10 +641,9 @@ const ChangeApprovalModal: React.FC<ChangeApprovalModalProps> = ({
       return new Intl.NumberFormat('vi-VN').format(Number(value)) + ' đ';
     }
 
-    // SupervisorId, DirectorId - convert ID to name
+    // SupervisorId, DirectorId - convert ID to họ tên (kể cả tài khoản đã bị khóa)
     if (lowerField === 'supervisorid' || lowerField === 'directorid') {
-      const user = users.find(u => u.id === value);
-      return user ? (user.name || value) : value;
+      return resolveUserIdValue(String(value), userNames);
     }
 
     return String(value);

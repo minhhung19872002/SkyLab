@@ -133,8 +133,10 @@ export const userService = {
    * Lấy nhiều users theo IDs
    */
   getLookupByIds: async (ids: string[]): Promise<UserLookupDto[]> => {
-    const response = await api.post<{ items: UserLookupDto[] }>('/api/v1/users/lookup/by-ids', ids);
-    return response.data.items;
+    // BE trả về mảng trực tiếp (List<UserLookupDto>); vẫn nhận dạng { items } cho chắc
+    const response = await api.post<UserLookupDto[] | { items?: UserLookupDto[] }>('/api/v1/users/lookup/by-ids', ids);
+    const data = response.data;
+    return Array.isArray(data) ? data : data?.items ?? [];
   },
 
   /**

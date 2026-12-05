@@ -60,6 +60,7 @@ import {
   parseIndicatorMethodKey,
 } from "../types";
 import { extractOrderNum, generateSampleCode } from "../utils";
+import { createExcludedIndicatorCollector, type ExcludeReason } from "../utils/excludedIndicatorsModal";
 import { PATH_ROUTES } from "../../../../constants";
 import { quotationService } from "../../../../services/quotationService";
 import { offlineQuotationService } from "../../../../services/offline/offlineServices";
@@ -895,7 +896,7 @@ export const useTestRequestFormData = () => {
       const generatedIndicatorNames: Record<string, CustomIndicatorName> = {};
 
       let globalIndex = 0;
-      const removedIndicatorNames = new Set<string>();
+      const excluded = createExcludedIndicatorCollector();
       quotation.samples.forEach((quotationSample) => {
         const qty = quotationSample.quantity || 1;
 
@@ -904,12 +905,13 @@ export const useTestRequestFormData = () => {
         const quotationPricesByMethodKey: Record<string, number> = {};
         const quotationNamesByMethodKey: Record<string, CustomIndicatorName> = {};
         quotationSample.indicators.forEach((indicator) => {
-          // Chỉ tiêu đã bị xóa khỏi danh mục → không đưa vào phiếu mới (báo giá cũ vẫn giữ tên snapshot)
-          if (!knownIndicatorIds.has(indicator.indicatorId)) {
-            removedIndicatorNames.add(indicator.indicatorName || indicator.indicatorId);
+          // Chỉ tiêu / PP đã xóa hoặc ngừng hoạt động → không đưa vào phiếu mới (báo giá cũ vẫn giữ tên snapshot)
+          const testMethodId = indicator.testMethodId || "";
+          const excludeReason = getExcludeReason(indicator.indicatorId, testMethodId);
+          if (excludeReason) {
+            excluded.add(excludeReason, formatExcludedName(indicator.indicatorName || indicator.indicatorId, testMethodId, indicator.testMethodName));
             return;
           }
-          const testMethodId = indicator.testMethodId || "";
           let resolvedSpecimenTypeId = indicator.specimenTypeId || undefined;
           if (!resolvedSpecimenTypeId) {
             const methods = indicatorMethodsMap[indicator.indicatorId] || [];
@@ -983,9 +985,7 @@ export const useTestRequestFormData = () => {
       setSourceQuotationId(quotationIdToLoad);
 
       message.success(`Đã tải dữ liệu từ báo giá ${quotation.quotationNumber}`);
-      if (removedIndicatorNames.size > 0) {
-        message.warning(`Các chỉ tiêu đã bị xóa khỏi danh mục nên không được đưa vào phiếu: ${[...removedIndicatorNames].join(", ")}`, 8);
-      }
+      excluded.showIfAny(`Một số chỉ tiêu của báo giá ${quotation.quotationNumber} không được đưa vào phiếu`);
     } catch (error) {
       console.error("Failed to load quotation:", error);
       message.error("Không thể tải dữ liệu từ báo giá");
@@ -1055,16 +1055,17 @@ export const useTestRequestFormData = () => {
       });
 
       // Clone mẫu + chỉ tiêu (bỏ mẫu đã hủy / mẫu không còn chỉ tiêu, bỏ chỉ tiêu KH hủy — giống màn sửa)
-      const removedIndicatorNames = new Set<string>();
+      const excluded = createExcludedIndicatorCollector();
       const activeSamples = (data.samples || [])
         .filter((s) => !s.isCancelled)
         .map((s) => ({
           sample: s,
           indicators: (s.indicators || []).filter((ind) => {
             if (!ind.indicatorId || ind.approvalStatus === IndicatorApprovalStatus.CustomerCancelled) return false;
-            // Chỉ tiêu đã bị xóa khỏi danh mục → không clone sang phiếu mới
-            if (!knownIndicatorIds.has(ind.indicatorId)) {
-              removedIndicatorNames.add(ind.indicatorName || ind.indicatorId);
+            // Chỉ tiêu / PP đã xóa hoặc ngừng hoạt động → không clone sang phiếu mới
+            const excludeReason = getExcludeReason(ind.indicatorId, ind.testMethodId);
+            if (excludeReason) {
+              excluded.add(excludeReason, formatExcludedName(ind.indicatorName || ind.indicatorId, ind.testMethodId, ind.testMethodName));
               return false;
             }
             return true;
@@ -1138,9 +1139,7 @@ export const useTestRequestFormData = () => {
       setSelectedIndicatorDates(generatedDates);
 
       message.success(`Đã tải dữ liệu từ hợp đồng ${data.contractNumber || data.requestNumber}`);
-      if (removedIndicatorNames.size > 0) {
-        message.warning(`Các chỉ tiêu đã bị xóa khỏi danh mục nên không được sao chép: ${[...removedIndicatorNames].join(", ")}`, 8);
-      }
+      excluded.showIfAny(`Một số chỉ tiêu của hợp đồng ${data.contractNumber || data.requestNumber} không được sao chép`);
     } catch (error) {
       console.error("Failed to load test request:", error);
       message.error("Không thể tải dữ liệu từ hợp đồng");
@@ -1156,6 +1155,17 @@ export const useTestRequestFormData = () => {
     indicators.forEach((ind) => {
       ids.add(ind.id);
       ind.subIndicators?.forEach((sub) => ids.add(sub.id));
+    });
+    return ids;
+  }, [indicators]);
+  // Id chỉ tiêu ngừng hoạt động (cả chỉ tiêu con) — không đưa sang phiếu mới từ báo giá / hợp đồng cũ
+  const inactiveIndicatorIds = useMemo(() => {
+    const ids = new Set<string>();
+    indicators.forEach((ind) => {
+      if (ind.isActive === false) ids.add(ind.id);
+      ind.subIndicators?.forEach((sub) => {
+        if (sub.isActive === false) ids.add(sub.id);
+      });
     });
     return ids;
   }, [indicators]);
@@ -1184,6 +1194,20 @@ export const useTestRequestFormData = () => {
     () => new Map(testMethods.map((tm) => [tm.id, tm])),
     [testMethods],
   );
+  // Lý do 1 dòng chỉ tiêu (báo giá / hợp đồng cũ) không được đưa vào phiếu mới; undefined = dùng được
+  const getExcludeReason = (indicatorId: string, testMethodId?: string): ExcludeReason | undefined => {
+    if (!knownIndicatorIds.has(indicatorId)) return "indicatorDeleted";
+    if (inactiveIndicatorIds.has(indicatorId)) return "indicatorInactive";
+    if (testMethodId && testMethodId !== PENDING_TEST_METHOD_ID) {
+      const method = testMethodById.get(testMethodId);
+      if (!method || method.isActive === false) return "methodUnusable";
+    }
+    return undefined;
+  };
+  const formatExcludedName = (indicatorName: string, testMethodId?: string, testMethodName?: string) => {
+    const methodName = (testMethodId && testMethodById.get(testMethodId)?.name) || testMethodName;
+    return methodName ? `${indicatorName} (PP: ${methodName})` : indicatorName;
+  };
   // Danh mục hiện hành trước, snapshot của phiếu (chỉ tiêu đã bị xóa khỏi danh mục) sau cùng
   const resolveIndicator = useCallback(
     (indicatorId: string): IndicatorDto | undefined =>

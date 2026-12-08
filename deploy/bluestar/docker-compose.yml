@@ -1,0 +1,156 @@
+# SkyLab on the shared BlueStar VM 14.225.83.93 — https://skylab.bluestar.com.vn
+#
+# Separate stack (own DB) next to StarLab UAT (lab-specimen-*) and ~10 other apps.
+# - No host ports: proxy-caddy (~/proxy) joins network "skylab_default" and routes by path
+#   (see deploy/bluestar/skylab.caddy).
+# - Images are built on GitHub Actions (.github/workflows/cd-bluestar.yml) and pulled;
+#   NEVER build on this VM (11 GB RAM, no swap, shared).
+# - Secrets live in deploy/bluestar/.env on the VM (git-ignored).
+# - mem_limit kept tight: the VM usually has only ~3 GB available.
+#
+# Usage on the VM (from ~/SkyLab):  ./sl.sh ps | logs -f skylab-backend | ...
+name: skylab
+
+x-backend-env: &backend-env
+  ConnectionStrings__Default: Host=skylab-postgres;Port=5432;Database=SkyLab;Username=postgres;Password=${POSTGRES_PASSWORD}
+  Redis__Configuration: skylab-redis:6379
+  StringEncryption__DefaultPassPhrase: ${ENCRYPTION_KEY}
+
+services:
+  skylab-postgres:
+    image: postgres:15-alpine
+    container_name: skylab-postgres
+    environment:
+      POSTGRES_DB: SkyLab
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: >
+      postgres -c shared_buffers=64MB
+               -c max_connections=50
+               -c effective_cache_size=256MB
+               -c work_mem=4MB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  skylab-redis:
+    image: redis:7-alpine
+    container_name: skylab-redis
+    command: redis-server --maxmemory 48mb --maxmemory-policy allkeys-lru --save ""
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  skylab-gotenberg:
+    image: gotenberg/gotenberg:8
+    container_name: skylab-gotenberg
+    command:
+      - "gotenberg"
+      - "--api-timeout=120s"
+      - "--libreoffice-restart-after=5"
+      - "--libreoffice-auto-start=false"
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  # Served to browsers on the same domain under /browser, /hosting, /cool (Caddy).
+  # Calls WOPI on the backend directly over the docker network.
+  skylab-collabora:
+    image: collabora/code:latest
+    container_name: skylab-collabora
+    environment:
+      username: admin
+      password: ${COLLABORA_PASSWORD}
+      DONT_GEN_SSL_CERT: "true"
+      extra_params: >-
+        --o:ssl.enable=false --o:ssl.termination=true --o:logging.level=warning
+        --o:storage.wopi[@allow]=true --o:storage.wopi.host[0]=skylab-backend
+        --o:storage.ssl.as_scheme=false --o:storage.ssl.enable=false
+        --o:net.frame_ancestors=https://skylab.bluestar.com.vn
+        --o:num_prespawn_children=1 --o:memproportion=25
+    cap_add:
+      - MKNOD
+    mem_limit: 512m
+    restart: unless-stopped
+
+  skylab-db-migrator:
+    image: skylab/db-migrator:current
+    container_name: skylab-db-migrator
+    environment:
+      <<: *backend-env
+    depends_on:
+      skylab-postgres: { condition: service_healthy }
+      skylab-redis: { condition: service_healthy }
+    mem_limit: 512m
+    restart: "no"
+    profiles: [migrate]
+
+  skylab-backend:
+    image: skylab/backend:current
+    container_name: skylab-backend
+    environment:
+      <<: *backend-env
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5002
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      DOTNET_gcServer: "0"
+      DOTNET_GCHeapHardLimit: "0x18000000" # 384 MB managed heap
+      App__SelfUrl: ${PUBLIC_URL}
+      App__CorsOrigins: ${PUBLIC_URL}
+      App__RedirectAllowedUrls: ${PUBLIC_URL}
+      AuthServer__Authority: ${PUBLIC_URL}
+      AuthServer__RequireHttpsMetadata: "false"
+      Gotenberg__Url: http://skylab-gotenberg:3000
+      Collabora__Url: http://skylab-collabora:9980
+      Collabora__ServerUrl: ${PUBLIC_URL}
+      Collabora__WopiBaseUrl: http://skylab-backend:5002
+    volumes:
+      - backend_logs:/app/Logs
+      - uploaded_images:/app/wwwroot/images
+      - backend_keys:/app/wwwroot/Keys # OpenIddict keys — losing them logs everyone out
+      - backend_temp:/app/wwwroot/temp # docx files for WOPI/Collabora
+    depends_on:
+      skylab-postgres: { condition: service_healthy }
+      skylab-redis: { condition: service_healthy }
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  skylab-frontend:
+    image: skylab/frontend:current
+    container_name: skylab-frontend
+    mem_limit: 48m
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  backend_logs:
+  backend_keys:
+  uploaded_images:
+  backend_temp:

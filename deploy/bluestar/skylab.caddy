@@ -1,0 +1,45 @@
+# SkyLab (LIMS) — thêm ngày 2026-12-08. Repo minhhung19872002/SkyLab, stack ~/SkyLab (./sl.sh = docker compose).
+# Bản gốc: deploy/bluestar/skylab.caddy trong repo; trên VM là ~/proxy/sites/skylab.caddy.
+# Một domain, chia theo path: API/auth/SignalR/WOPI -> backend, Collabora -> collabora, còn lại -> SPA.
+# Tên container đầy đủ — proxy nằm trong nhiều mạng.
+skylab.bluestar.com.vn {
+	tls phihung19872002@gmail.com
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 50MB
+	}
+
+	@backend path /api/* /connect/* /.well-known/* /wopi/* /signalr/* /images/* /Account/* /Abp/* /swagger* /libs/* /global-styles.css /health/*
+	handle @backend {
+		reverse_proxy skylab-backend:5002 {
+			header_up X-Forwarded-Proto https
+			flush_interval -1
+			transport http {
+				read_timeout 300s
+				write_timeout 300s
+			}
+		}
+	}
+
+	@collabora path /browser/* /hosting/* /cool/* /lool/*
+	handle @collabora {
+		reverse_proxy skylab-collabora:9980 {
+			header_up X-Forwarded-Proto https
+			flush_interval -1
+			transport http {
+				read_timeout 3600s
+				write_timeout 3600s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy skylab-frontend:8080
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

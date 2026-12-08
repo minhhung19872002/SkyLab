@@ -1,0 +1,3 @@
+#!/bin/sh
+# docker compose for the SkyLab stack on the BlueStar VM:  ./sl.sh ps | logs -f skylab-backend | ...
+cd "$(dirname "$0")/../.." && exec docker compose --env-file deploy/bluestar/.env -f deploy/bluestar/docker-compose.yml "$@"

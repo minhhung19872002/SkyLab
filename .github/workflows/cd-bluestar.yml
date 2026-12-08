@@ -1,0 +1,140 @@
+name: CD BlueStar
+
+# main -> https://skylab.bluestar.com.vn (shared BlueStar VM 14.225.83.93, stack ~/SkyLab).
+# 1. Build backend + db-migrator + frontend images here, push to GHCR (never build on the VM:
+#    it is shared, 11 GB RAM, no swap).
+# 2. SSH with a deploy key pinned (forced command) to ~/apps/skylab-deploy.sh, which pulls the
+#    images, backs up the DB, runs the migrator and restarts the stack.
+# Separate from cd.yml (PROD 42.96.16.210). Setup and rollback: docs/deploy-bluestar.md.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+    inputs:
+      image_sha:
+        description: "Rollback: full SHA of a commit already built (empty = build and deploy this commit)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-bluestar
+  cancel-in-progress: false
+
+env:
+  PUBLIC_URL: https://skylab.bluestar.com.vn
+
+jobs:
+  images:
+    name: Build image ${{ matrix.name }}
+    if: ${{ inputs.image_sha == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: skylab-backend
+            context: SkyLab.BE
+            file: SkyLab.BE/Dockerfile
+          - name: skylab-db-migrator
+            context: SkyLab.BE
+            file: SkyLab.BE/Dockerfile.Migrator
+          # VITE_API_BASE_URL is baked into the bundle at build time, so this frontend
+          # image differs from the PROD one (cd.yml) and gets its own name.
+          - name: skylab-frontend-bluestar
+            context: SkyLab.FE
+            file: SkyLab.FE/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build + push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          tags: ghcr.io/minhhung19872002/${{ matrix.name }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          provenance: false
+          build-args: |
+            VITE_API_BASE_URL=${{ env.PUBLIC_URL }}
+            VITE_APP_NAME=Lab Specimen Management System
+            VITE_NODE_ENV=production
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    name: Deploy skylab.bluestar.com.vn
+    needs: [images]
+    # images is skipped on rollback (image_sha given) -> still deploy; images failed -> don't.
+    if: ${{ !cancelled() && (needs.images.result == 'success' || needs.images.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read # the VM pulls the images with this job's token
+    environment:
+      name: bluestar
+      url: https://skylab.bluestar.com.vn
+    steps:
+      - name: Check deploy secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          for n in SSH_HOST SSH_USER SSH_PRIVATE_KEY SSH_KNOWN_HOSTS; do
+            [ -n "${!n}" ] || missing="$missing $n"
+          done
+          [ -z "$missing" ] || { echo "::error::Environment 'bluestar' is missing secrets:$missing (docs/deploy-bluestar.md)"; exit 1; }
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          install -m 600 /dev/null ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          # Pinned host key: never accept an unknown host key.
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.image_sha || github.sha }}
+        # The key's forced command accepts only "<sha> pull|local". The GHCR login goes over stdin
+        # (never argv) into a throwaway docker config on the VM; the token dies with this job.
+        run: |
+          printf '%s\n%s\n' "$GHCR_USER" "$GHCR_TOKEN" | ssh -i ~/.ssh/id_deploy -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" "$SHA pull"
+      - name: Smoke test
+        run: |
+          fail=0
+          for url in "$PUBLIC_URL/" "$PUBLIC_URL/.well-known/openid-configuration"; do
+            for i in $(seq 1 12); do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$url" || echo 000)
+              [ "$code" = 200 ] && break
+              sleep 5
+            done
+            printf '%-60s -> %s\n' "$url" "$code"
+            [ "$code" = 200 ] || fail=1
+          done
+          exit $fail

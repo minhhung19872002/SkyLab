@@ -13,3 +13,6 @@ Thumbs.db
 .repowise/
 .repowise-workspace/
 .repowise-workspace.yaml
+
+# BlueStar VM secrets (deploy/bluestar/.env lives only on the VM)
+deploy/bluestar/.env

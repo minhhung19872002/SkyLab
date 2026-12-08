@@ -2,7 +2,7 @@
 
 - `SkyLab.BE/`  — ABP .NET (trước đây repo `LabSpecimenManagementDaklak.BE`)
 - `SkyLab.FE/` — React + Vite + antd (trước đây repo `LabSpecimenManagementDaklak.FE`)
-- `.github/workflows/` — CI/CD chung; mỗi workflow lọc theo `SkyLab.BE/**` hoặc `SkyLab.FE/**`.
+- `.github/workflows/cd.yml` — push `main` = build 3 image lên GHCR rồi deploy PROD qua `deploy/deploy.sh` (xem `docs/deploy.md`). `ci.yml` build thử cho PR/nhánh khác.
 - Nhánh: `main` (code lấy từ nhánh `main` = PROD của 2 repo cũ).
 - Lịch sử 2 repo cũ được giữ nguyên (subtree merge) → SHA commit cũ vẫn tra được bằng `git show <sha>`.
 

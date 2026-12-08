@@ -1,0 +1,45 @@
+name: CI
+
+# Pull request và nhánh khác main: build thử 3 Docker image (không push) để chắc
+# code còn compile trước khi merge vào main (main -> cd.yml deploy PROD).
+# Dùng chung cache scope với cd.yml nên lần build ở CD phần lớn là cache hit.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    name: Build thử ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: skylab-backend
+            context: SkyLab.BE
+            file: SkyLab.BE/Dockerfile
+          - name: skylab-db-migrator
+            context: SkyLab.BE
+            file: SkyLab.BE/Dockerfile.Migrator
+          - name: skylab-frontend
+            context: SkyLab.FE
+            file: SkyLab.FE/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

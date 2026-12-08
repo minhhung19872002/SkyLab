@@ -1,0 +1,18 @@
+{
+  "culture": "vi",
+  "texts": {
+    "AppName": "LabSpecimenManagement",
+    "Menu:Home": "Trang chủ",
+    "Welcome": "Chào mừng bạn",
+    "LongWelcomeMessage": "Chào mừng bạn đến ứng dụng. Đây là một dự án khởi nghiệp dựa trên khung ABP. Để biết thêm thông tin, hãy truy cập abp.io.",
+
+    "Permission:Organizations": "Cơ sở/Doanh nghiệp",
+    "Permission:Organizations.Create": "Tạo cơ sở/doanh nghiệp",
+    "Permission:Organizations.Edit": "Sửa cơ sở/doanh nghiệp",
+    "Permission:Organizations.Delete": "Xóa cơ sở/doanh nghiệp",
+
+    "Permission:LabReport": "Thống kê phòng lab",
+    "Permission:LabReport.ViewStatistics": "Xem thống kê",
+    "Permission:LabReport.Export": "Xuất báo cáo thống kê"
+  }
+}

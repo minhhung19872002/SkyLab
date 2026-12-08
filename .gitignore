@@ -1,0 +1,15 @@
+# IDE / OS
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Claude / MCP local settings
+.claude/settings.local.json
+.mcp.json
+
+# Repowise
+.repowise/
+.repowise-workspace/
+.repowise-workspace.yaml

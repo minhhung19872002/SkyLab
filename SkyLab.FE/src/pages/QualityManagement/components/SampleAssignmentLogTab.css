@@ -1,0 +1,179 @@
+.sample-assignment-log-tab {
+  padding: 0;
+}
+
+.sample-assignment-log-tab .toolbar {
+  margin-bottom: 16px;
+}
+
+/* Sort dropdown: align right on desktop, left when wrapped */
+.sample-assignment-log-tab .sal-sort-col {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 1199px) {
+  .sample-assignment-log-tab .sal-sort-col {
+    justify-content: flex-start;
+  }
+}
+
+/* Disable default Ant Design hover - we handle hover manually */
+.sample-assignment-log-tab .ant-table-tbody > tr.ant-table-row:hover > td,
+.sample-assignment-log-tab .ant-table-tbody > tr.ant-table-row-hover > td,
+.sample-assignment-log-tab .ant-table-tbody .ant-table-row > .ant-table-cell-row-hover {
+  background: inherit !important;
+}
+
+/* Force base colors for rows in hover group (not the hovered row itself) */
+.sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-green > td {
+  background-color: #ffffff !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-red > td {
+  background-color: #FFCCC7 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-yellow > td {
+  background-color: #FFF7E6 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-purple > td {
+  background-color: #EFDBFF !important;
+}
+
+/* Normal rows (no color) - base state */
+.sample-assignment-log-tab .ant-table-tbody > tr.row-normal > td {
+  background-color: #ffffff !important;
+}
+
+/* Row highlighting colors - base state */
+.sample-assignment-log-tab .ant-table-tbody > tr.row-red > td {
+  background-color: #FFCCC7 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-yellow > td {
+  background-color: #FFF7E6 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-purple > td {
+  background-color: #EFDBFF !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-green > td {
+  background-color: #ffffff !important;
+}
+
+/* Hover state - using JS-added .row-hover class */
+.sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-red > td {
+  background-color: #FFB8B0 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-yellow > td {
+  background-color: #FFECCC !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-purple > td {
+  background-color: #E0C7F7 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-green > td {
+  background-color: #f5f5f5 !important;
+}
+
+/* Normal rows (no highlight) - hover state */
+.sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-normal > td {
+  background-color: #fafafa !important;
+}
+
+/* Merged cells (rowspan) hover - highlight only specific cells */
+.sample-assignment-log-tab .ant-table-tbody > tr > td.cell-hover {
+  background-color: #fafafa !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-red > td.cell-hover {
+  background-color: #FFB8B0 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-yellow > td.cell-hover {
+  background-color: #FFECCC !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-purple > td.cell-hover {
+  background-color: #E0C7F7 !important;
+}
+
+.sample-assignment-log-tab .ant-table-tbody > tr.row-green > td.cell-hover {
+  background-color: #f5f5f5 !important;
+}
+
+/* Fix for merged cells (rowSpan) - ensure vertical alignment */
+.sample-assignment-log-tab .ant-table-tbody > tr > td[rowspan] {
+  vertical-align: middle;
+}
+
+/* Ensure proper borders for merged cells */
+.sample-assignment-log-tab .ant-table-bordered .ant-table-cell {
+  border-right: 1px solid #f0f0f0 !important;
+}
+
+.sample-assignment-log-tab .ant-table-bordered .ant-table-row > td:first-child {
+  border-left: 1px solid #f0f0f0 !important;
+}
+
+/* ==================== Compact Row Height ==================== */
+
+/* Fix sub/sup inflating line-box height.
+   Use position:relative trick instead of vertical-align:sub/super. */
+.sample-assignment-log-tab .ant-table sub,
+.sample-assignment-log-tab .ant-table sup {
+  vertical-align: baseline;
+  position: relative;
+  font-size: 0.75em;
+}
+
+.sample-assignment-log-tab .ant-table sub {
+  top: 0.4em;
+}
+
+.sample-assignment-log-tab .ant-table sup {
+  top: -0.5em;
+}
+
+/* Reduce vertical padding for compact rows */
+.sample-assignment-log-tab .ant-table-small .ant-table-tbody > tr > td {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+/* Hide Ant Design internal measure row (used for sticky header column widths) */
+.sample-assignment-log-tab .ant-table-small .ant-table-tbody > tr.ant-table-measure-row > td {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Pin line-height and prevent wrapping so all rows are equal height */
+.sample-assignment-log-tab .ant-table-tbody > tr > td {
+  line-height: 1.4 !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+}
+
+/* Reset block-level elements inside cells (p tags from HTML content) */
+.sample-assignment-log-tab .ant-table-tbody > tr > td p,
+.sample-assignment-log-tab .ant-table-tbody > tr > td h1,
+.sample-assignment-log-tab .ant-table-tbody > tr > td h2,
+.sample-assignment-log-tab .ant-table-tbody > tr > td h3 {
+  margin: 0 !important;
+  padding: 0 !important;
+  display: inline;
+}
+
+/* Ellipsis container for HTML columns (indicatorName, methodName) */
+.sample-assignment-log-tab .sal-cell-ellipsis {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}

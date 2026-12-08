@@ -1,0 +1,25 @@
+.specimen-detail {
+  padding: 24px;
+}
+
+@media screen and (max-width: 767px) {
+  .specimen-detail {
+    padding: 12px;
+  }
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 400px;
+}
+
+.specimen-detail .ant-descriptions-item-label {
+  font-weight: 500;
+  background-color: #fafafa;
+}
+
+.specimen-detail .ant-descriptions-item-content {
+  background-color: #ffffff;
+}

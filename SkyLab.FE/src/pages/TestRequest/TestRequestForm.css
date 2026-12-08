@@ -1,0 +1,311 @@
+/* Card body padding - override .list-card defaults */
+.test-request-form.list-card > .ant-card-body {
+  padding: 24px;
+}
+
+@media (max-width: 991px) {
+  .test-request-form.list-card > .ant-card-body {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 576px) {
+  .test-request-form.list-card > .ant-card-body {
+    padding: 12px;
+  }
+}
+
+/* Detail sections for TestRequestForm - matching TestRequestDetail style */
+.test-request-form .form-section {
+  /* background: #fafafa; */
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+}
+
+.test-request-form .form-section .section-title {
+  color: var(--ant-color-text-heading);
+  padding-bottom: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (max-width: 576px) {
+  .test-request-form .form-section {
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+}
+
+/* Top sections row: 2 columns (contract+sampleType, customer) */
+.test-request-form .form-top-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.test-request-form .form-top-row .form-section {
+  margin-bottom: 0;
+  height: 100%;
+}
+
+.test-request-form .form-top-col-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.test-request-form .form-top-col-center {
+  flex: 2;
+  min-width: 0;
+}
+
+.test-request-form .form-top-col-right {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 2 columns layout: left smaller, right bigger */
+.test-request-form .form-top-row-2cols .form-top-col-left {
+  flex: 1;
+  max-width: 520px;
+}
+
+.test-request-form .form-top-row-2cols .form-top-col-right {
+  flex: 2;
+}
+
+@media (max-width: 991px) {
+  .test-request-form .form-top-row {
+    flex-direction: column;
+  }
+
+  .test-request-form .form-top-row-2cols .form-top-col-left {
+    max-width: 100%;
+  }
+}
+
+/* Form row alignment */
+.test-request-form .form-row {
+  margin-bottom: 8px;
+}
+
+.test-request-form .form-row .ant-col {
+  display: flex;
+  align-items: center;
+}
+
+/* Sample table card: full width on mobile */
+.test-request-form .list-card {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 576px) {
+  .test-request-form .list-card {
+    margin-left: -12px;
+    margin-right: -12px;
+    border-radius: 0;
+  }
+}
+
+/* Sample table: ensure horizontal scroll */
+.test-request-form .sample-table-fixed-height .ant-table-wrapper {
+  overflow-x: auto;
+}
+
+/* Sample table: remove border radius */
+.test-request-form .sample-table-fixed-height .ant-table-container,
+.test-request-form .sample-table-fixed-height .ant-table-container table,
+.test-request-form .sample-table-fixed-height .ant-table .ant-table-title,
+.test-request-form .sample-table-fixed-height .ant-table .ant-table-header {
+  border-radius: 0 !important;
+}
+
+/* Sample table fixed height - minimum 5 rows, expand when more */
+.test-request-form .sample-table-fixed-height .ant-table-body {
+  min-height: 220px !important;
+  max-height: unset !important;
+  overflow-y: auto !important;
+}
+
+/* Active sample row highlight */
+.sample-table-fixed-height .sample-row-active > td {
+  background: #f0f9eb !important;
+  transition: background 0.2s;
+}
+
+/* Hide scrollbar placeholder column and fix action column position */
+.test-request-form .sample-table-fixed-height .ant-table-cell-scrollbar {
+  display: none !important;
+}
+
+.test-request-form .sample-table-fixed-height .ant-table-cell-fix-end,
+.test-request-form .sample-table-fixed-height .ant-table-cell-fix-right,
+.test-request-form .sample-table-fixed-height .ant-table-cell-fix-right-first,
+.test-request-form .sample-table-fixed-height .ant-table-cell-fix-end-shadow {
+  right: 0 !important;
+  inset-inline-end: 0 !important;
+}
+
+/* ============================================
+   Fixed Summary Bar - Appears when scrolled past form sections
+   ============================================ */
+
+/* Fixed wrapper - positioned below header, width matches content wrapper */
+.fixed-summary-bar-wrapper {
+  position: fixed;
+  top: 88px; /* Header top (24px) + header height (64px) */
+  z-index: 100;
+  background: #fff;
+  padding: 18px 24px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  animation: slideDown 0.2s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Tablet: header top (20px) + header height (113px) = 133px */
+@media (max-width: 1100px) and (min-width: 768px) {
+  .fixed-summary-bar-wrapper {
+    top: 133px;
+    padding: 18px 20px;
+  }
+}
+
+/* Mobile: no fixed summary */
+@media (max-width: 767px) {
+  .fixed-summary-bar-wrapper {
+    display: none;
+  }
+}
+
+/* Summary bar content - 2 column layout */
+.sticky-summary-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  font-size: 15px;
+  color: var(--color-text-primary);
+  line-height: 1.5;
+}
+
+.sticky-summary-section {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sticky-summary-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1;
+}
+
+.sticky-summary-section-title .anticon {
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+
+.sticky-summary-content {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+
+.sticky-summary-primary {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.sticky-summary-secondary {
+  font-size: 15px;
+  color: var(--color-text-secondary);
+}
+
+.sticky-summary-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 2px;
+}
+
+.sticky-summary-detail {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--color-text-secondary);
+}
+
+.sticky-summary-detail .anticon {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.sticky-summary-address {
+  flex: 1;
+  min-width: 0;
+}
+
+.sticky-summary-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sticky-summary-tags .ant-tag {
+  margin: 0;
+  font-size: 13px;
+  line-height: 22px;
+  padding: 0 8px;
+}
+
+.sticky-summary-divider.ant-divider {
+  height: auto;
+  align-self: stretch;
+  margin: 0 20px;
+  border-color: var(--color-border-light);
+}
+
+/* Tablet adjustments for summary bar */
+@media (max-width: 1100px) and (min-width: 768px) {
+  .sticky-summary-bar {
+    font-size: 14px;
+  }
+
+  .sticky-summary-primary {
+    font-size: 15px;
+  }
+
+  .sticky-summary-detail {
+    font-size: 13px;
+  }
+
+  .sticky-summary-divider.ant-divider {
+    margin: 0 12px;
+  }
+}
+

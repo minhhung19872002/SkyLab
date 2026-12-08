@@ -1,0 +1,19 @@
+/* Methods subtable styling */
+.methods-subtable {
+  margin: 4px 0;
+}
+
+.methods-subtable .ant-table {
+  border-radius: 6px;
+}
+
+.methods-subtable .ant-table-thead > tr > th {
+  background: #f5f5f5;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+
+.methods-subtable .ant-table-tbody > tr > td {
+  font-size: 12px;
+  padding: 6px 8px;
+}

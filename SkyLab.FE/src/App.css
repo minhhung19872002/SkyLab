@@ -1,0 +1,175 @@
+/* App container - no padding, full width */
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+/* Grab to scroll - only when table has horizontal overflow (class added by JS) */
+.ant-table-content.has-horizontal-scroll,
+.ant-table-body.has-horizontal-scroll {
+  cursor: grab;
+}
+
+.ant-table-content.is-grabbing,
+.ant-table-body.is-grabbing {
+  cursor: grabbing;
+}
+
+/* Reset cursor for interactive elements inside scrollable table */
+.has-horizontal-scroll button,
+.has-horizontal-scroll a,
+.has-horizontal-scroll input,
+.has-horizontal-scroll .ant-checkbox,
+.has-horizontal-scroll .ant-switch,
+.has-horizontal-scroll .ant-select,
+.has-horizontal-scroll .ant-dropdown-trigger,
+.has-horizontal-scroll .ant-btn,
+.has-horizontal-scroll .ant-tag {
+  cursor: pointer;
+}
+
+.has-horizontal-scroll .tiptap,
+.has-horizontal-scroll .rich-text-editor-wrapper {
+  cursor: text;
+}
+
+/* Fixed columns should have default cursor */
+.has-horizontal-scroll .ant-table-cell-fix-left,
+.has-horizontal-scroll .ant-table-cell-fix-right {
+  cursor: default;
+}
+
+.has-horizontal-scroll .ant-table-cell-fix-left button,
+.has-horizontal-scroll .ant-table-cell-fix-right button,
+.has-horizontal-scroll .ant-table-cell-fix-left a,
+.has-horizontal-scroll .ant-table-cell-fix-right a,
+.has-horizontal-scroll .ant-table-cell-fix-left .ant-btn,
+.has-horizontal-scroll .ant-table-cell-fix-right .ant-btn {
+  cursor: pointer;
+}
+
+/* Fullscreen modal for OnlyOffice Editor */
+.fullscreen-modal.ant-modal-wrap {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.fullscreen-modal .ant-modal {
+  max-width: 100vw !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  top: 0 !important;
+  left: 0 !important;
+  position: absolute !important;
+  border-radius: 0 !important;
+}
+
+.fullscreen-modal .ant-modal-content {
+  border-radius: 0 !important;
+  height: 100vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.fullscreen-modal .ant-modal-content,
+.fullscreen-modal .ant-modal-body,
+.fullscreen-modal .ant-modal-footer,
+.fullscreen-modal .ant-modal-header {
+  border-radius: 0 !important;
+}
+
+/* Force remove all border-radius from modal */
+.fullscreen-modal .ant-modal,
+.fullscreen-modal .ant-modal *,
+.fullscreen-modal.ant-modal-wrap .ant-modal-content {
+  border-radius: 0 !important;
+}
+
+.fullscreen-modal .ant-modal-header {
+  flex-shrink: 0;
+}
+
+.fullscreen-modal .ant-modal-body {
+  flex: 1 !important;
+  height: calc(100vh - 52px) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+.fullscreen-modal .ant-modal-footer {
+  border-radius: 0 !important;
+  flex-shrink: 0;
+}
+
+/* ant-modal-root container */
+.fullscreen-modal + .ant-modal-mask,
+.fullscreen-modal.ant-modal-wrap .ant-modal-mask {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* Ensure modal container is fullscreen */
+body .ant-modal-root .fullscreen-modal {
+  inset: 0 !important;
+}
+
+body .ant-modal-root .fullscreen-modal .ant-modal-centered {
+  display: block !important;
+}
+
+/* Fix for ant-modal-container inside wrap */
+.fullscreen-modal > div,
+.fullscreen-modal .ant-modal-container {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: 100vw !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Full width modal dialog */
+.full-width-modal .ant-modal {
+  width: calc(100vw - 48px) !important;
+  max-width: calc(100vw - 48px) !important;
+}
+
+@media (max-width: 768px) {
+  .full-width-modal .ant-modal {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    margin: 8px auto !important;
+  }
+}
+
+/* Remove sticky/fixed columns on tablet and below (< lg breakpoint) for better scrolling */
+@media (max-width: 991px) {
+  .ant-table-cell-fix-left,
+  .ant-table-cell-fix-right,
+  .ant-table-cell-fix-start,
+  .ant-table-cell-fix-end,
+  .ant-table-cell-fix {
+    position: static !important;
+    z-index: auto !important;
+    background: inherit !important;
+  }
+
+  /* Remove sticky shadow */
+  .ant-table-cell-fix-left-last::after,
+  .ant-table-cell-fix-right-first::after,
+  .ant-table-cell-fix-start-last::after,
+  .ant-table-cell-fix-end-first::after {
+    display: none !important;
+  }
+
+  /* Ensure table can scroll horizontally */
+  .ant-table-content,
+  .ant-table-body {
+    overflow-x: auto !important;
+  }
+}
+
+/* Remove margin bottom from table pagination */
+.ant-table-wrapper .ant-table-pagination.ant-pagination {
+  margin-bottom: 0 !important;
+}

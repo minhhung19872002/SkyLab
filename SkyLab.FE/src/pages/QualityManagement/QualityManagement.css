@@ -1,0 +1,308 @@
+/* Clickable stat cards */
+.quality-stat-clickable {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 2px solid transparent !important;
+}
+
+.quality-stat-clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.quality-stat-active {
+  border-color: #096DD9 !important;
+  box-shadow: 0 2px 8px rgba(9, 109, 217, 0.2);
+}
+
+/* QualityManagement Detail - Card body padding */
+.quality-detail-card.list-card .ant-card-body {
+  padding: 16px;
+}
+
+/* QualityManagement - Compact stat cards */
+.quality-stats-grid.dashboard-stats-grid {
+  grid-template-columns: repeat(4, 1fr);
+  margin-bottom: 16px;
+}
+
+.quality-stats-grid .dashboard-stat-card {
+  height: 100px;
+  padding: 12px;
+}
+
+.quality-stats-grid .dashboard-stat-value {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+.quality-stats-grid .dashboard-stat-title {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.quality-stats-grid .dashboard-stat-icon {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 10px;
+}
+
+.quality-stats-grid .dashboard-stat-icon .anticon,
+.quality-stats-grid .dashboard-stat-icon i.bi {
+  font-size: 18px;
+}
+
+/* Responsive: 2 columns on medium screens */
+@media (max-width: 991px) {
+  .quality-stats-grid.dashboard-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Responsive: 2 columns on mobile */
+@media (max-width: 575px) {
+  .quality-stats-grid.dashboard-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .quality-stats-grid .dashboard-stat-card {
+    height: auto;
+    min-height: 80px;
+  }
+}
+
+/* QualityManagement Detail - Indicator table card gradient header */
+.quality-indicator-card > .ant-card-head {
+  background: var(--gradient-primary);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  min-height: 44px;
+}
+
+.quality-indicator-card > .ant-card-head .ant-card-head-title {
+  color: #FFFFFF;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.quality-indicator-card > .ant-card-body {
+  padding: 0 !important;
+}
+
+/* Reset table styles from .list-card to antd defaults */
+.quality-indicator-card .ant-table-thead > tr > th,
+.quality-indicator-card .ant-table-thead > tr > td {
+  background: #fafafa !important;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: inherit;
+  border-radius: revert !important;
+}
+
+.quality-indicator-card .ant-table-thead > tr > th:first-child,
+.quality-indicator-card .ant-table-thead > tr > th:last-child {
+  border-radius: revert !important;
+}
+
+.quality-indicator-card .ant-table-tbody > tr:last-child > td:first-child,
+.quality-indicator-card .ant-table-tbody > tr:last-child > td:last-child {
+  border-radius: revert !important;
+}
+
+.quality-indicator-card .ant-table {
+  border-radius: revert;
+}
+
+.quality-indicator-card .ant-table-container {
+  border-radius: revert;
+}
+
+.quality-indicator-card .ant-collapse-header {
+  background: #E6F7FF;
+  border-radius: 0 !important;
+}
+
+/* Tags in collapse header - light bordered style */
+.quality-indicator-card .ant-collapse-header .ant-tag {
+  border-radius: 20px;
+  font-size: 13px;
+  padding: 2px 8px;
+  line-height: 20px;
+  margin: 0;
+}
+
+.quality-indicator-card .ant-collapse-header .ant-tag-blue {
+  background: #E6F4FF !important;
+  border-color: #91CAFF !important;
+  color: #1677FF !important;
+}
+
+.quality-indicator-card .ant-collapse-header .ant-tag-success {
+  background: #F6FFED !important;
+  border-color: #B7EB8F !important;
+  color: #52C41A !important;
+}
+
+.quality-indicator-card .ant-collapse-header .ant-tag-warning {
+  background: #FFFBE6 !important;
+  border-color: #FFE58F !important;
+  color: #FAAD14 !important;
+}
+
+/* PrintModal - Table border-radius removal */
+.quality-print-modal .ant-table-container,
+.quality-print-modal .ant-table-container table {
+  border-radius: 0 !important;
+}
+
+.quality-print-modal .ant-table-thead > tr > th:first-child,
+.quality-print-modal .ant-table-thead > tr > th:last-child {
+  border-radius: 0 !important;
+}
+
+.quality-print-modal .ant-table-tbody > tr:last-child > td:first-child,
+.quality-print-modal .ant-table-tbody > tr:last-child > td:last-child {
+  border-radius: 0 !important;
+}
+
+/* PrintModal - Lab-level collapse header gradient */
+.quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header {
+  background: var(--gradient-primary) !important;
+  color: #FFFFFF;
+  font-weight: 500;
+  border-radius: 8px 8px 0 0 !important;
+}
+
+.quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-collapse-expand-icon {
+  color: #FFFFFF;
+}
+
+.quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-typography {
+  color: #FFFFFF !important;
+}
+
+.quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-typography-secondary {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-checkbox-wrapper {
+  color: #FFFFFF;
+}
+
+/* PrintModal - Table header background */
+.quality-print-modal .ant-table-thead > tr > th,
+.quality-print-modal .ant-table-thead > tr > td {
+  background: #E6F7FF !important;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+/* HistoryModal - Sample header with gradient */
+.quality-history-sample-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--gradient-primary);
+  border-radius: 8px 8px 0 0;
+  color: #FFFFFF;
+}
+
+.quality-history-sample-header .anticon {
+  color: #FFFFFF;
+}
+
+.quality-history-sample-header .ant-typography {
+  color: #FFFFFF !important;
+}
+
+.quality-history-sample-header .ant-typography-secondary {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.quality-history-sample-header .ant-tag-blue {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  color: #FFFFFF !important;
+}
+
+/* HistoryModal - Indicators wrapper */
+.quality-history-indicators-wrapper {
+  border: 1px solid #d9d9d9;
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+}
+
+/* HistoryModal - Indicator collapse panel headers */
+.quality-history-indicator-collapse .ant-collapse-header {
+  background: #E6F7FF !important;
+  border-radius: 0 !important;
+}
+
+.quality-history-indicator-collapse .ant-collapse-item {
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.quality-history-indicator-collapse .ant-collapse-item:last-child {
+  border-bottom: none;
+}
+
+/* ChangeApprovalModal - Section card headers */
+.quality-change-approval-modal .ant-card > .ant-card-head {
+  background: #E6F7FF;
+  border-bottom: none;
+  min-height: 40px;
+}
+
+.quality-change-approval-modal .ant-card > .ant-card-head .ant-card-head-title {
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 13px;
+}
+
+/* ChangeApprovalModal - Sample changes card gradient header */
+.quality-change-sample-card.ant-card > .ant-card-head {
+  background: var(--gradient-primary);
+  border-radius: 8px 8px 0 0;
+}
+
+.quality-change-sample-card.ant-card > .ant-card-head .ant-card-head-title {
+  color: #FFFFFF;
+  font-size: 14px;
+}
+
+.quality-change-sample-card.ant-card > .ant-card-head .ant-tag {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  color: #FFFFFF !important;
+}
+
+/* ChangeApprovalModal - Table styling */
+.quality-change-approval-modal .ant-table-thead > tr > th,
+.quality-change-approval-modal .ant-table-thead > tr > td {
+  background: #E6F7FF !important;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.quality-change-approval-modal .ant-table-container,
+.quality-change-approval-modal .ant-table-container table {
+  border-radius: 0 !important;
+}
+
+.quality-change-approval-modal .ant-table-thead > tr > th:first-child,
+.quality-change-approval-modal .ant-table-thead > tr > th:last-child {
+  border-radius: 0 !important;
+}
+
+.quality-change-approval-modal .ant-table-tbody > tr:last-child > td:first-child,
+.quality-change-approval-modal .ant-table-tbody > tr:last-child > td:last-child {
+  border-radius: 0 !important;
+}

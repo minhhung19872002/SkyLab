@@ -1,0 +1,105 @@
+.sub-indicator-row.ant-table-row-selected {
+  background-color: #e6f4ff !important;
+}
+
+.sub-indicator-row.ant-table-row-selected:hover {
+  background-color: #d9ebff !important;
+}
+
+/* Tree line styles for sub-indicators */
+.indicator-table-name-wrapper {
+  position: relative;
+}
+
+/* Vertical line connecting sub-indicators */
+.indicator-table-name-wrapper.has-tree-line::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -100%;
+  bottom: -100%;
+  width: 1px;
+  background-color: #d9d9d9;
+}
+
+/* Horizontal line from vertical to indicator name */
+.indicator-table-name-wrapper.has-tree-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 16px;
+  height: 1px;
+  background-color: #d9d9d9;
+}
+
+/* For first sub-indicator, vertical line extends up to connect with parent */
+.indicator-table-name-wrapper.has-tree-line.is-first-sub::before {
+  top: -100%;
+}
+
+/* For last sub-indicator, vertical line ends at the middle (creates the corner) */
+.indicator-table-name-wrapper.has-tree-line.is-last-sub::before {
+  bottom: 50%;
+}
+
+/* Fix: prevent table row height from changing when modal opens */
+.ant-table-wrapper .ant-table-expanded-row > td {
+  padding: 8px 8px !important;
+}
+
+/* Fix: rich text editor in table cell - match Select small height */
+.ant-table-wrapper .ant-table-tbody .tiptap {
+  min-height: unset !important;
+  height: 32px !important;
+  padding: 4px 7px !important;
+  line-height: 22px !important;
+  font-size: 14px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+@media screen and (max-width: 992px) {
+  .ant-table-wrapper .ant-table-tbody .tiptap {
+    height: 28px !important;
+    padding: 3px 7px !important;
+    line-height: 20px !important;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .ant-table-wrapper .ant-table-tbody .tiptap {
+    height: 24px !important;
+    padding: 2px 7px !important;
+    line-height: 18px !important;
+  }
+}
+
+/* Fix: note icon cell - prevent height expansion */
+.ant-table-wrapper .ant-table-tbody > tr > td:last-child {
+  vertical-align: middle !important;
+  overflow: visible !important;
+}
+
+/* Subcontract modal: keep field layout consistent and equal heights */
+.subcontract-method-modal .ant-input,
+.subcontract-method-modal .ant-input-number,
+.subcontract-method-modal .ant-input-number-group-wrapper,
+.subcontract-method-modal .subcontract-cost-input {
+  width: 100%;
+}
+
+.subcontract-method-modal .ant-input,
+.subcontract-method-modal .ant-input-number,
+.subcontract-method-modal .ant-input-number-group-wrapper .ant-input-number-group-addon {
+  height: 40px;
+}
+
+.subcontract-method-modal .ant-input-number-input {
+  height: 38px;
+}
+
+.subcontract-method-modal .ant-input-number-group-wrapper .ant-input-number-group-addon {
+  display: flex;
+  align-items: center;
+}

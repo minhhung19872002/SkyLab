@@ -1,5 +1,6 @@
 import { api } from './api';
 import { STORAGE_KEYS } from '../constants';
+import { OFFLINE_ENABLED } from '../config/features';
 import { VIRTUAL_PERMISSIONS } from '../constants/permissionMapping';
 import {
   BRANCH_HEADER,
@@ -120,6 +121,7 @@ async function cacheCredentialsForOffline(
   refreshToken: string,
   user: UserInfo
 ): Promise<void> {
+  if (!OFFLINE_ENABLED) return;
   try {
     const { hash: passwordHash, method: hashMethod } = await hashPassword(password);
     const credentials: OfflineCredentials = {
@@ -142,6 +144,11 @@ async function cacheCredentialsForOffline(
  * Get cached offline credentials
  */
 function getOfflineCredentials(): OfflineCredentials | null {
+  // Tắt offline: không cho đăng nhập offline + xoá bản lưu cũ (token, hash mật khẩu) còn trên máy
+  if (!OFFLINE_ENABLED) {
+    localStorage.removeItem(STORAGE_KEYS.OFFLINE_AUTH_CREDENTIALS);
+    return null;
+  }
   try {
     const stored = localStorage.getItem(STORAGE_KEYS.OFFLINE_AUTH_CREDENTIALS);
     if (!stored) return null;

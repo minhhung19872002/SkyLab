@@ -11,29 +11,45 @@ import "./i18n/config";
 import App from "./App.tsx";
 import theme from "./theme";
 import { registerSW } from "virtual:pwa-register";
+import { OFFLINE_ENABLED } from "./config/features";
 
-// Register service worker for PWA offline support
-registerSW({
-  onNeedRefresh() {
-    // Dispatch event để AppUpdateNotification hiển thị dialog
-    window.dispatchEvent(new CustomEvent("sw-update-available"));
-  },
-  onOfflineReady() {
-    console.log("App ready to work offline");
-  },
-  onRegistered(registration) {
-    console.log("Service Worker registered:", registration);
-    // Kiểm tra SW update định kỳ (mỗi 5 phút)
-    if (registration) {
-      setInterval(() => {
-        registration.update();
-      }, 5 * 60 * 1000);
-    }
-  },
-  onRegisterError(error) {
-    console.error("Service Worker registration error:", error);
-  },
-});
+if (!OFFLINE_ENABLED) {
+  // Offline tạm tắt: gỡ service worker cũ + xoá Cache Storage còn trên máy (nguồn gây dính bản cũ).
+  // Máy đang chạy bản cũ thì sw.js tự huỷ (vite.config selfDestroying) lo phần gỡ + tải lại trang.
+  navigator.serviceWorker
+    ?.getRegistrations()
+    .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
+    .catch(() => undefined);
+  if ("caches" in window) {
+    caches
+      .keys()
+      .then((names) => Promise.all(names.map((name) => caches.delete(name))))
+      .catch(() => undefined);
+  }
+} else {
+  // Register service worker for PWA offline support
+  registerSW({
+    onNeedRefresh() {
+      // Dispatch event để AppUpdateNotification hiển thị dialog
+      window.dispatchEvent(new CustomEvent("sw-update-available"));
+    },
+    onOfflineReady() {
+      console.log("App ready to work offline");
+    },
+    onRegistered(registration) {
+      console.log("Service Worker registered:", registration);
+      // Kiểm tra SW update định kỳ (mỗi 5 phút)
+      if (registration) {
+        setInterval(() => {
+          registration.update();
+        }, 5 * 60 * 1000);
+      }
+    },
+    onRegisterError(error) {
+      console.error("Service Worker registration error:", error);
+    },
+  });
+}
 
 // Modal.confirm/info/warning/error, message, notification tĩnh render ngoài cây React
 // → không nhận ConfigProvider bên dưới. holderRender bọc chúng để cũng căn giữa + đúng theme/locale.

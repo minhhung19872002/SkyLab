@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation } from "react-router-dom";
 import { authService, UserInfo } from "../../services/authService";
 import { STORAGE_KEYS, getDefaultRouteForUser } from "../../constants";
+import { OFFLINE_ENABLED } from "../../config/features";
 import "./Login.css";
 
 interface LoginFormValues {
@@ -181,6 +182,8 @@ const Login: React.FC = () => {
         // Network error and no offline credentials
         if (hasOfflineCredentials) {
           setError("Không thể kết nối đến server. Thông tin đăng nhập không khớp với tài khoản đã lưu offline.");
+        } else if (!OFFLINE_ENABLED) {
+          setError("Không thể kết nối đến server. Vui lòng kiểm tra kết nối mạng.");
         } else {
           setError("Không thể kết nối đến server. Vui lòng kết nối mạng để đăng nhập lần đầu.");
         }
@@ -199,7 +202,7 @@ const Login: React.FC = () => {
         <h2>{t("common.login")}</h2>
 
         {/* Offline status indicator */}
-        {!isOnline && (
+        {OFFLINE_ENABLED && !isOnline && (
           <Alert
             message={
               <span>

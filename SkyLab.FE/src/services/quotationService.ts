@@ -5,7 +5,12 @@ import {
   CreateUpdateQuotationDto,
   GetQuotationListInput,
 } from "../types/quotation";
-import { createOfflineService, BaseCrudService } from "./offline/createOfflineService";
+import {
+  createOfflineService,
+  BaseCrudService,
+  shouldCallServer,
+  shouldFallbackOffline,
+} from "./offline/createOfflineService";
 
 const BASE_URL = "/api/v1/quotations";
 
@@ -92,13 +97,14 @@ export const quotationService = {
   getList: offlineEnabledService.getList,
   getListWithPending: offlineEnabledService.getListWithPending,
   get: async (id: string): Promise<QuotationDto> => {
-    if (offlineEnabledService.isOnline()) {
+    if (shouldCallServer()) {
       const unsynced = await offlineEnabledService.getUnsynced(id);
       if (unsynced) return unsynced as unknown as QuotationDto;
       id = await offlineEnabledService.resolveId(id);
       try {
         return await quotationApiService.get(id);
       } catch (error) {
+        if (!shouldFallbackOffline(error)) throw error;
         console.warn('Online get failed, returning cached data:', error);
       }
     }

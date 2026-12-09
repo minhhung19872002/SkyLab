@@ -7,6 +7,7 @@ import { initTableGrabScroll } from "./hooks/useTableGrabScroll";
 import { PageTitleProvider } from "./hooks/usePageTitle";
 import { getDefaultRouteForUser, PATH_ROUTES, STORAGE_KEYS } from "./constants";
 import { UserInfo } from "./services/authService";
+import { OFFLINE_ENABLED } from "./config/features";
 import { prefetchMasterData } from "./services/offline/prefetchService";
 import AppUpdateNotification from "./components/common/AppUpdateNotification";
 import "./App.css";
@@ -204,7 +205,7 @@ function App() {
   useEffect(() => {
     // Only prefetch if user is logged in
     const storedUser = localStorage.getItem(STORAGE_KEYS.USER_INFO);
-    if (storedUser && navigator.onLine) {
+    if (OFFLINE_ENABLED && storedUser && navigator.onLine) {
       // Delay prefetch slightly to not block initial render
       const timer = setTimeout(() => {
         prefetchMasterData();

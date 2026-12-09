@@ -22,7 +22,7 @@ import {
 } from '../types/testRequest';
 import { QualityManagementIndicatorDto } from '../types/qualityManagement';
 import { syncManager } from './offline/syncManager';
-import { isNetworkError } from './offline/createOfflineService';
+import { shouldCallServer, shouldFallbackOffline } from './offline/createOfflineService';
 import {
   cacheTestRequest,
   getCachedTestRequest,
@@ -739,14 +739,14 @@ export const offlineTestRequestService = {
    * If offline, queues the operation and returns a temporary ID
    */
   create: async (data: CreateTestRequestDto): Promise<OfflineAwareResponse<TestRequestDto>> => {
-    if (navigator.onLine) {
+    if (shouldCallServer()) {
       try {
         const result = await testRequestService.create(data);
         // Cache the result for offline access
         await cacheTestRequest(result.id, result, false);
         return { data: result, isOffline: false };
       } catch (error) {
-        if (!isNetworkError(error)) throw error;
+        if (!shouldFallbackOffline(error)) throw error;
         console.warn('Network error in create, queueing for sync:', error);
       }
     }
@@ -865,14 +865,14 @@ export const offlineTestRequestService = {
     // Đang mở bằng id tạm nhưng phiếu đã sync xong → dùng id thật
     id = (await getSyncedServerId(id)) ?? id;
 
-    if (navigator.onLine) {
+    if (shouldCallServer()) {
       try {
         const result = await testRequestService.update(id, data);
         // Update cache
         await cacheTestRequest(result.id, result, false);
         return { data: result, isOffline: false };
       } catch (error) {
-        if (!isNetworkError(error)) throw error;
+        if (!shouldFallbackOffline(error)) throw error;
         console.warn('Network error in update, queueing for sync:', error);
       }
     }
@@ -900,7 +900,7 @@ export const offlineTestRequestService = {
    * Returns cached data if offline
    */
   get: async (id: string): Promise<TestRequestDto | null> => {
-    if (navigator.onLine) {
+    if (shouldCallServer()) {
       const unsynced = await getUnsyncedOfflineTestRequest(id);
       if (unsynced) return unsynced;
       id = (await getSyncedServerId(id)) ?? id;
@@ -911,7 +911,7 @@ export const offlineTestRequestService = {
         await cacheTestRequest(result.id, result, false);
         return result;
       } catch (error) {
-        if (!isNetworkError(error)) throw error;
+        if (!shouldFallbackOffline(error)) throw error;
         // Network error - fall through to cache
       }
     }
@@ -953,7 +953,7 @@ export const offlineTestRequestService = {
    * - Offline: Returns cached items with client-side filtering/pagination
    */
   getList: async (params: TestRequestListParams): Promise<OfflineAwareListResponse<TestRequestDto>> => {
-    if (navigator.onLine) {
+    if (shouldCallServer()) {
       try {
         const result = await testRequestService.getList(params);
         // Cache each item for offline access
@@ -980,7 +980,7 @@ export const offlineTestRequestService = {
 
         return { data: result, isOfflineData: false };
       } catch (error) {
-        if (!isNetworkError(error)) throw error;
+        if (!shouldFallbackOffline(error)) throw error;
         console.warn('Network error in getList, returning cached data:', error);
       }
     }
@@ -1047,7 +1047,7 @@ export const offlineTestRequestService = {
     const cached = await getCachedTestRequest(id);
 
     // If we're online, try to get fresh data from API
-    if (navigator.onLine) {
+    if (shouldCallServer()) {
       // Phiếu tạo offline chưa lên server → gọi API bằng id tạm sẽ 404, trả bản cache kèm trạng thái sync
       const unsynced = await getUnsyncedOfflineTestRequest(id);
       if (unsynced) {
@@ -1063,7 +1063,7 @@ export const offlineTestRequestService = {
         await cacheTestRequest(result.id, result, false);
         return { data: result, isOfflineData: false, resolvedId: serverId ?? undefined };
       } catch (error: any) {
-        if (!isNetworkError(error)) throw error;
+        if (!shouldFallbackOffline(error)) throw error;
         // Network error - fall through to return cached data if available
         console.warn('Network error in getWithStatus, returning cached data:', error);
       }

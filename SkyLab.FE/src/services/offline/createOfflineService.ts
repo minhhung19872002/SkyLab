@@ -1,3 +1,4 @@
+import { OFFLINE_ENABLED } from '../../config/features';
 import { syncManager } from './syncManager';
 import {
   SyncEntityType,
@@ -112,6 +113,13 @@ export function isNetworkError(error: unknown): boolean {
   return true;
 }
 
+/** Có gọi API không: tắt offline thì luôn gọi (mất mạng thì để API báo lỗi), bật thì chỉ gọi khi đang online */
+export const shouldCallServer = (): boolean => !OFFLINE_ENABLED || navigator.onLine;
+
+/** Lỗi API có được chuyển sang lưu tạm / trả dữ liệu cache không (chỉ khi bật offline và là lỗi mạng) */
+export const shouldFallbackOffline = (error: unknown): boolean =>
+  OFFLINE_ENABLED && isNetworkError(error);
+
 interface PendingChange {
   operationType: SyncOperationType;
   info: OfflineSyncInfo;
@@ -183,7 +191,7 @@ export function createOfflineService<
     params: TListParams,
     includeUnsyncedCreates: boolean
   ): Promise<{ items: TDto[]; totalCount: number }> => {
-    if (syncManager.getOnlineStatus()) {
+    if (shouldCallServer()) {
       try {
         const result = await baseService.getList(params);
         if (opts.cacheResponses) {
@@ -227,7 +235,7 @@ export function createOfflineService<
           totalCount: result.totalCount - hidden + unsynced.length,
         };
       } catch (error) {
-        if (!isNetworkError(error)) throw error;
+        if (!shouldFallbackOffline(error)) throw error;
         console.warn('Network error in getList, returning cached data:', error);
       }
     }
@@ -240,7 +248,7 @@ export function createOfflineService<
     getListWithPending: (params: TListParams) => fetchList(params, true),
 
     async get(id: string): Promise<TDto> {
-      if (syncManager.getOnlineStatus()) {
+      if (shouldCallServer()) {
         // Id tạm chưa lên server → gọi API sẽ 404, trả bản tạm; đã sync rồi → lấy theo id thật
         const unsynced = await getUnsynced(id);
         if (unsynced) return unsynced;
@@ -252,7 +260,7 @@ export function createOfflineService<
           }
           return result;
         } catch (error) {
-          if (!isNetworkError(error)) throw error;
+          if (!shouldFallbackOffline(error)) throw error;
           console.warn('Network error in get, returning cached data:', error);
         }
       }
@@ -264,7 +272,7 @@ export function createOfflineService<
     },
 
     async create(data: TCreateDto): Promise<TDto> {
-      if (syncManager.getOnlineStatus()) {
+      if (shouldCallServer()) {
         try {
           const result = await baseService.create(data);
           if (opts.cacheResponses) {
@@ -273,7 +281,7 @@ export function createOfflineService<
           }
           return result;
         } catch (error) {
-          if (!isNetworkError(error)) throw error;
+          if (!shouldFallbackOffline(error)) throw error;
           console.warn('Network error in create, queueing for sync:', error);
         }
       }
@@ -301,7 +309,7 @@ export function createOfflineService<
 
       id = await resolveId(id);
 
-      if (syncManager.getOnlineStatus()) {
+      if (shouldCallServer()) {
         try {
           const result = await baseService.update(id, data);
           if (opts.cacheResponses) {
@@ -309,7 +317,7 @@ export function createOfflineService<
           }
           return result;
         } catch (error) {
-          if (!isNetworkError(error)) throw error;
+          if (!shouldFallbackOffline(error)) throw error;
           console.warn('Network error in update, queueing for sync:', error);
         }
       }
@@ -327,13 +335,13 @@ export function createOfflineService<
 
       id = await resolveId(id);
 
-      if (syncManager.getOnlineStatus()) {
+      if (shouldCallServer()) {
         try {
           await baseService.delete(id);
           await removeCachedEntity(entityType, id);
           return { queued: false };
         } catch (error) {
-          if (!isNetworkError(error)) throw error;
+          if (!shouldFallbackOffline(error)) throw error;
           console.warn('Network error in delete, queueing for sync:', error);
         }
       }

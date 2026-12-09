@@ -1,4 +1,6 @@
 import { api } from './api';
+import { OFFLINE_ENABLED } from '../config/features';
+import { shouldCallServer } from './offline/createOfflineService';
 import {
   addPendingFileUpload,
   getPendingFileUpload,
@@ -168,7 +170,7 @@ export const fileService = {
       throw new Error(error);
     }
 
-    if (navigator.onLine) {
+    if (shouldCallServer()) {
       try {
         const result = await fileService.uploadImage(file);
         return {
@@ -179,6 +181,8 @@ export const fileService = {
           isOffline: false,
         };
       } catch (error) {
+        // Tắt offline: báo lỗi upload luôn, không lưu ảnh tạm trên máy
+        if (!OFFLINE_ENABLED) throw error;
         console.warn('Online upload failed, storing offline:', error);
       }
     }

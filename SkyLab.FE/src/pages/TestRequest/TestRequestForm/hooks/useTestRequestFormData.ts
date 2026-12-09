@@ -65,6 +65,7 @@ import { PATH_ROUTES } from "../../../../constants";
 import { quotationService } from "../../../../services/quotationService";
 import { offlineQuotationService } from "../../../../services/offline/offlineServices";
 import { checkActionPermission } from "../../../../hooks/useActionPermission";
+import { OFFLINE_ENABLED } from "../../../../config/features";
 import { authService } from "../../../../services/authService";
 import { CustomIndicatorName, pickCustomIndicatorName } from "../../../../utils/indicatorName";
 
@@ -409,7 +410,7 @@ export const useTestRequestFormData = () => {
       // Auto-generate contract number for new test request (create mode only)
       if (!id) {
         try {
-          if (navigator.onLine) {
+          if (!OFFLINE_ENABLED || navigator.onLine) {
             const contractNumber = await testRequestService.generateContractNumber();
             form.setFieldValue('contractNumber', contractNumber);
             setSampleCodePrefix(contractNumber);

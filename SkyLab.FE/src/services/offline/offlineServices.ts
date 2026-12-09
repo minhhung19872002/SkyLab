@@ -8,6 +8,7 @@
  * - Sync when back online using "last write wins" strategy
  */
 
+import { OFFLINE_ENABLED } from '../../config/features';
 import { createOfflineService, BaseCrudService } from './createOfflineService';
 
 // Import all services
@@ -361,6 +362,9 @@ export const offlineIndicatorService = createOfflineService<
  * Caches results and returns cached data when offline
  */
 export async function getActiveIndicatorGroupsOffline(): Promise<IndicatorGroupDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return indicatorGroupService.getActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
 
   if (navigator.onLine) {
@@ -395,6 +399,9 @@ export async function getActiveIndicatorGroupsOffline(): Promise<IndicatorGroupD
  * Caches results and returns cached data when offline
  */
 export async function getActiveIndicatorsOffline(): Promise<IndicatorDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return indicatorService.getActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
 
   if (navigator.onLine) {
@@ -429,6 +436,9 @@ export async function getActiveIndicatorsOffline(): Promise<IndicatorDto[]> {
  * Used by TestRequest edit form so deactivated indicators still display correctly.
  */
 export async function getAllIndicatorsOffline(): Promise<IndicatorDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return indicatorService.getActive(true);
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
   const CACHE_TYPE = 'AllIndicator';
 
@@ -458,6 +468,9 @@ export async function getAllIndicatorsOffline(): Promise<IndicatorDto[]> {
  * Get active storage locations with offline support
  */
 export async function getActiveStorageLocationsOffline(): Promise<PagedResultDto<StorageLocationDto>> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return storageLocationService.getActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
   const CACHE_KEY_PREFIX = 'StorageLocation:';
 
@@ -499,6 +512,9 @@ export async function getActiveStorageLocationsOffline(): Promise<PagedResultDto
  * Get active laboratories with offline support
  */
 export async function getActiveLaboratoriesOffline(): Promise<LaboratoryDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return laboratoryService.getActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
 
   if (navigator.onLine) {
@@ -532,6 +548,9 @@ export async function getActiveLaboratoriesOffline(): Promise<LaboratoryDto[]> {
  * Get active specimen types with offline support
  */
 export async function getActiveSpecimenTypesOffline(): Promise<PagedResultDto<SpecimenTypeDto>> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return specimenTypeService.getActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
 
   if (navigator.onLine) {
@@ -572,6 +591,9 @@ export async function getActiveSpecimenTypesOffline(): Promise<PagedResultDto<Sp
  * Get test methods with indicators (offline support)
  */
 export async function getTestMethodsWithIndicatorsOffline(): Promise<TestMethodWithIndicatorsDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return testMethodService.getWithIndicators();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
 
   if (navigator.onLine) {
@@ -605,6 +627,9 @@ export async function getTestMethodsWithIndicatorsOffline(): Promise<TestMethodW
  * Get specimen types with indicators (offline support)
  */
 export async function getSpecimenTypesWithIndicatorsOffline(): Promise<SpecimenTypeWithIndicatorsDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return specimenTypeService.getWithIndicators();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
   const CACHE_KEY_PREFIX = 'WithIndicators:';
 
@@ -645,6 +670,9 @@ export async function getSpecimenTypesWithIndicatorsOffline(): Promise<SpecimenT
  * Get active sample conditions (offline support)
  */
 export async function getActiveSampleConditionsOffline(): Promise<SampleConditionDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return sampleConditionService.getActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
   const CACHE_KEY_PREFIX = 'SampleCondition:';
 
@@ -686,6 +714,9 @@ export async function getActiveSampleConditionsOffline(): Promise<SampleConditio
  * Get active sample type categories (offline support)
  */
 export async function getActiveSampleTypeCategoriesOffline(): Promise<SampleTypeCategoryDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return sampleTypeCategoryService.getActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
   const CACHE_KEY_PREFIX = 'SampleTypeCategory:';
 
@@ -727,6 +758,9 @@ export async function getActiveSampleTypeCategoriesOffline(): Promise<SampleType
  * Get user lookup with offline support
  */
 export async function getUserLookupOffline(): Promise<UserLookupDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return userService.getLookup();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
   const CACHE_KEY_PREFIX = 'User:';
 
@@ -768,6 +802,9 @@ export async function getUserLookupOffline(): Promise<UserLookupDto[]> {
  * Get active organizations with offline support
  */
 export async function getActiveOrganizationsOffline(): Promise<OrganizationDto[]> {
+  // Tắt offline: gọi thẳng API, không cache, không trả dữ liệu cũ
+  if (!OFFLINE_ENABLED) return organizationService.getAllActive();
+
   const { cacheEntity, getCachedEntitiesByType } = await import('./db');
   const CACHE_KEY_PREFIX = 'Organization:';
 

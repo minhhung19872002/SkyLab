@@ -14,6 +14,7 @@ import {
   offlineTestRequestService,
 } from "../../services/testRequestService";
 import { useNetworkStatus } from "../../hooks/useNetworkStatus";
+import { OFFLINE_ENABLED } from "../../config/features";
 import {
   generateTestRequestFormOffline,
   downloadDocument,
@@ -176,8 +177,8 @@ const TestRequestDetail: React.FC = () => {
   const handlePrintTestRequest = async () => {
     if (!id) return;
 
-    // ONLINE MODE: Use existing backend flow
-    if (isOnline) {
+    // ONLINE MODE: Use existing backend flow (tắt offline thì luôn in qua backend)
+    if (isOnline || !OFFLINE_ENABLED) {
       setPrintingTestRequest(true);
 
       const newTab = window.open("about:blank", "_blank");

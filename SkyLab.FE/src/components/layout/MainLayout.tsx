@@ -30,6 +30,7 @@ import { authService, UserInfo } from "../../services/authService";
 import { signalRService } from "../../services/signalRService";
 import { NotificationBell } from "../Notification";
 import { OfflineIndicator, ClearCacheButton } from "../common";
+import { OFFLINE_ENABLED } from "../../config/features";
 import WorkReminderModal, {
   LabTechManagerReminderModal,
   LabTechnicianReminderModal,
@@ -771,8 +772,9 @@ const MainLayout: React.FC = () => {
                 onSelect={selectBranch}
               />
             )}
-            <OfflineIndicator />
-            <ClearCacheButton />
+            {/* Offline tạm tắt → ẩn trạng thái mạng/đồng bộ + nút xoá cache */}
+            {OFFLINE_ENABLED && <OfflineIndicator />}
+            {OFFLINE_ENABLED && <ClearCacheButton />}
             <NotificationBell />
             <Dropdown
               menu={{

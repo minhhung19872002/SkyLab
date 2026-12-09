@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { writeFileSync } from 'fs'
@@ -25,11 +25,17 @@ function versionPlugin() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+// Offline tạm tắt (BA yêu cầu, hay dính cache cũ) — bật lại bằng VITE_ENABLE_OFFLINE=true. Xem src/config/features.ts
+const isOfflineEnabled = (mode: string) =>
+  loadEnv(mode, process.cwd(), '').VITE_ENABLE_OFFLINE === 'true'
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     versionPlugin(),
     VitePWA({
+      // Tắt offline: sinh sw.js tự huỷ → gỡ service worker cũ + xoá toàn bộ cache trên máy người dùng
+      selfDestroying: !isOfflineEnabled(mode),
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       includeAssets: ['favicon.svg', 'apple-touch-icon.svg', 'pwa-192x192.svg', 'pwa-512x512.svg'],
@@ -145,4 +151,4 @@ export default defineConfig({
     port: 3001,
     open: true
   }
-})
+}))

@@ -38,4 +38,18 @@ public static class BranchConsts
     public const int MaxEmailLength = 256;
     public const int MaxDescriptionLength = 1000;
     public const int MaxPositionLength = 100;
+    public const int MaxProvinceLength = 100;
+    public const int MaxTaxCodeLength = 20;
+
+    /// <summary>
+    /// Chức vụ của giám đốc chi nhánh (người đại diện pháp luật). Chỉ gán qua màn Quản lý chi nhánh,
+    /// mỗi chi nhánh có đúng 1 người.
+    /// </summary>
+    public const string DirectorPosition = "Giám đốc chi nhánh";
+
+    /// <summary>Phòng ban của giám đốc, tự tạo trong chi nhánh khi gán giám đốc mà chi nhánh chưa có.</summary>
+    public const string DirectorDepartmentName = "Ban Giám đốc";
+    public const string DirectorDepartmentCode = "BGD";
+
+    public const string DirectorField = "directorUserId";
 }

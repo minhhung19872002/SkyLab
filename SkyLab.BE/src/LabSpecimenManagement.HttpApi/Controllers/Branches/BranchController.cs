@@ -36,6 +36,21 @@ public class BranchController : LabSpecimenManagementController
         return _branchAppService.GetListAsync(input);
     }
 
+    [HttpGet("stats")]
+    [Authorize(LabSpecimenManagementPermissions.Branches.Default)]
+    public virtual Task<BranchStatsDto> GetStatsAsync()
+    {
+        return _branchAppService.GetStatsAsync();
+    }
+
+    /// <summary>Nhân viên đang hoạt động (mọi chi nhánh) để chọn làm giám đốc chi nhánh.</summary>
+    [HttpGet("director-candidates")]
+    [Authorize(LabSpecimenManagementPermissions.Branches.Default)]
+    public virtual Task<List<BranchDirectorDto>> GetDirectorCandidatesAsync()
+    {
+        return _branchAppService.GetDirectorCandidatesAsync();
+    }
+
     [HttpGet("{id:guid}")]
     [Authorize(LabSpecimenManagementPermissions.Branches.Default)]
     public virtual Task<BranchDto> GetAsync(Guid id)

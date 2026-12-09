@@ -168,6 +168,7 @@ public class EmployeeBranchDirectory
             DepartmentId = assignment.DepartmentId,
             DepartmentName = department?.Name,
             Position = assignment.Position,
+            IsBranchDirector = branch != null && branch.DirectorUserId == assignment.UserId,
             RoleNames = GetRoleNames(assignment)
         };
     }

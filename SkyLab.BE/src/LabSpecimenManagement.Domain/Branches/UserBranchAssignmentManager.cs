@@ -80,10 +80,15 @@ public class UserBranchAssignmentManager : DomainService
         var roleByName = roles.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
         var roleNameById = roles.ToDictionary(r => r.Id, r => r.Name);
 
-        await ValidateRowsAsync(rows, editor, roleByName);
+        var directedBranches = await GetDirectedBranchesAsync(user.Id);
+        var directedIds = directedBranches.Select(b => b.Id).ToHashSet();
+
+        await ValidateRowsAsync(rows, editor, roleByName, directedIds);
 
         var preserved = existing.Where(a => !CanManage(editor, a.BranchId)).ToList();
         var finalBranchKeys = rows.Select(r => r.BranchId).Concat(preserved.Select(p => p.BranchId)).ToList();
+
+        ValidateDirectorRows(rows, preserved, existing, directedBranches);
 
         if (finalBranchKeys.Count == 0)
         {
@@ -197,7 +202,9 @@ public class UserBranchAssignmentManager : DomainService
             throw new ValidationException("role", "Người dùng không thuộc nhóm quyền này.");
         }
 
-        if (assignment.Roles.Count <= 1)
+        var isDirectorRow = assignment.BranchId.HasValue
+                            && (await GetDirectedBranchesAsync(user.Id)).Any(b => b.Id == assignment.BranchId);
+        if (assignment.Roles.Count <= 1 && !isDirectorRow)
         {
             throw new ValidationException("role",
                 "Mỗi chi nhánh phải có ít nhất 1 nhóm quyền. Hãy sửa phân công tại màn hình Nhân viên.");
@@ -226,6 +233,99 @@ public class UserBranchAssignmentManager : DomainService
     /// <summary>Xoá 1 dòng phân công (không đồng bộ nhóm quyền; dùng khi xoá hẳn tài khoản).</summary>
     public Task DeleteAssignmentAsync(UserBranchAssignment assignment) => _assignmentRepository.DeleteAsync(assignment);
 
+    /// <summary>Chi nhánh (chưa xoá) mà user đang là giám đốc.</summary>
+    public Task<List<Branch>> GetDirectedBranchesAsync(Guid userId) =>
+        _branchRepository.GetListAsync(b => b.DirectorUserId == userId);
+
+    public static string DirectorLockedMessage(string branchName) =>
+        $"Đang là giám đốc chi nhánh {branchName}, đổi giám đốc ở Quản lý chi nhánh trước.";
+
+    /// <summary>
+    /// Đặt <paramref name="director"/> làm giám đốc của <paramref name="branch"/> (gán <c>branch.DirectorUserId</c>, chưa lưu branch).
+    /// - Giám đốc cũ: giữ phân công tại chi nhánh, chỉ bỏ chức vụ "Giám đốc chi nhánh".
+    /// - Giám đốc mới có phân công "Tất cả chi nhánh": không thêm dòng nào.
+    /// - Đã có dòng tại chi nhánh: chỉ đổi chức vụ (giữ phòng ban, nhóm quyền).
+    /// - Chưa có: thêm dòng tại chi nhánh, phòng ban "Ban Giám đốc" (tự tạo nếu chưa có), chưa có nhóm quyền.
+    /// </summary>
+    public async Task AssignBranchDirectorAsync(Branch branch, IdentityUser director)
+    {
+        var previousId = branch.DirectorUserId;
+        if (previousId.HasValue && previousId.Value != director.Id)
+        {
+            var oldRow = await _assignmentRepository.FirstOrDefaultAsync(a =>
+                a.UserId == previousId.Value && a.BranchId == branch.Id);
+            if (oldRow != null && oldRow.Position == BranchConsts.DirectorPosition)
+            {
+                oldRow.Position = null;
+                await _assignmentRepository.UpdateAsync(oldRow);
+            }
+        }
+
+        branch.DirectorUserId = director.Id;
+
+        var assignments = await GetListAsync(director.Id);
+        if (assignments.Any(a => a.BranchId == null))
+        {
+            return;
+        }
+
+        var row = assignments.FirstOrDefault(a => a.BranchId == branch.Id);
+        if (row != null)
+        {
+            if (row.Position != BranchConsts.DirectorPosition)
+            {
+                row.Position = BranchConsts.DirectorPosition;
+                await _assignmentRepository.UpdateAsync(row);
+            }
+
+            return;
+        }
+
+        var department = await EnsureDirectorDepartmentAsync(branch.Id);
+        row = new UserBranchAssignment(GuidGenerator.Create(), director.Id, branch.Id)
+        {
+            DepartmentId = department.Id,
+            Position = BranchConsts.DirectorPosition
+        };
+        await _assignmentRepository.InsertAsync(row);
+
+        if (assignments.Count == 0)
+        {
+            // Nhân viên chưa có phân công nào (vd. vừa tạo): đây là phân công chính.
+            director.SetProperty("DepartmentId", department.Id);
+            director.SetProperty("Position", BranchConsts.DirectorPosition);
+            (await _userManager.UpdateAsync(director)).CheckErrors();
+        }
+    }
+
+    /// <summary>Phòng ban "Ban Giám đốc" của chi nhánh (tìm theo tên, rồi theo mã); chưa có thì tạo.</summary>
+    public async Task<Department> EnsureDirectorDepartmentAsync(Guid branchId)
+    {
+        using (_branchFilter.Disable())
+        {
+            var departments = await _departmentRepository.GetListAsync(d => d.BranchId == branchId);
+            var existing = departments
+                               .OrderByDescending(d => d.IsActive)
+                               .FirstOrDefault(d => string.Equals(d.Name.Trim(), BranchConsts.DirectorDepartmentName,
+                                   StringComparison.OrdinalIgnoreCase))
+                           ?? departments
+                               .OrderByDescending(d => d.IsActive)
+                               .FirstOrDefault(d => string.Equals(d.Code.Trim(), BranchConsts.DirectorDepartmentCode,
+                                   StringComparison.OrdinalIgnoreCase));
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            var department = new Department(GuidGenerator.Create(), BranchConsts.DirectorDepartmentCode,
+                BranchConsts.DirectorDepartmentName)
+            {
+                BranchId = branchId
+            };
+            return await _departmentRepository.InsertAsync(department, autoSave: true);
+        }
+    }
+
     /// <summary>Người sửa có quản lý được dòng phân công tại <paramref name="branchId"/> (null = tất cả) không.</summary>
     public static bool CanManage(UserBranchAccess editor, Guid? branchId)
     {
@@ -243,7 +343,8 @@ public class UserBranchAssignmentManager : DomainService
     private async Task ValidateRowsAsync(
         IReadOnlyList<BranchAssignmentInput> rows,
         UserBranchAccess editor,
-        IReadOnlyDictionary<string, IdentityRole> roleByName)
+        IReadOnlyDictionary<string, IdentityRole> roleByName,
+        IReadOnlySet<Guid> directedBranchIds)
     {
         if (rows.GroupBy(r => r.BranchId).Any(g => g.Count() > 1))
         {
@@ -296,7 +397,9 @@ public class UserBranchAssignmentManager : DomainService
                 }
             }
 
-            if (row.RoleNames.Count == 0)
+            // Dòng của giám đốc chi nhánh được phép chưa có nhóm quyền (cấp sau ở màn Nhân viên).
+            var isDirectorRow = row.BranchId.HasValue && directedBranchIds.Contains(row.BranchId.Value);
+            if (row.RoleNames.Count == 0 && !isDirectorRow)
             {
                 throw new ValidationException(FieldName, $"Chi nhánh {label}: chọn ít nhất 1 nhóm quyền.");
             }
@@ -325,6 +428,50 @@ public class UserBranchAssignmentManager : DomainService
             {
                 throw new ValidationException(FieldName, "Phòng ban không tồn tại.");
             }
+        }
+    }
+
+    /// <summary>
+    /// Chức vụ "Giám đốc chi nhánh" chỉ gán qua Quản lý chi nhánh:
+    /// không được bỏ phân công / đổi chức vụ của giám đốc, không được tự đặt chức vụ này ở chi nhánh khác
+    /// (dòng đã mang sẵn chức vụ này từ trước thì giữ nguyên được).
+    /// </summary>
+    private static void ValidateDirectorRows(
+        IReadOnlyList<BranchAssignmentInput> rows,
+        IReadOnlyList<UserBranchAssignment> preserved,
+        IReadOnlyList<UserBranchAssignment> existing,
+        IReadOnlyList<Branch> directedBranches)
+    {
+        var finalRows = rows.Select(r => (r.BranchId, Position: r.Position?.Trim()))
+            .Concat(preserved.Select(p => (p.BranchId, Position: p.Position?.Trim())))
+            .ToList();
+        var hasAllBranches = finalRows.Any(r => r.BranchId == null);
+
+        foreach (var branch in directedBranches)
+        {
+            if (hasAllBranches)
+            {
+                continue;
+            }
+
+            var row = finalRows.FirstOrDefault(r => r.BranchId == branch.Id);
+            if (row == default || row.Position != BranchConsts.DirectorPosition)
+            {
+                throw new ValidationException(FieldName, DirectorLockedMessage(branch.Name));
+            }
+        }
+
+        var directedIds = directedBranches.Select(b => b.Id).ToHashSet();
+        var unchangedDirectorBranches = existing
+            .Where(a => a.Position?.Trim() == BranchConsts.DirectorPosition)
+            .Select(a => a.BranchId)
+            .ToHashSet();
+        if (rows.Any(r => r.Position?.Trim() == BranchConsts.DirectorPosition
+                          && (r.BranchId == null || !directedIds.Contains(r.BranchId.Value))
+                          && !unchangedDirectorBranches.Contains(r.BranchId)))
+        {
+            throw new ValidationException(FieldName,
+                $"Chức vụ \"{BranchConsts.DirectorPosition}\" chỉ gán ở màn Quản lý chi nhánh.");
         }
     }
 

@@ -15,6 +15,10 @@ public class EmployeeBranchAssignmentDto
     public Guid? DepartmentId { get; set; }
     public string? DepartmentName { get; set; }
     public string? Position { get; set; }
+
+    /// <summary>Nhân viên là giám đốc của chi nhánh này: chức vụ/phân công bị khoá, đổi ở Quản lý chi nhánh.</summary>
+    public bool IsBranchDirector { get; set; }
+
     public List<string> RoleNames { get; set; } = new();
 }
 

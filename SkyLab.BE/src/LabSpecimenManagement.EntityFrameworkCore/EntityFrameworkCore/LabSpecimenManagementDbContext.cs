@@ -1402,6 +1402,11 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.Phone).HasMaxLength(BranchConsts.MaxPhoneLength);
             b.Property(x => x.Email).HasMaxLength(BranchConsts.MaxEmailLength);
             b.Property(x => x.Description).HasMaxLength(BranchConsts.MaxDescriptionLength);
+            b.Property(x => x.Province).HasMaxLength(BranchConsts.MaxProvinceLength);
+            b.Property(x => x.TaxCode).HasMaxLength(BranchConsts.MaxTaxCodeLength);
+
+            b.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.DirectorUserId).OnDelete(DeleteBehavior.SetNull);
+            b.HasIndex(x => x.DirectorUserId);
 
             b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
         });

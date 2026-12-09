@@ -20,4 +20,10 @@ public interface IBranchAppService : IApplicationService
 
     /// <summary>Chi nhánh đang hoạt động mà user hiện tại được chọn (dropdown chi nhánh ở header).</summary>
     Task<List<BranchLookupDto>> GetMyBranchesAsync();
+
+    /// <summary>Số liệu cho các thẻ thống kê ở màn Quản lý chi nhánh.</summary>
+    Task<BranchStatsDto> GetStatsAsync();
+
+    /// <summary>Nhân viên đang hoạt động (mọi chi nhánh) có thể chọn làm giám đốc chi nhánh.</summary>
+    Task<List<BranchDirectorDto>> GetDirectorCandidatesAsync();
 }

@@ -44,6 +44,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
     private readonly UserBranchAssignmentManager _assignmentManager;
     private readonly ICurrentBranch _currentBranch;
     private readonly IDataFilter<IMultiBranch> _branchFilter;
+    private readonly EmployeeAccountFactory _accountFactory;
 
     public EmployeeAppService(
         IIdentityUserRepository userRepository,
@@ -57,7 +58,8 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         EmployeeBranchDirectoryFactory directoryFactory,
         UserBranchAssignmentManager assignmentManager,
         ICurrentBranch currentBranch,
-        IDataFilter<IMultiBranch> branchFilter)
+        IDataFilter<IMultiBranch> branchFilter,
+        EmployeeAccountFactory accountFactory)
     {
         _userRepository = userRepository;
         _userManager = userManager;
@@ -71,6 +73,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         _assignmentManager = assignmentManager;
         _currentBranch = currentBranch;
         _branchFilter = branchFilter;
+        _accountFactory = accountFactory;
     }
 
     #region Danh sách / thống kê theo chi nhánh
@@ -297,80 +300,14 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
                 "Vui lòng phân công nhân viên cho ít nhất 1 chi nhánh.");
         }
 
-        // Parse fullName to get Name and Surname
-        var nameParts = input.FullName.Trim().Split(' ', 2);
-        var surname = nameParts.Length > 1 ? nameParts[0] : string.Empty;
-        var name = nameParts.Length > 1 ? nameParts[1] : nameParts[0];
-
-        var user = new IdentityUser(
-            GuidGenerator.Create(),
-            input.Username,
-            input.Email,
-            CurrentTenant.Id
-        );
-
-        user.Name = name;
-        user.Surname = surname;
-        user.SetPhoneNumber(input.Phone ?? string.Empty, false);
-        user.SetIsActive(input.IsActive);
-
-        // Set account expiration if temporary account
-        if (input.IsTemporaryAccount && input.AccountExpirationDate.HasValue)
-        {
-            user.SetProperty("AccountExpirationDate", VietnamTime.EndOfDayToServerTime(input.AccountExpirationDate.Value));
-        }
-
-        // Determine password based on mode
-        string password;
-        if (input.UseManualPassword)
-        {
-            // Validate manual password
-            if (string.IsNullOrEmpty(input.Password))
-            {
-                throw new ValidationException("password", "Vui lòng nhập mật khẩu");
-            }
-            if (input.Password != input.ConfirmPassword)
-            {
-                throw new ValidationException("confirmPassword", "Mật khẩu xác nhận không khớp");
-            }
-            password = input.Password;
-        }
-        else
-        {
-            // Auto-generate password
-            password = GenerateRandomPassword();
-        }
-
         var editor = await _directoryFactory.GetEditorAccessAsync();
-
-        var result = await _userManager.CreateAsync(user, password);
-        if (!result.Succeeded)
-        {
-            throw new ValidationException("user", string.Join(", ", result.Errors.Select(e => e.Description)));
-        }
+        var (user, password) = await _accountFactory.CreateAsync(input);
 
         // Phân công chi nhánh (kiểm tra hợp lệ + đồng bộ nhóm quyền). Lỗi → rollback cả user (cùng UoW).
         await _assignmentManager.ReplaceAsync(user, assignments, editor);
         await CurrentUnitOfWork!.SaveChangesAsync();
 
-        // Send welcome email with credentials (only for auto-generated password)
-        if (!input.UseManualPassword)
-        {
-            try
-            {
-                await _emailService.SendAccountCreatedEmailAsync(
-                    input.Email,
-                    input.FullName,
-                    input.Username,
-                    password
-                );
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning(ex, "Failed to send welcome email to {Email}", input.Email);
-                // Don't throw - user was created successfully, just email failed
-            }
-        }
+        await _accountFactory.SendWelcomeEmailAsync(input, password);
 
         return await MapToDtoAsync(user);
     }
@@ -401,6 +338,11 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
 
         if (input.IsActive.HasValue)
         {
+            if (!input.IsActive.Value && user.IsActive)
+            {
+                await EnsureNotBranchDirectorAsync(user.Id);
+            }
+
             user.SetIsActive(input.IsActive.Value);
         }
 
@@ -494,6 +436,8 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             throw new ValidationException("user", "Không thể tự xoá tài khoản của chính mình.");
         }
 
+        await EnsureNotBranchDirectorAsync(id);
+
         var rows = directory.GetAssignments(id);
         var foreignRows = rows.Where(a => !UserBranchAssignmentManager.CanManage(directory.Editor, a.BranchId)).ToList();
 
@@ -535,6 +479,11 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         var directory = await _directoryFactory.CreateAsync();
         EnsureCanAccess(directory, id);
 
+        if (!isActive && user.IsActive)
+        {
+            await EnsureNotBranchDirectorAsync(id);
+        }
+
         user.SetIsActive(isActive);
         (await _userManager.UpdateAsync(user)).CheckErrors();
 
@@ -565,7 +514,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         else
         {
             // Auto-generate password
-            newPassword = GenerateRandomPassword();
+            newPassword = EmployeeAccountFactory.GenerateRandomPassword();
         }
 
         var token = await _userManager.GeneratePasswordResetTokenAsync(user);
@@ -691,31 +640,16 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         };
     }
 
-    private string GenerateRandomPassword()
+    /// <summary>Giám đốc chi nhánh không được khoá/xoá: phải đổi giám đốc ở Quản lý chi nhánh trước.</summary>
+    private async Task EnsureNotBranchDirectorAsync(Guid userId)
     {
-        const string uppercase = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        const string lowercase = "abcdefghijklmnopqrstuvwxyz";
-        const string digits = "0123456789";
-        const string special = "!@#$%^&*";
-
-        var random = new Random();
-        var password = new char[12];
-
-        // Ensure at least one of each type
-        password[0] = uppercase[random.Next(uppercase.Length)];
-        password[1] = lowercase[random.Next(lowercase.Length)];
-        password[2] = digits[random.Next(digits.Length)];
-        password[3] = special[random.Next(special.Length)];
-
-        // Fill the rest randomly
-        var allChars = uppercase + lowercase + digits + special;
-        for (int i = 4; i < 12; i++)
+        var directed = await _assignmentManager.GetDirectedBranchesAsync(userId);
+        if (directed.Count > 0)
         {
-            password[i] = allChars[random.Next(allChars.Length)];
+            throw new ValidationException("user",
+                $"Nhân viên đang là giám đốc chi nhánh {string.Join(", ", directed.Select(b => b.Name))}. " +
+                "Đổi giám đốc ở Quản lý chi nhánh trước.");
         }
-
-        // Shuffle
-        return new string(password.OrderBy(_ => random.Next()).ToArray());
     }
 
     /// <summary>

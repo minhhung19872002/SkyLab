@@ -848,31 +848,11 @@
   flex: 1;
 }
 
-/* ≥768: nội dung trang nằm trong 1 khung nền chung (panel) để các khối liền thành 1 section.
- * Đổi biến màu thẻ ngay trong panel → thẻ/bảng/ô nhập của mọi trang tự sáng lên 1 bậc,
- * popup/modal render ngoài panel nên giữ nguyên. */
+/* ≥768: nội dung trang nằm thẳng trên nền xám (BA: bỏ khung nền trắng bọc ngoài
+ * vì nhiều lớp trắng chồng nhau) → thẻ ngoài cùng có bóng mềm để tách khỏi nền. */
 @media (min-width: 768px) {
-  .main-content {
-    padding: 24px;
-    background: var(--n-0);
-    border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-float);
-    --bg-card: var(--bg-card-raised);
-  }
-
-  /* antd khai báo biến màu ngay trên từng component (.css-var-…) nên phải đè ở đó */
-  .main-content [class*="css-var-"] {
-    --ant-color-bg-container: var(--bg-card-raised);
-  }
-
   .main-content .ant-card:not(.ant-card .ant-card) {
     box-shadow: var(--shadow-card);
-  }
-}
-
-@media (max-width: 1100px) and (min-width: 768px) {
-  .main-content {
-    padding: 16px;
   }
 }
 

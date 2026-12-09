@@ -856,8 +856,8 @@ const MainLayout: React.FC = () => {
                           ),
                           label:
                             navMode === "side"
-                              ? "Chuyển sang menu ngang"
-                              : "Chuyển sang menu dọc",
+                              ? "Menu ngang"
+                              : "Menu dọc",
                           onClick: () =>
                             setNavMode(navMode === "side" ? "top" : "side"),
                         },

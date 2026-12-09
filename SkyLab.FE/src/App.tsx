@@ -168,9 +168,6 @@ const EmployeesPage = Loadable(
 const BranchesPage = Loadable(
   lazy(() => import("./pages/Branches/BranchesPage"))
 );
-const EnterprisePage = Loadable(
-  lazy(() => import("./pages/Enterprise/EnterprisePage"))
-);
 const EmployeeDetail = Loadable(
   lazy(() => import("./pages/Employees/EmployeeDetail"))
 );
@@ -335,7 +332,6 @@ function App() {
           <Route path="role-management" element={<RoleManagementList />} />
           <Route path="role-management/:id" element={<RoleManagementDetail />} />
           <Route path="branches" element={<BranchesPage />} />
-          <Route path="enterprise" element={<EnterprisePage />} />
           <Route path="settings" element={<SettingsPage />} />
 
           {/* Legacy route - redirect to test-results */}

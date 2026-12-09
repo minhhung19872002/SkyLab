@@ -359,9 +359,6 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   // Branches
   '/branches': [PERMISSIONS.Branches.Default],
 
-  // Quản trị doanh nghiệp (đang phát triển) — tạm dùng quyền chi nhánh
-  '/enterprise': [PERMISSIONS.Branches.Default],
-
   // Supplementary Tasks - all authenticated users (backend: [Authorize] only)
   '/supplementary-tasks': [VIRTUAL_PERMISSIONS.AnyAuthenticated],
 
@@ -537,7 +534,6 @@ export const MENU_PERMISSION_MAP = {
   employees: [PERMISSIONS.Users.Default],
   roleManagement: [PERMISSIONS.RoleManagement.Default],
   branches: [PERMISSIONS.Branches.Default],
-  enterprise: [PERMISSIONS.Branches.Default],
   settings: [PERMISSIONS.Settings.Default],
 } as const;
 

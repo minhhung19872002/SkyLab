@@ -102,7 +102,6 @@ const routeToKeyMap: Record<string, string> = {
   "/employees": "employees",
   "/role-management": "roleManagement",
   "/branches": "branches",
-  "/enterprise": "enterprise",
 };
 
 const MainLayout: React.FC = () => {
@@ -527,13 +526,6 @@ const MainLayout: React.FC = () => {
           icon: <Icon name="building" />,
           label: menuLabel("Quản lý chi nhánh"),
           onClick: () => navigate(PATH_ROUTES.branches),
-          roles: [ROLES.ADMIN],
-        },
-        {
-          key: "enterprise",
-          icon: <Icon name="buildings" />,
-          label: menuLabel("Quản trị doanh nghiệp"),
-          onClick: () => navigate(PATH_ROUTES.enterprise),
           roles: [ROLES.ADMIN],
         },
         {

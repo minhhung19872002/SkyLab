@@ -17,11 +17,11 @@
 
 /* Detail sections for TestRequestForm - matching TestRequestDetail style */
 .test-request-form .form-section {
-  /* background: var(--n-50); */
+  /* background: #fafafa; */
   padding: 16px;
   margin-bottom: 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
 }
 
 .test-request-form .form-section .section-title {
@@ -130,7 +130,7 @@
 
 /* Active sample row highlight */
 .sample-table-fixed-height .sample-row-active > td {
-  background: var(--success-bg) !important;
+  background: #f0f9eb !important;
   transition: background 0.2s;
 }
 
@@ -156,10 +156,10 @@
   position: fixed;
   top: 88px; /* Header top (24px) + header height (64px) */
   z-index: 100;
-  background: var(--bg-card);
+  background: #fff;
   padding: 18px 24px;
-  box-shadow: var(--shadow-float);
-  border-radius: var(--radius-md);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
   animation: slideDown 0.2s ease;
 }
 

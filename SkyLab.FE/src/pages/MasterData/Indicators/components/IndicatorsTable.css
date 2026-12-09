@@ -8,7 +8,7 @@
 }
 
 .methods-subtable .ant-table-thead > tr > th {
-  background: var(--bg-app);
+  background: #f5f5f5;
   font-size: 12px;
   padding: 6px 8px;
 }

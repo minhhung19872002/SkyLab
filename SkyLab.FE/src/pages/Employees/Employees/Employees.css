@@ -68,7 +68,7 @@
 
 .employee-role-tag {
   border: none !important;
-  border-radius: 18px !important;
+  border-radius: 12px !important;
   padding: 2px 8px !important;
   color: #fff !important;
   margin-inline-end: 4px;
@@ -78,7 +78,7 @@
   font-size: 11px;
   line-height: 18px;
   padding: 0 6px;
-  border-radius: 10px;
+  border-radius: 8px;
   margin: 0;
 }
 

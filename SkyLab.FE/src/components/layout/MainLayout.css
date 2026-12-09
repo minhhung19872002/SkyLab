@@ -152,17 +152,17 @@
 
 /* Popup menu item selected state */
 .ant-menu-submenu-popup .ant-menu-item-selected {
-  background: var(--sky-100) !important;
-  color: var(--text) !important;
+  background: #096DD9 !important;
+  color: #FFFFFF !important;
   font-weight: 600;
 }
 
 .ant-menu-submenu-popup .ant-menu-item-selected .anticon {
-  color: var(--sky-600) !important;
+  color: #FFFFFF !important;
 }
 
 .ant-menu-submenu-popup .ant-menu-item-selected .ant-menu-title-content {
-  color: var(--text) !important;
+  color: #FFFFFF !important;
 }
 
 /* Popup menu item active (clicking) state */
@@ -198,9 +198,9 @@
   align-items: center;
   width: 37px;
   height: 37px;
-  background: var(--sky-600);
+  background: #096DD9;
   border-radius: var(--radius-md);
-  color: var(--n-0);
+  color: #FFFFFF;
   flex-shrink: 0;
   transform: rotate(45deg);
 }
@@ -233,7 +233,7 @@
   font-size: 18px;
   line-height: 22px;
   letter-spacing: 0.16em;
-  color: var(--text);
+  color: #096DD9;
   white-space: nowrap;
 }
 
@@ -345,7 +345,7 @@
   width: 34px;
   min-width: 34px;
   height: 34px;
-  border-radius: 11px;
+  border-radius: 8px;
   background: var(--n-50);
   color: var(--text-muted);
   font-size: 16px;
@@ -354,8 +354,13 @@
 
 .sidebar-menu-wrapper .ant-menu-item-selected > .ant-menu-item-icon,
 .sidebar-menu-wrapper .ant-menu-submenu-selected > .ant-menu-submenu-title > .ant-menu-item-icon {
-  background: var(--sky-600);
-  color: var(--n-0) !important;
+  background: #E6F7FF;
+  color: #096DD9 !important;
+}
+
+.sidebar-menu-wrapper .ant-menu-item-selected > .ant-menu-item-icon {
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF !important;
 }
 
 /* Tiêu đề nhóm menu: overline 11px viết hoa */
@@ -370,38 +375,34 @@
 /* Hover state */
 .sidebar-menu-wrapper .ant-menu-item:hover:not(.ant-menu-item-selected),
 .sidebar-menu-wrapper .ant-menu-submenu-title:hover {
-  background: var(--sky-50) !important;
+  background: #F0F2F5 !important;
 }
 
 .sidebar-menu-wrapper .ant-menu-item:hover:not(.ant-menu-item-selected) .anticon,
 .sidebar-menu-wrapper .ant-menu-item:hover:not(.ant-menu-item-selected) .ant-menu-title-content,
 .sidebar-menu-wrapper .ant-menu-submenu-title:hover .anticon,
 .sidebar-menu-wrapper .ant-menu-submenu-title:hover .ant-menu-title-content {
-  color: var(--text) !important;
+  color: #096DD9 !important;
 }
 
 /* Selected/Active state */
 .sidebar-menu-wrapper .ant-menu-item-selected {
-  background: var(--sky-100) !important;
+  background: #096DD9 !important;
 }
 
 .sidebar-menu-wrapper .ant-menu-item-selected .anticon,
 .sidebar-menu-wrapper .ant-menu-item-selected .ant-menu-title-content {
-  color: var(--text) !important;
+  color: #FFFFFF !important;
   font-weight: 600;
-}
-
-.sidebar-menu-wrapper .ant-menu-item-selected .anticon {
-  color: var(--sky-600) !important;
 }
 
 /* Submenu expanded state */
 .sidebar-menu-wrapper .ant-menu-submenu-open > .ant-menu-submenu-title {
-  color: var(--text);
+  color: #096DD9;
 }
 
 .sidebar-menu-wrapper .ant-menu-submenu-open > .ant-menu-submenu-title .anticon {
-  color: var(--text);
+  color: #096DD9;
 }
 
 /* Arrow icon */
@@ -411,7 +412,7 @@
 }
 
 .sidebar-menu-wrapper .ant-menu-item-selected .ant-menu-submenu-arrow {
-  color: var(--text);
+  color: #FFFFFF;
 }
 
 /* Submenu items */
@@ -440,11 +441,11 @@
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  padding: 8px 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: none;
+  padding: 14px 24px;
+  background: var(--gradient-primary);
+  border: none;
+  border-radius: 12px; /* BA: bo góc 12px */
+  box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.06);
   position: sticky;
   top: 24px;
   z-index: 100;
@@ -452,7 +453,8 @@
 }
 
 .main-header.scrolled {
-  box-shadow: var(--shadow-float);
+  box-shadow: 0px 8px 24px rgba(30, 99, 248, 0.25),
+              0px 4px 8px rgba(0, 154, 227, 0.15);
 }
 
 /* Full-width white background strip when header is scrolled */
@@ -462,9 +464,9 @@
   left: 0;
   right: 0;
   /* height set dynamically via inline style in MainLayout.tsx */
-  background: var(--bg-app);
+  background: rgba(255, 255, 255, 0.95);
   z-index: 99; /* Below header (100) */
-  box-shadow: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .header-left {
@@ -517,6 +519,18 @@
   padding: 2px 0;
 }
 
+.header-page-heading .page-heading-crumbs {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.header-page-heading .page-heading-crumbs a:hover {
+  color: #FFFFFF;
+}
+
+.header-page-heading .page-heading-title {
+  color: #FFFFFF;
+}
+
 /* Menu ngang: tên trang nằm trên panel nội dung */
 .content-page-heading {
   width: 100%;
@@ -537,9 +551,9 @@
   align-items: center;
   width: 32px;
   height: 32px;
-  background: var(--sky-600);
-  border-radius: var(--radius-sm);
-  color: var(--n-0);
+  background: #FFFFFF;
+  border-radius: 6px;
+  color: #1E63F8;
   flex-shrink: 0;
   transform: rotate(45deg);
 }
@@ -568,13 +582,14 @@
   font-size: 16px;
   line-height: 20px;
   letter-spacing: 0.16em;
-  color: var(--text);
+  color: #FFFFFF;
   white-space: nowrap;
 }
 
 .header-logo-subtitle {
   font: var(--text-caption);
-  color: var(--text-muted);
+  color: #FFFFFF;
+  opacity: 0.85;
 }
 
 /* ==================== Header Navigation ==================== */
@@ -590,61 +605,61 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   height: 40px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-radius: 6px;
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: var(--n-700);
+  color: #FFFFFF;
   transition: all 0.2s ease;
   white-space: nowrap;
 }
 
 .header-nav-item:hover {
-  background: var(--sky-50);
-  color: var(--text);
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
 }
 
 .header-nav-item:hover .anticon,
 .header-nav-item:hover > svg,
 .header-nav-item:hover > i.bi {
-  color: var(--text);
+  color: #FFFFFF;
 }
 
-/* Active state - has selected child */
+/* Active state - has selected child: pill trắng chữ xanh */
 .header-nav-item.active {
-  background: var(--sky-100);
-  color: var(--text);
-  border-color: transparent;
-  box-shadow: none;
+  background: #FFFFFF;
+  color: #1E63F8;
+  border-color: #FFFFFF;
+  box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.15);
   font-weight: 600;
 }
 
 .header-nav-item.active .anticon,
 .header-nav-item.active > svg,
 .header-nav-item.active > i.bi {
-  color: var(--sky-600);
+  color: #1E63F8;
 }
 
 .header-nav-item.active .nav-arrow {
-  color: var(--text);
+  color: #1E63F8;
 }
 
 .header-nav-item .anticon,
 .header-nav-item > svg,
 .header-nav-item > i.bi {
   font-size: 15px;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.85);
   transition: color 0.2s ease;
 }
 
 .header-nav-item .nav-arrow {
   font-size: 10px;
   margin-left: 2px;
-  color: var(--text-muted);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* ==================== Menu Dropdown ==================== */
@@ -655,7 +670,7 @@
   padding: 12px;
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: 12px;
   box-shadow: var(--shadow-menu);
   min-width: 480px;
   max-width: 560px;
@@ -668,7 +683,7 @@
   min-height: 44px;
   padding: 10px 14px;
   cursor: pointer;
-  border-radius: var(--radius-md);
+  border-radius: 6px;
   border: 1px solid transparent;
   transition: all 0.2s ease;
   font-size: 14px;
@@ -678,15 +693,17 @@
 }
 
 .menu-dropdown-item:hover {
-  background: var(--sky-50);
+  background: #F5F5F5;
   color: var(--text);
 }
 
-/* Item được chọn: nền sky-100, chữ ink, icon sky-600 */
+/* Item được chọn: viền xanh + shadow (như bản cũ) */
 .menu-dropdown-item.selected {
-  background: var(--sky-100);
-  color: var(--text);
+  background: transparent;
+  border-color: #096DD9;
+  color: #096DD9;
   font-weight: 600;
+  box-shadow: 0px 4px 4px rgba(30, 99, 248, 0.24);
 }
 
 .menu-dropdown-item .anticon,
@@ -706,7 +723,7 @@
 .menu-dropdown-item.selected .anticon,
 .menu-dropdown-item.selected > svg,
 .menu-dropdown-item.selected > i.bi {
-  color: var(--sky-600);
+  color: #096DD9;
 }
 
 .header-right {
@@ -723,20 +740,20 @@
   align-items: center;
   width: 44px;
   height: 44px;
-  background: var(--bg-card);
+  background: rgba(255, 255, 255, 0.2);
   box-shadow: none;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  color: var(--text);
+  border-radius: 6px;
+  border: none;
+  color: #FFFFFF;
 }
 
 .mobile-menu-btn:hover {
-  background: var(--sky-50) !important;
-  color: var(--text) !important;
+  background: rgba(255, 255, 255, 0.3) !important;
+  color: #FFFFFF !important;
 }
 
 .mobile-menu-btn .anticon {
-  color: var(--text);
+  color: #FFFFFF;
 }
 
 /* ==================== User Dropdown ==================== */
@@ -747,18 +764,18 @@
   padding: 8px;
   gap: 8px;
   background: transparent;
-  border-radius: 53px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
 .user-dropdown-trigger:hover {
-  background: var(--sky-50);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .user-avatar {
-  background: var(--sky-100);
-  color: var(--text);
+  background: #FFFFFF;
+  color: #1E63F8;
   font-weight: 700;
 }
 
@@ -774,17 +791,18 @@
   font-weight: 600;
   font-size: 14px;
   line-height: 18px;
-  color: var(--text);
+  color: #FFFFFF;
 }
 
 .user-role {
   font: var(--text-caption);
-  color: var(--text-muted);
+  color: #FFFFFF;
+  opacity: 0.75;
 }
 
 .dropdown-arrow {
   font-size: 10px;
-  color: var(--text-muted);
+  color: #FFFFFF;
   margin-left: 4px;
 }
 
@@ -906,7 +924,7 @@
 
   /* Reduce header padding on mobile */
   .main-header {
-    padding: 8px 12px;
+    padding: 10px 16px;
     top: 12px;
   }
 

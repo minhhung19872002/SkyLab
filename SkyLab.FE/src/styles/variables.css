@@ -1,60 +1,63 @@
-/* Biến cũ (Figma) — nay là alias của token Sky Lab trong tokens.css. Import SAU tokens.css. */
+/* Design Tokens from Figma - CSS Custom Properties */
 
 :root {
   /* ==================== Colors ==================== */
-  /* Biến cũ, giữ để code hiện có không vỡ. Tất cả trỏ về token Sky Lab (tokens.css).
-     Code mới: dùng thẳng --text, --bg-card, --border, --sky-*, --n-*... */
 
   /* Primary */
-  --color-primary: var(--link);
-  --color-primary-light: var(--sky-600);
-  --color-primary-bg: var(--sky-100);
-  --color-primary-hover: var(--link-hover);
+  --color-primary: #096DD9;
+  --color-primary-light: #1890FF;
+  --color-primary-bg: #E6F7FF;
+  --color-primary-hover: #40a9ff;
 
-  /* Nền nhấn đặc (trước là gradient xanh). Chỉ còn dùng ở chỗ chưa chuyển sang
-     nền nhạt; chữ trắng trên nền này đạt 6:1. Chỗ mới: dùng --primary + --on-primary. */
-  --gradient-primary: var(--link);
+  /* Gradient */
+  --gradient-primary: linear-gradient(to right, #1E63F8, #009AE3);
 
   /* Neutral */
-  --color-white: var(--bg-card);
-  --color-bg-page: var(--bg-app);
-  --color-bg-card: var(--bg-card);
-  --color-border: var(--n-150);
-  --color-border-light: var(--n-50);
-  --color-border-secondary: var(--border);
+  --color-white: #FFFFFF;
+  --color-bg-page: #F0F2F5;
+  --color-bg-card: #FFFFFF;
+  --color-border: #D9D9D9;
+  --color-border-light: #F0F0F0;
+  --color-border-secondary: #EFEFEF;
 
   /* Text */
-  --color-text-primary: var(--text);
-  --color-text-secondary: var(--n-700);
-  --color-text-muted: var(--text-muted);
-  --color-text-light: var(--text-muted);
-  --color-text-placeholder: rgba(11, 34, 51, 0.4);
+  --color-text-primary: rgba(0, 0, 0, 0.85);
+  --color-text-secondary: #595959;
+  --color-text-muted: #8C8C8C;
+  --color-text-light: #67666A;
+  --color-text-placeholder: rgba(0, 0, 0, 0.25);
 
-  /* Status */
-  --color-success: var(--success-fg);
-  --color-success-bg: var(--success-bg);
-  --color-success-light: var(--success-fg);
-  --color-error: var(--danger-fg);
-  --color-error-bg: var(--danger-bg);
-  --color-error-light: var(--danger-fg);
-  --color-warning: var(--warning-fg);
-  --color-warning-bg: var(--warning-bg);
-  --color-warning-light: var(--chart-amber);
-  --color-purple: var(--pending-fg);
-  --color-purple-bg: var(--pending-bg);
+  /* Status - Success (Green) */
+  --color-success: #389E0D;
+  --color-success-bg: #F6FFED;
+  --color-success-light: #52c41a;
 
-  /* Sidebar */
-  --color-sidebar-bg: var(--bg-card);
-  --color-sidebar-text: var(--n-700);
-  --color-sidebar-icon: var(--text-muted);
-  --color-sidebar-active-bg: var(--sky-100);
-  --color-sidebar-active-text: var(--text);
-  --color-sidebar-hover-bg: var(--sky-50);
+  /* Status - Error (Red) */
+  --color-error: #CF1322;
+  --color-error-bg: #FFF1F0;
+  --color-error-light: #ff4d4f;
+
+  /* Status - Warning (Orange) */
+  --color-warning: #D46B08;
+  --color-warning-bg: #FFFBE6;
+  --color-warning-light: #faad14;
+
+  /* Status - Purple */
+  --color-purple: #531DAB;
+  --color-purple-bg: #F9F0FF;
+
+  /* Sidebar (Light theme) */
+  --color-sidebar-bg: #FFFFFF;
+  --color-sidebar-text: rgba(0, 0, 0, 0.85);
+  --color-sidebar-icon: #8C8C8C;
+  --color-sidebar-active-bg: #096DD9;
+  --color-sidebar-active-text: #FFFFFF;
+  --color-sidebar-hover-bg: #F0F2F5;
 
   /* ==================== Typography ==================== */
 
-  --font-family: var(--font-sans);
-  --font-family-code: var(--font-mono);
+  --font-family: 'Roboto', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-family-code: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
 
   /* Font Sizes */
   --font-size-xs: 12px;
@@ -97,24 +100,27 @@
 
   /* ==================== Border Radius ==================== */
 
-  /* --radius-sm/md/lg/xl/pill: lấy theo tokens.css, không khai báo lại ở đây */
-  --radius-base: 8px;
+  --radius-sm: 4px;
+  --radius-base: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
   --radius-full: 9999px;
 
-  --radius-card: 20px;
-  --radius-button: 10px;
-  --radius-input: 10px;
-  --radius-menu-item: 14px;
+  --radius-card: 12px;
+  --radius-button: 8px;
+  --radius-input: 8px;
+  --radius-menu-item: 8px;
   --radius-avatar: 41px;
   --radius-icon-container: 16px;
 
   /* ==================== Shadows ==================== */
 
-  --shadow-card: none;
-  --shadow-card-hover: var(--shadow-float);
-  --shadow-dropdown: var(--shadow-menu);
-  --shadow-button: none;
-  --shadow-header: var(--shadow-float);
+  --shadow-card: 0px 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-card-hover: 0px 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-dropdown: 0px 2px 8px rgba(0, 0, 0, 0.15);
+  --shadow-button: 0px 2px 4px rgba(0, 0, 0, 0.08);
+  --shadow-header: 0px 2px 8px rgba(0, 0, 0, 0.08);
 
   /* ==================== Layout ==================== */
 

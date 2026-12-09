@@ -10,9 +10,8 @@ interface StatusTagProps {
 }
 
 /**
- * StatusTag — huy hiệu trạng thái theo Sky Lab DS:
- * dạng pill, chữ 12px đậm, nền nhạt + chữ cùng tông, kèm ký hiệu (✓ ! ✕)
- * khi không truyền icon để trạng thái không chỉ dựa vào màu.
+ * StatusTag - A styled tag component with bordered style
+ * Background is light, border and text are darker/same color
  */
 const StatusTag: React.FC<StatusTagProps> = ({
   color = "default",
@@ -21,11 +20,6 @@ const StatusTag: React.FC<StatusTagProps> = ({
   style,
 }) => {
   const colorConfig = getStatusColorConfig(color);
-  const mark = !icon && colorConfig.mark ? (
-    <span aria-hidden="true" style={{ fontWeight: 700 }}>
-      {colorConfig.mark}
-    </span>
-  ) : null;
 
   return (
     <Tag
@@ -34,14 +28,11 @@ const StatusTag: React.FC<StatusTagProps> = ({
         color: colorConfig.text,
         backgroundColor: colorConfig.bg,
         border: "none",
-        borderRadius: "var(--radius-pill)",
-        padding: "2px 10px",
+        borderRadius: 18,
+        padding: "2px 8px",
         minWidth: 70,
         textAlign: "center",
         margin: 0,
-        fontSize: 12,
-        lineHeight: "20px",
-        fontWeight: 600,
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
@@ -49,7 +40,6 @@ const StatusTag: React.FC<StatusTagProps> = ({
         ...style,
       }}
     >
-      {mark}
       {children}
     </Tag>
   );

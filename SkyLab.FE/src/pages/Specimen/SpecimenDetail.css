@@ -17,9 +17,9 @@
 
 .specimen-detail .ant-descriptions-item-label {
   font-weight: 500;
-  background-color: var(--n-50);
+  background-color: #fafafa;
 }
 
 .specimen-detail .ant-descriptions-item-content {
-  background-color: var(--bg-card);
+  background-color: #ffffff;
 }

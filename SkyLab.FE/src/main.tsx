@@ -6,7 +6,6 @@ import "antd/dist/reset.css";
 import "./styles/tokens.css";
 import "./styles/variables.css";
 import "./index.css";
-import "./styles/skylab-antd.css";
 import "./i18n/config";
 import App from "./App.tsx";
 import theme from "./theme";

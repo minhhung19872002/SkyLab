@@ -1,6 +1,6 @@
 .add-indicators-modal .ant-modal-header {
   padding: 12px 14px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .add-indicators-modal .ant-modal-body {
@@ -10,46 +10,45 @@
 .add-indicators-modal .ant-modal-footer {
   padding: 12px 14px;
   margin: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid #f0f0f0;
 }
 
-/* Primary button */
+/* Gradient primary button */
 .add-indicators-modal .ant-modal-footer .ant-btn-primary {
-  background: var(--sky-100);
-  border: 1px solid var(--sky-300);
-  color: var(--text);
+  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+  border: none;
 }
 
 .add-indicators-modal .ant-modal-footer .ant-btn-primary:hover {
-  background: var(--sky-200);
+  background: linear-gradient(135deg, #40a9ff 0%, #1890ff 100%);
 }
 
 .add-indicators-modal .ant-modal-footer .ant-btn-primary:active {
-  background: var(--sky-300);
+  background: linear-gradient(135deg, #096dd9 0%, #0050b3 100%);
 }
 
 /* Style for "Thêm dòng" button */
 .add-indicators-modal .ant-btn-default {
-  border: 1px solid var(--sky-600) !important;
-  color: var(--link) !important;
-  background-color: var(--bg-card) !important;
+  border: 1px solid #009AE3 !important;
+  color: #009AE3 !important;
+  background-color: #fff !important;
   transition: all 0.3s;
 }
 
 .add-indicators-modal .ant-btn-default .anticon,
 .add-indicators-modal .ant-btn-default i,
 .add-indicators-modal .ant-btn-default svg {
-  color: var(--sky-600) !important;
+  color: #009AE3 !important;
 }
 
 .add-indicators-modal .ant-btn-default:hover {
-  background-color: var(--sky-50) !important;
-  border-color: var(--sky-600) !important;
-  color: var(--link) !important;
+  background-color: rgba(0, 154, 227, 0.1) !important;
+  border-color: #009AE3 !important;
+  color: #009AE3 !important;
 }
 
 .add-indicators-modal .ant-btn-default:active {
-  background-color: var(--sky-100) !important;
+  background-color: rgba(0, 154, 227, 0.2) !important;
 }
 
 /* Parent indicator wrapper for tree line origin */
@@ -65,7 +64,7 @@
   top: 100%;
   height: 32px;
   width: 1px;
-  background-color: var(--border);
+  background-color: #d9d9d9;
   z-index: 1;
 }
 
@@ -82,7 +81,7 @@
   top: -100%;
   bottom: -100%;
   width: 1px;
-  background-color: var(--border);
+  background-color: #d9d9d9;
 }
 
 /* Horizontal line from vertical to indicator field */
@@ -93,7 +92,7 @@
   top: 20px;
   width: 16px;
   height: 1px;
-  background-color: var(--border);
+  background-color: #d9d9d9;
 }
 
 /* For first sub-indicator, vertical line starts from top of the field */

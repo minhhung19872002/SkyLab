@@ -23,34 +23,35 @@
   padding: 0 16px 16px;
 }
 
-/* Toolbar primary button */
+/* Toolbar primary button - gradient */
 .employee-detail .role-user-toolbar .ant-btn-primary,
 .employee-detail .role-permissions-toolbar .ant-btn-primary {
-  background: var(--sky-100) !important;
-  border: 1px solid var(--sky-300) !important;
-  color: var(--text) !important;
+  background: var(--gradient-primary) !important;
+  border: none !important;
+  box-shadow: 0 2px 4px rgba(30, 99, 248, 0.3);
+  color: #fff !important;
 }
 
 .employee-detail .role-user-toolbar .ant-btn-primary .anticon,
 .employee-detail .role-permissions-toolbar .ant-btn-primary .anticon {
-  color: var(--sky-600) !important;
+  color: #fff !important;
 }
 
 .employee-detail .role-user-toolbar .ant-btn-primary:hover,
 .employee-detail .role-permissions-toolbar .ant-btn-primary:hover {
-  background: var(--sky-200) !important;
+  opacity: 0.9;
 }
 
 .employee-detail .role-user-toolbar .ant-btn-primary:disabled,
 .employee-detail .role-permissions-toolbar .ant-btn-primary:disabled {
-  background: var(--n-50) !important;
-  color: var(--text-muted) !important;
-  border-color: var(--border) !important;
+  background: #d9d9d9 !important;
+  color: rgba(0, 0, 0, 0.25) !important;
+  box-shadow: none;
 }
 
 .employee-detail .role-user-toolbar .ant-btn-primary:disabled .anticon,
 .employee-detail .role-permissions-toolbar .ant-btn-primary:disabled .anticon {
-  color: var(--text-muted) !important;
+  color: rgba(0, 0, 0, 0.25) !important;
 }
 
 /* Table styling - no border radius */
@@ -80,14 +81,14 @@
   border-radius: 0 !important;
 }
 
-/* Table header */
+/* Table header - light blue background */
 .employee-detail .ant-table-thead > tr > th,
 .employee-detail .ant-table-thead > tr > td {
-  background: var(--bg-app) !important;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--text-muted);
+  background: #E6F7FF !important;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
 }
 
 /* Responsive */

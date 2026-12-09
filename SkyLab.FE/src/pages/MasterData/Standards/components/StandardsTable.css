@@ -1,17 +1,17 @@
 .sub-indicator-row {
-  background-color: var(--n-50) !important;
+  background-color: #fafafa !important;
 }
 
 .sub-indicator-row:hover {
-  background-color: var(--sky-50) !important;
+  background-color: #f0f0f0 !important;
 }
 
 .sub-indicator-row.ant-table-row-selected {
-  background-color: var(--sky-100) !important;
+  background-color: #e6f4ff !important;
 }
 
 .sub-indicator-row.ant-table-row-selected:hover {
-  background-color: var(--sky-200) !important;
+  background-color: #d9ebff !important;
 }
 
 /* Tree line styles for sub-indicators */
@@ -27,7 +27,7 @@
   top: -100%;
   bottom: -100%;
   width: 1px;
-  background-color: var(--border);
+  background-color: #d9d9d9;
 }
 
 /* Horizontal line from vertical to indicator name */
@@ -38,7 +38,7 @@
   top: 50%;
   width: 16px;
   height: 1px;
-  background-color: var(--border);
+  background-color: #d9d9d9;
 }
 
 /* For first sub-indicator, vertical line extends up to connect with parent */

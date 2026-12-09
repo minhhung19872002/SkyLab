@@ -2,20 +2,20 @@
 
 /* Urgent row - còn <= 2 ngày đến hạn */
 .report-management-tab .ant-table-tbody > tr.urgent-row > td {
-  background-color: var(--danger-bg) !important;
+  background-color: #fff2f0 !important;
 }
 
 .report-management-tab .ant-table-tbody > tr.urgent-row:hover > td,
 .report-management-tab .ant-table-tbody > tr.urgent-row.ant-table-row-hover > td {
-  background-color: var(--danger-bg-hover) !important;
+  background-color: #ffccc7 !important;
 }
 
 /* Normal rows */
 .report-management-tab .ant-table-tbody > tr:not(.urgent-row) > td {
-  background-color: var(--bg-card);
+  background-color: #ffffff;
 }
 
 .report-management-tab .ant-table-tbody > tr:not(.urgent-row):hover > td,
 .report-management-tab .ant-table-tbody > tr:not(.urgent-row).ant-table-row-hover > td {
-  background-color: var(--sky-50) !important;
+  background-color: #fafafa !important;
 }

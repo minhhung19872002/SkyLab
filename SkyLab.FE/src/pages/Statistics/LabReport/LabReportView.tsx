@@ -88,7 +88,7 @@ const LabReportView: React.FC<LabReportViewProps> = ({
     <Spin spinning={loading}>
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24}>
-          <Card bordered={false} style={{ boxShadow: "0px 2px 8px rgba(0,0,0,0.08)", borderRadius: 16 }}>
+          <Card bordered={false} style={{ boxShadow: "0px 2px 8px rgba(0,0,0,0.08)", borderRadius: 12 }}>
             <div style={{ marginBottom: 4 }}>
               <Text strong style={{ fontSize: 16 }}>Số mẫu &amp; doanh thu theo ngày</Text>
             </div>
@@ -153,7 +153,7 @@ const LabReportView: React.FC<LabReportViewProps> = ({
       {/* Kết quả thử nghiệm */}
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
         <Col xs={24} md={12} lg={8}>
-          <Card bordered={false} style={{ boxShadow: "0px 2px 8px rgba(0,0,0,0.08)", borderRadius: 16 }}>
+          <Card bordered={false} style={{ boxShadow: "0px 2px 8px rgba(0,0,0,0.08)", borderRadius: 12 }}>
             <TestResultChart
               passCount={reportData?.passCount ?? 0}
               failCount={reportData?.failCount ?? 0}

@@ -3,14 +3,14 @@
 .row-pending-disposal td,
 .row-pending-disposal .ant-table-cell-fix-left,
 .row-pending-disposal .ant-table-cell-fix-right {
-  background-color: var(--warning-bg) !important;
+  background-color: #fff7e6 !important;
 }
 
 /* Hover state for highlighted rows */
 .row-pending-disposal:hover td,
 .row-pending-disposal:hover .ant-table-cell-fix-left,
 .row-pending-disposal:hover .ant-table-cell-fix-right {
-  background-color: var(--sky-50) !important;
+  background-color: #ffe7ba !important;
 }
 
 /* Cursor pointer to indicate clickable rows */

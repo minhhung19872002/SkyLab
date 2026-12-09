@@ -19,39 +19,40 @@
   padding: 0 16px 16px;
 }
 
-/* Permission Collapse headers */
+/* Permission Collapse headers - #E6F7FF background */
 .role-permission-collapse .ant-collapse-header {
-  background: var(--sky-100) !important;
+  background: #E6F7FF !important;
 }
 
-/* Select all button */
+/* Select all button - gradient */
 .role-permission-collapse .select-all-btn,
 .role-permissions-body .select-all-btn {
-  background: var(--sky-100) !important;
-  border: 1px solid var(--sky-300) !important;
-  color: var(--text) !important;
+  background: var(--gradient-primary) !important;
+  border: none !important;
+  color: #fff !important;
+  box-shadow: 0 2px 4px rgba(30, 99, 248, 0.3);
 }
 
 .role-permission-collapse .select-all-btn .anticon,
 .role-permissions-body .select-all-btn .anticon {
-  color: var(--sky-600) !important;
+  color: #fff !important;
 }
 
 .role-permission-collapse .select-all-btn:hover,
 .role-permissions-body .select-all-btn:hover {
-  background: var(--sky-200) !important;
+  opacity: 0.9;
 }
 
 .role-permission-collapse .select-all-btn:disabled,
 .role-permissions-body .select-all-btn:disabled {
-  background: var(--n-50) !important;
-  color: var(--text-muted) !important;
-  border-color: var(--border) !important;
+  background: #d9d9d9 !important;
+  color: rgba(0, 0, 0, 0.25) !important;
+  box-shadow: none;
 }
 
 .role-permission-collapse .select-all-btn:disabled .anticon,
 .role-permissions-body .select-all-btn:disabled .anticon {
-  color: var(--text-muted) !important;
+  color: rgba(0, 0, 0, 0.25) !important;
 }
 
 /* Permission Collapse - grid layout on desktop */
@@ -64,8 +65,8 @@
 }
 
 .role-permission-collapse.ant-collapse > .ant-collapse-item {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm) !important;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px !important;
   overflow: hidden;
 }
 
@@ -74,7 +75,7 @@
 }
 
 .role-permission-collapse.ant-collapse > .ant-collapse-item:last-child {
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid #d9d9d9;
 }
 
 /* Responsive - single column on mobile/tablet */
@@ -84,34 +85,35 @@
   }
 }
 
-/* Toolbar primary button */
+/* Toolbar primary button - gradient */
 .role-management-detail .role-user-toolbar .ant-btn-primary,
 .role-management-detail .role-permissions-toolbar .ant-btn-primary {
-  background: var(--sky-100) !important;
-  border: 1px solid var(--sky-300) !important;
-  color: var(--text) !important;
+  background: var(--gradient-primary) !important;
+  border: none !important;
+  box-shadow: 0 2px 4px rgba(30, 99, 248, 0.3);
+  color: #fff !important;
 }
 
 .role-management-detail .role-user-toolbar .ant-btn-primary .anticon,
 .role-management-detail .role-permissions-toolbar .ant-btn-primary .anticon {
-  color: var(--sky-600) !important;
+  color: #fff !important;
 }
 
 .role-management-detail .role-user-toolbar .ant-btn-primary:hover,
 .role-management-detail .role-permissions-toolbar .ant-btn-primary:hover {
-  background: var(--sky-200) !important;
+  opacity: 0.9;
 }
 
 .role-management-detail .role-user-toolbar .ant-btn-primary:disabled,
 .role-management-detail .role-permissions-toolbar .ant-btn-primary:disabled {
-  background: var(--n-50) !important;
-  color: var(--text-muted) !important;
-  border-color: var(--border) !important;
+  background: #d9d9d9 !important;
+  color: rgba(0, 0, 0, 0.25) !important;
+  box-shadow: none;
 }
 
 .role-management-detail .role-user-toolbar .ant-btn-primary:disabled .anticon,
 .role-management-detail .role-permissions-toolbar .ant-btn-primary:disabled .anticon {
-  color: var(--text-muted) !important;
+  color: rgba(0, 0, 0, 0.25) !important;
 }
 
 /* Table styling - no border radius */
@@ -135,11 +137,11 @@
 
 .role-management-detail .ant-table-thead > tr > th,
 .role-management-detail .ant-table-thead > tr > td {
-  background: var(--bg-app) !important;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--text-muted);
+  background: #E6F7FF !important;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
 }
 
 /* Pagination - match list-card layout (total + pageSize left, pages right) */

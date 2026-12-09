@@ -7,9 +7,9 @@
   max-width: 280px;
   padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-pill, 999px);
-  background: var(--sky-100);
-  color: var(--n-900);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -17,16 +17,16 @@
 }
 
 .branch-switcher:hover {
-  background: var(--sky-200);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .branch-switcher:focus-visible {
-  outline: 2px solid var(--focus, #0090e8);
+  outline: 2px solid #FFFFFF;
   outline-offset: 2px;
 }
 
 .branch-switcher > .bi {
-  color: var(--sky-600);
+  color: #FFFFFF;
   font-size: 16px;
 }
 
@@ -38,22 +38,22 @@
 }
 
 .branch-switcher__prefix {
-  color: var(--n-600);
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .branch-switcher__arrow {
   font-size: 11px;
-  color: var(--n-600);
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .branch-switcher--disabled {
   cursor: default;
-  background: var(--n-50);
-  color: var(--n-600);
+  background: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .branch-switcher--disabled:hover {
-  background: var(--n-50);
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .branch-switcher__option {

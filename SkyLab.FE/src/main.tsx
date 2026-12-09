@@ -35,9 +35,19 @@ registerSW({
   },
 });
 
+// Modal.confirm/info/warning/error, message, notification tĩnh render ngoài cây React
+// → không nhận ConfigProvider bên dưới. holderRender bọc chúng để cũng căn giữa + đúng theme/locale.
+ConfigProvider.config({
+  holderRender: (children) => (
+    <ConfigProvider theme={theme} locale={viVN} modal={{ centered: true }}>
+      {children}
+    </ConfigProvider>
+  ),
+});
+
 createRoot(document.getElementById("root")!).render(
   <HelmetProvider>
-    <ConfigProvider theme={theme} locale={viVN}>
+    <ConfigProvider theme={theme} locale={viVN} modal={{ centered: true }}>
       <AntApp>
         <App />
       </AntApp>

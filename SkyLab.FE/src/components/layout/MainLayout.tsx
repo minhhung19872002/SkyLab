@@ -11,6 +11,7 @@ import {
   message,
   Button,
   Drawer,
+  Tooltip,
 } from "antd";
 import Icon, {
   SettingOutlined,
@@ -59,7 +60,8 @@ import {
 } from "../../constants";
 import { MENU_PERMISSION_MAP } from "../../constants/permissionMapping";
 import { Helmet } from "react-helmet-async";
-import { usePageTitle } from "../../hooks/usePageTitle";
+import { usePageTitle, usePageHeading } from "../../hooks/usePageTitle";
+import { useNavLayout } from "../../hooks/useNavLayout";
 import { HeaderHeightContext } from "../../hooks/useHeaderHeight";
 
 type MenuItem = Required<MenuProps>["items"][number];
@@ -125,6 +127,19 @@ const MainLayout: React.FC = () => {
 
   // Dynamic page title
   const pageTitle = usePageTitle();
+  const pageHeading = usePageHeading();
+
+  // Kiểu menu (dọc/ngang) + responsive của menu dọc
+  const {
+    navMode,
+    setNavMode,
+    isMobile,
+    showSidebar,
+    collapsed: sidebarCollapsed,
+    overlay: sidebarOverlay,
+    toggleSidebar,
+    closeOverlay: closeSidebarOverlay,
+  } = useNavLayout();
 
   // Header height measurement for scroll background
   const headerRef = useRef<HTMLElement>(null);
@@ -177,7 +192,18 @@ const MainLayout: React.FC = () => {
   // Close mobile menu on route change
   useEffect(() => {
     setMobileMenuOpen(false);
-  }, [location.pathname]);
+    closeSidebarOverlay();
+  }, [location.pathname, closeSidebarOverlay]);
+
+  // Esc đóng menu dọc đang nổi (màn vừa)
+  useEffect(() => {
+    if (!sidebarOverlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeSidebarOverlay();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sidebarOverlay, closeSidebarOverlay]);
 
   // Detect scroll to add shadow to header
   useEffect(() => {
@@ -325,9 +351,6 @@ const MainLayout: React.FC = () => {
     // Default to dashboard
     return "dashboard";
   }, [location.pathname]);
-
-  // Default open all groups
-  const defaultOpenKeys = ["overview", "lab", "quality", "management", "admin"];
 
   // Helper to create label with tooltip
   const menuLabel = (text: string) => <span title={text}>{text}</span>;
@@ -540,64 +563,6 @@ const MainLayout: React.FC = () => {
     },
   ];
 
-  // Filter menu items based on user roles, permissions and supporter status
-  const filterMenuByRoles = (items: MenuItemWithRoles[]): MenuItem[] => {
-    const userRoles = userInfo?.roles || [];
-    const result: MenuItem[] = [];
-
-    for (const item of items) {
-      // alwaysShow: visible to all authenticated users (backend uses [Authorize] only)
-      if (item.alwaysShow && userInfo) {
-        const { roles, children, supporterAllowed, permissions, alwaysShow, ...rest } = item;
-        if (children && children.length > 0) {
-          const filteredChildren = filterMenuByRoles(children);
-          if (filteredChildren.length > 0) result.push({ ...rest, children: filteredChildren });
-        } else {
-          result.push(rest);
-        }
-        continue;
-      }
-
-      // Check role-based access (legacy)
-      const hasRoleAccess = item.roles.some((role) => userRoles.includes(role));
-
-      // Check permission-based access (new)
-      // Get permissions from item or from MENU_PERMISSION_MAP
-      const menuPermissions = MENU_PERMISSION_MAP[item.key as keyof typeof MENU_PERMISSION_MAP];
-      const itemPermissions = item.permissions || (menuPermissions ? [...menuPermissions] : undefined);
-      const hasPermissionAccess = itemPermissions
-        ? authService.hasAnyPermission(itemPermissions)
-        : false;
-
-      // Check supporter access
-      const hasSupporterAccess = item.supporterAllowed && isSupporter;
-
-      // User needs either role access, permission access, or supporter access
-      if (!hasRoleAccess && !hasPermissionAccess && !hasSupporterAccess) {
-        continue;
-      }
-
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { roles, children, supporterAllowed, permissions, alwaysShow, ...rest } = item;
-
-      if (children && children.length > 0) {
-        const filteredChildren = filterMenuByRoles(children);
-        if (filteredChildren.length > 0) {
-          result.push({ ...rest, children: filteredChildren });
-        }
-      } else {
-        result.push(rest);
-      }
-    }
-
-    return result;
-  };
-
-  // Build menu items based on user roles and supporter status
-  const menuItems: MenuItem[] = useMemo(() => {
-    return filterMenuByRoles(allMenuItems);
-  }, [userInfo, t, navigate, isSupporter]);
-
   // Build header menu groups with filtered children
   const headerMenuGroups = useMemo(() => {
     const userRoles = userInfo?.roles || [];
@@ -639,34 +604,61 @@ const MainLayout: React.FC = () => {
     return group.children?.some((child) => child.key === selectedKey) || false;
   };
 
-  // Mobile sidebar content component
-  const mobileSidebarContent = (
-    <>
-      {/* Logo */}
-      <div className="sidebar-logo">
-        <div className="sidebar-logo-icon">
-          <Icon name="flask-florence" />
-        </div>
+  // Menu dọc (sidebar + ngăn kéo mobile): nhóm = tiêu đề overline, mục con = dòng có ô icon
+  const sidebarMenuItems: MenuItem[] = useMemo(
+    () =>
+      headerMenuGroups.map((group) => ({
+        type: "group" as const,
+        key: group.key,
+        label: group.label,
+        children: (group.children || []).map((item) => ({
+          key: item.key,
+          icon: item.icon,
+          label: item.label,
+          onClick: item.onClick,
+        })),
+      })),
+    [headerMenuGroups]
+  );
+
+  // Nhóm chứa trang hiện tại (hiện trên header khi dùng menu dọc)
+  const activeGroup = headerMenuGroups.find(isGroupActive);
+
+  const sidebarLogo = (showText: boolean) => (
+    <div className="sidebar-logo">
+      <div className="sidebar-logo-icon">
+        <Icon name="flask-florence" />
+      </div>
+      {showText && (
         <div className="sidebar-logo-text">
           <span className="sidebar-logo-title">StarLab</span>
           <span className="sidebar-logo-subtitle">{t("common.subName")}</span>
         </div>
-      </div>
+      )}
+    </div>
+  );
 
-      {/* Menu */}
-      <div className="sidebar-menu-wrapper">
-        <Menu
-          mode="inline"
-          selectedKeys={[selectedKey]}
-          defaultOpenKeys={defaultOpenKeys}
-          items={menuItems}
-        />
-      </div>
+  const sidebarMenu = (inlineCollapsed: boolean) => (
+    <nav className="sidebar-menu-wrapper" aria-label="Menu chính">
+      <Menu
+        mode="inline"
+        inlineCollapsed={inlineCollapsed}
+        selectedKeys={[selectedKey]}
+        items={sidebarMenuItems}
+      />
+    </nav>
+  );
+
+  // Mobile sidebar content component
+  const mobileSidebarContent = (
+    <>
+      {sidebarLogo(true)}
+      {sidebarMenu(false)}
     </>
   );
 
   return (
-    <div className="main-layout">
+    <div className={`main-layout nav-${navMode}`}>
       <Helmet>
         <title>{pageTitle}</title>
       </Helmet>
@@ -685,6 +677,42 @@ const MainLayout: React.FC = () => {
       >
         <div className="mobile-sidebar">{mobileSidebarContent}</div>
       </Drawer>
+
+      {/* Menu dọc: màn rộng mở đủ / thu gọn; màn vừa là dải icon, mở ra thì nổi đè */}
+      {showSidebar && sidebarOverlay && (
+        <div className="main-sidebar-backdrop" onClick={closeSidebarOverlay} />
+      )}
+      {showSidebar && (
+        <aside
+          className={`main-sidebar${sidebarCollapsed ? " collapsed" : ""}${
+            sidebarOverlay ? " overlay" : ""
+          }`}
+        >
+          <div className="sidebar-head">
+            {sidebarLogo(!sidebarCollapsed)}
+            <Tooltip
+              title={sidebarCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
+              placement="right"
+            >
+              <Button
+                type="text"
+                className="sidebar-toggle-btn"
+                aria-label={sidebarCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
+                aria-expanded={!sidebarCollapsed}
+                icon={
+                  <Icon
+                    name={
+                      sidebarCollapsed ? "layout-sidebar" : "layout-sidebar-inset"
+                    }
+                  />
+                }
+                onClick={toggleSidebar}
+              />
+            </Tooltip>
+          </div>
+          {sidebarMenu(sidebarCollapsed)}
+        </aside>
+      )}
 
       {/* Main Content Area */}
       <div className="main-content-wrapper">
@@ -715,7 +743,18 @@ const MainLayout: React.FC = () => {
             </div>
           </div>
 
+          {/* Menu dọc: header hiện tên trang thay cho menu */}
+          {navMode === "side" && pageHeading && (
+            <div className="header-page-heading">
+              {activeGroup && (
+                <span className="header-page-group">{activeGroup.label}</span>
+              )}
+              <span className="header-page-title">{pageHeading}</span>
+            </div>
+          )}
+
           {/* Header Navigation Menu - Desktop only */}
+          {navMode === "top" && (
           <nav className="header-nav">
             {headerMenuGroups.map((group) => (
               <Dropdown
@@ -760,6 +799,7 @@ const MainLayout: React.FC = () => {
               </Dropdown>
             ))}
           </nav>
+          )}
 
           <div className="header-right">
             {userInfo && (
@@ -799,6 +839,29 @@ const MainLayout: React.FC = () => {
                     disabled: true,
                   },
                   { type: "divider" },
+                  // Màn hẹp luôn dùng ngăn kéo → không cần đổi kiểu menu
+                  ...(isMobile
+                    ? []
+                    : [
+                        {
+                          key: "nav-mode",
+                          icon: (
+                            <Icon
+                              name={
+                                navMode === "side"
+                                  ? "segmented-nav"
+                                  : "layout-sidebar"
+                              }
+                            />
+                          ),
+                          label:
+                            navMode === "side"
+                              ? "Chuyển sang menu ngang"
+                              : "Chuyển sang menu dọc",
+                          onClick: () =>
+                            setNavMode(navMode === "side" ? "top" : "side"),
+                        },
+                      ]),
                   {
                     key: "change-password",
                     icon: <KeyOutlined />,

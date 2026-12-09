@@ -78,3 +78,17 @@
     display: none;
   }
 }
+
+/* Điện thoại hẹp: chỉ còn icon tròn như nút thông báo (tên chi nhánh ở tooltip + menu) */
+@media (max-width: 575px) {
+  .branch-switcher {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .branch-switcher__text,
+  .branch-switcher__arrow {
+    display: none;
+  }
+}

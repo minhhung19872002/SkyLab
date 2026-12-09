@@ -11,85 +11,118 @@
   background: var(--bg-app);
 }
 
-/* ==================== Sidebar ==================== */
+/* ==================== Sidebar (menu dọc) ====================
+ * ≥1280px: mở đủ 248px, người dùng tự thu gọn thành dải icon 80px
+ * 768–1279px: luôn là dải icon; bấm nút → mở 248px nổi đè lên nội dung (.overlay)
+ * <768px: không hiện, dùng ngăn kéo (.mobile-sidebar)
+ */
 .main-sidebar {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  padding: 16px 12px;
-  gap: 24px;
+  gap: 16px;
   width: 248px;
   height: calc(100vh - 48px);
+  padding: 16px 12px;
   background: var(--bg-card);
   box-shadow: var(--shadow-float);
   border-radius: var(--radius-xl);
   flex-shrink: 0;
   position: sticky;
   top: 24px;
-  transition: width 0.3s ease;
+  z-index: 101; /* trên dải nền header khi cuộn (99) */
+  transition: width 0.2s ease, margin-right 0.2s ease, box-shadow 0.2s ease;
 }
 
 .main-sidebar.collapsed {
   width: 80px;
   padding: 16px 8px;
-  align-items: center;
 }
 
-/* Collapsed menu items - center icons */
-.main-sidebar.collapsed .sidebar-menu-wrapper {
-  align-items: center;
+/* Màn vừa: mở rộng nhưng chỉ chiếm chỗ 80px → nổi đè, nội dung không bị đẩy */
+.main-sidebar.overlay {
+  width: 248px;
+  margin-right: -168px; /* 248 - 80 */
+  z-index: 1001;
+  box-shadow: var(--shadow-menu);
 }
 
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-item,
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-submenu-title {
-  padding-left: 0 !important;
-  padding-right: 0 !important;
+.main-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(11, 34, 51, 0.16);
+}
+
+.sidebar-head {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.sidebar-head .sidebar-logo {
+  flex: 1;
+  min-width: 0;
+}
+
+.main-sidebar.collapsed .sidebar-head {
+  flex-direction: column;
+}
+
+.main-sidebar.collapsed .sidebar-head .sidebar-logo {
+  flex: none;
+  width: auto;
   justify-content: center;
 }
 
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-item .anticon,
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-submenu-title .anticon {
-  margin: 0;
+/* Logo trong sidebar: dòng phụ xuống 2 dòng thay vì bị cắt (chừa chỗ nút thu gọn) */
+.main-sidebar .sidebar-logo {
+  height: auto;
+  min-height: 52px;
+}
+
+.main-sidebar .sidebar-logo-subtitle {
+  white-space: normal;
+  line-height: 15px;
+}
+
+.sidebar-toggle-btn.ant-btn {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.sidebar-toggle-btn.ant-btn:hover {
+  background: var(--sky-50) !important;
+  color: var(--text) !important;
+}
+
+.sidebar-toggle-btn .bi {
   font-size: 18px;
 }
 
-/* Hide menu title text and arrow when collapsed */
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-title-content,
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-item span[title],
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-submenu-title span[title] {
-  display: none !important;
-  width: 0 !important;
-  overflow: hidden !important;
+/* ---- Dải icon: chỉ còn ô icon, tên mục hiện ở tooltip ---- */
+.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-item-group-title {
+  display: none;
 }
 
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-submenu-arrow {
-  display: none !important;
+.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-item-group + .ant-menu-item-group {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
 }
 
-/* Ensure only icon is visible when collapsed */
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-item {
-  width: 48px !important;
-  min-width: 48px !important;
-}
-
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-submenu-title {
+.main-sidebar.collapsed .sidebar-menu-wrapper li.ant-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100% !important;
+  margin: 2px 0 !important;
+  padding: 0 !important;
 }
 
-/* Hide submenu children when collapsed */
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-sub {
+.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-item .ant-menu-title-content {
   display: none !important;
-}
-
-/* Highlight parent submenu when collapsed and has selected child */
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-submenu-selected > .ant-menu-submenu-title {
-  background: var(--sky-100) !important;
-  border-radius: var(--radius-lg);
-}
-
-.main-sidebar.collapsed .sidebar-menu-wrapper .ant-menu-submenu-selected > .ant-menu-submenu-title .anticon {
-  color: var(--sky-600) !important;
 }
 
 /* Remove border radius from collapsed submenu popup items */
@@ -190,6 +223,7 @@
   justify-content: center;
   align-items: flex-start;
   gap: 4px;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -205,6 +239,7 @@
 
 .sidebar-logo-subtitle {
   font: var(--text-caption);
+  max-width: 100%;
   text-transform: capitalize;
   color: var(--text-muted);
   white-space: nowrap;
@@ -302,8 +337,8 @@
 }
 
 /* Ô icon 34px (DS Sidebar): nền nhạt, mục đang chọn -> sky-600 + icon trắng */
-.mobile-sidebar .sidebar-menu-wrapper .ant-menu-item > .ant-menu-item-icon,
-.mobile-sidebar .sidebar-menu-wrapper .ant-menu-submenu-title > .ant-menu-item-icon {
+.sidebar-menu-wrapper .ant-menu-item > .ant-menu-item-icon,
+.sidebar-menu-wrapper .ant-menu-submenu-title > .ant-menu-item-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -317,8 +352,8 @@
   line-height: 1;
 }
 
-.mobile-sidebar .sidebar-menu-wrapper .ant-menu-item-selected > .ant-menu-item-icon,
-.mobile-sidebar .sidebar-menu-wrapper .ant-menu-submenu-selected > .ant-menu-submenu-title > .ant-menu-item-icon {
+.sidebar-menu-wrapper .ant-menu-item-selected > .ant-menu-item-icon,
+.sidebar-menu-wrapper .ant-menu-submenu-selected > .ant-menu-submenu-title > .ant-menu-item-icon {
   background: var(--sky-600);
   color: var(--n-0) !important;
 }
@@ -388,51 +423,6 @@
   padding-left: 48px !important;
 }
 
-/* ==================== Sidebar Collapse Button ==================== */
-.sidebar-collapse-btn {
-  position: absolute;
-  top: 50%;
-  right: -12px;
-  transform: translateY(-50%);
-  width: 24px;
-  height: 48px;
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-left: none;
-  color: var(--text-muted);
-  font-size: 12px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 10;
-  box-shadow: none;
-  transition: all 0.2s ease;
-  opacity: 0;
-}
-
-.main-sidebar:hover .sidebar-collapse-btn {
-  opacity: 1;
-}
-
-.sidebar-collapse-btn:hover {
-  background: var(--sky-50);
-  color: var(--text);
-  width: 28px;
-}
-
-.sidebar-collapse-btn:active {
-  background: var(--sky-100);
-}
-
-/* Hide collapse button on mobile - sidebar uses drawer instead */
-@media (max-width: 767px) {
-  .sidebar-collapse-btn {
-    display: none !important;
-  }
-}
-
 /* ==================== Main Content Wrapper ==================== */
 .main-content-wrapper {
   display: flex;
@@ -482,6 +472,32 @@
   flex-direction: row;
   align-items: center;
   gap: 12px;
+}
+
+/* Menu dọc: header hiện tên trang (nhóm overline + tên trang) */
+.header-page-heading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.header-page-group {
+  font: var(--text-overline);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.header-page-title {
+  font: var(--text-subtitle);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ==================== Header Logo ==================== */
@@ -816,10 +832,16 @@
 
 /* ==================== Responsive ==================== */
 
-/* Desktop: Hide sidebar, show header menu */
+/* Menu dọc trên màn ≥768: logo nằm ở sidebar, header 1 hàng: tên trang trái, cụm chi nhánh/thông báo/tài khoản phải */
 @media (min-width: 768px) {
-  .main-sidebar {
-    display: none !important;
+  .main-layout.nav-side .header-left {
+    display: none;
+  }
+
+  .main-layout.nav-side .main-header {
+    flex-wrap: nowrap;
+    gap: 16px;
+    min-height: 64px;
   }
 }
 
@@ -840,6 +862,12 @@
   .header-nav {
     display: none !important;
   }
+
+  /* Mobile dùng logo + ☰ như menu ngang */
+  .header-page-heading {
+    display: none;
+  }
+
 
   /* Hide logo subtitle on mobile, show only title */
   .header-logo-subtitle {
@@ -870,6 +898,12 @@
     gap: 8px;
   }
 
+  /* Logo co lại thay vì bị cụm bên phải đè lên */
+  .header-logo {
+    min-width: 0;
+    overflow: hidden;
+  }
+
   /* Reduce gap in header-right on mobile */
   .header-right {
     gap: 4px;
@@ -890,6 +924,11 @@
     flex-wrap: wrap;
     gap: 8px;
     top: 20px;
+  }
+
+  .main-sidebar {
+    top: 20px;
+    height: calc(100vh - 40px);
   }
 
   /* Row 1: Logo left, header-right right */
@@ -929,6 +968,13 @@
 .change-password-modal .ant-modal-content {
   width: 100%;
   border-radius: var(--radius-xl);
+}
+
+/* Điện thoại hẹp: tên + vai trò người dùng đã có trong menu tài khoản */
+@media (max-width: 575px) {
+  .user-info-text {
+    display: none !important;
+  }
 }
 
 @media (max-width: 480px) {

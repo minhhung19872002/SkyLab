@@ -44,6 +44,7 @@ import "../TestRequestForm.css";
 import "../../../styles/ListCard.css";
 import { PATH_ROUTES } from "../../../constants";
 import { usePageTitleOverride } from "../../../hooks/usePageTitle";
+import { useHeaderHeight } from "../../../hooks/useHeaderHeight";
 
 const TestRequestForm: React.FC = () => {
   // Data hook
@@ -294,6 +295,10 @@ const TestRequestForm: React.FC = () => {
   const [summaryBarStyle, setSummaryBarStyle] = useState<React.CSSProperties>(
     {},
   );
+  // Mép dưới header (đo thật, đúng cho cả menu ngang 1–2 hàng và menu dọc)
+  const headerBottom = useHeaderHeight();
+  const headerBottomRef = useRef(headerBottom);
+  headerBottomRef.current = headerBottom;
 
   // Watch specific form values for sticky summary bar
   const watchedCustomerName = Form.useWatch("customerName", form);
@@ -318,13 +323,9 @@ const TestRequestForm: React.FC = () => {
     const formSections = formSectionsRef.current;
     if (!formSections) return;
 
-    // Get header height based on screen size
-    const getHeaderHeight = () => {
-      const width = window.innerWidth;
-      if (width <= 767) return 0; // Mobile - no fixed summary
-      if (width <= 1100) return 113; // Tablet
-      return 64; // Desktop
-    };
+    // Mobile không hiện thanh tóm tắt cố định
+    const getHeaderHeight = () =>
+      window.innerWidth <= 767 ? 0 : headerBottomRef.current;
 
     const handleScroll = () => {
       if (formSections) {
@@ -341,6 +342,7 @@ const TestRequestForm: React.FC = () => {
         if (contentWrapper) {
           const wrapperRect = contentWrapper.getBoundingClientRect();
           setSummaryBarStyle({
+            top: headerBottomRef.current,
             left: wrapperRect.left,
             right: window.innerWidth - wrapperRect.right,
             width: wrapperRect.width,

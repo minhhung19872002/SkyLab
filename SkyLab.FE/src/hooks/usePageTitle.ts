@@ -56,6 +56,8 @@ const ROUTE_TITLES: PageTitleRoute[] = [
   { path: "/quality-management", title: "Quản lý chất lượng", end: false },
   { path: "/reports", title: "Báo cáo", end: false },
   { path: "/statistics", title: "Thống kê", end: false },
+  { path: "/lab-report", title: "Báo cáo phòng Lab", end: false },
+  { path: "/supplementary-tasks", title: "Công việc bổ sung", end: false },
   { path: "/ncr", title: "Báo cáo NCR", end: false },
   { path: "/receipts/:id", title: "Phiếu thu" },
   { path: "/receipts", title: "Phiếu thu", end: false },
@@ -123,14 +125,20 @@ export function getTitleForPath(pathname: string): string {
   return "";
 }
 
-export const usePageTitle = (): string => {
+/** Tên trang hiện tại, không kèm tên ứng dụng ("" nếu route chưa khai báo) */
+export const usePageHeading = (): string => {
   const { pathname } = useLocation();
   const { pageTitleOverride } = usePageTitleContext();
 
-  return useMemo(() => {
-    const title = pageTitleOverride || getTitleForPath(pathname);
-    return title ? `${title} - ${APP_NAME}` : APP_NAME;
-  }, [pageTitleOverride, pathname]);
+  return useMemo(
+    () => pageTitleOverride || getTitleForPath(pathname),
+    [pageTitleOverride, pathname],
+  );
+};
+
+export const usePageTitle = (): string => {
+  const heading = usePageHeading();
+  return heading ? `${heading} - ${APP_NAME}` : APP_NAME;
 };
 
 export const usePageTitleOverride = (title?: string | null): void => {

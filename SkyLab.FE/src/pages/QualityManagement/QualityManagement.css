@@ -126,7 +126,7 @@
 
 /* Tags in collapse header - light bordered style */
 .quality-indicator-card .ant-collapse-header .ant-tag {
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: 13px;
   padding: 2px 8px;
   line-height: 20px;

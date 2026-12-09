@@ -145,7 +145,7 @@ const TestResultForm: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: "24px" }}>
+    <div className="page-wrapper">
       <Card
         title={
           isEditMode

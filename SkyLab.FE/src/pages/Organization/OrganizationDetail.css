@@ -1,5 +1,5 @@
 .org-detail-container {
-  padding: 16px 24px;
+  padding: 0; /* ≥768 đã có padding của khung .main-content */
 }
 
 .org-detail-layout {
@@ -185,7 +185,7 @@
 
 /* Tag inside gradient header */
 .org-history-collapse .ant-collapse-header .ant-tag {
-  border-radius: 12px;
+  border-radius: 14px;
   font-size: 12px;
   background: rgba(255, 255, 255, 0.2) !important;
   border-color: rgba(255, 255, 255, 0.5) !important;

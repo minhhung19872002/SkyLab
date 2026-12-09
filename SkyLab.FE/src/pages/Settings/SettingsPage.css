@@ -1,7 +1,7 @@
 /* Settings Page - Sidebar Menu Card */
 .settings-menu-card {
   background: #FFFFFF;
-  border-radius: 12px;
+  border-radius: 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   border: none;
 }
@@ -74,7 +74,7 @@
 
 /* Settings Form Card */
 .settings-form-card {
-  border-radius: 12px;
+  border-radius: 14px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   border: none;
   overflow: hidden;

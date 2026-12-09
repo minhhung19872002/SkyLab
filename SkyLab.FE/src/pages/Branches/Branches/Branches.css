@@ -1,5 +1,5 @@
 .branches-page {
-  padding: 24px;
+  padding: 0; /* ≥768 đã có padding của khung .main-content */
 }
 
 .dashboard-stats-grid.branches-stats-grid {

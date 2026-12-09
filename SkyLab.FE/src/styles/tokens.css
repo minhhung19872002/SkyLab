@@ -93,8 +93,8 @@
 
   --radius-sm: 8px;    /* Mục con menu, huy hiệu chữ nhật. */
   --radius-md: 8px;    /* Nút, ô nhập. */
-  --radius-lg: 12px;   /* Mục menu, thẻ phụ. */
-  --radius-xl: 12px;   /* Sidebar nổi, thẻ lớn. */
+  --radius-lg: 14px;   /* Mục menu, thẻ phụ. */
+  --radius-xl: 14px;   /* Sidebar nổi, thẻ lớn. */
   --radius-pill: 999px;
 
   --font-sans: "Inter", "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;

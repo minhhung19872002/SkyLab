@@ -39,7 +39,7 @@ const RoleManagementList: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '24px' }}>
+    <div className="page-wrapper">
       <Card
         className="list-card"
         title={

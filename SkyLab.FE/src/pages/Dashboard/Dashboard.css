@@ -108,7 +108,7 @@
   height: 140px;
   background: #FFFFFF;
   box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 .dashboard-stat-card .ant-card-body {
@@ -443,7 +443,7 @@
   padding: 12px;
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: 14px;
   flex-shrink: 0;
 }
 
@@ -581,7 +581,7 @@
   min-height: 280px;
   background: #FFFFFF;
   box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
 }
@@ -594,7 +594,7 @@
   height: 54px;
   display: flex;
   align-items: center;
-  border-radius: 12px 12px 0 0;
+  border-radius: 14px 14px 0 0;
 }
 
 .dashboard-pending-card .ant-card-head-wrapper {
@@ -722,7 +722,7 @@
   min-width: 0;
   background: #FFFFFF;
   box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
 }
 
@@ -734,7 +734,7 @@
   height: 54px;
   display: flex;
   align-items: center;
-  border-radius: 12px 12px 0 0;
+  border-radius: 14px 14px 0 0;
 }
 
 .dashboard-recent-card .ant-card-head-wrapper {
@@ -773,28 +773,28 @@
   padding: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 14px 14px;
 }
 
 .dashboard-recent-card .ant-table-wrapper {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 14px 14px;
   overflow: hidden;
 }
 
 .dashboard-recent-card .ant-table {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 14px 14px;
 }
 
 .dashboard-recent-card .ant-table-container {
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 14px 14px;
 }
 
 .dashboard-recent-card .ant-table-tbody > tr:last-child > td:first-child {
-  border-bottom-left-radius: 12px;
+  border-bottom-left-radius: 14px;
 }
 
 .dashboard-recent-card .ant-table-tbody > tr:last-child > td:last-child {
-  border-bottom-right-radius: 12px;
+  border-bottom-right-radius: 14px;
 }
 
 /* Table styling */
@@ -829,7 +829,7 @@
 .dashboard-revenue-card {
   background: #FFFFFF;
   box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.08);
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 /* 2 thẻ doanh thu xếp liền nhau → cách nhau như các khối khác */
@@ -844,7 +844,7 @@
   min-height: auto;
   display: flex;
   align-items: center;
-  border-radius: 12px 12px 0 0;
+  border-radius: 14px 14px 0 0;
 }
 
 .dashboard-revenue-card .ant-card-head-wrapper {

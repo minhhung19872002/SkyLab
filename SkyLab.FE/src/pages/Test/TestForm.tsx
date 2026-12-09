@@ -145,7 +145,7 @@ const TestForm: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: "24px" }}>
+    <div className="page-wrapper">
       <Card title={isEditMode ? t("test.editTest") : t("test.createTest")}>
         <Form layout="vertical" onFinish={handleSubmit(onSubmit)}>
           {!isEditMode && (

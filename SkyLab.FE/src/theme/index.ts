@@ -35,8 +35,8 @@ export const typography = {
 export const radius = {
   sm: 8,
   md: 8,
-  lg: 12,
-  xl: 12,
+  lg: 14,
+  xl: 14,
   pill: 999,
 };
 

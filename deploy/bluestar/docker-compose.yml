@@ -113,6 +113,7 @@ services:
       App__SelfUrl: ${PUBLIC_URL}
       App__CorsOrigins: ${PUBLIC_URL}
       App__RedirectAllowedUrls: ${PUBLIC_URL}
+      App__ClientUrl: ${PUBLIC_URL}
       AuthServer__Authority: ${PUBLIC_URL}
       AuthServer__RequireHttpsMetadata: "false"
       Gotenberg__Url: http://skylab-gotenberg:3000

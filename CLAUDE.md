@@ -2,7 +2,8 @@
 
 - `SkyLab.BE/`  — ABP .NET (trước đây repo `LabSpecimenManagementDaklak.BE`)
 - `SkyLab.FE/` — React + Vite + antd (trước đây repo `LabSpecimenManagementDaklak.FE`)
-- `.github/workflows/cd.yml` — push `main` = build 3 image lên GHCR rồi deploy PROD qua `deploy/deploy.sh` (xem `docs/deploy.md`). `ci.yml` build thử cho PR/nhánh khác.
+- `.github/workflows/cd-bluestar.yml` — push `main` = build 3 image lên GHCR rồi deploy lên https://skylab.bluestar.com.vn (xem `docs/deploy-bluestar.md`). `ci.yml` build thử cho PR/nhánh khác.
+- tihelab.vn (VM 42.96.16.210) là project khác — SkyLab **không** deploy lên đó.
 - Nhánh: `main` (code lấy từ nhánh `main` = PROD của 2 repo cũ).
 - Lịch sử 2 repo cũ được giữ nguyên (subtree merge) → SHA commit cũ vẫn tra được bằng `git show <sha>`.
 

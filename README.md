@@ -9,4 +9,4 @@ Monorepo hệ thống quản lý phòng thí nghiệm (LIMS).
 
 Code lấy từ nhánh `main` (PROD) của 2 repo cũ.
 
-**Deploy:** push `main` = tự build image trên GitHub Actions và deploy PROD (`.github/workflows/cd.yml` + `deploy/deploy.sh`). Cấu hình lần đầu, rollback: [docs/deploy.md](docs/deploy.md).
+**Deploy:** push `main` = tự build image trên GitHub Actions và deploy lên https://skylab.bluestar.com.vn (`.github/workflows/cd-bluestar.yml` + `deploy/bluestar/`). Cấu hình, rollback: [docs/deploy-bluestar.md](docs/deploy-bluestar.md).

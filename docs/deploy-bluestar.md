@@ -1,6 +1,6 @@
 # Deploy https://skylab.bluestar.com.vn (VM BlueStar 14.225.83.93)
 
-Stack riêng (DB riêng) trên VM dùng chung, độc lập với PROD (`cd.yml`, 42.96.16.210) và StarLab UAT (`lab-specimen-*` trên cùng VM).
+Stack riêng (DB riêng) trên VM dùng chung, độc lập với StarLab UAT (`lab-specimen-*` trên cùng VM).
 
 | Thành phần | Ở đâu |
 |---|---|

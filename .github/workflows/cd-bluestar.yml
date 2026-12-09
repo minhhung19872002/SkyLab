@@ -5,7 +5,7 @@ name: CD BlueStar
 #    it is shared, 11 GB RAM, no swap).
 # 2. SSH with a deploy key pinned (forced command) to ~/apps/skylab-deploy.sh, which pulls the
 #    images, backs up the DB, runs the migrator and restarts the stack.
-# Separate from cd.yml (PROD 42.96.16.210). Setup and rollback: docs/deploy-bluestar.md.
+# Setup and rollback: docs/deploy-bluestar.md.
 on:
   push:
     branches: [main]
@@ -49,7 +49,7 @@ jobs:
             context: SkyLab.BE
             file: SkyLab.BE/Dockerfile.Migrator
           # VITE_API_BASE_URL is baked into the bundle at build time, so this frontend
-          # image differs from the PROD one (cd.yml) and gets its own name.
+          # image is specific to this site and gets its own name.
           - name: skylab-frontend-bluestar
             context: SkyLab.FE
             file: SkyLab.FE/Dockerfile

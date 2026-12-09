@@ -1,8 +1,8 @@
 name: CI
 
 # Pull request và nhánh khác main: build thử 3 Docker image (không push) để chắc
-# code còn compile trước khi merge vào main (main -> cd.yml deploy PROD).
-# Dùng chung cache scope với cd.yml nên lần build ở CD phần lớn là cache hit.
+# code còn compile trước khi merge vào main (main -> cd-bluestar.yml deploy).
+# Dùng chung cache scope với cd-bluestar.yml nên lần build ở CD phần lớn là cache hit.
 on:
   pull_request:
   push:

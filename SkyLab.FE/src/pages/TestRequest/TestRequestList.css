@@ -1,18 +1,18 @@
 /* TestRequestList Card Styling */
 .test-request-list-card {
-  border-radius: 16px;
-  box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-xl);
+  box-shadow: none;
 }
 
 .test-request-list-card .ant-card-head {
-  background: var(--gradient-primary);
-  border-bottom: none;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
   padding: 0 16px;
   min-height: 54px;
   height: 54px;
   display: flex;
   align-items: center;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 
 .test-request-list-card .ant-card-head-wrapper {
@@ -24,71 +24,68 @@
 
 .test-request-list-card .ant-card-head-title {
   padding: 0;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
+  font-family: var(--font-sans);
+  font-weight: 600;
   font-size: 16px;
   line-height: 24px;
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 .test-request-list-card .ant-card-extra {
   padding: 0;
 }
 
-/* Default buttons - white background with dark icon */
+/* Default buttons */
 .test-request-list-card .ant-card-extra .ant-btn-default {
-  background: #FFFFFF;
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
+  background: var(--bg-card);
+  color: var(--text);
+  border-color: var(--border);
 }
 
 .test-request-list-card .ant-card-extra .ant-btn-default:hover {
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.9);
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--sky-50);
 }
 
 .test-request-list-card .ant-card-extra .ant-btn-default .anticon {
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text);
 }
 
 /* Icon-only button (Reload) */
 .test-request-list-card .ant-card-extra .ant-btn-icon-only {
-  background: #FFFFFF;
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
+  background: var(--bg-card);
+  color: var(--text);
+  border-color: var(--border);
 }
 
 .test-request-list-card .ant-card-extra .ant-btn-icon-only:hover {
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.9);
+  color: var(--text);
+  border-color: var(--border);
+  background: var(--sky-50);
 }
 
 .test-request-list-card .ant-card-extra .ant-btn-icon-only .anticon {
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text);
 }
 
-/* Primary button - white background with gradient text/icon */
+/* Primary button */
 .test-request-list-card .ant-card-extra .ant-btn-primary {
-  background: #FFFFFF !important;
-  border: 1px solid #FFFFFF !important;
+  background: var(--sky-100) !important;
+  border: 1px solid var(--sky-300) !important;
 }
 
 .test-request-list-card .ant-card-extra .ant-btn-primary > span {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--text);
 }
 
 .test-request-list-card .ant-card-extra .ant-btn-primary .anticon {
-  color: #1E63F8 !important;
+  color: var(--sky-600) !important;
 }
 
 .test-request-list-card .ant-card-extra .ant-btn-primary:hover {
-  background: rgba(255, 255, 255, 0.9) !important;
-  border-color: #FFFFFF !important;
+  background: var(--sky-200) !important;
+  border-color: var(--sky-300) !important;
 }
 
 .test-request-list-card .ant-card-body {
@@ -129,10 +126,10 @@
 
 /* Table header styling */
 .test-request-list-card .ant-table-thead > tr > th {
-  background: #E6F7FF;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--bg-app);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted);
   border-radius: 0 !important;
 }

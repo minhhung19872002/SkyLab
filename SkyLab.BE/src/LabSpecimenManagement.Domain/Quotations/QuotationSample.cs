@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -8,8 +9,11 @@ namespace LabSpecimenManagement.Quotations;
 /// <summary>
 /// Mẫu trong báo giá - Quotation Sample
 /// </summary>
-public class QuotationSample : Entity<Guid>
+public class QuotationSample : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// Quotation ID (Foreign Key)
     /// </summary>

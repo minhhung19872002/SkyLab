@@ -244,6 +244,12 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         temporaryAccessPermission.AddChild(LabSpecimenManagementPermissions.TemporaryAccess.Create, L("Permission:TemporaryAccess.Create"));
         temporaryAccessPermission.AddChild(LabSpecimenManagementPermissions.TemporaryAccess.Edit, L("Permission:TemporaryAccess.Edit"));
         temporaryAccessPermission.AddChild(LabSpecimenManagementPermissions.TemporaryAccess.Expire, L("Permission:TemporaryAccess.Expire"));
+
+        // Branch Permissions (Quản trị doanh nghiệp - chi nhánh)
+        var branchPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.Branches.Default, L("Permission:Branches"));
+        branchPermission.AddChild(LabSpecimenManagementPermissions.Branches.Create, L("Permission:Branches.Create"));
+        branchPermission.AddChild(LabSpecimenManagementPermissions.Branches.Edit, L("Permission:Branches.Edit"));
+        branchPermission.AddChild(LabSpecimenManagementPermissions.Branches.Delete, L("Permission:Branches.Delete"));
     }
 
     private static LocalizableString L(string name)

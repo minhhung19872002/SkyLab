@@ -1,213 +1,354 @@
 import type { ThemeConfig } from 'antd';
 
-// Design tokens from Figma
+/**
+ * Sky Lab design system → Ant Design theme.
+ *
+ * antd cần mã màu thật (không nhận var()) để tự sinh dải màu hover/active,
+ * nên giá trị ở đây PHẢI khớp `src/styles/tokens.css`. Sửa màu thì sửa cả hai.
+ * Trong CSS/JSX của trang, dùng `var(--token)` thay vì import các hằng này.
+ */
+export const tokens = {
+  sky50: '#f0faff',
+  sky100: '#ddf3ff',
+  sky200: '#c4ecff',
+  sky300: '#7fbfe3',
+  sky400: '#6aaed6',
+  sky500: '#38bdf8',
+  sky600: '#0090e8',
+
+  n0: '#f5f9fc',
+  n25: '#e3ecf2',
+  n50: '#eaf2f8',
+  n100: '#cbdbe6',
+  n150: '#d5e6f0',
+  n200: '#bad3e3',
+  n600: '#3b5568',
+  n700: '#213b4d',
+  n900: '#0b2233',
+
+  successFg: '#146c43',
+  successBg: '#e3f4ea',
+  warningFg: '#7a4e00',
+  warningBg: '#fff1d6',
+  dangerFg: '#b42318',
+  dangerBg: '#fee2e2',
+
+  chartTeal: '#0f766e',
+  chartAmber: '#d97706',
+
+  // Mở rộng SkyLab
+  link: '#0064ad',
+  linkHover: '#004f8a',
+} as const;
+
 export const colors = {
-  // Primary colors
-  primary: '#096DD9',
-  primaryLight: '#1890FF',
-  primaryBg: '#E6F7FF',
+  primary: tokens.sky600,
+  primaryBg: tokens.sky100,
+  primaryHover: tokens.sky200,
+  onPrimary: tokens.n900,
+  focus: tokens.sky600,
+  link: tokens.link,
 
-  // Neutral colors
-  white: '#FFFFFF',
-  bgPage: '#F0F2F5',
-  bgCard: '#FFFFFF',
-  border: '#D9D9D9',
-  borderLight: '#F0F0F0',
+  bgApp: tokens.n25,
+  bgCard: tokens.n0,
+  bgSubtle: tokens.n50,
+  border: tokens.n100,
+  borderInput: tokens.n150,
+  borderLight: tokens.n50,
 
-  // Text colors
-  textPrimary: 'rgba(0, 0, 0, 0.85)',
-  textSecondary: '#595959',
-  textMuted: '#8C8C8C',
-  textLight: '#67666A',
+  text: tokens.n900,
+  textBody: tokens.n700,
+  textMuted: tokens.n600,
 
-  // Status colors
-  success: '#389E0D',
-  successBg: '#F6FFED',
-  error: '#CF1322',
-  errorBg: '#FFF1F0',
-  warning: '#D46B08',
-  warningBg: '#FFFBE6',
-  purple: '#531DAB',
-  purpleBg: '#F9F0FF',
-
-  // Sidebar (Light theme)
-  sidebarBg: '#FFFFFF',
-  sidebarText: 'rgba(0, 0, 0, 0.85)',
-  sidebarIcon: '#8C8C8C',
-  sidebarActiveText: '#FFFFFF',
-  sidebarActiveBg: '#096DD9',
+  success: tokens.successFg,
+  successBg: tokens.successBg,
+  warning: tokens.warningFg,
+  warningBg: tokens.warningBg,
+  error: tokens.dangerFg,
+  errorBg: tokens.dangerBg,
 };
 
+/** Thứ tự màu chuỗi cho biểu đồ nhiều series (luôn kèm chú giải). */
+export const chartPalette = [
+  tokens.sky600,
+  tokens.sky300,
+  tokens.chartTeal,
+  tokens.chartAmber,
+  tokens.sky400,
+  tokens.n600,
+];
+
 export const typography = {
-  fontFamily: "'Roboto', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-  fontFamilyCode: "source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace",
+  fontFamily: "'Inter', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif",
+  fontFamilyCode: "'JetBrains Mono', 'JetBrains Mono Variable', ui-monospace, Consolas, monospace",
 };
 
 export const spacing = {
   pagePadding: 24,
-  cardPadding: 16,
+  cardPadding: 24,
   gap: 24,
   gapSmall: 16,
   gapLarge: 32,
 };
 
 export const radius = {
-  card: 16,
-  button: 8,
-  input: 8,
-  menuItem: 8,
-  avatar: 41,
-  iconContainer: 16,
+  sm: 8,
+  md: 10,
+  lg: 14,
+  xl: 20,
+  pill: 999,
 };
 
 export const shadows = {
-  card: '0px 2px 8px rgba(0, 0, 0, 0.08)',
-  cardHover: '0px 4px 12px rgba(0, 0, 0, 0.12)',
-  dropdown: '0px 2px 8px rgba(0, 0, 0, 0.15)',
-  button: '0px 2px 4px rgba(0, 0, 0, 0.08)',
+  float: '0 1px 2px rgba(11, 34, 51, 0.06), 0 10px 28px rgba(11, 34, 51, 0.06)',
+  menu: '0 12px 32px rgba(15, 42, 61, 0.14)',
 };
 
-// Ant Design Theme Configuration
+const CONTROL_HEIGHT = 44;
+const CONTROL_HEIGHT_SM = 32;
+const CONTROL_HEIGHT_LG = 52;
+/** Vòng focus 2px: viền 1px + bóng 1px cùng màu. */
+const FOCUS_SHADOW = `0 0 0 1px ${tokens.sky600}`;
+
 export const theme: ThemeConfig = {
   token: {
-    // Colors
-    colorPrimary: colors.primary,
-    // colorSuccess: colors.success,
-    colorError: colors.error,
-    colorWarning: colors.warning,
-    colorInfo: colors.primary,
-    colorBgContainer: colors.bgCard,
-    colorBgLayout: colors.bgPage,
-    colorBgBase: colors.white,
-    colorText: colors.textPrimary,
-    colorTextSecondary: colors.textSecondary,
-    colorBorder: colors.border,
-    colorBorderSecondary: colors.borderLight,
+    // Màu
+    colorPrimary: tokens.sky600,
+    colorPrimaryBg: tokens.sky50,
+    colorPrimaryBgHover: tokens.sky100,
+    colorPrimaryBorder: tokens.sky200,
+    colorPrimaryBorderHover: tokens.sky300,
+    colorInfo: tokens.sky600,
+    colorInfoBg: tokens.sky50,
+    colorInfoBorder: tokens.sky200,
+    colorSuccess: tokens.successFg,
+    colorSuccessBg: tokens.successBg,
+    colorWarning: tokens.chartAmber,
+    colorWarningBg: tokens.warningBg,
+    colorError: tokens.dangerFg,
+    colorErrorBg: tokens.dangerBg,
+    colorLink: tokens.link,
+    colorLinkHover: tokens.linkHover,
+    colorLinkActive: tokens.linkHover,
 
-    // Typography
+    colorBgLayout: tokens.n25,
+    colorBgContainer: tokens.n0,
+    colorBgElevated: tokens.n0,
+    colorBgSpotlight: tokens.n900,
+    colorFillAlter: tokens.n50,
+
+    colorText: tokens.n900,
+    colorTextHeading: tokens.n900,
+    colorTextSecondary: tokens.n600,
+    colorTextLabel: tokens.n600,
+    colorTextDescription: tokens.n600,
+    colorIcon: tokens.n600,
+    colorIconHover: tokens.n900,
+
+    colorBorder: tokens.n150,
+    colorBorderSecondary: tokens.n100,
+    colorSplit: tokens.n100,
+
+    controlItemBgHover: tokens.sky50,
+    controlItemBgActive: tokens.sky100,
+    controlItemBgActiveHover: tokens.sky200,
+    controlOutline: tokens.sky200,
+    controlOutlineWidth: 2,
+
+    // Chữ
     fontFamily: typography.fontFamily,
+    fontFamilyCode: typography.fontFamilyCode,
     fontSize: 14,
-    fontSizeHeading1: 30,
+    lineHeight: 22 / 14,
+    fontSizeHeading1: 28,
     fontSizeHeading2: 24,
     fontSizeHeading3: 20,
     fontSizeHeading4: 16,
-    fontSizeHeading5: 14,
+    fontSizeHeading5: 15,
 
-    // Border Radius
-    borderRadius: radius.button,
-    borderRadiusLG: radius.card,
-    borderRadiusSM: 6,
+    // Bo góc
+    borderRadius: radius.md,
+    borderRadiusLG: radius.lg,
+    borderRadiusSM: radius.sm,
+    borderRadiusXS: 6,
 
-    // Shadows
-    boxShadow: shadows.card,
-    boxShadowSecondary: shadows.dropdown,
+    // Kích thước điều khiển
+    controlHeight: CONTROL_HEIGHT,
+    controlHeightSM: CONTROL_HEIGHT_SM,
+    controlHeightLG: CONTROL_HEIGHT_LG,
 
-    // Spacing
-    padding: spacing.cardPadding,
-    paddingLG: spacing.pagePadding,
-    margin: spacing.gapSmall,
-    marginLG: spacing.gap,
+    // Bóng: thẻ thường không bóng, chỉ menu/hộp thoại
+    boxShadow: shadows.menu,
+    boxShadowSecondary: shadows.menu,
+    boxShadowTertiary: 'none',
+
+    // Khoảng cách
+    padding: 16,
+    paddingLG: 24,
+    margin: 16,
+    marginLG: 24,
   },
   components: {
-    // Layout
     Layout: {
-      siderBg: colors.sidebarBg,
-      headerBg: colors.white,
-      bodyBg: colors.bgPage,
-      triggerBg: colors.primary,
-      triggerColor: colors.white,
+      bodyBg: tokens.n25,
+      headerBg: tokens.n0,
+      siderBg: tokens.n0,
+      triggerBg: tokens.n0,
+      triggerColor: tokens.n600,
     },
-    // Menu (Sidebar)
     Menu: {
       itemBg: 'transparent',
-      itemColor: colors.sidebarText,
-      itemHoverBg: colors.bgPage,
-      itemHoverColor: colors.primary,
-      itemSelectedBg: colors.sidebarActiveBg,
-      itemSelectedColor: colors.sidebarActiveText,
-      itemActiveBg: colors.sidebarActiveBg,
       subMenuItemBg: 'transparent',
-      iconSize: 16,
-      itemBorderRadius: radius.menuItem,
+      popupBg: tokens.n0,
+      itemColor: tokens.n700,
+      itemHoverBg: tokens.sky50,
+      itemHoverColor: tokens.n900,
+      itemSelectedBg: tokens.sky100,
+      itemSelectedColor: tokens.n900,
+      itemActiveBg: tokens.sky100,
+      groupTitleColor: tokens.n600,
+      groupTitleFontSize: 11,
+      iconSize: 19,
+      collapsedIconSize: 19,
+      itemHeight: 48,
+      itemBorderRadius: radius.lg,
+      subMenuItemBorderRadius: radius.sm,
       itemMarginInline: 0,
       itemPaddingInline: 12,
-      itemHeight: 40,
-      collapsedIconSize: 16,
-      groupTitleColor: colors.textMuted,
     },
-    // Card
-    Card: {
-      borderRadiusLG: radius.card,
-      boxShadowTertiary: shadows.card,
-      paddingLG: spacing.cardPadding,
-    },
-    // Button
     Button: {
-      borderRadius: radius.button,
-      controlHeight: 40,
-      controlHeightLG: 48,
-      controlHeightSM: 32,
-      primaryShadow: shadows.button,
+      // Nền nút chính (sky-100) + chữ mực: đặt qua biến CSS trong skylab-antd.css,
+      // vì đổi colorPrimary ở đây sẽ kéo theo nút link/text/outlined.
+      primaryColor: tokens.n900,
+      primaryShadow: 'none',
+      defaultShadow: 'none',
+      dangerShadow: 'none',
+      fontWeight: 600,
+      defaultBg: tokens.n0,
+      defaultColor: tokens.n900,
+      defaultBorderColor: tokens.n100,
+      defaultHoverBg: tokens.sky50,
+      defaultHoverColor: tokens.n900,
+      defaultHoverBorderColor: tokens.sky300,
+      defaultActiveBg: tokens.sky100,
+      defaultActiveColor: tokens.n900,
+      defaultActiveBorderColor: tokens.sky600,
+      textHoverBg: tokens.sky50,
+      borderRadius: radius.md,
+      borderRadiusSM: radius.sm,
+      borderRadiusLG: radius.md,
     },
-    // Input
     Input: {
-      borderRadius: radius.input,
-      controlHeight: 40,
-      controlHeightLG: 48,
-      controlHeightSM: 32,
+      hoverBorderColor: tokens.sky300,
+      activeBorderColor: tokens.sky600,
+      activeShadow: FOCUS_SHADOW,
+      errorActiveShadow: `0 0 0 1px ${tokens.dangerFg}`,
+      warningActiveShadow: `0 0 0 1px ${tokens.chartAmber}`,
     },
-    // InputNumber
     InputNumber: {
-      borderRadius: radius.input,
-      controlHeight: 40,
-      controlHeightLG: 48,
-      controlHeightSM: 32,
+      hoverBorderColor: tokens.sky300,
+      activeBorderColor: tokens.sky600,
+      activeShadow: FOCUS_SHADOW,
+      errorActiveShadow: `0 0 0 1px ${tokens.dangerFg}`,
+      warningActiveShadow: `0 0 0 1px ${tokens.chartAmber}`,
     },
-    // Select
-    Select: {
-      borderRadius: radius.input,
-      controlHeight: 40,
-    },
-    // DatePicker
     DatePicker: {
-      borderRadius: radius.input,
-      controlHeight: 40,
+      hoverBorderColor: tokens.sky300,
+      activeBorderColor: tokens.sky600,
+      activeShadow: FOCUS_SHADOW,
+      errorActiveShadow: `0 0 0 1px ${tokens.dangerFg}`,
+      warningActiveShadow: `0 0 0 1px ${tokens.chartAmber}`,
+      cellActiveWithRangeBg: tokens.sky50,
     },
-    // Table
+    Select: {
+      hoverBorderColor: tokens.sky300,
+      activeBorderColor: tokens.sky600,
+      activeOutlineColor: tokens.sky200,
+      optionSelectedBg: tokens.sky100,
+      optionSelectedColor: tokens.n900,
+      optionActiveBg: tokens.sky50,
+      multipleItemBg: tokens.n50,
+    },
+    Card: {
+      borderRadiusLG: radius.xl,
+      headerBg: 'transparent',
+      headerFontSize: 15,
+      colorBorderSecondary: tokens.n100,
+    },
     Table: {
-      headerBg: colors.bgPage,
-      headerColor: colors.textPrimary,
-      rowHoverBg: '#F5FAFF',
-      rowSelectedBg: '#EBF5FF',
-      rowSelectedHoverBg: '#E1F0FF',
-      borderColor: colors.borderLight,
+      borderRadiusLG: radius.xl,
+      headerBg: tokens.n25,
+      headerColor: tokens.n600,
+      headerSortActiveBg: tokens.n50,
+      headerSortHoverBg: tokens.n50,
+      headerSplitColor: 'transparent',
+      bodySortBg: 'transparent',
+      rowHoverBg: tokens.sky50,
+      rowSelectedBg: tokens.sky100,
+      rowSelectedHoverBg: tokens.sky200,
+      borderColor: tokens.n50,
+      fixedHeaderSortActiveBg: tokens.n50,
+      footerBg: tokens.n25,
     },
-    // Modal
-    Modal: {
-      borderRadiusLG: radius.card,
+    Pagination: {
+      itemSize: 32,
+      itemSizeSM: 24,
+      itemActiveBg: tokens.sky100,
+      itemActiveColor: tokens.n900,
+      itemActiveColorHover: tokens.n900,
     },
-    // Drawer
-    Drawer: {
-      colorBgElevated: colors.white,
-    },
-    // Tabs
     Tabs: {
-      itemSelectedColor: colors.primary,
-      itemHoverColor: colors.primaryLight,
-      inkBarColor: colors.primary,
+      itemColor: tokens.n600,
+      itemSelectedColor: tokens.n900,
+      itemHoverColor: tokens.n900,
+      itemActiveColor: tokens.n900,
+      inkBarColor: tokens.sky600,
     },
-    // Tag
+    Radio: {
+      buttonSolidCheckedBg: tokens.sky100,
+      buttonSolidCheckedColor: tokens.n900,
+      buttonSolidCheckedHoverBg: tokens.sky200,
+      buttonSolidCheckedActiveBg: tokens.sky200,
+      buttonCheckedBg: tokens.sky100,
+    },
+    Segmented: {
+      trackBg: tokens.n50,
+      itemSelectedBg: tokens.n0,
+      itemSelectedColor: tokens.n900,
+      itemColor: tokens.n600,
+    },
     Tag: {
-      borderRadiusSM: 4,
+      defaultBg: tokens.n50,
+      defaultColor: tokens.n700,
+      borderRadiusSM: radius.sm,
     },
-    // Avatar
-    Avatar: {
-      borderRadius: radius.avatar,
+    Modal: {
+      borderRadiusLG: radius.xl,
+      contentBg: tokens.n0,
+      headerBg: tokens.n0,
+      footerBg: 'transparent',
+      titleFontSize: 20,
     },
-    // Statistic
+    Drawer: {
+      colorBgElevated: tokens.n0,
+    },
+    Dropdown: {
+      controlItemBgHover: tokens.sky50,
+      controlItemBgActive: tokens.sky100,
+    },
+    Tooltip: {
+      colorBgSpotlight: tokens.n900,
+    },
+    Alert: {
+      withDescriptionPadding: '16px 20px',
+    },
     Statistic: {
-      titleFontSize: 16,
-      contentFontSize: 30,
+      titleFontSize: 14,
+      contentFontSize: 28,
+    },
+    Form: {
+      labelColor: tokens.n700,
+      labelFontSize: 13,
     },
   },
 };

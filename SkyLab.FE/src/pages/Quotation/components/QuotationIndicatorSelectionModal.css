@@ -20,7 +20,7 @@
 
 .quotation-indicator-modal .ant-modal-header {
   padding: 4px 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border);
   margin: 0;
 }
 
@@ -35,7 +35,7 @@
 
 .quotation-indicator-modal .ant-modal-footer {
   padding: 8px 16px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border);
   margin-top: 0;
 }
 
@@ -44,9 +44,8 @@
 }
 
 .quotation-indicator-modal .ant-modal-footer .ant-btn-primary:not(:disabled):hover {
-  background: linear-gradient(135deg, #40a9ff 0%, #1890ff 100%) !important;
+  background: var(--sky-200) !important;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
 }
 
 /* Modal body - 2 panel layout */
@@ -97,8 +96,8 @@
   overflow: hidden;
   position: relative;
   margin: 12px;
-  border: 1px solid #d9d9d9;
-  border-radius: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 .quotation-table-scroll {
@@ -122,8 +121,8 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #E6F7FF;
-  border-bottom: 1px solid #d9d9d9;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border);
 }
 
 /* Table body */
@@ -139,20 +138,15 @@
   padding: 8px 12px;
 }
 
-/* Gradient text for expanded items */
+/* Accent text for expanded items */
 .quotation-name-gradient {
-  background: linear-gradient(135deg, rgb(24, 144, 255) 0%, rgb(9, 109, 217) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--link);
+  font-weight: 600;
 }
 
 .quotation-name-gradient sub,
 .quotation-name-gradient sup {
-  background: linear-gradient(135deg, rgb(24, 144, 255) 0%, rgb(9, 109, 217) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--link);
 }
 
 /* Tree lines */
@@ -166,7 +160,7 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background-color: #d9d9d9;
+  background-color: var(--border);
   z-index: 1;
 }
 
@@ -175,7 +169,7 @@
   position: absolute;
   top: 15px;
   height: 1px;
-  background-color: #d9d9d9;
+  background-color: var(--border);
   z-index: 1;
 }
 

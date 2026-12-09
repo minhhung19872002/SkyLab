@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.TemporaryAccess;
@@ -34,6 +35,9 @@ public class AuthAppService : ApplicationService, IAuthAppService
     private readonly IIdentityRoleRepository _roleRepository;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IRepository<TemporaryAccessGrant, Guid> _temporaryAccessRepository;
+
+    private IUserBranchAccessProvider BranchAccessProvider => LazyServiceProvider.LazyGetRequiredService<IUserBranchAccessProvider>();
+    private ICurrentBranch CurrentBranch => LazyServiceProvider.LazyGetRequiredService<ICurrentBranch>();
 
     // Dùng chung một HttpClient cho mọi lần lấy/làm mới token.
     // Tạo mới mỗi request sẽ đốt socket và có lúc không xin được kết nối nữa.
@@ -205,6 +209,20 @@ public class AuthAppService : ApplicationService, IAuthAppService
         if (!string.IsNullOrWhiteSpace(input.Position))
         {
             user.SetProperty("Position", input.Position);
+
+            // Chức vụ hiển thị lấy theo dòng phân công của chi nhánh đang chọn → cập nhật luôn dòng đó
+            var assignmentRepository = LazyServiceProvider.LazyGetRequiredService<IRepository<UserBranchAssignment, Guid>>();
+            var rows = await assignmentRepository.GetListAsync(a => a.UserId == user.Id);
+            var target = CurrentBranch.IsResolved && !CurrentBranch.IsAllBranches
+                ? rows.FirstOrDefault(a => a.BranchId == CurrentBranch.Id) ?? rows.FirstOrDefault(a => a.BranchId == null)
+                : rows.FirstOrDefault(a => a.BranchId == null);
+            if (target != null)
+            {
+                target.Position = input.Position.Trim();
+                await assignmentRepository.UpdateAsync(target, autoSave: true);
+                // Cache phân công chỉ bị xoá khi UoW hoàn tất → xoá ngay để response trả về chức vụ mới
+                await BranchAccessProvider.ClearUserCacheAsync(user.Id);
+            }
         }
 
         await _userManager.UpdateAsync(user);
@@ -509,8 +527,29 @@ public class AuthAppService : ApplicationService, IAuthAppService
             Position = user.GetProperty<string>("Position")
         };
 
-        // Get DepartmentId
-        var departmentId = user.GetProperty<Guid?>("DepartmentId");
+        // Chi nhánh: request đã qua CurrentBranchMiddleware thì dùng chi nhánh đang chọn,
+        // còn lúc đăng nhập (chưa có ngữ cảnh) thì dùng chi nhánh mặc định của user.
+        var branchAccess = await BranchAccessProvider.GetAsync(user.Id);
+        var (branchId, isAllBranches) = CurrentBranch.IsResolved && CurrentUser.Id == user.Id
+            ? (CurrentBranch.Id, CurrentBranch.IsAllBranches)
+            : branchAccess.ResolveDefault();
+
+        dto.Branches = branchAccess.AccessibleBranches
+            .Select(b => new BranchLookupDto { Id = b.Id, Code = b.Code, Name = b.Name })
+            .ToList();
+        dto.CanViewAllBranches = branchAccess.CanViewAllBranches;
+        dto.IsSystemAdmin = branchAccess.IsSystemAdmin;
+        dto.CurrentBranchId = branchId;
+        dto.IsAllBranches = isAllBranches;
+
+        // Phòng ban / chức vụ theo dòng phân công của chi nhánh đang chọn, fallback dữ liệu cũ trên user
+        var assignment = isAllBranches ? null : branchAccess.FindAssignment(branchId);
+        if (!string.IsNullOrWhiteSpace(assignment?.Position))
+        {
+            dto.Position = assignment.Position;
+        }
+
+        var departmentId = assignment?.DepartmentId ?? user.GetProperty<Guid?>("DepartmentId");
         if (departmentId.HasValue)
         {
             dto.DepartmentId = departmentId;
@@ -521,8 +560,8 @@ public class AuthAppService : ApplicationService, IAuthAppService
         // Get UserRole
         dto.UserRole = user.GetProperty<UserRole>("UserRole");
 
-        // Get roles
-        var roles = await _userManager.GetRolesAsync(user);
+        // Nhóm quyền hiệu lực tại chi nhánh đang chọn
+        var roles = branchAccess.GetRoleNames(branchId, isAllBranches);
         dto.Roles = roles.ToList();
 
         // Get effective permissions = User Permissions OR Role Permissions

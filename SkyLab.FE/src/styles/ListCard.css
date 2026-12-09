@@ -1,21 +1,22 @@
 /* Common ListCard Styling - Used for all list pages */
 
-/* Card base styling */
+/* Card base styling — thẻ Sky Lab: nền bg-card, viền 1px, bo radius-xl, không bóng */
 .list-card {
-  border-radius: 16px;
-  box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
-/* Card header with gradient */
+/* Card header: nền thẻ, chữ mực, đường kẻ dưới */
 .list-card > .ant-card-head {
-  background: var(--gradient-primary);
-  border-bottom: none;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
   padding: 0 16px;
-  min-height: 54px;
-  height: 54px;
+  min-height: 60px;
+  height: 60px;
   display: flex;
   align-items: center;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 
 .list-card > .ant-card-head .ant-card-head-wrapper {
@@ -27,71 +28,13 @@
 
 .list-card > .ant-card-head .ant-card-head-title {
   padding: 0;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
+  font: var(--text-subtitle);
   font-size: 16px;
-  line-height: 24px;
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 .list-card > .ant-card-head .ant-card-extra {
   padding: 0;
-}
-
-/* Default buttons - white background with dark icon */
-.list-card > .ant-card-head .ant-card-extra .ant-btn-default {
-  background: #FFFFFF;
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
-}
-
-.list-card > .ant-card-head .ant-card-extra .ant-btn-default:hover {
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.9);
-}
-
-.list-card > .ant-card-head .ant-card-extra .ant-btn-default .anticon {
-  color: rgba(0, 0, 0, 0.85);
-}
-
-/* Icon-only button (Reload) */
-.list-card > .ant-card-head .ant-card-extra .ant-btn-icon-only {
-  background: #FFFFFF;
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
-}
-
-.list-card > .ant-card-head .ant-card-extra .ant-btn-icon-only:hover {
-  color: rgba(0, 0, 0, 0.85);
-  border-color: #FFFFFF;
-  background: rgba(255, 255, 255, 0.9);
-}
-
-.list-card > .ant-card-head .ant-card-extra .ant-btn-icon-only .anticon {
-  color: rgba(0, 0, 0, 0.85);
-}
-
-/* Primary button - white background with gradient text/icon */
-.list-card > .ant-card-head .ant-card-extra .ant-btn-primary {
-  background: #FFFFFF !important;
-  border: 1px solid #FFFFFF !important;
-}
-
-.list-card > .ant-card-head .ant-card-extra .ant-btn-primary > span {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.list-card > .ant-card-head .ant-card-extra .ant-btn-primary .anticon {
-  color: #1E63F8 !important;
-}
-
-.list-card > .ant-card-head .ant-card-extra .ant-btn-primary:hover {
-  background: rgba(255, 255, 255, 0.9) !important;
-  border-color: #FFFFFF !important;
 }
 
 /* Card body - no padding for table to be full width */
@@ -131,14 +74,13 @@
   border-radius: 0 !important;
 }
 
-/* Table header styling */
+/* Table header styling — tiêu đề cột 12px đậm text-muted trên nền bg-app */
 .list-card .ant-table-thead > tr > th,
 .list-card .ant-table-thead > tr > td {
-  background: #E6F7FF !important;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--bg-app) !important;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted);
   border-radius: 0 !important;
 }
 
@@ -183,53 +125,11 @@
 
 /* Remove sorted column background highlight */
 .list-card .ant-table-thead > tr > th.ant-table-column-sort {
-  background: #E6F7FF;
+  background: var(--bg-app);
 }
 
 .list-card .ant-table-tbody > tr > td.ant-table-column-sort {
   background: transparent;
-}
-
-/* Input search button in header */
-.list-card .ant-card-extra .ant-input-search .ant-input {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
-}
-
-.list-card .ant-card-extra .ant-input-search .ant-input-search-button {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
-  color: rgba(0, 0, 0, 0.85);
-}
-
-.list-card .ant-card-extra .ant-input-search .ant-input-search-button:hover {
-  background: rgba(255, 255, 255, 0.9);
-  border-color: #FFFFFF;
-  color: rgba(0, 0, 0, 0.85);
-}
-
-/* Select in header */
-.list-card .ant-card-extra .ant-select .ant-select-selector {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
-}
-
-.list-card .ant-card-extra .ant-select:hover .ant-select-selector {
-  border-color: #FFFFFF;
-}
-
-/* Input in header */
-.list-card .ant-card-extra .ant-input-affix-wrapper {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
-}
-
-.list-card .ant-card-extra .ant-input-affix-wrapper:hover {
-  border-color: #FFFFFF;
-}
-
-.list-card .ant-card-extra .ant-input-affix-wrapper .ant-input {
-  background: #FFFFFF;
 }
 
 /* Quotation note textarea fill cell height */

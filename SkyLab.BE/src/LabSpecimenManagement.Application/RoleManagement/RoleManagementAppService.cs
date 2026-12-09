@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
+using LabSpecimenManagement.Employees;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.Shared;
@@ -28,6 +30,9 @@ public class RoleManagementAppService : ApplicationService, IRoleManagementAppSe
     private readonly IPermissionManager _permissionManager;
     private readonly IPermissionDefinitionManager _permissionDefinitionManager;
     private readonly IRepository<Department, Guid> _departmentRepository;
+    private readonly EmployeeBranchDirectoryFactory _directoryFactory;
+    private readonly UserBranchAssignmentManager _assignmentManager;
+    private readonly ICurrentBranch _currentBranch;
 
     // Use shared permission group configs (single source of truth)
     private static List<PermissionGroupConfig> PermissionGroupConfigs => Shared.PermissionGroupConfigs.All;
@@ -39,7 +44,10 @@ public class RoleManagementAppService : ApplicationService, IRoleManagementAppSe
         IdentityUserManager userManager,
         IPermissionManager permissionManager,
         IPermissionDefinitionManager permissionDefinitionManager,
-        IRepository<Department, Guid> departmentRepository)
+        IRepository<Department, Guid> departmentRepository,
+        EmployeeBranchDirectoryFactory directoryFactory,
+        UserBranchAssignmentManager assignmentManager,
+        ICurrentBranch currentBranch)
     {
         _roleRepository = roleRepository;
         _roleManager = roleManager;
@@ -48,6 +56,9 @@ public class RoleManagementAppService : ApplicationService, IRoleManagementAppSe
         _permissionManager = permissionManager;
         _permissionDefinitionManager = permissionDefinitionManager;
         _departmentRepository = departmentRepository;
+        _directoryFactory = directoryFactory;
+        _assignmentManager = assignmentManager;
+        _currentBranch = currentBranch;
     }
 
     #region Role CRUD
@@ -80,19 +91,18 @@ public class RoleManagementAppService : ApplicationService, IRoleManagementAppSe
             .Take(input.MaxResultCount)
             .ToList();
 
-        // Map to DTOs with user count
+        // Số nhân viên của mỗi nhóm quyền trong chi nhánh đang chọn
+        var directory = await _directoryFactory.CreateAsync();
+        var scope = _directoryFactory.ResolveScope(directory.Editor);
+        var scopedRoles = allUsers
+            .Where(u => directory.IsVisibleInScope(u.Id, scope))
+            .Select(u => directory.GetScopedRoleNames(u.Id, scope))
+            .ToList();
+
         var roleDtos = new List<RoleDto>();
         foreach (var role in pagedRoles)
         {
-            var userCount = 0;
-            foreach (var user in allUsers)
-            {
-                var userRoles = await _userManager.GetRolesAsync(user);
-                if (userRoles.Contains(role.Name))
-                {
-                    userCount++;
-                }
-            }
+            var userCount = scopedRoles.Count(names => names.Contains(role.Name, StringComparer.OrdinalIgnoreCase));
 
             roleDtos.Add(new RoleDto
             {
@@ -113,38 +123,9 @@ public class RoleManagementAppService : ApplicationService, IRoleManagementAppSe
     public async Task<RoleDetailDto> GetAsync(Guid id)
     {
         var role = await _roleRepository.GetAsync(id);
-        if (role == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy nhóm quyền");
-        }
 
-        // Get users in this role
-        var allUsers = await _userRepository.GetListAsync();
-        var roleUsers = new List<RoleUserDto>();
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
-
-        foreach (var user in allUsers)
-        {
-            var userRoles = await _userManager.GetRolesAsync(user);
-            if (userRoles.Contains(role.Name))
-            {
-                var departmentId = user.GetProperty<Guid?>("DepartmentId");
-                roleUsers.Add(new RoleUserDto
-                {
-                    Id = user.Id,
-                    UserName = user.UserName ?? string.Empty,
-                    FullName = $"{user.Surname} {user.Name}".Trim(),
-                    Email = user.Email,
-                    DepartmentId = departmentId,
-                    DepartmentName = departmentId.HasValue && departmentDict.ContainsKey(departmentId.Value)
-                        ? departmentDict[departmentId.Value]
-                        : null,
-                    Position = user.GetProperty<string?>("Position"),
-                    IsActive = user.IsActive
-                });
-            }
-        }
+        // Nhân viên thuộc nhóm quyền trong chi nhánh đang chọn
+        var roleUsers = await GetRoleUsersInScopeAsync(role.Name, await _directoryFactory.CreateAsync());
 
         // Get permissions for this role
         var permissionGroups = await GetRolePermissionsInternalAsync(role.Name);
@@ -367,147 +348,101 @@ public class RoleManagementAppService : ApplicationService, IRoleManagementAppSe
 
     #region Users
 
+    /// <summary>Nhân viên thuộc nhóm quyền trong chi nhánh đang chọn.</summary>
     public async Task<List<RoleUserDto>> GetRoleUsersAsync(Guid roleId)
     {
         var role = await _roleRepository.GetAsync(roleId);
-        if (role == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy nhóm quyền");
-        }
-
-        var allUsers = await _userRepository.GetListAsync();
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
-
-        var roleUsers = new List<RoleUserDto>();
-        foreach (var user in allUsers)
-        {
-            var userRoles = await _userManager.GetRolesAsync(user);
-            if (userRoles.Contains(role.Name))
-            {
-                var departmentId = user.GetProperty<Guid?>("DepartmentId");
-                var fullName = $"{user.Surname} {user.Name}".Trim();
-
-                roleUsers.Add(new RoleUserDto
-                {
-                    Id = user.Id,
-                    UserName = user.UserName ?? string.Empty,
-                    FullName = fullName,
-                    Email = user.Email,
-                    DepartmentId = departmentId,
-                    DepartmentName = departmentId.HasValue && departmentDict.ContainsKey(departmentId.Value)
-                        ? departmentDict[departmentId.Value]
-                        : null,
-                    Position = user.GetProperty<string?>("Position"),
-                    IsActive = user.IsActive
-                });
-            }
-        }
-
-        return roleUsers.OrderBy(u => u.UserName).ToList();
+        var directory = await _directoryFactory.CreateAsync();
+        return await GetRoleUsersInScopeAsync(role.Name, directory);
     }
 
+    /// <summary>Gán nhóm quyền cho nhân viên tại chi nhánh đang chọn.</summary>
     [Authorize(LabSpecimenManagementPermissions.RoleManagement.ManageUsers)]
     public async Task AddUserToRoleAsync(Guid roleId, Guid userId)
     {
         var role = await _roleRepository.GetAsync(roleId);
-        if (role == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy nhóm quyền");
-        }
-
         var user = await _userRepository.GetAsync(userId);
-        if (user == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy người dùng");
-        }
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
 
-        var userRoles = await _userManager.GetRolesAsync(user);
-        if (userRoles.Contains(role.Name))
-        {
-            throw new UserFriendlyException("Người dùng đã thuộc nhóm quyền này");
-        }
-
-        await _userManager.AddToRoleAsync(user, role.Name);
+        await _assignmentManager.AddRoleAsync(user, role.Name, _currentBranch, directory.Editor);
     }
 
+    /// <summary>Bỏ nhóm quyền của nhân viên tại chi nhánh đang chọn.</summary>
     [Authorize(LabSpecimenManagementPermissions.RoleManagement.ManageUsers)]
     public async Task RemoveUserFromRoleAsync(Guid roleId, Guid userId)
     {
         var role = await _roleRepository.GetAsync(roleId);
-        if (role == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy nhóm quyền");
-        }
-
         var user = await _userRepository.GetAsync(userId);
-        if (user == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy người dùng");
-        }
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
 
-        var userRoles = await _userManager.GetRolesAsync(user);
-        if (!userRoles.Contains(role.Name))
-        {
-            throw new UserFriendlyException("Người dùng không thuộc nhóm quyền này");
-        }
-
-        await _userManager.RemoveFromRoleAsync(user, role.Name);
+        await _assignmentManager.RemoveRoleAsync(user, role.Name, _currentBranch, directory.Editor);
     }
 
+    /// <summary>Nhân viên (đang hoạt động) trong chi nhánh đang chọn chưa thuộc nhóm quyền.</summary>
     public async Task<List<RoleUserDto>> GetAvailableUsersAsync(Guid roleId, string? filter)
     {
         var role = await _roleRepository.GetAsync(roleId);
-        if (role == null)
+        var directory = await _directoryFactory.CreateAsync();
+        var scope = _directoryFactory.ResolveScope(directory.Editor);
+
+        var users = (await _userRepository.GetListAsync())
+            .Where(u => u.IsActive)
+            .Where(u => directory.GetAssignments(u.Id).Count > 0 && directory.IsVisibleInScope(u.Id, scope))
+            .Where(u => !directory.GetScopedRoleNames(u.Id, scope).Contains(role.Name, StringComparer.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrWhiteSpace(filter))
         {
-            throw new UserFriendlyException("Không tìm thấy nhóm quyền");
+            var filterLower = filter.ToLowerInvariant();
+            users = users.Where(u =>
+                (u.UserName?.ToLowerInvariant().Contains(filterLower) ?? false) ||
+                $"{u.Surname} {u.Name}".Trim().ToLowerInvariant().Contains(filterLower) ||
+                (u.Email?.ToLowerInvariant().Contains(filterLower) ?? false));
         }
 
-        var allUsers = await _userRepository.GetListAsync();
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
+        return users
+            .Select(u => ToRoleUserDto(u, directory, scope))
+            .OrderBy(u => u.UserName)
+            .Take(50)
+            .ToList();
+    }
 
-        var availableUsers = new List<RoleUserDto>();
-        foreach (var user in allUsers)
+    private async Task<List<RoleUserDto>> GetRoleUsersInScopeAsync(string roleName, EmployeeBranchDirectory directory)
+    {
+        var scope = _directoryFactory.ResolveScope(directory.Editor);
+        return (await _userRepository.GetListAsync())
+            .Where(u => directory.IsVisibleInScope(u.Id, scope))
+            .Where(u => directory.GetScopedRoleNames(u.Id, scope).Contains(roleName, StringComparer.OrdinalIgnoreCase))
+            .Select(u => ToRoleUserDto(u, directory, scope))
+            .OrderBy(u => u.UserName)
+            .ToList();
+    }
+
+    private static RoleUserDto ToRoleUserDto(IdentityUser user, EmployeeBranchDirectory directory, EmployeeScope scope)
+    {
+        var scoped = directory.FindScoped(user.Id, scope);
+        var departmentId = scoped != null ? scoped.DepartmentId : user.GetProperty<Guid?>("DepartmentId");
+
+        return new RoleUserDto
         {
-            // Skip inactive users
-            if (!user.IsActive) continue;
+            Id = user.Id,
+            UserName = user.UserName ?? string.Empty,
+            FullName = $"{user.Surname} {user.Name}".Trim(),
+            Email = user.Email,
+            DepartmentId = departmentId,
+            DepartmentName = directory.GetDepartmentName(departmentId),
+            Position = scoped != null ? scoped.Position : user.GetProperty<string?>("Position"),
+            IsActive = user.IsActive
+        };
+    }
 
-            var userRoles = await _userManager.GetRolesAsync(user);
-            // Skip users already in this role
-            if (userRoles.Contains(role.Name)) continue;
-
-            var departmentId = user.GetProperty<Guid?>("DepartmentId");
-            var fullName = $"{user.Surname} {user.Name}".Trim();
-
-            // Filter by search text
-            if (!string.IsNullOrWhiteSpace(filter))
-            {
-                var filterLower = filter.ToLowerInvariant();
-                if (!user.UserName!.ToLowerInvariant().Contains(filterLower) &&
-                    !fullName.ToLowerInvariant().Contains(filterLower) &&
-                    !(user.Email?.ToLowerInvariant().Contains(filterLower) ?? false))
-                {
-                    continue;
-                }
-            }
-
-            availableUsers.Add(new RoleUserDto
-            {
-                Id = user.Id,
-                UserName = user.UserName ?? string.Empty,
-                FullName = fullName,
-                Email = user.Email,
-                DepartmentId = departmentId,
-                DepartmentName = departmentId.HasValue && departmentDict.ContainsKey(departmentId.Value)
-                    ? departmentDict[departmentId.Value]
-                    : null,
-                Position = user.GetProperty<string?>("Position"),
-                IsActive = user.IsActive
-            });
+    private static void EnsureCanAccess(EmployeeBranchDirectory directory, Guid userId)
+    {
+        if (!directory.CanAccessUser(userId))
+        {
+            throw new Common.Exceptions.EntityNotFoundException("Nhân viên", userId);
         }
-
-        return availableUsers.OrderBy(u => u.UserName).Take(50).ToList();
     }
 
     #endregion

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -8,8 +9,11 @@ namespace LabSpecimenManagement.TestRequests;
 /// Mẫu thử nghiệm - Specimen
 /// ISO/IEC 17025:2017 - Section 7.4 Handling of test items
 /// </summary>
-public class Specimen : FullAuditedAggregateRoot<Guid>
+public class Specimen : FullAuditedAggregateRoot<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     public Guid TestRequestId { get; set; }
 
     /// <summary>

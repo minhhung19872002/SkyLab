@@ -268,6 +268,14 @@ export const PERMISSIONS = {
     ManageUsers: `${P}.RoleManagement.ManageUsers`,
   },
 
+  // Branches (Quản lý chi nhánh)
+  Branches: {
+    Default: `${P}.Branches`,
+    Create: `${P}.Branches.Create`,
+    Edit: `${P}.Branches.Edit`,
+    Delete: `${P}.Branches.Delete`,
+  },
+
   // Settings
   Settings: {
     Default: `${P}.Settings`,
@@ -347,6 +355,9 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
 
   // Role Management
   '/role-management': [PERMISSIONS.RoleManagement.Default],
+
+  // Branches
+  '/branches': [PERMISSIONS.Branches.Default],
 
   // Supplementary Tasks - all authenticated users (backend: [Authorize] only)
   '/supplementary-tasks': [VIRTUAL_PERMISSIONS.AnyAuthenticated],
@@ -522,6 +533,7 @@ export const MENU_PERMISSION_MAP = {
   auditLog: [PERMISSIONS.AuditLogs.Default],
   employees: [PERMISSIONS.Users.Default],
   roleManagement: [PERMISSIONS.RoleManagement.Default],
+  branches: [PERMISSIONS.Branches.Default],
   settings: [PERMISSIONS.Settings.Default],
 } as const;
 

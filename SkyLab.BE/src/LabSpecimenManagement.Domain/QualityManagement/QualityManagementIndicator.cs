@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.LaboratoryTasks;
 using Volo.Abp.Domain.Entities;
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.QualityManagement;
 /// <summary>
 /// Chỉ tiêu trong công việc QLCL - Quality Management Indicator
 /// </summary>
-public class QualityManagementIndicator : Entity<Guid>
+public class QualityManagementIndicator : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// QualityManagementTask ID (Foreign Key)
     /// </summary>

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.Common;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.MasterData;
 /// <summary>
 /// Nhóm chỉ tiêu - Indicator Group
 /// </summary>
-public class IndicatorGroup : FullAuditedAggregateRoot<Guid>, IHasActive
+public class IndicatorGroup : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// Tên nhóm chỉ tiêu
     /// </summary>

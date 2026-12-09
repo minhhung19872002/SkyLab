@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { message } from 'antd';
 import { isQueuedOffline } from '../../../services/offline/createOfflineService';
+import { getApiErrorMessage } from '../../../utils/errorHandler';
 import employeeService, {
   EmployeeDto,
   UpdateEmployeeDto,
@@ -102,7 +103,7 @@ export const useEmployeeDetail = (employeeId: string): UseEmployeeDetailReturn =
       return true;
     } catch (error: unknown) {
       console.error('Error updating employee:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Không thể cập nhật thông tin';
+      const errorMessage = getApiErrorMessage(error, 'Không thể cập nhật thông tin');
       message.error(errorMessage);
       return false;
     } finally {

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -7,8 +8,17 @@ namespace LabSpecimenManagement.NCRs;
 /// Báo cáo không phù hợp - Non-Conformance Report
 /// ISO/IEC 17025:2017 Section 7.10
 /// </summary>
-public class NCR : FullAuditedAggregateRoot<Guid>
+public class NCR : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
+    /// <summary>Snapshot mã chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchCode { get; set; }
+
+    /// <summary>Snapshot tên chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchName { get; set; }
+
     /// <summary>
     /// Mã NCR (auto-generated: NCR-YYYYMMDD-XXXX)
     /// </summary>

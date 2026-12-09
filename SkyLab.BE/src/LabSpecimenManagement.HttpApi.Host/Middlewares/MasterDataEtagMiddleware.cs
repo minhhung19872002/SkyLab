@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using Microsoft.AspNetCore.Http;
 
 namespace LabSpecimenManagement.Middlewares;
@@ -80,6 +81,8 @@ public class MasterDataEtagMiddleware
             // no-cache = được cache nhưng phải revalidate mỗi lần (khác no-store là cấm cache)
             context.Response.Headers.CacheControl = "private, no-cache";
             context.Response.Headers.ETag = etag;
+            // Dữ liệu khác nhau theo chi nhánh đang chọn → cache browser phải tách theo header chi nhánh
+            context.Response.Headers.Append("Vary", BranchConsts.HeaderName);
 
             var ifNoneMatch = context.Request.Headers.IfNoneMatch.ToString();
             if (!string.IsNullOrEmpty(ifNoneMatch) && ifNoneMatch.Contains(hash, StringComparison.OrdinalIgnoreCase))

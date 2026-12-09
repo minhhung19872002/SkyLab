@@ -220,6 +220,12 @@ public class ApiExceptionFilter : IAsyncExceptionFilter
                 AddError(errors, "cancelled", "Yêu cầu đã bị hủy");
                 break;
 
+            // Vi phạm unique index (vd trùng mã trong cùng chi nhánh) → 409 thay vì 500
+            case Microsoft.EntityFrameworkCore.DbUpdateException { InnerException: Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } }:
+                statusCode = (int)HttpStatusCode.Conflict;
+                AddError(errors, "duplicate", "Dữ liệu bị trùng (mã/số đã tồn tại trong chi nhánh này)");
+                break;
+
             default:
                 statusCode = (int)HttpStatusCode.InternalServerError;
                 var errorMessage = _environment.IsDevelopment()

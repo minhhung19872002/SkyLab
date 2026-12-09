@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Auditing;
 using Volo.Abp.Domain.Entities;
@@ -8,8 +9,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// Người hỗ trợ QLKT cho một LaboratoryTask
 /// Supporter có quyền như QLKT (duyệt KQ, gửi KQ, phân công)
 /// </summary>
-public class LaboratoryTaskSupporter : Entity<Guid>, IHasCreationTime, IMayHaveCreator
+public class LaboratoryTaskSupporter : Entity<Guid>, IHasCreationTime, IMayHaveCreator, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// LaboratoryTask ID (Foreign Key)
     /// </summary>

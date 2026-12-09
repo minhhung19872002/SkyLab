@@ -38,13 +38,13 @@
 
 .org-info-label {
   font-size: 12px;
-  color: #8c8c8c;
+  color: var(--text-muted);
   margin-bottom: 2px;
 }
 
 .org-info-value {
   font-size: 13px;
-  color: #262626;
+  color: var(--text);
   font-weight: 500;
   word-break: break-word;
 }
@@ -53,20 +53,20 @@
   font-size: 15px;
   font-weight: 600;
   margin-bottom: 12px;
-  color: #262626;
+  color: var(--text);
 }
 
 .org-info-name {
   font-size: 16px;
   font-weight: 600;
-  color: #1E63F8;
+  color: var(--link);
   margin-bottom: 12px;
   word-break: break-word;
 }
 
 .org-info-divider {
   margin: 12px 0;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border);
 }
 
 .org-info-edit-btn {
@@ -103,8 +103,8 @@
 }
 
 .org-history-collapse > .ant-collapse-item > .ant-collapse-header {
-  background: var(--gradient-primary);
-  color: #FFFFFF;
+  background: var(--sky-100);
+  color: var(--text);
   font-weight: 500;
   border-radius: 0 !important;
   padding: 10px 16px !important;
@@ -112,7 +112,7 @@
 }
 
 .org-history-collapse > .ant-collapse-item > .ant-collapse-header .ant-collapse-expand-icon {
-  color: #FFFFFF;
+  color: var(--text-muted);
 }
 
 .org-history-collapse > .ant-collapse-item > .ant-collapse-content {
@@ -144,19 +144,19 @@
 
 .org-collapse-header .contract-number {
   font-size: 13px;
-  color: #FFFFFF;
+  color: var(--text-muted);
 }
 
 .org-collapse-header .contract-number-highlight {
   font-weight: 600;
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 .org-collapse-create-btn.ant-btn {
   margin-left: auto;
   font-size: 12px;
-  background: #FFFFFF !important;
-  border: 1px solid #FFFFFF !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--sky-300) !important;
   border-radius: 6px;
   padding: 2px 12px;
   height: 28px;
@@ -164,32 +164,30 @@
 }
 
 .org-collapse-create-btn.ant-btn > span {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--link);
 }
 
 .org-collapse-create-btn.ant-btn:hover {
-  background: rgba(255, 255, 255, 0.9) !important;
-  border-color: #FFFFFF !important;
+  background: var(--sky-50) !important;
+  border-color: var(--sky-300) !important;
 }
 
 .org-collapse-create-btn.ant-btn .anticon {
-  color: #1E63F8 !important;
+  color: var(--sky-600) !important;
 }
 
 .org-collapse-header .request-number {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--text-muted);
 }
 
-/* Tag inside gradient header */
+/* Tag inside header */
 .org-history-collapse .ant-collapse-header .ant-tag {
   border-radius: 20px;
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.5) !important;
-  color: #FFFFFF !important;
+  background: var(--sky-50) !important;
+  border-color: var(--sky-300) !important;
+  color: var(--text) !important;
 }
 
 /* Sample table inside collapse */
@@ -219,10 +217,11 @@
 }
 
 .org-sample-table .ant-table-thead > tr > th {
-  background: #E6F7FF !important;
-  font-weight: 500;
+  background: var(--bg-app) !important;
+  font-weight: 600;
   font-size: 12px;
   padding: 6px 8px;
+  color: var(--text-muted);
 }
 
 .org-sample-table .ant-table-tbody > tr > td {

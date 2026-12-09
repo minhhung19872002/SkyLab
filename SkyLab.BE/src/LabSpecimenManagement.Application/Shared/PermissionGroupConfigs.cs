@@ -181,6 +181,11 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.RoleManagement.Delete, "Xóa nhóm quyền"),
             (LabSpecimenManagementPermissions.RoleManagement.ManagePermissions, "Quản lý quyền"),
             (LabSpecimenManagementPermissions.RoleManagement.ManageUsers, "Quản lý người dùng trong nhóm"),
+            // Quản trị doanh nghiệp (Chi nhánh)
+            (LabSpecimenManagementPermissions.Branches.Default, "Xem chi nhánh"),
+            (LabSpecimenManagementPermissions.Branches.Create, "Tạo chi nhánh"),
+            (LabSpecimenManagementPermissions.Branches.Edit, "Sửa chi nhánh"),
+            (LabSpecimenManagementPermissions.Branches.Delete, "Xóa chi nhánh"),
             // Cài đặt (Settings)
             (LabSpecimenManagementPermissions.Settings.Default, "Xem cài đặt"),
             (LabSpecimenManagementPermissions.Settings.Edit, "Sửa cài đặt"),

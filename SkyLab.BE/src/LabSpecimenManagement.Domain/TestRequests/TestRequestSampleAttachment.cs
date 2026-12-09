@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.TestRequests;
 /// <summary>
 /// Hình ảnh đính kèm của mẫu xét nghiệm
 /// </summary>
-public class TestRequestSampleAttachment : Entity<Guid>
+public class TestRequestSampleAttachment : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// TestRequestSample ID (Foreign Key)
     /// </summary>

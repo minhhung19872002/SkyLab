@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.Receipts;
 /// Lịch sử thanh toán - PaymentHistory
 /// Lưu thông tin từng lần thanh toán cho phiếu thu
 /// </summary>
-public class PaymentHistory : FullAuditedEntity<Guid>
+public class PaymentHistory : FullAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// ID của phiếu thu liên quan
     /// </summary>

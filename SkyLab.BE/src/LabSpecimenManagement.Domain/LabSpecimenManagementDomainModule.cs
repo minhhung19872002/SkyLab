@@ -1,9 +1,11 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.MultiTenancy;
 using Volo.Abp;
 using Volo.Abp.Auditing;
+using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.AuditLogging;
 using Volo.Abp.BackgroundJobs;
 using Volo.Abp.Emailing;
@@ -64,11 +66,34 @@ public class LabSpecimenManagementDomainModule : AbpModule
             options.IsEnabled = MultiTenancyConsts.IsEnabled;
         });
 
+        // Nhóm quyền của user được tính theo chi nhánh đang chọn (header X-Branch-Id),
+        // không theo role claim (hợp mọi chi nhánh) như mặc định của ABP.
+        Configure<AbpPermissionOptions>(options =>
+        {
+            var index = options.ValueProviders.IndexOf(typeof(RolePermissionValueProvider));
+            if (index >= 0)
+            {
+                options.ValueProviders[index] = typeof(BranchRolePermissionValueProvider);
+            }
+            else
+            {
+                options.ValueProviders.Add<BranchRolePermissionValueProvider>();
+            }
+        });
+
         // Ghi lịch sử tạo / sửa / ngừng hoạt động / xóa (mềm) của master data
         Configure<AbpAuditingOptions>(options =>
         {
             options.EntityHistorySelectors.Add(
                 new NamedTypeSelector("MasterData", MasterDataHistoryTypes.IsTracked));
+        });
+
+        // Phân công chi nhánh phải chạy sau cùng: các seeder khác (admin, user mẫu...) tạo user trước,
+        // rồi mới gán chi nhánh cho user chưa có phân công.
+        PostConfigure<Volo.Abp.Data.AbpDataSeedOptions>(options =>
+        {
+            options.Contributors.Remove<LabSpecimenManagement.Data.BranchAssignmentDataSeedContributor>();
+            options.Contributors.Add<LabSpecimenManagement.Data.BranchAssignmentDataSeedContributor>();
         });
 
 #if DEBUG

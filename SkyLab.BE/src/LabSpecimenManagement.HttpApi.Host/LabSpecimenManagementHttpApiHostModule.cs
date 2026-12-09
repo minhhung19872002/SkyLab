@@ -469,6 +469,8 @@ public class LabSpecimenManagementHttpApiHostModule : AbpModule
         }
         app.UseUnitOfWork();
         app.UseDynamicClaims();
+        // Chi nhánh đang làm việc (header X-Branch-Id) — quyền theo nhóm quyền được phân công tại chi nhánh
+        app.UseMiddleware<CurrentBranchMiddleware>();
         app.UseAuthorization();
 
         app.UseSwagger();

@@ -1,0 +1,103 @@
+import { authService, type UserInfo } from './authService';
+import { broadcastBranchSwitched, getStoredBranch } from './branchContext';
+import { getDB } from './offline/db';
+import { clearSupporterCache } from '../hooks/useSupporterStatus';
+
+/**
+ * Đổi chi nhánh đang làm việc.
+ * Dữ liệu cache trên máy (IndexedDB, Workbox, localStorage) đều thuộc chi nhánh cũ → phải xoá rồi reload toàn trang.
+ */
+
+const API_RUNTIME_CACHE = 'api-cache';
+const TEST_REQUEST_DRAFT_PREFIX = 'test_request_draft_';
+/** Các key syncMetadata thuộc dữ liệu chi nhánh (giữ lại deviceId và idMap:* của hàng đợi đồng bộ) */
+const BRANCH_SCOPED_METADATA_PREFIXES = ['lastPrefetchTime', 'lastSyncTimestamp'];
+
+export interface UnsyncedWork {
+  syncItems: number;
+  fileUploads: number;
+}
+
+/** Số thao tác offline chưa đẩy lên server (pending / đang sync / lỗi) */
+export async function getUnsyncedWork(): Promise<UnsyncedWork> {
+  try {
+    const db = await getDB();
+    const [queue, uploads] = await Promise.all([
+      db.getAll('syncQueue'),
+      db.getAll('pendingFileUploads'),
+    ]);
+    return {
+      syncItems: queue.filter((item) => item.status !== 'synced').length,
+      fileUploads: uploads.filter((item) => item.status !== 'uploaded').length,
+    };
+  } catch {
+    // IndexedDB không dùng được (private mode...) → không có gì bị kẹt
+    return { syncItems: 0, fileUploads: 0 };
+  }
+}
+
+/** Còn bản nháp phiếu yêu cầu chưa lưu? */
+export function hasTestRequestDrafts(): boolean {
+  for (let i = 0; i < localStorage.length; i++) {
+    if (localStorage.key(i)?.startsWith(TEST_REQUEST_DRAFT_PREFIX)) return true;
+  }
+  return false;
+}
+
+async function clearIndexedDbBranchData(): Promise<void> {
+  const db = await getDB();
+  await Promise.all([
+    db.clear('entityCache'),
+    db.clear('testRequests'),
+    db.clear('documentTemplates'),
+  ]);
+  const metadataKeys = await db.getAllKeys('syncMetadata');
+  const scopedKeys = metadataKeys.filter((key) =>
+    BRANCH_SCOPED_METADATA_PREFIXES.some((prefix) => key === prefix || key.startsWith(`${prefix}:`))
+  );
+  await Promise.all(scopedKeys.map((key) => db.delete('syncMetadata', key)));
+}
+
+function clearLocalBranchData(): void {
+  const draftKeys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(TEST_REQUEST_DRAFT_PREFIX)) draftKeys.push(key);
+  }
+  draftKeys.forEach((key) => localStorage.removeItem(key));
+  clearSupporterCache();
+  sessionStorage.removeItem('user_is_supporter');
+}
+
+/** Xoá mọi cache gắn với chi nhánh. Lỗi từng phần chỉ log, không chặn việc đổi chi nhánh. */
+export async function clearBranchScopedCaches(): Promise<void> {
+  clearLocalBranchData();
+  try {
+    await clearIndexedDbBranchData();
+  } catch (error) {
+    console.warn('[branch] Không xoá được cache IndexedDB', error);
+  }
+  try {
+    if ('caches' in window) await caches.delete(API_RUNTIME_CACHE);
+  } catch (error) {
+    console.warn('[branch] Không xoá được cache API của service worker', error);
+  }
+}
+
+export function isCurrentSelection(target: string): boolean {
+  return getStoredBranch() === target;
+}
+
+/**
+ * Hỏi BE quyền/vai trò của user ở chi nhánh đích. Thành công mới lưu lựa chọn, xoá cache, báo tab khác và reload về trang chủ.
+ * Lỗi (không có quyền ở chi nhánh đích, mất mạng...) → ném lỗi, giữ nguyên chi nhánh hiện tại.
+ */
+export async function switchBranch(target: string): Promise<UserInfo> {
+  const user = await authService.getCurrentUserForBranch(target);
+  // Xoá cache chi nhánh cũ trước khi lưu user mới (storeUserInfo phát sự kiện → giao diện vẽ lại theo chi nhánh mới)
+  await clearBranchScopedCaches();
+  authService.storeUserInfo(user);
+  broadcastBranchSwitched();
+  window.location.href = '/';
+  return user;
+}

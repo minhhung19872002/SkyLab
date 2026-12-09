@@ -1,4 +1,5 @@
 using AutoMapper;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Files;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.MasterData.Indicators;
@@ -68,6 +69,9 @@ public class LabSpecimenManagementApplicationAutoMapperProfile : Profile
         CreateMap<SpecimenHistories.UpdateSpecimenHistoryDto, TestRequests.SpecimenHistory>();
 
         // ============ NEW MAPPINGS ============
+
+        // Branch mappings
+        CreateMap<Branch, BranchDto>();
 
         // Department mappings
         CreateMap<Department, DepartmentDto>();

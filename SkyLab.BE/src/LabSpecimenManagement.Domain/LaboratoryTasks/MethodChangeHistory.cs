@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.ComponentModel.DataAnnotations;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// <summary>
 /// Lịch sử yêu cầu đổi phương pháp cho chỉ tiêu
 /// </summary>
-public class MethodChangeHistory : FullAuditedEntity<Guid>
+public class MethodChangeHistory : FullAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// LaboratoryTaskIndicator ID (Foreign Key)
     /// </summary>

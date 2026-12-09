@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.Subcontractors;
 /// <summary>
 /// Chứng nhận của nhà thầu phụ
 /// </summary>
-public class SubcontractorCertification : FullAuditedEntity<Guid>
+public class SubcontractorCertification : FullAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// ID nhà thầu phụ
     /// </summary>

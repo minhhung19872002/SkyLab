@@ -1,30 +1,46 @@
+/**
+ * Màu huy hiệu trạng thái theo Sky Lab DS (src/styles/tokens.css).
+ * Nền nhạt + chữ đậm cùng tông, không bao giờ chữ trắng trên nền màu.
+ * Tên màu antd cũ (blue, green, orange...) được gom về 5 tông của DS.
+ */
 export interface StatusColorConfig {
   bg: string;
   text: string;
+  /** Ký hiệu đi kèm chữ để không phụ thuộc vào màu (✓ ! ✕). */
+  mark?: string;
 }
 
+const neutral: StatusColorConfig = { bg: "var(--n-50)", text: "var(--n-600)" };
+const info: StatusColorConfig = { bg: "var(--sky-100)", text: "var(--n-900)" };
+const success: StatusColorConfig = { bg: "var(--success-bg)", text: "var(--success-fg)", mark: "✓" };
+const warning: StatusColorConfig = { bg: "var(--warning-bg)", text: "var(--warning-fg)", mark: "!" };
+const danger: StatusColorConfig = { bg: "var(--danger-bg)", text: "var(--danger-fg)", mark: "✕" };
+const teal: StatusColorConfig = { bg: "var(--sky-50)", text: "var(--chart-teal)" };
+const muted: StatusColorConfig = { bg: "var(--n-50)", text: "var(--n-700)" };
+
 const colorMap: Record<string, StatusColorConfig> = {
-  default: { bg: "#8C8C8C", text: "#FFFFFF" },
-  processing: { bg: "#1890FF", text: "#FFFFFF" },
-  blue: { bg: "#1890FF", text: "#FFFFFF" },
-  geekblue: { bg: "#2F54EB", text: "#FFFFFF" },
-  success: { bg: "#52C41A", text: "#FFFFFF" },
-  green: { bg: "#52C41A", text: "#FFFFFF" },
-  warning: { bg: "#FAAD14", text: "#FFFFFF" },
-  gold: { bg: "#D48806", text: "#FFFFFF" },
-  orange: { bg: "#FA8C16", text: "#FFFFFF" },
-  error: { bg: "#F5222D", text: "#FFFFFF" },
-  red: { bg: "#F5222D", text: "#FFFFFF" },
-  volcano: { bg: "#FA541C", text: "#FFFFFF" },
-  purple: { bg: "#722ED1", text: "#FFFFFF" },
-  cyan: { bg: "#13C2C2", text: "#FFFFFF" },
-  magenta: { bg: "#EB2F96", text: "#FFFFFF" },
-  pink: { bg: "#EB2F96", text: "#FFFFFF" },
-  lime: { bg: "#A0D911", text: "#FFFFFF" },
+  default: neutral,
+  processing: info,
+  blue: info,
+  geekblue: info,
+  success,
+  green: success,
+  lime: success,
+  warning,
+  gold: warning,
+  orange: warning,
+  volcano: warning,
+  error: danger,
+  red: danger,
+  magenta: danger,
+  pink: danger,
+  cyan: teal,
+  purple: muted,
 };
 
 export const getStatusColorConfig = (color: string): StatusColorConfig =>
   colorMap[color] || colorMap.default;
 
+/** Màu chữ của tông trạng thái — dùng cho chữ/số đặt trên nền thẻ. */
 export const getStatusColor = (color: string): string =>
-  getStatusColorConfig(color).bg;
+  getStatusColorConfig(color).text;

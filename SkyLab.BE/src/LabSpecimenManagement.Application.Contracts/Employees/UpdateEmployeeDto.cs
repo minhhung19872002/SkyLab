@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace LabSpecimenManagement.Employees;
@@ -22,6 +23,9 @@ public class UpdateEmployeeDto
 
     [StringLength(128)]
     public string? Position { get; set; }
+
+    /// <summary>null = không đổi phân công chi nhánh.</summary>
+    public List<EmployeeBranchAssignmentInputDto>? BranchAssignments { get; set; }
 
     public bool? IsActive { get; set; }
 

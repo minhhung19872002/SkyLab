@@ -106,7 +106,7 @@
 /* ant-modal-root container */
 .fullscreen-modal + .ant-modal-mask,
 .fullscreen-modal.ant-modal-wrap .ant-modal-mask {
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(11, 34, 51, 0.45);
 }
 
 /* Ensure modal container is fullscreen */

@@ -45,16 +45,13 @@
 }
 
 .master-data-page .list-card .ant-tabs-left > .ant-tabs-nav .ant-tabs-tab-active {
-  background: #E6F7FF;
-  border-radius: 8px;
+  background: var(--sky-100);
+  border-radius: var(--radius-sm);
 }
 
 .master-data-page.list-card .ant-tabs-left > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
-  font-weight: 500;
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .master-data-page .list-card .ant-tabs-left > .ant-tabs-nav .ant-tabs-ink-bar {
@@ -68,19 +65,18 @@
   line-height: 22px;
   text-align: center;
   padding: 0 6px;
-  border-radius: 12px;
-  border: 1px solid #D9D9D9;
-  background: #FAFAFA;
-  color: rgba(0, 0, 0, 0.85);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--n-50);
+  color: var(--text);
   margin: 0;
 }
 
 /* Tab count tag - active state */
 .master-data-page .list-card .ant-tabs-left > .ant-tabs-nav .ant-tabs-tab-active .ant-tag {
-  border: 1px solid #FFD591;
-  background: #FFF7E6;
-  color: #FA8C16;
-  -webkit-text-fill-color: #FA8C16;
+  border: 1px solid var(--warning-fg);
+  background: var(--warning-bg);
+  color: var(--warning-fg);
 }
 
 

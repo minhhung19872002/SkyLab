@@ -130,6 +130,9 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // Quản lý phân quyền
   [PATH_ROUTES.roleManagement.index]: [ROLES.ADMIN],
 
+  // Quản lý chi nhánh
+  [PATH_ROUTES.branches]: [ROLES.ADMIN],
+
   // ============================================
   // Quản lý phiếu thu - Kế toán (A), Admin (A)
   // Theo Permission Matrix: Kế toán và Admin có full quyền

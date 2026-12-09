@@ -64,6 +64,23 @@ public class CurrentUserDto
 
     public List<string> Roles { get; set; } = new();
     public List<string> Permissions { get; set; } = new();
+
+    // ===== Chi nhánh =====
+
+    /// <summary>Chi nhánh user được chọn ở dropdown header.</summary>
+    public List<LabSpecimenManagement.Branches.BranchLookupDto> Branches { get; set; } = new();
+
+    /// <summary>Được chọn option "Tất cả chi nhánh" (admin hoặc có dòng phân công "Tất cả chi nhánh").</summary>
+    public bool CanViewAllBranches { get; set; }
+
+    /// <summary>Có nhóm quyền admin (quản trị viên hệ thống).</summary>
+    public bool IsSystemAdmin { get; set; }
+
+    /// <summary>Chi nhánh đang làm việc; null khi đang ở "Tất cả chi nhánh" hoặc user chưa được phân công.</summary>
+    public Guid? CurrentBranchId { get; set; }
+
+    /// <summary>Đang xem "Tất cả chi nhánh".</summary>
+    public bool IsAllBranches { get; set; }
 }
 
 /// <summary>

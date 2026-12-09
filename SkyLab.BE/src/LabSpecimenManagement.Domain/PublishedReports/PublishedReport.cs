@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.QualityManagement;
 using LabSpecimenManagement.TestRequests;
@@ -9,8 +10,17 @@ namespace LabSpecimenManagement.PublishedReports;
 /// Entity tracking lịch sử xuất báo cáo (mỗi lần in = 1 record)
 /// Chỉ dùng để log, KHÔNG dùng để tính status
 /// </summary>
-public class PublishedReport : FullAuditedEntity<Guid>
+public class PublishedReport : FullAuditedEntity<Guid>, IHasBranchSnapshot
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
+    /// <summary>Snapshot mã chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchCode { get; set; }
+
+    /// <summary>Snapshot tên chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchName { get; set; }
+
     /// <summary>
     /// TestRequest ID (Foreign Key)
     /// </summary>

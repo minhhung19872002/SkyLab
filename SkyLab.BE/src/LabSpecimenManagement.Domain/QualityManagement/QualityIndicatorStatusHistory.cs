@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.QualityManagement;
 /// <summary>
 /// Lịch sử thay đổi trạng thái chỉ tiêu QLCL
 /// </summary>
-public class QualityIndicatorStatusHistory : CreationAuditedEntity<Guid>
+public class QualityIndicatorStatusHistory : CreationAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// QualityManagementIndicator ID (Foreign Key)
     /// </summary>

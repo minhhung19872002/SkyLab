@@ -346,6 +346,15 @@ public static class LabSpecimenManagementPermissions
         public const string Import = Default + ".Import";
     }
 
+    // Branch Permissions (Quản trị doanh nghiệp - chi nhánh)
+    public static class Branches
+    {
+        public const string Default = GroupName + ".Branches";
+        public const string Create = Default + ".Create";
+        public const string Edit = Default + ".Edit";
+        public const string Delete = Default + ".Delete";
+    }
+
     // Temporary Access Permissions (Cấp quyền tạm thời / Quản lý lịch trực)
     public static class TemporaryAccess
     {

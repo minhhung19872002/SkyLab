@@ -7,15 +7,15 @@
   height: 40px;
   cursor: pointer;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--sky-100);
   transition: background 0.2s ease;
 }
 
 .clear-cache-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: var(--sky-200);
 }
 
 .clear-cache-btn-icon {
   font-size: 20px;
-  color: #ffffff;
+  color: var(--sky-600);
 }

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -8,8 +9,17 @@ namespace LabSpecimenManagement.TestRequests;
 /// Phiếu yêu cầu thử nghiệm - Test Request
 /// ISO/IEC 17025:2017 compliant
 /// </summary>
-public class TestRequest : FullAuditedAggregateRoot<Guid>
+public class TestRequest : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
+    /// <summary>Snapshot mã chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchCode { get; set; }
+
+    /// <summary>Snapshot tên chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchName { get; set; }
+
     #region Liên kết báo giá
 
     /// <summary>

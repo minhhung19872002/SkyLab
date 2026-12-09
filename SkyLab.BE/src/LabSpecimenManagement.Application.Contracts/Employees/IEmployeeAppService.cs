@@ -18,6 +18,9 @@ public interface IEmployeeAppService : IApplicationService
     Task<ResetPasswordResultDto> ResetPasswordAsync(Guid id, ResetPasswordDto input);
     Task<int> DeactivateExpiredAccountsAsync();
     Task<bool> IsAccountExpiredAsync(Guid userId);
+    Task<List<EmployeeBranchGroupDto>> GetListByBranchAsync(GetEmployeesByBranchInput input);
+    Task<EmployeeStatsDto> GetStatsAsync(GetEmployeeStatsInput input);
+    Task<EmployeeAssignmentOptionsDto> GetAssignmentOptionsAsync();
 
     #region User Permissions Management
 

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.MasterData;
 using Volo.Abp.Domain.Entities;
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.Quotations;
 /// <summary>
 /// Chỉ tiêu trong mẫu báo giá - Quotation Sample Indicator
 /// </summary>
-public class QuotationSampleIndicator : Entity<Guid>
+public class QuotationSampleIndicator : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// QuotationSample ID (Foreign Key)
     /// </summary>

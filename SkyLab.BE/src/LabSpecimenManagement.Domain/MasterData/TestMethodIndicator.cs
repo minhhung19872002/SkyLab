@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.MasterData;
 /// <summary>
 /// Bảng trung gian liên kết Phương pháp thử và Chỉ tiêu (Many-to-Many)
 /// </summary>
-public class TestMethodIndicator : Entity<Guid>
+public class TestMethodIndicator : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// ID Phương pháp thử
     /// </summary>

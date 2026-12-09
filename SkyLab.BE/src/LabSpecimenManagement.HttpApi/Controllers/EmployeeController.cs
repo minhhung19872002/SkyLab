@@ -30,6 +30,26 @@ public class EmployeeController : LabSpecimenManagementController
         return _employeeAppService.GetListAsync(input);
     }
 
+    /// <summary>View "Theo chi nhánh".</summary>
+    [HttpGet("by-branch")]
+    public virtual Task<List<EmployeeBranchGroupDto>> GetListByBranchAsync([FromQuery] GetEmployeesByBranchInput input)
+    {
+        return _employeeAppService.GetListByBranchAsync(input);
+    }
+
+    [HttpGet("stats")]
+    public virtual Task<EmployeeStatsDto> GetStatsAsync([FromQuery] GetEmployeeStatsInput input)
+    {
+        return _employeeAppService.GetStatsAsync(input);
+    }
+
+    /// <summary>Chi nhánh / phòng ban / nhóm quyền được phép gán trong form nhân viên.</summary>
+    [HttpGet("assignment-options")]
+    public virtual Task<EmployeeAssignmentOptionsDto> GetAssignmentOptionsAsync()
+    {
+        return _employeeAppService.GetAssignmentOptionsAsync();
+    }
+
     [HttpGet("{id}")]
     public virtual Task<EmployeeDto> GetAsync(Guid id)
     {

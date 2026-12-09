@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.MasterData;
 using Volo.Abp.Domain.Entities;
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.TestRequests;
 /// <summary>
 /// Bảng trung gian liên kết Sample với Indicator
 /// </summary>
-public class TestRequestSampleIndicator : Entity<Guid>
+public class TestRequestSampleIndicator : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// TestRequestSample ID (Foreign Key)
     /// </summary>

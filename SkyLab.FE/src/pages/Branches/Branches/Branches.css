@@ -1,0 +1,247 @@
+.branches-page {
+  padding: 24px;
+}
+
+.dashboard-stats-grid.branches-stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: var(--space-4);
+}
+
+/* ---------- Danh sách ---------- */
+.branches-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  /* list-card bỏ padding ngang của body để bảng tràn full → toolbar tự thụt vào */
+  padding: 0 var(--space-4, 16px);
+  margin-bottom: 12px;
+}
+
+.branches-toolbar-search {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.branches-toolbar-status {
+  width: 190px;
+}
+
+.branches-info-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--space-4, 16px);
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.branch-cell-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.branch-code-tag {
+  font-family: var(--font-mono, monospace);
+  margin-inline-end: 0;
+}
+
+.branch-cell-ellipsis {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.branch-director-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.branch-director-cell-text {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.branch-person-avatar.ant-avatar {
+  flex: 0 0 auto;
+  /* sky-50 trùng nền hover của bảng → avatar biến mất; DS: nền sky-100 thì chữ là mực */
+  background: var(--sky-100);
+  border: 1px solid var(--sky-200);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------- Form ---------- */
+.branch-form-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.branch-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.branch-form-missing {
+  flex: 1;
+  text-align: start;
+  font-size: 13px;
+  color: var(--danger-fg);
+}
+
+.branch-form-modal .employee-form-section .ant-alert + * {
+  margin-top: var(--space-3);
+}
+
+.director-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.director-picker-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.director-picker-hint,
+.director-card-footnote {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.director-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.director-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.director-card-identity {
+  flex: 1;
+  min-width: 200px;
+}
+
+.director-card-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.director-card-name .ant-tag {
+  margin-inline-end: 0;
+  font-weight: 400;
+}
+
+.director-card-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.director-card-contact {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--n-50);
+  border-radius: var(--radius-md);
+  word-break: break-word;
+}
+
+.director-card-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.director-card-assignments {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+/* Khung ngoài đã bo + cắt góc → bỏ bo góc riêng của antd, tránh 2 đường cong lệch nhau ở góc */
+.director-picker-table .ant-table,
+.director-picker-table .ant-table-container,
+.director-picker-table .ant-table-header,
+.director-picker-table .ant-table-thead > tr > th,
+.director-picker-table .ant-table-tbody > tr > td,
+.director-card-assignments .ant-table,
+.director-card-assignments .ant-table-container,
+.director-card-assignments .ant-table-thead > tr > th,
+.director-card-assignments .ant-table-tbody > tr > td {
+  border-radius: 0 !important;
+}
+
+/* Dòng cuối không cần kẻ dưới — viền khung ngoài đã đóng bảng */
+.director-picker-table .ant-table-tbody > tr:last-child > td,
+.director-card-assignments .ant-table-tbody > tr:last-child > td {
+  border-bottom: none;
+}
+
+.director-card-toggle.ant-btn {
+  padding-inline: 0;
+  margin-top: 4px;
+}
+
+.director-card-empty {
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+}
+
+.director-card-footnote {
+  margin-top: var(--space-3);
+}
+
+.director-section-error {
+  margin-top: var(--space-2);
+  color: var(--danger-fg);
+}
+
+@media (max-width: 1199px) {
+  .dashboard-stats-grid.branches-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .branches-page {
+    padding: 12px;
+  }
+
+  .director-card-contact {
+    grid-template-columns: 1fr;
+  }
+
+  .branch-form-footer {
+    flex-wrap: wrap;
+  }
+
+  .branch-form-missing {
+    flex-basis: 100%;
+  }
+}

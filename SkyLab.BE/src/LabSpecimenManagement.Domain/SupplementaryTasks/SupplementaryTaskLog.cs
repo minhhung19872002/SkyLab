@@ -1,10 +1,14 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities;
 
 namespace LabSpecimenManagement.SupplementaryTasks;
 
-public class SupplementaryTaskLog : Entity<Guid>
+public class SupplementaryTaskLog : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     public Guid TaskId { get; set; }
     public SupplementaryTaskStatus? OldStatus { get; set; }
     public SupplementaryTaskStatus NewStatus { get; set; }

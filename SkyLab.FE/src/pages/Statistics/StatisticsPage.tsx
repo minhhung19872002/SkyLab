@@ -50,15 +50,16 @@ const { RangePicker } = DatePicker;
 
 const PIE_COLORS = ["#5B8FF9","#5AD8A6","#5D7092","#F6BD16","#6F5EF9","#6DC8EC","#945FB9","#FF9845","#1E9493","#FF99C3","#61DDAA","#7262FD","#78D3F8","#9661BC","#F6903D"];
 
+// Nền avatar theo Sky Lab DS: tông nhạt, chữ ink.
 const AVATAR_COLORS = [
-  "#1890ff",
-  "#52c41a",
-  "#722ed1",
-  "#eb2f96",
-  "#faad14",
-  "#13c2c2",
-  "#2f54eb",
-  "#fa541c",
+  "var(--sky-100)",
+  "var(--success-bg)",
+  "var(--warning-bg)",
+  "var(--sky-200)",
+  "var(--n-100)",
+  "var(--danger-bg)",
+  "var(--sky-50)",
+  "var(--n-50)",
 ];
 
 const STATUS_CONFIG = [
@@ -66,31 +67,41 @@ const STATUS_CONFIG = [
     key: "testingCount" as const,
     label: "Làm",
     fullLabel: "Đang thử nghiệm",
-    color: "#1890ff",
+    color: "var(--sky-600)",
+    fg: "var(--n-900)",
+    bg: "var(--sky-200)",
   },
   {
     key: "notTestedCount" as const,
     label: "Chờ",
     fullLabel: "Chưa thử nghiệm",
-    color: "#faad14",
+    color: "var(--chart-amber)",
+    fg: "var(--warning-fg)",
+    bg: "var(--warning-bg)",
   },
   {
     key: "waitingApprovalCount" as const,
     label: "Duyệt",
     fullLabel: "Chờ duyệt KQ",
-    color: "#722ed1",
+    color: "var(--chart-teal)",
+    fg: "var(--n-900)",
+    bg: "var(--n-100)",
   },
   {
     key: "rejectedCount" as const,
     label: "Trễ",
     fullLabel: "Từ chối",
-    color: "#cf1322",
+    color: "var(--danger-fg)",
+    fg: "var(--danger-fg)",
+    bg: "var(--danger-bg)",
   },
   {
     key: "approvedCount" as const,
     label: "Xong",
     fullLabel: "Đã duyệt",
-    color: "#52c41a",
+    color: "var(--success-fg)",
+    fg: "var(--success-fg)",
+    bg: "var(--success-bg)",
   },
 ];
 
@@ -916,7 +927,8 @@ const StatisticsPage: React.FC = () => {
                                       className="dept-work-bar-segment"
                                       style={{
                                         width: `${pct}%`,
-                                        background: s.color,
+                                        background: s.bg,
+                                        color: s.fg,
                                       }}
                                     >
                                       {pct > 8 ? val : ""}
@@ -936,7 +948,7 @@ const StatisticsPage: React.FC = () => {
                             <tr>
                               <th style={{ textAlign: "left" }}>Nhân viên</th>
                               {STATUS_CONFIG.map((s) => (
-                                <th key={s.key} style={{ color: s.color }}>
+                                <th key={s.key} style={{ color: s.fg }}>
                                   {s.label}
                                 </th>
                               ))}
@@ -969,8 +981,8 @@ const StatisticsPage: React.FC = () => {
                                     <span
                                       className="dept-work-badge"
                                       style={{
-                                        background: `${s.color}18`,
-                                        color: s.color,
+                                        background: s.bg,
+                                        color: s.fg,
                                       }}
                                     >
                                       {tech[s.key]}

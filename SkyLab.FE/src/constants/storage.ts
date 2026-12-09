@@ -3,6 +3,10 @@ export const STORAGE_KEYS = {
   ACCESS_TOKEN: "access_token",
   REFRESH_TOKEN: "refresh_token",
   USER_INFO: "user_info",
+  // Chi nhánh đang chọn: guid hoặc "all" (gửi lên BE qua header X-Branch-Id)
+  CURRENT_BRANCH_ID: "current_branch_id",
+  // Tín hiệu đổi chi nhánh xong → các tab khác reload (giá trị = timestamp)
+  BRANCH_SWITCH_SIGNAL: "branch_switch_signal",
   // Work reminder popup state keys
   WORK_REMINDER_LAST_SHOWN: "workReminderLastShownTime",
   LAB_TECH_MANAGER_REMINDER_LAST_SHOWN: "labTechManagerReminderLastShownTime",

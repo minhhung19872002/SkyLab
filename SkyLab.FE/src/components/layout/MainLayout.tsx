@@ -43,6 +43,12 @@ import {
   useSupporterStatus,
   clearSupporterCache,
 } from "../../hooks/useSupporterStatus";
+import { useBranchSwitch } from "../../hooks/useBranchSwitch";
+import {
+  branchSelectionFromUser,
+  getBranchLabel,
+} from "../../services/branchContext";
+import BranchSwitcher from "./BranchSwitcher";
 import "./MainLayout.css";
 import {
   PATH_ROUTES,
@@ -95,6 +101,7 @@ const routeToKeyMap: Record<string, string> = {
   "/settings": "settings",
   "/employees": "employees",
   "/role-management": "roleManagement",
+  "/branches": "branches",
 };
 
 const MainLayout: React.FC = () => {
@@ -108,6 +115,12 @@ const MainLayout: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Chi nhánh làm việc (đổi chi nhánh, đồng bộ giữa các tab, nâng cấp phiên cũ)
+  const { switching: branchSwitching, selectBranch } = useBranchSwitch({
+    userInfo,
+    onUserRefreshed: setUserInfo,
+  });
 
   // Dynamic page title
   const pageTitle = usePageTitle();
@@ -509,6 +522,13 @@ const MainLayout: React.FC = () => {
           roles: [ROLES.ADMIN],
         },
         {
+          key: "branches",
+          icon: <Icon name="building" />,
+          label: menuLabel("Quản trị doanh nghiệp"),
+          onClick: () => navigate(PATH_ROUTES.branches),
+          roles: [ROLES.ADMIN],
+        },
+        {
           key: "settings",
           icon: <SettingOutlined />,
           label: menuLabel(t("menu.settings")),
@@ -741,6 +761,16 @@ const MainLayout: React.FC = () => {
           </nav>
 
           <div className="header-right">
+            {userInfo && (
+              <BranchSwitcher
+                branches={userInfo.branches ?? []}
+                canViewAll={!!userInfo.canViewAllBranches}
+                value={branchSelectionFromUser(userInfo)}
+                label={getBranchLabel(userInfo)}
+                switching={branchSwitching}
+                onSelect={selectBranch}
+              />
+            )}
             <OfflineIndicator />
             <ClearCacheButton />
             <NotificationBell />

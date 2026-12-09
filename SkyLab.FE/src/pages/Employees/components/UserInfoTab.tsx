@@ -1,22 +1,33 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import {
   Card,
   Form,
   Input,
-  Select,
   Button,
   Avatar,
   Typography,
   Spin,
   Row,
   Col,
+  Table,
+  Tag,
 } from "antd";
+import type { ColumnsType } from "antd/es/table";
 import { UserOutlined, SaveOutlined } from "@ant-design/icons";
-import { EmployeeDto, UpdateEmployeeDto } from "../../../services/employeeService";
+import {
+  EmployeeBranchAssignmentDto,
+  EmployeeDto,
+  UpdateEmployeeDto,
+} from "../../../services/employeeService";
 import { authService } from "../../../services/authService";
 import { PERMISSIONS } from "../../../constants/permissionMapping";
-import { Department, POSITION_OPTIONS } from "../hooks/useEmployeeList";
-import { departmentService } from "../../../services/masterDataService";
+import {
+  ALL_BRANCHES_LABEL,
+  assignmentDtosToInputs,
+  formatBranchName,
+  getRoleColor,
+  getRoleLabel,
+} from "../Employees/utils";
 
 const { Text, Title } = Typography;
 
@@ -27,33 +38,58 @@ interface UserInfoTabProps {
   onSave: (data: UpdateEmployeeDto) => Promise<boolean>;
 }
 
+interface UserInfoFormValues {
+  fullName: string;
+  email: string;
+  phone?: string;
+}
+
+const assignmentColumns: ColumnsType<EmployeeBranchAssignmentDto> = [
+  {
+    title: "Chi nhánh",
+    key: "branch",
+    render: (_, a) =>
+      a.isAllBranches || a.branchId === null ? (
+        <Tag color="gold">{ALL_BRANCHES_LABEL}</Tag>
+      ) : (
+        formatBranchName(a.branchName, a.branchCode)
+      ),
+  },
+  {
+    title: "Phòng ban",
+    dataIndex: "departmentName",
+    key: "departmentName",
+    render: (value: string | null) => value || "-",
+  },
+  {
+    title: "Chức vụ",
+    dataIndex: "position",
+    key: "position",
+    render: (value: string | null) => value || "-",
+  },
+  {
+    title: "Nhóm quyền",
+    key: "roles",
+    render: (_, a) =>
+      a.roleNames?.length
+        ? a.roleNames.map((r) => (
+            <Tag key={r} color={getRoleColor(r)} style={{ marginBottom: 4 }}>
+              {getRoleLabel(r)}
+            </Tag>
+          ))
+        : "-",
+  },
+];
+
 const UserInfoTab: React.FC<UserInfoTabProps> = ({
   employee,
   loading,
   saving,
   onSave,
 }) => {
-  const [form] = Form.useForm();
-  const [departments, setDepartments] = useState<Department[]>([]);
-  const [loadingDepartments, setLoadingDepartments] = useState(false);
+  const [form] = Form.useForm<UserInfoFormValues>();
 
   const canEdit = authService.hasPermission(PERMISSIONS.Users.Edit);
-
-  // Load departments
-  useEffect(() => {
-    const loadDepartments = async () => {
-      setLoadingDepartments(true);
-      try {
-        const data = await departmentService.getList({ maxResultCount: 100 });
-        setDepartments(data.items || []);
-      } catch (error) {
-        console.error("Error loading departments:", error);
-      } finally {
-        setLoadingDepartments(false);
-      }
-    };
-    loadDepartments();
-  }, []);
 
   // Initialize form with employee data
   useEffect(() => {
@@ -62,17 +98,22 @@ const UserInfoTab: React.FC<UserInfoTabProps> = ({
         fullName: employee.fullName,
         email: employee.email,
         phone: employee.phone,
-        departmentId: employee.departmentId,
-        position: employee.position,
       });
     }
   }, [employee, form]);
 
-  const handleSubmit = async (values: UpdateEmployeeDto) => {
-    const success = await onSave(values);
-    if (success) {
-      // Form values are already updated via the employee prop refresh
-    }
+  const handleSubmit = async (values: UserInfoFormValues) => {
+    if (!employee) return;
+    // Màn này chỉ sửa thông tin chung → gửi lại nguyên trạng trạng thái & phân công chi nhánh
+    await onSave({
+      fullName: values.fullName,
+      email: employee.email,
+      phone: values.phone,
+      isActive: employee.isActive,
+      isTemporaryAccount: employee.isTemporaryAccount,
+      accountExpirationDate: employee.accountExpirationDate ?? null,
+      branchAssignments: assignmentDtosToInputs(employee.branchAssignments),
+    });
   };
 
   if (loading) {
@@ -117,9 +158,9 @@ const UserInfoTab: React.FC<UserInfoTabProps> = ({
           />
           <div>
             <Text strong style={{ fontSize: 16, display: "block" }}>
-              {employee.username}
+              {employee.fullName || employee.username}
             </Text>
-            <Text type="secondary">{employee.username}</Text>
+            <Text type="secondary">@{employee.username}</Text>
           </div>
         </Col>
 
@@ -140,10 +181,7 @@ const UserInfoTab: React.FC<UserInfoTabProps> = ({
 
             <Row gutter={16}>
               <Col xs={24} md={12}>
-                <Form.Item
-                  label="Email"
-                  name="email"
-                >
+                <Form.Item label="Email" name="email">
                   <Input disabled />
                 </Form.Item>
               </Col>
@@ -154,41 +192,19 @@ const UserInfoTab: React.FC<UserInfoTabProps> = ({
               </Col>
             </Row>
 
-            <Row gutter={16}>
-              <Col xs={24} md={12}>
-                <Form.Item label="Phòng ban" name="departmentId">
-                  <Select
-                    placeholder="Chọn phòng ban"
-                    loading={loadingDepartments}
-                    allowClear
-                    showSearch
-                    optionFilterProp="children"
-                  >
-                    {departments.map((dept) => (
-                      <Select.Option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item label="Chức vụ" name="position">
-                  <Select
-                    placeholder="Chọn chức vụ"
-                    allowClear
-                    showSearch
-                    optionFilterProp="children"
-                  >
-                    {POSITION_OPTIONS.map((p) => (
-                      <Select.Option key={p} value={p}>
-                        {p}
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </Form.Item>
-              </Col>
-            </Row>
+            <Form.Item
+              label="Phân công chi nhánh"
+              extra="Phòng ban, chức vụ và nhóm quyền theo từng chi nhánh được chỉnh ở màn Quản lý nhân viên → Chỉnh sửa."
+            >
+              <Table
+                size="small"
+                rowKey={(a) => a.branchId ?? "all"}
+                columns={assignmentColumns}
+                dataSource={employee.branchAssignments ?? []}
+                pagination={false}
+                locale={{ emptyText: "Chưa được phân công chi nhánh" }}
+              />
+            </Form.Item>
 
             {canEdit && (
               <Form.Item style={{ marginTop: 16 }}>

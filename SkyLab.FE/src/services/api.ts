@@ -1,5 +1,12 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { STORAGE_KEYS, HTTP_STATUS } from '../constants';
+import {
+  BRANCH_HEADER,
+  broadcastBranchSwitched,
+  clearStoredBranch,
+  getStoredBranch,
+  syncStoredBranchFromUser,
+} from './branchContext';
 
 // API Base URL from environment variable
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:44381';
@@ -81,6 +88,55 @@ const clearSessionTokens = () => {
   localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
   localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
   localStorage.removeItem(STORAGE_KEYS.USER_INFO);
+  clearStoredBranch();
+};
+
+// ===== Chi nhánh không còn hợp lệ (BE trả 403 BranchForbidden) =====
+// Chi nhánh lưu trên máy đã bị gỡ phân công / vô hiệu → bỏ chi nhánh đó, lấy lại user theo chi nhánh mặc định rồi tải lại "/".
+// Chặn lặp: mỗi tab chỉ xử lý 1 lần tại 1 thời điểm, và không reload lại nếu vừa reload vì lý do này (< 15s).
+const BRANCH_FORBIDDEN_RELOAD_KEY = 'branch_forbidden_reload_at';
+const BRANCH_FORBIDDEN_RELOAD_WINDOW_MS = 15000;
+let branchRecoveryInProgress = false;
+
+const isBranchForbiddenError = (error: AxiosError): boolean => {
+  if (error.response?.status !== HTTP_STATUS.FORBIDDEN) return false;
+  const data = error.response.data;
+  return !!data && typeof data === 'object' && 'BranchForbidden' in (data as Record<string, unknown>);
+};
+
+const handleBranchForbidden = async () => {
+  if (branchRecoveryInProgress) return;
+  branchRecoveryInProgress = true;
+
+  const lastReload = Number(sessionStorage.getItem(BRANCH_FORBIDDEN_RELOAD_KEY) || 0);
+  const recentlyReloaded = Date.now() - lastReload < BRANCH_FORBIDDEN_RELOAD_WINDOW_MS;
+
+  clearStoredBranch();
+  let userRefreshed = false;
+  try {
+    // Không còn header chi nhánh → BE trả user theo chi nhánh mặc định
+    const response = await apiClient.get(`/api/v1/auth/current-user`);
+    if (response.data && typeof response.data === 'object') {
+      localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(response.data));
+      syncStoredBranchFromUser(response.data);
+      userRefreshed = true;
+    }
+  } catch {
+    // Bỏ qua: vẫn tải lại tab này để giao diện không giữ dữ liệu của chi nhánh cũ
+  }
+
+  if (recentlyReloaded) {
+    // Đã reload vì lỗi này ngay trước đó mà vẫn lỗi → dừng lại, không lặp reload
+    console.warn('[Branch] Chi nhánh vẫn không hợp lệ sau khi tải lại, dừng tự tải lại.');
+    branchRecoveryInProgress = false;
+    return;
+  }
+
+  sessionStorage.setItem(BRANCH_FORBIDDEN_RELOAD_KEY, String(Date.now()));
+  // Chỉ báo tab khác khi đã có user mới; nếu không, tab khác reload sẽ đọc lại user cũ (chi nhánh hỏng)
+  // → lại 403 → reload dây chuyền giữa các tab (chặn 15s chỉ có tác dụng trong 1 tab).
+  if (userRefreshed) broadcastBranchSwitched();
+  window.location.href = '/';
 };
 
 // Try to refresh token and retry the request
@@ -160,6 +216,11 @@ apiClient.interceptors.request.use(
     const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+      // Chi nhánh đang chọn (chỉ gửi khi đã đăng nhập; lời gọi tự đặt header thì giữ nguyên)
+      const branch = getStoredBranch();
+      if (branch && !config.headers[BRANCH_HEADER]) {
+        config.headers[BRANCH_HEADER] = branch;
+      }
     }
     return config;
   },
@@ -236,6 +297,16 @@ apiClient.interceptors.response.use(
         // Keep errors in response.data for errorHandler.ts to extract
         error.response.data = data.errors;
       }
+    }
+
+    // 403 do chi nhánh đang chọn không còn hợp lệ → về chi nhánh mặc định (không chuyển sang /403).
+    // Lời gọi tự gắn header chi nhánh (vd. thử đổi chi nhánh) thì để nơi gọi tự xử lý.
+    if (isBranchForbiddenError(error)) {
+      const explicitBranch = originalRequest?.headers?.[BRANCH_HEADER];
+      if (!explicitBranch || explicitBranch === getStoredBranch()) {
+        void handleBranchForbidden();
+      }
+      return Promise.reject(error);
     }
 
     // Handle 403 Forbidden - redirect to forbidden page (not logout)

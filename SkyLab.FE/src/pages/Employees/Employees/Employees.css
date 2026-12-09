@@ -1,0 +1,397 @@
+/* Stats: 5 thẻ (tab nhân viên) / 3 thẻ (tab lịch trực) */
+.dashboard-stats-grid.employees-stats-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.dashboard-stats-grid.employees-stats-grid.three-cols {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 1199px) {
+  .dashboard-stats-grid.employees-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .dashboard-stats-grid.employees-stats-grid,
+  .dashboard-stats-grid.employees-stats-grid.three-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.employees-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.employees-toolbar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+}
+
+.employees-toolbar-filters .ant-input-search {
+  width: 340px;
+  max-width: 100%;
+}
+
+.employee-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.employee-name-cell-text {
+  min-width: 0;
+}
+
+.employee-name-cell-name {
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.employee-name-cell-username {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.employee-role-tag {
+  border: none !important;
+  border-radius: 18px !important;
+  padding: 2px 8px !important;
+  color: #fff !important;
+  margin-inline-end: 4px;
+}
+
+.employee-multi-branch-badge {
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 6px;
+  border-radius: 10px;
+  margin: 0;
+}
+
+/* Theo chi nhánh */
+.employee-branch-groups .ant-collapse-header {
+  align-items: center !important;
+}
+
+.employee-branch-group-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.employee-branch-group-header .group-name {
+  font-weight: 600;
+}
+
+.employee-branch-group-header .group-code {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* ---------- Form nhân viên (bố cục theo mock, màu theo Sky Lab DS) ---------- */
+.employee-form-modal .ant-modal-title {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 600;
+}
+
+.employee-form-modal .ant-modal-footer {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+}
+
+/* Các phần ngăn bằng đường kẻ, không đóng khung */
+.employee-form-section + .employee-form-section {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+}
+
+.employee-form-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.employee-form-section-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1;
+  min-width: 320px;
+}
+
+.employee-form-section-number {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.employee-form-section-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.employee-form-section-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.employee-form-temp-box {
+  background: var(--n-50);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+/* ---------- Bảng phân công chi nhánh ---------- */
+.branch-assignment-summary {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.branch-assignment-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-3);
+}
+
+.branch-assignment-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1.4fr 1fr 2.3fr 44px;
+  column-gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-2) var(--space-3);
+}
+
+.branch-assignment-row + .branch-assignment-row {
+  border-top: 1px solid var(--border);
+}
+
+/* Hàng tiêu đề: giống tiêu đề cột của Table trong DS */
+.branch-assignment-head-row {
+  align-items: center;
+  min-height: 40px;
+  padding-block: 0;
+  background: var(--bg-app);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.branch-assignment-head {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.branch-assignment-head.required::before {
+  content: "* ";
+  color: var(--danger-fg);
+}
+
+.branch-assignment-cell {
+  min-width: 0;
+}
+
+.branch-assignment-cell .ant-form-item {
+  margin-bottom: 0;
+}
+
+.branch-assignment-readonly {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  color: var(--n-700);
+}
+
+.branch-assignment-row-end {
+  display: flex;
+  justify-content: center;
+}
+
+.branch-assignment-list-error {
+  color: var(--danger-fg);
+  font-size: 13px;
+  margin-bottom: var(--space-3);
+}
+
+.employee-form-section .ant-alert {
+  margin-bottom: var(--space-2);
+}
+
+.branch-assignment-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.branch-assignment-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ---------- Bộ chọn nhóm quyền ---------- */
+.role-picker-trigger {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding: 4px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--n-150);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.role-picker-trigger:hover,
+.role-picker-trigger.is-open {
+  border-color: var(--focus);
+}
+
+.role-picker-trigger:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.role-picker-trigger.is-error {
+  border-color: var(--danger-fg);
+}
+
+.role-picker-trigger .ant-tag {
+  margin-inline-end: 0;
+}
+
+.role-picker-placeholder {
+  color: var(--text-muted);
+}
+
+.role-picker-more.ant-tag {
+  background: transparent;
+  color: var(--link);
+  border: 1px dashed var(--link);
+}
+
+.role-picker-arrow {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.role-picker-popover .ant-popover-container {
+  width: 360px;
+  padding: var(--space-3);
+}
+
+.role-picker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.role-picker-list {
+  max-height: 236px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.role-picker-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: var(--space-2) var(--space-1) 2px;
+}
+
+.role-picker-item.ant-checkbox-wrapper {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.role-picker-item.ant-checkbox-wrapper:hover {
+  background: var(--sky-50);
+}
+
+.role-picker-item.is-checked {
+  background: var(--sky-50);
+}
+
+.role-picker-empty {
+  padding: var(--space-4) var(--space-2);
+  color: var(--text-muted);
+}
+
+.role-picker-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+
+.role-picker-count {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.role-picker-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+@media (max-width: 991px) {
+  .branch-assignment-row {
+    grid-template-columns: 1fr 1fr;
+    row-gap: var(--space-2);
+  }
+
+  .branch-assignment-head-row {
+    display: none;
+  }
+
+  .branch-assignment-row-end {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}

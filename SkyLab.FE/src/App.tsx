@@ -162,8 +162,11 @@ const AuditLogList = Loadable(
 );
 
 // Administration
-const EmployeeList = Loadable(
-  lazy(() => import("./pages/Employees/EmployeeList"))
+const EmployeesPage = Loadable(
+  lazy(() => import("./pages/Employees/EmployeesPage"))
+);
+const BranchesPage = Loadable(
+  lazy(() => import("./pages/Branches/BranchesPage"))
 );
 const EmployeeDetail = Loadable(
   lazy(() => import("./pages/Employees/EmployeeDetail"))
@@ -324,10 +327,11 @@ function App() {
           <Route path="audit-log" element={<AuditLogList />} />
 
           {/* Administration */}
-          <Route path="employees" element={<EmployeeList />} />
+          <Route path="employees" element={<EmployeesPage />} />
           <Route path="employees/:id" element={<EmployeeDetail />} />
           <Route path="role-management" element={<RoleManagementList />} />
           <Route path="role-management/:id" element={<RoleManagementDetail />} />
+          <Route path="branches" element={<BranchesPage />} />
           <Route path="settings" element={<SettingsPage />} />
 
           {/* Legacy route - redirect to test-results */}

@@ -103,6 +103,8 @@ export const PATH_ROUTES = {
     detail: (id: string) => `/role-management/${id}`,
   },
 
+  branches: '/branches',
+
   settings: '/settings',
 
   login: '/login',

@@ -20,6 +20,90 @@ export interface EmployeeDto {
   accountExpirationDate: string | null;
   isTemporaryAccount: boolean;
   isExpired: boolean;
+  /** Phân công theo chi nhánh (BE multi-branch). Có thể thiếu khi đọc từ cache cũ. */
+  branchAssignments?: EmployeeBranchAssignmentDto[];
+  isMultiBranch?: boolean;
+}
+
+/** Một dòng phân công: branchId = null nghĩa là "Tất cả chi nhánh" */
+export interface EmployeeBranchAssignmentDto {
+  branchId: string | null;
+  branchCode: string | null;
+  branchName: string | null;
+  isAllBranches: boolean;
+  departmentId: string | null;
+  departmentName: string | null;
+  position: string | null;
+  roleNames: string[];
+}
+
+export interface EmployeeBranchAssignmentInput {
+  branchId: string | null;
+  departmentId: string | null;
+  position: string | null;
+  roleNames: string[];
+}
+
+export interface EmployeeBranchMemberDto {
+  id: string;
+  username: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  isActive: boolean;
+  isExpired: boolean;
+  accountExpirationDate: string | null;
+  departmentId: string | null;
+  departmentName: string | null;
+  position: string | null;
+  roleNames: string[];
+  branchCount: number;
+  isMultiBranch: boolean;
+}
+
+export interface EmployeeBranchGroupDto {
+  branchId: string | null;
+  branchCode: string | null;
+  branchName: string | null;
+  isAllBranches: boolean;
+  employees: EmployeeBranchMemberDto[];
+}
+
+export interface EmployeeStatsDto {
+  total: number;
+  active: number;
+  inactive: number;
+  multiBranch: number;
+  temporary: number;
+}
+
+export interface AssignmentBranchOption {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface AssignmentDepartmentOption {
+  id: string;
+  name: string;
+  branchId: string | null;
+}
+
+export interface AssignmentRoleOption {
+  id: string;
+  name: string;
+}
+
+export interface EmployeeAssignmentOptionsDto {
+  canAssignAllBranches: boolean;
+  branches: AssignmentBranchOption[];
+  departments: AssignmentDepartmentOption[];
+  roles: AssignmentRoleOption[];
+}
+
+export interface EmployeeByBranchParams {
+  filter?: string;
+  isActive?: boolean;
 }
 
 export interface CreateEmployeeDto {
@@ -28,8 +112,11 @@ export interface CreateEmployeeDto {
   email: string;
   phone?: string;
   // Note: role field removed - quản lý quyền thông qua "Quản lý phân quyền"
-  departmentId: string;
+  /** @deprecated Phòng ban/chức vụ nằm trong branchAssignments */
+  departmentId?: string;
+  /** @deprecated Phòng ban/chức vụ nằm trong branchAssignments */
   position?: string;
+  branchAssignments: EmployeeBranchAssignmentInput[];
   isActive?: boolean;
   isTemporaryAccount?: boolean;
   accountExpirationDate?: string;
@@ -48,6 +135,8 @@ export interface UpdateEmployeeDto {
   isActive?: boolean;
   isTemporaryAccount?: boolean;
   accountExpirationDate?: string | null;
+  /** BE luôn yêu cầu gửi đủ danh sách phân công (dòng ngoài phạm vi người sửa gửi lại nguyên trạng) */
+  branchAssignments: EmployeeBranchAssignmentInput[];
 }
 
 export interface ResetPasswordDto {
@@ -64,6 +153,7 @@ export interface EmployeeListParams {
   departmentId?: string;
   role?: string;
   isActive?: boolean;
+  branchId?: string;
 }
 
 // Permission DTOs
@@ -152,6 +242,20 @@ export const employeeService = {
   },
   resetPassword: async (id: string, data: ResetPasswordDto = {}) => {
     const response = await api.post<{ password: string }>(`${BASE_URL}/${id}/reset-password`, data);
+    return response.data;
+  },
+
+  // Multi-branch
+  getByBranch: async (params?: EmployeeByBranchParams) => {
+    const response = await api.get<EmployeeBranchGroupDto[]>(`${BASE_URL}/by-branch`, { params });
+    return response.data;
+  },
+  getStats: async (params?: { filter?: string }) => {
+    const response = await api.get<EmployeeStatsDto>(`${BASE_URL}/stats`, { params });
+    return response.data;
+  },
+  getAssignmentOptions: async () => {
+    const response = await api.get<EmployeeAssignmentOptionsDto>(`${BASE_URL}/assignment-options`);
     return response.data;
   },
 

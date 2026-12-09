@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Spin, Alert } from "antd";
 import { API_BASE_URL } from "../../services/api";
+import { getBranchHeaders } from "../../services/branchContext";
 
 // OnlyOffice types
 interface OnlyOfficeConfig {
@@ -137,6 +138,7 @@ const OnlyOfficeEditor: React.FC<OnlyOfficeEditorProps> = ({
       {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+          ...getBranchHeaders(),
         },
       }
     );

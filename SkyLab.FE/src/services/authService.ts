@@ -1,6 +1,13 @@
 import { api } from './api';
 import { STORAGE_KEYS } from '../constants';
 import { VIRTUAL_PERMISSIONS } from '../constants/permissionMapping';
+import {
+  BRANCH_HEADER,
+  BranchSummary,
+  clearStoredBranch,
+  notifyUserInfoUpdated,
+  syncStoredBranchFromUser,
+} from './branchContext';
 
 const AUTH_URL = '/api/v1/auth';
 
@@ -216,8 +223,18 @@ export interface UserInfo {
   departmentName?: string;
   position?: string;
   userRole?: number;
+  /** Nhóm quyền / quyền tính theo chi nhánh đang chọn */
   roles: string[];
   permissions: string[];
+  /** Các chi nhánh user được phân công (rỗng nếu chỉ có dòng "Tất cả chi nhánh") */
+  branches?: BranchSummary[];
+  /** Được chọn "Tất cả chi nhánh" ở header */
+  canViewAllBranches?: boolean;
+  /** Quản trị toàn hệ thống (thấy nhóm "Toàn hệ thống", gán được role admin) */
+  isSystemAdmin?: boolean;
+  /** Chi nhánh BE đang áp dụng (null khi xem tất cả hoặc chưa được phân công) */
+  currentBranchId?: string | null;
+  isAllBranches?: boolean;
 }
 
 export interface RefreshTokenRequest {
@@ -232,6 +249,8 @@ export interface ChangePasswordRequest {
 export const authService = {
   // Login
   login: async (credentials: LoginRequest): Promise<LoginResponse> => {
+    // Bỏ chi nhánh của phiên cũ (có thể của user khác) trước khi đăng nhập
+    clearStoredBranch();
     const response = await api.post<LoginResponse>(`${AUTH_URL}/login`, credentials);
 
     // response.data is already unwrapped by axios interceptor
@@ -259,6 +278,11 @@ export const authService = {
       );
     }
 
+    // Chi nhánh BE chọn lúc đăng nhập (mặc định của user)
+    if (data.success && accessToken && data.user) {
+      syncStoredBranchFromUser(data.user);
+    }
+
     return data;
   },
 
@@ -281,6 +305,7 @@ export const authService = {
     localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, cached.accessToken);
     localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, cached.refreshToken);
     localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(cached.user));
+    syncStoredBranchFromUser(cached.user);
 
     return {
       success: true,
@@ -317,6 +342,7 @@ export const authService = {
     localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
     localStorage.removeItem(STORAGE_KEYS.USER_INFO);
+    clearStoredBranch(); // Chi nhánh đang chọn thuộc phiên này
     localStorage.removeItem(STORAGE_KEYS.OFFLINE_AUTH_CREDENTIALS); // Clear cached offline credentials on logout
     localStorage.removeItem(STORAGE_KEYS.WORK_REMINDER_LAST_SHOWN); // Clear SampleReceiver work reminder state on logout
     localStorage.removeItem(STORAGE_KEYS.LAB_TECH_MANAGER_REMINDER_LAST_SHOWN); // Clear LabTechManager work reminder state on logout
@@ -346,8 +372,45 @@ export const authService = {
 
   // Get current user info
   getCurrentUser: async (): Promise<UserInfo> => {
-    const response = await api.get<UserInfo>(`${AUTH_URL}/me`);
+    const response = await api.get<UserInfo>(`${AUTH_URL}/current-user`);
     return response.data;
+  },
+
+  /**
+   * Lấy user theo một chi nhánh cụ thể (guid hoặc "all") mà chưa đổi chi nhánh đang lưu.
+   * Dùng để kiểm tra trước khi đổi chi nhánh: lỗi 403 ở đây không kích hoạt xử lý tự động của interceptor.
+   */
+  getCurrentUserForBranch: async (branch: string): Promise<UserInfo> => {
+    const response = await api.get<UserInfo>(`${AUTH_URL}/current-user`, {
+      headers: { [BRANCH_HEADER]: branch },
+    });
+    return response.data;
+  },
+
+  /** Lưu user mới (roles/permissions theo chi nhánh) + chi nhánh BE áp dụng, kể cả bản lưu cho đăng nhập offline */
+  storeUserInfo: (user: UserInfo): void => {
+    localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user));
+    syncStoredBranchFromUser(user);
+    const cached = getOfflineCredentials();
+    if (cached) {
+      localStorage.setItem(
+        STORAGE_KEYS.OFFLINE_AUTH_CREDENTIALS,
+        JSON.stringify({ ...cached, user })
+      );
+    }
+    notifyUserInfoUpdated();
+  },
+
+  /** Lấy lại user từ BE (theo chi nhánh đang chọn) và lưu; lỗi thì giữ nguyên bản cũ */
+  refreshUserInfo: async (): Promise<UserInfo | null> => {
+    try {
+      const user = await authService.getCurrentUser();
+      authService.storeUserInfo(user);
+      return user;
+    } catch (error) {
+      console.warn('[auth] Không lấy lại được thông tin người dùng', error);
+      return null;
+    }
   },
 
   // Change password

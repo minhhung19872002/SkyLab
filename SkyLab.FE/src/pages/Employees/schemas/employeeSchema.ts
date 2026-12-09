@@ -20,9 +20,8 @@ export const employeeSchema = yup.object({
     .required("Vui lòng nhập email")
     .email("Email không hợp lệ"),
   phone: yup.string().optional().nullable().default(""),
-  departmentId: yup.string().required("Vui lòng chọn phòng ban"),
-  position: yup.string().optional().nullable().default(""),
-  // Note: role field removed - quản lý quyền thông qua "Quản lý phân quyền"
+  // Phân công chi nhánh (phòng ban, chức vụ, nhóm quyền theo từng chi nhánh) được kiểm tra riêng
+  // bằng validateAssignments() trong Employees/utils.ts vì cần danh sách phòng ban/chi nhánh từ máy chủ.
   isActive: yup.boolean().default(true),
   // Temporary account settings
   isTemporaryAccount: yup.boolean().default(false),
@@ -79,13 +78,28 @@ export interface EmployeeFormData {
   fullName: string;
   email: string;
   phone: string | null;
-  departmentId: string;
-  position: string | null;
-  // Note: role field removed - quản lý quyền thông qua "Quản lý phân quyền"
   isActive: boolean;
   isTemporaryAccount: boolean;
   accountExpirationDate?: Date | null;
   passwordMode: "auto" | "manual";
   password?: string;
   confirmPassword?: string;
+  branchAssignments: BranchAssignmentFormRow[];
+}
+
+/** Giá trị ô "Chi nhánh" cho lựa chọn "Tất cả chi nhánh" (gửi lên BE là branchId = null) */
+export const ALL_BRANCHES_VALUE = "__all__";
+
+/** Một dòng phân công chi nhánh trong form */
+export interface BranchAssignmentFormRow {
+  /** Id chi nhánh, ALL_BRANCHES_VALUE, hoặc null khi chưa chọn */
+  branchValue: string | null;
+  departmentId: string | null;
+  position: string | null;
+  roleNames: string[];
+  /** Dòng thuộc chi nhánh ngoài phạm vi người đang sửa → chỉ xem, gửi lại nguyên trạng */
+  readOnly: boolean;
+  /** Tên hiển thị cho dòng chỉ xem */
+  branchLabel: string | null;
+  departmentLabel: string | null;
 }

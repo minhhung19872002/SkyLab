@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Spin, Alert } from "antd";
 import { API_BASE_URL } from "../../services/api";
+import { getBranchHeaders } from "../../services/branchContext";
 
 interface CollaboraEditorConfigResponse {
   editorUrl: string;
@@ -36,6 +37,7 @@ const CollaboraEditor: React.FC<CollaboraEditorProps> = ({
       {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+          ...getBranchHeaders(),
         },
       }
     );

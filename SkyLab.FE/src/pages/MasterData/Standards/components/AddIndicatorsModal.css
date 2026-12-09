@@ -4,7 +4,7 @@
 
 .standards-add-indicators-modal .ant-modal-header {
   padding: 12px 14px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border);
 }
 
 .standards-add-indicators-modal .ant-modal-body {
@@ -14,28 +14,29 @@
 .standards-add-indicators-modal .ant-modal-footer {
   padding: 12px 14px;
   margin: 0;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border);
 }
 
-/* Gradient primary button */
+/* Primary button */
 .standards-add-indicators-modal .ant-modal-footer .ant-btn-primary {
-  background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
-  border: none;
+  background: var(--sky-100);
+  border: 1px solid var(--sky-300);
+  color: var(--text);
 }
 
 .standards-add-indicators-modal .ant-modal-footer .ant-btn-primary:hover {
-  background: linear-gradient(135deg, #40a9ff 0%, #1890ff 100%);
+  background: var(--sky-200);
 }
 
 .standards-add-indicators-modal .ant-modal-footer .ant-btn-primary:active {
-  background: linear-gradient(135deg, #096dd9 0%, #0050b3 100%);
+  background: var(--sky-300);
 }
 
 /* Style for "Thêm dòng" button */
 .standards-add-indicators-modal .ant-btn-dashed {
-  border: 1px solid #009AE3 !important;
-  color: #009AE3 !important;
-  background-color: #fff !important;
+  border: 1px solid var(--sky-600) !important;
+  color: var(--link) !important;
+  background-color: var(--bg-card) !important;
   transition: all 0.3s;
   align-self: flex-start;
   width: fit-content;
@@ -44,17 +45,17 @@
 .standards-add-indicators-modal .ant-btn-dashed .anticon,
 .standards-add-indicators-modal .ant-btn-dashed i,
 .standards-add-indicators-modal .ant-btn-dashed svg {
-  color: #009AE3 !important;
+  color: var(--sky-600) !important;
 }
 
 .standards-add-indicators-modal .ant-btn-dashed:hover {
-  background-color: rgba(0, 154, 227, 0.1) !important;
-  border-color: #009AE3 !important;
-  color: #009AE3 !important;
+  background-color: var(--sky-50) !important;
+  border-color: var(--sky-600) !important;
+  color: var(--link) !important;
 }
 
 .standards-add-indicators-modal .ant-btn-dashed:active {
-  background-color: rgba(0, 154, 227, 0.2) !important;
+  background-color: var(--sky-100) !important;
 }
 
 /* Sub-indicators container */
@@ -65,8 +66,8 @@
 .standards-sub-container {
   position: relative;
   padding: 12px;
-  background: #fafafa;
-  border-radius: 8px;
+  background: var(--n-50);
+  border-radius: var(--radius-sm);
   margin-left: 12px;
 }
 
@@ -84,7 +85,7 @@
   top: -12px; /* Extend up to connect with previous row's gap */
   bottom: -12px; /* Extend down to connect with next row's gap */
   width: 1px;
-  background-color: #d9d9d9;
+  background-color: var(--border);
 }
 
 /* Tree line - horizontal */
@@ -95,7 +96,7 @@
   top: 16px;
   width: 20px;
   height: 1px;
-  background-color: #d9d9d9;
+  background-color: var(--border);
 }
 
 /* First sub-indicator - vertical line starts from top of row */
@@ -116,6 +117,6 @@
 
 /* Sub-indicator row background on hover */
 .standards-sub-row:hover {
-  background-color: rgba(0, 0, 0, 0.02);
+  background-color: var(--sky-50);
   border-radius: 4px;
 }

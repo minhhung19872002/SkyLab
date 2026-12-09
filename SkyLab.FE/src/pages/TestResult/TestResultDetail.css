@@ -17,9 +17,9 @@
 
 .test-result-detail .ant-descriptions-item-label {
   font-weight: 500;
-  background-color: #fafafa;
+  background-color: var(--n-50);
 }
 
 .test-result-detail .ant-descriptions-item-content {
-  background-color: #ffffff;
+  background-color: var(--bg-card);
 }

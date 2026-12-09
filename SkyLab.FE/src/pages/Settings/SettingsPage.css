@@ -1,9 +1,9 @@
 /* Settings Page - Sidebar Menu Card */
 .settings-menu-card {
-  background: #FFFFFF;
-  border-radius: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border: none;
+  background: var(--bg-card);
+  border-radius: var(--radius-xl);
+  box-shadow: none;
+  border: 1px solid var(--border);
 }
 
 .settings-menu-card .ant-card-head {
@@ -13,10 +13,10 @@
 }
 
 .settings-menu-card .ant-card-head-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   font-size: 16px;
-  color: #262626;
+  color: var(--text);
   padding: 0;
 }
 
@@ -30,11 +30,11 @@
   align-items: center;
   gap: 10px;
   padding: 10px 16px;
-  border-radius: 24px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   font-size: 14px;
   font-weight: 400;
-  color: #595959;
+  color: var(--text-muted);
   transition: all 0.2s ease;
   margin-bottom: 4px;
 }
@@ -44,19 +44,19 @@
 }
 
 .settings-menu-item:hover {
-  background: #f5f5f5;
-  color: #262626;
+  background: var(--sky-50);
+  color: var(--text);
 }
 
 .settings-menu-item.active {
-  background: var(--gradient-primary);
-  color: #FFFFFF;
+  background: var(--sky-100);
+  color: var(--text);
   font-weight: 500;
 }
 
 .settings-menu-item.active:hover {
-  background: var(--gradient-primary);
-  color: #FFFFFF;
+  background: var(--sky-100);
+  color: var(--text);
 }
 
 .settings-menu-item .anticon {
@@ -64,7 +64,7 @@
 }
 
 .settings-menu-item.active .anticon {
-  color: #FFFFFF;
+  color: var(--sky-600);
 }
 
 /* Content area */
@@ -74,14 +74,14 @@
 
 /* Settings Form Card */
 .settings-form-card {
-  border-radius: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  border: none;
+  border-radius: var(--radius-xl);
+  box-shadow: none;
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
 .settings-form-card > .ant-card-head {
-  background: #E6F7FF;
+  background: var(--sky-50);
   border-bottom: none;
   padding: 13px 16px;
   min-height: unset;
@@ -92,18 +92,18 @@
 }
 
 .settings-form-card-title {
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   font-size: 16px;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text);
   line-height: 24px;
 }
 
 .settings-form-card-subtitle {
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-sans);
   font-weight: 400;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-muted);
   line-height: 20px;
   margin-top: 2px;
 }
@@ -135,50 +135,52 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--bg-card);
+  box-shadow: none;
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   font-size: 16px;
-  color: #8C8C8C;
+  color: var(--text-muted);
 }
 
 .settings-item-label {
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--text);
   line-height: 20px;
 }
 
 .settings-item-subtitle {
-  font-family: 'Roboto', sans-serif;
+  font-family: var(--font-sans);
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--text-muted);
   line-height: 18px;
   margin-top: 1px;
 }
 
-/* Gradient primary button */
+/* Primary button (sky-100 surface, ink text) */
 .settings-btn-gradient {
-  background: var(--gradient-primary) !important;
-  border: none !important;
-  color: #FFFFFF !important;
+  background: var(--sky-100) !important;
+  border: 1px solid var(--sky-300) !important;
+  color: var(--text) !important;
   font-weight: 500;
-  border-radius: 6px;
-  box-shadow: 0 2px 4px rgba(30, 99, 248, 0.3);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
 }
 
 .settings-btn-gradient:hover {
-  opacity: 0.9;
-  box-shadow: 0 4px 8px rgba(30, 99, 248, 0.4);
+  background: var(--sky-200) !important;
+  border-color: var(--sky-300) !important;
+  box-shadow: none;
 }
 
 .settings-btn-gradient > span {
-  color: #FFFFFF !important;
-  -webkit-text-fill-color: #FFFFFF !important;
+  color: var(--text) !important;
+  -webkit-text-fill-color: var(--text) !important;
 }
 
 /* Fix InputNumber height to match Input/Select */

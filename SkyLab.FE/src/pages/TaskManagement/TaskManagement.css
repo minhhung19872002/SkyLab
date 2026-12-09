@@ -66,12 +66,12 @@
 
 .task-stat-clickable:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-float);
 }
 
 .task-stat-active {
-  border-color: #096DD9 !important;
-  box-shadow: 0 2px 8px rgba(9, 109, 217, 0.2);
+  border-color: var(--sky-300) !important;
+  box-shadow: none;
 }
 
 /* Task Detail - Tab content card */
@@ -92,11 +92,11 @@
 /* Table header styling like list-card */
 .task-detail-card .ant-table-thead > tr > th,
 .task-detail-card .ant-table-thead > tr > td {
-  background: #E6F7FF !important;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--bg-app) !important;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 /* Remove table border-radius */
@@ -128,7 +128,7 @@
 }
 
 .task-detail-card .ant-collapse > .ant-collapse-item > .ant-collapse-header {
-  background: #E6F7FF;
+  background: var(--sky-50);
   border-radius: 0 !important;
 }
 

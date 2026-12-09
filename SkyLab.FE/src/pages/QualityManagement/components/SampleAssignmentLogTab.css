@@ -27,84 +27,84 @@
 
 /* Force base colors for rows in hover group (not the hovered row itself) */
 .sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-green > td {
-  background-color: #ffffff !important;
+  background-color: var(--bg-card) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-red > td {
-  background-color: #FFCCC7 !important;
+  background-color: var(--danger-bg) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-yellow > td {
-  background-color: #FFF7E6 !important;
+  background-color: var(--warning-bg) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-purple > td {
-  background-color: #EFDBFF !important;
+  background-color: var(--n-50) !important;
 }
 
 /* Normal rows (no color) - base state */
 .sample-assignment-log-tab .ant-table-tbody > tr.row-normal > td {
-  background-color: #ffffff !important;
+  background-color: var(--bg-card) !important;
 }
 
 /* Row highlighting colors - base state */
 .sample-assignment-log-tab .ant-table-tbody > tr.row-red > td {
-  background-color: #FFCCC7 !important;
+  background-color: var(--danger-bg) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-yellow > td {
-  background-color: #FFF7E6 !important;
+  background-color: var(--warning-bg) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-purple > td {
-  background-color: #EFDBFF !important;
+  background-color: var(--n-50) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-green > td {
-  background-color: #ffffff !important;
+  background-color: var(--bg-card) !important;
 }
 
 /* Hover state - using JS-added .row-hover class */
 .sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-red > td {
-  background-color: #FFB8B0 !important;
+  background-color: var(--danger-bg-hover) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-yellow > td {
-  background-color: #FFECCC !important;
+  background-color: var(--warning-bg) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-purple > td {
-  background-color: #E0C7F7 !important;
+  background-color: var(--n-100) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-green > td {
-  background-color: #f5f5f5 !important;
+  background-color: var(--sky-50) !important;
 }
 
 /* Normal rows (no highlight) - hover state */
 .sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-normal > td {
-  background-color: #fafafa !important;
+  background-color: var(--sky-50) !important;
 }
 
 /* Merged cells (rowspan) hover - highlight only specific cells */
 .sample-assignment-log-tab .ant-table-tbody > tr > td.cell-hover {
-  background-color: #fafafa !important;
+  background-color: var(--sky-50) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-red > td.cell-hover {
-  background-color: #FFB8B0 !important;
+  background-color: var(--danger-bg-hover) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-yellow > td.cell-hover {
-  background-color: #FFECCC !important;
+  background-color: var(--warning-bg) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-purple > td.cell-hover {
-  background-color: #E0C7F7 !important;
+  background-color: var(--n-100) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-green > td.cell-hover {
-  background-color: #f5f5f5 !important;
+  background-color: var(--sky-50) !important;
 }
 
 /* Fix for merged cells (rowSpan) - ensure vertical alignment */
@@ -114,11 +114,11 @@
 
 /* Ensure proper borders for merged cells */
 .sample-assignment-log-tab .ant-table-bordered .ant-table-cell {
-  border-right: 1px solid #f0f0f0 !important;
+  border-right: 1px solid var(--border) !important;
 }
 
 .sample-assignment-log-tab .ant-table-bordered .ant-table-row > td:first-child {
-  border-left: 1px solid #f0f0f0 !important;
+  border-left: 1px solid var(--border) !important;
 }
 
 /* ==================== Compact Row Height ==================== */

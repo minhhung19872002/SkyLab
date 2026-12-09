@@ -7,12 +7,12 @@
 
 .quality-stat-clickable:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: none;
 }
 
 .quality-stat-active {
-  border-color: #096DD9 !important;
-  box-shadow: 0 2px 8px rgba(9, 109, 217, 0.2);
+  border-color: var(--sky-300) !important;
+  box-shadow: none;
 }
 
 /* QualityManagement Detail - Card body padding */
@@ -45,7 +45,7 @@
   width: 32px;
   height: 32px;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .quality-stats-grid .dashboard-stat-icon .anticon,
@@ -74,16 +74,16 @@
 
 /* QualityManagement Detail - Indicator table card gradient header */
 .quality-indicator-card > .ant-card-head {
-  background: var(--gradient-primary);
+  background: var(--sky-100);
   border-bottom: none;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   min-height: 44px;
 }
 
 .quality-indicator-card > .ant-card-head .ant-card-head-title {
-  color: #FFFFFF;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-weight: 600;
   font-size: 15px;
 }
 
@@ -94,7 +94,7 @@
 /* Reset table styles from .list-card to antd defaults */
 .quality-indicator-card .ant-table-thead > tr > th,
 .quality-indicator-card .ant-table-thead > tr > td {
-  background: #fafafa !important;
+  background: var(--n-50) !important;
   font-family: inherit;
   font-weight: 600;
   font-size: inherit;
@@ -120,13 +120,13 @@
 }
 
 .quality-indicator-card .ant-collapse-header {
-  background: #E6F7FF;
+  background: var(--sky-50);
   border-radius: 0 !important;
 }
 
 /* Tags in collapse header - light bordered style */
 .quality-indicator-card .ant-collapse-header .ant-tag {
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   font-size: 13px;
   padding: 2px 8px;
   line-height: 20px;
@@ -134,21 +134,21 @@
 }
 
 .quality-indicator-card .ant-collapse-header .ant-tag-blue {
-  background: #E6F4FF !important;
-  border-color: #91CAFF !important;
-  color: #1677FF !important;
+  background: var(--sky-50) !important;
+  border-color: var(--sky-300) !important;
+  color: var(--link) !important;
 }
 
 .quality-indicator-card .ant-collapse-header .ant-tag-success {
-  background: #F6FFED !important;
-  border-color: #B7EB8F !important;
-  color: #52C41A !important;
+  background: var(--success-bg) !important;
+  border-color: var(--success-fg) !important;
+  color: var(--success-fg) !important;
 }
 
 .quality-indicator-card .ant-collapse-header .ant-tag-warning {
-  background: #FFFBE6 !important;
-  border-color: #FFE58F !important;
-  color: #FAAD14 !important;
+  background: var(--warning-bg) !important;
+  border-color: var(--warning-fg) !important;
+  color: var(--warning-fg) !important;
 }
 
 /* PrintModal - Table border-radius removal */
@@ -167,85 +167,85 @@
   border-radius: 0 !important;
 }
 
-/* PrintModal - Lab-level collapse header gradient */
+/* PrintModal - Lab-level collapse header */
 .quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header {
-  background: var(--gradient-primary) !important;
-  color: #FFFFFF;
-  font-weight: 500;
-  border-radius: 8px 8px 0 0 !important;
+  background: var(--sky-100) !important;
+  color: var(--text);
+  font-weight: 600;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0 !important;
 }
 
 .quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-collapse-expand-icon {
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 .quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-typography {
-  color: #FFFFFF !important;
+  color: var(--text) !important;
 }
 
 .quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-typography-secondary {
-  color: rgba(255, 255, 255, 0.85) !important;
+  color: var(--text-muted) !important;
 }
 
 .quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header .ant-checkbox-wrapper {
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 /* PrintModal - Table header background */
 .quality-print-modal .ant-table-thead > tr > th,
 .quality-print-modal .ant-table-thead > tr > td {
-  background: #E6F7FF !important;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--bg-app) !important;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
-/* HistoryModal - Sample header with gradient */
+/* HistoryModal - Sample header */
 .quality-history-sample-header {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 10px 16px;
-  background: var(--gradient-primary);
-  border-radius: 8px 8px 0 0;
-  color: #FFFFFF;
+  background: var(--sky-100);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--text);
 }
 
 .quality-history-sample-header .anticon {
-  color: #FFFFFF;
+  color: var(--sky-600);
 }
 
 .quality-history-sample-header .ant-typography {
-  color: #FFFFFF !important;
+  color: var(--text) !important;
 }
 
 .quality-history-sample-header .ant-typography-secondary {
-  color: rgba(255, 255, 255, 0.85) !important;
+  color: var(--text-muted) !important;
 }
 
 .quality-history-sample-header .ant-tag-blue {
-  background: rgba(255, 255, 255, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.5) !important;
-  color: #FFFFFF !important;
+  background: var(--sky-50) !important;
+  border-color: var(--sky-300) !important;
+  color: var(--link) !important;
 }
 
 /* HistoryModal - Indicators wrapper */
 .quality-history-indicators-wrapper {
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border);
   border-top: none;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   overflow: hidden;
 }
 
 /* HistoryModal - Indicator collapse panel headers */
 .quality-history-indicator-collapse .ant-collapse-header {
-  background: #E6F7FF !important;
+  background: var(--sky-50) !important;
   border-radius: 0 !important;
 }
 
 .quality-history-indicator-collapse .ant-collapse-item {
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--border);
 }
 
 .quality-history-indicator-collapse .ant-collapse-item:last-child {
@@ -254,42 +254,42 @@
 
 /* ChangeApprovalModal - Section card headers */
 .quality-change-approval-modal .ant-card > .ant-card-head {
-  background: #E6F7FF;
+  background: var(--sky-50);
   border-bottom: none;
   min-height: 40px;
 }
 
 .quality-change-approval-modal .ant-card > .ant-card-head .ant-card-head-title {
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
+  font-family: var(--font-sans);
+  font-weight: 600;
   font-size: 13px;
 }
 
-/* ChangeApprovalModal - Sample changes card gradient header */
+/* ChangeApprovalModal - Sample changes card header */
 .quality-change-sample-card.ant-card > .ant-card-head {
-  background: var(--gradient-primary);
-  border-radius: 8px 8px 0 0;
+  background: var(--sky-100);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 
 .quality-change-sample-card.ant-card > .ant-card-head .ant-card-head-title {
-  color: #FFFFFF;
+  color: var(--text);
   font-size: 14px;
 }
 
 .quality-change-sample-card.ant-card > .ant-card-head .ant-tag {
-  background: rgba(255, 255, 255, 0.2) !important;
-  border-color: rgba(255, 255, 255, 0.5) !important;
-  color: #FFFFFF !important;
+  background: var(--sky-50) !important;
+  border-color: var(--sky-300) !important;
+  color: var(--text) !important;
 }
 
 /* ChangeApprovalModal - Table styling */
 .quality-change-approval-modal .ant-table-thead > tr > th,
 .quality-change-approval-modal .ant-table-thead > tr > td {
-  background: #E6F7FF !important;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
-  font-size: 13px;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--bg-app) !important;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .quality-change-approval-modal .ant-table-container,

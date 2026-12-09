@@ -43,12 +43,12 @@
 
 .supplementary-stat-clickable:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-float);
 }
 
 .supplementary-stat-active {
-  border-color: #096DD9 !important;
-  box-shadow: 0 2px 8px rgba(9, 109, 217, 0.2);
+  border-color: var(--sky-300) !important;
+  box-shadow: none;
 }
 
 /* Detail Modal */
@@ -72,7 +72,7 @@
 .detail-modal-history-section {
   margin-top: 24px;
   padding-top: 16px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--border);
 }
 
 .detail-modal-history-header {

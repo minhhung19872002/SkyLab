@@ -23,7 +23,7 @@
   width: 32px;
   height: 32px;
   padding: 6px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .testing-stats-grid .dashboard-stat-icon .anticon,
@@ -59,12 +59,12 @@
 
 .testing-stat-clickable:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: none;
 }
 
 .testing-stat-active {
-  border-color: #096DD9 !important;
-  box-shadow: 0 2px 8px rgba(9, 109, 217, 0.2);
+  border-color: var(--sky-300) !important;
+  box-shadow: none;
 }
 
 /* Testing Detail - Header section padding */
@@ -119,33 +119,33 @@
   }
 }
 
-/* Testing Detail - Collapse panels with gradient header */
+/* Testing Detail - Collapse panels */
 .testing-detail-collapse.ant-collapse {
   border: none;
   background: transparent;
 }
 
 .testing-detail-collapse > .ant-collapse-item {
-  border: 1px solid #D9D9D9;
-  border-radius: 8px !important;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm) !important;
   margin-bottom: 12px;
   overflow: hidden;
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header {
-  background: var(--gradient-primary);
-  color: #FFFFFF;
-  font-weight: 500;
+  background: var(--sky-100);
+  color: var(--text);
+  font-weight: 600;
   border-radius: 0 !important;
   padding: 12px 16px;
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-collapse-expand-icon {
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-collapse-header-text {
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-content {
@@ -159,11 +159,11 @@
 /* Collapse body - Table styling */
 .testing-detail-collapse .ant-table-thead > tr > th,
 .testing-detail-collapse .ant-table-thead > tr > td {
-  background: #E6F7FF !important;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.85);
+  background: var(--bg-app) !important;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted);
   border-radius: 0 !important;
 }
 
@@ -184,64 +184,62 @@
 
 /* Collapse header - Text elements */
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-typography {
-  color: #FFFFFF;
+  color: var(--text);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-typography-secondary {
-  color: rgba(255, 255, 255, 0.85) !important;
+  color: var(--text-muted) !important;
 }
 
-/* Collapse header - Primary button (white bg, gradient text) */
+/* Collapse header - Primary button (card bg, sky accent) */
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-btn-primary {
-  background: #FFFFFF !important;
-  border: 1px solid #FFFFFF !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--sky-300) !important;
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-btn-primary > span {
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-btn-primary .anticon {
-  color: #1E63F8 !important;
+  color: var(--sky-600) !important;
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-btn-primary:hover {
-  background: rgba(255, 255, 255, 0.9) !important;
-  border-color: #FFFFFF !important;
+  background: var(--sky-50) !important;
+  border-color: var(--sky-300) !important;
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-btn-primary:disabled {
-  background: #D9D9D9 !important;
-  border-color: #D9D9D9 !important;
+  background: var(--n-50) !important;
+  border-color: var(--border) !important;
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-btn-primary:disabled > span {
-  background: none;
-  -webkit-background-clip: unset;
-  -webkit-text-fill-color: rgba(0, 0, 0, 0.25);
+  color: var(--text-muted);
+  -webkit-text-fill-color: var(--text-muted);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-btn-primary:disabled .anticon {
-  color: rgba(0, 0, 0, 0.25) !important;
+  color: var(--text-muted) !important;
 }
 
-/* Collapse header - DatePicker (white bg) */
+/* Collapse header - DatePicker */
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-picker {
-  background: #FFFFFF;
-  border-color: #FFFFFF;
+  background: var(--bg-card);
+  border-color: var(--sky-300);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-picker:hover {
-  border-color: #FFFFFF;
+  border-color: var(--sky-300);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-picker .ant-picker-input > input::placeholder {
-  color: rgba(0, 0, 0, 0.4);
+  color: var(--text-muted);
 }
 
 .testing-detail-collapse > .ant-collapse-item > .ant-collapse-header .ant-picker.ant-picker-disabled {
-  background: #D9D9D9;
-  border-color: #D9D9D9;
+  background: var(--n-50);
+  border-color: var(--border);
 }

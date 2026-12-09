@@ -657,10 +657,10 @@ const MainLayout: React.FC = () => {
         width={260}
         className="mobile-menu-drawer"
         styles={{
-          body: { padding: 0, background: "#FFFFFF" },
+          body: { padding: 0, background: "var(--bg-card)" },
           header: { display: "none" },
         }}
-        closeIcon={<CloseOutlined style={{ color: "#096DD9" }} />}
+        closeIcon={<CloseOutlined style={{ color: "var(--text-muted)" }} />}
       >
         <div className="mobile-sidebar">{mobileSidebarContent}</div>
       </Drawer>

@@ -23,7 +23,6 @@ const { Text } = Typography;
 export interface LabReportViewProps {
   allowedLabs: LaboratoryDto[];
   selectedLabId: string;
-  selectedLab: LaboratoryDto | undefined;
   filterPeriod: FilterPeriod;
   dateRange: [Dayjs, Dayjs];
   isCustomDateRange: boolean;
@@ -47,7 +46,6 @@ export interface LabReportViewProps {
 const LabReportView: React.FC<LabReportViewProps> = ({
   allowedLabs,
   selectedLabId,
-  selectedLab,
   filterPeriod,
   dateRange,
   isCustomDateRange,
@@ -71,7 +69,6 @@ const LabReportView: React.FC<LabReportViewProps> = ({
     <LabReportToolbar
       allowedLabs={allowedLabs}
       selectedLabId={selectedLabId}
-      selectedLab={selectedLab}
       filterPeriod={filterPeriod}
       dateRange={dateRange}
       isCustomDateRange={isCustomDateRange}

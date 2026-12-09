@@ -60,7 +60,12 @@ import {
 } from "../../constants";
 import { MENU_PERMISSION_MAP } from "../../constants/permissionMapping";
 import { Helmet } from "react-helmet-async";
-import { usePageTitle, usePageHeading } from "../../hooks/usePageTitle";
+import {
+  usePageTitle,
+  usePageHeading,
+  usePageCrumbs,
+} from "../../hooks/usePageTitle";
+import PageHeading from "./PageHeading";
 import { useNavLayout } from "../../hooks/useNavLayout";
 import { HeaderHeightContext } from "../../hooks/useHeaderHeight";
 
@@ -128,6 +133,7 @@ const MainLayout: React.FC = () => {
   // Dynamic page title
   const pageTitle = usePageTitle();
   const pageHeading = usePageHeading();
+  const pageCrumbs = usePageCrumbs();
 
   // Kiểu menu (dọc/ngang) + responsive của menu dọc
   const {
@@ -622,7 +628,6 @@ const MainLayout: React.FC = () => {
   );
 
   // Nhóm chứa trang hiện tại (hiện trên header khi dùng menu dọc)
-  const activeGroup = headerMenuGroups.find(isGroupActive);
 
   const sidebarLogo = (showText: boolean) => (
     <div className="sidebar-logo">
@@ -743,14 +748,13 @@ const MainLayout: React.FC = () => {
             </div>
           </div>
 
-          {/* Menu dọc: header hiện tên trang thay cho menu */}
-          {navMode === "side" && pageHeading && (
-            <div className="header-page-heading">
-              {activeGroup && (
-                <span className="header-page-group">{activeGroup.label}</span>
-              )}
-              <span className="header-page-title">{pageHeading}</span>
-            </div>
+          {/* Menu dọc: header hiện breadcrumb + tên trang thay cho menu */}
+          {showSidebar && pageHeading && (
+            <PageHeading
+              className="header-page-heading"
+              heading={pageHeading}
+              crumbs={pageCrumbs}
+            />
           )}
 
           {/* Header Navigation Menu - Desktop only */}
@@ -908,6 +912,15 @@ const MainLayout: React.FC = () => {
         </header>
 
         {/* Page Content */}
+        {/* Menu ngang / điện thoại: tên trang nằm trên nội dung */}
+        {!showSidebar && pageHeading && (
+          <PageHeading
+            className="content-page-heading"
+            heading={pageHeading}
+            crumbs={pageCrumbs}
+          />
+        )}
+
         <main className="main-content">
           <HeaderHeightContext.Provider value={headerBgHeight}>
             <Outlet />

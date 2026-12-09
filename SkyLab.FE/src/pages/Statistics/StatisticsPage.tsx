@@ -371,9 +371,6 @@ const StatisticsPage: React.FC = () => {
     <div>
       {/* Header - Filter Bar */}
       <div className="statistics-filter-bar">
-        <h2 className="statistics-title">
-          <BarChartOutlined /> Thống kê & Báo cáo
-        </h2>
         <div className="statistics-filter-controls">
           <div className="statistics-period-tabs">
             <Radio.Group

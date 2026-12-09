@@ -15,7 +15,6 @@ import LabReportView from "./LabReport/LabReportView";
 const LabReportPage: React.FC = () => {
   const canExport = authService.hasPermission(PERMISSIONS.LabReport.Export);
 
-  const [allLabs, setAllLabs] = useState<LaboratoryDto[]>([]);
   const [allowedLabs, setAllowedLabs] = useState<LaboratoryDto[]>([]);
   const [selectedLabId, setSelectedLabId] = useState<string>("");
   const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>("month");
@@ -31,7 +30,6 @@ const LabReportPage: React.FC = () => {
 
   useEffect(() => {
     laboratoryService.getActive().then((labs) => {
-      setAllLabs(labs);
       const userInfo = authService.getUserInfo();
       const matchHoa = (name: string) =>
         name.toLowerCase().includes("hóa") || name.toLowerCase().includes("hoa");
@@ -183,7 +181,6 @@ const LabReportPage: React.FC = () => {
     <LabReportView
       allowedLabs={allowedLabs}
       selectedLabId={selectedLabId}
-      selectedLab={allLabs.find((l) => l.id === selectedLabId)}
       filterPeriod={filterPeriod}
       dateRange={dateRange}
       isCustomDateRange={isCustomDateRange}

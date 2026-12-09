@@ -1,6 +1,6 @@
 import React from "react";
 import { Select, Radio, DatePicker, Button, Dropdown } from "antd";
-import { DownloadOutlined, ExperimentOutlined, ReloadOutlined } from "../../../components/common/Icon";
+import { DownloadOutlined, ReloadOutlined } from "../../../components/common/Icon";
 import { DownOutlined, LoadingOutlined } from "@ant-design/icons";
 import { Dayjs } from "dayjs";
 import { LaboratoryDto } from "../../../services/masterDataService";
@@ -13,7 +13,6 @@ const { RangePicker } = DatePicker;
 export interface LabReportToolbarProps {
   allowedLabs: LaboratoryDto[];
   selectedLabId: string;
-  selectedLab: LaboratoryDto | undefined;
   filterPeriod: FilterPeriod;
   dateRange: [Dayjs, Dayjs];
   isCustomDateRange: boolean;
@@ -33,7 +32,6 @@ export interface LabReportToolbarProps {
 const LabReportToolbar: React.FC<LabReportToolbarProps> = ({
   allowedLabs,
   selectedLabId,
-  selectedLab,
   filterPeriod,
   dateRange,
   isCustomDateRange,
@@ -53,14 +51,6 @@ const LabReportToolbar: React.FC<LabReportToolbarProps> = ({
 
   return (
     <div className="statistics-filter-bar">
-      <h2 className="statistics-title">
-        <ExperimentOutlined /> Báo cáo phòng Lab
-        {selectedLab && (
-          <span style={{ fontSize: 16, fontWeight: 400, color: "#595959", marginLeft: 12 }}>
-            — {selectedLab.name}
-          </span>
-        )}
-      </h2>
       <div className="statistics-filter-controls">
         <Select
           value={selectedLabId}

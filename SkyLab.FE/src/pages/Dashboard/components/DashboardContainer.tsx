@@ -37,7 +37,7 @@ import {
 } from "../columns";
 import "../Dashboard.css";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 type FilterPeriod = "month" | "quarter" | "half_year" | "year";
 
@@ -193,9 +193,6 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
   if (error) {
     return (
       <div>
-        <Title level={3} style={{ marginBottom: 24 }}>
-          Báo cáo Tổng quan
-        </Title>
         <Alert message="Lỗi" description={error} type="error" showIcon />
       </div>
     );
@@ -205,9 +202,6 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
     <div>
       {/* Filter Bar */}
       <div className="dashboard-filter-bar">
-        <Title level={3} className="dashboard-title">
-          Báo cáo Tổng quan
-        </Title>
         <div className="dashboard-filter-controls">
           <div className="dashboard-period-tabs">
             <Radio.Group

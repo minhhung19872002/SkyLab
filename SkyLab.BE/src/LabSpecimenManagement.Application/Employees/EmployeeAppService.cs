@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.Email;
@@ -12,6 +13,7 @@ using LabSpecimenManagement.TemporaryAccess;
 using RolePermissionGroupDto = LabSpecimenManagement.RoleManagement.PermissionGroupDto;
 using RolePermissionDto = LabSpecimenManagement.RoleManagement.PermissionDto;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -22,6 +24,7 @@ using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Identity;
 using Volo.Abp.PermissionManagement;
 using IdentityUser = Volo.Abp.Identity.IdentityUser;
+using EntityNotFoundException = LabSpecimenManagement.Common.Exceptions.EntityNotFoundException;
 
 namespace LabSpecimenManagement.Employees;
 
@@ -37,6 +40,10 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
     private readonly IPermissionManager _permissionManager;
     private readonly IPermissionGrantRepository _permissionGrantRepository;
     private readonly IRepository<TemporaryAccessGrant, Guid> _grantRepository;
+    private readonly EmployeeBranchDirectoryFactory _directoryFactory;
+    private readonly UserBranchAssignmentManager _assignmentManager;
+    private readonly ICurrentBranch _currentBranch;
+    private readonly IDataFilter<IMultiBranch> _branchFilter;
 
     public EmployeeAppService(
         IIdentityUserRepository userRepository,
@@ -46,7 +53,11 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         IEmailService emailService,
         IPermissionManager permissionManager,
         IPermissionGrantRepository permissionGrantRepository,
-        IRepository<TemporaryAccessGrant, Guid> grantRepository)
+        IRepository<TemporaryAccessGrant, Guid> grantRepository,
+        EmployeeBranchDirectoryFactory directoryFactory,
+        UserBranchAssignmentManager assignmentManager,
+        ICurrentBranch currentBranch,
+        IDataFilter<IMultiBranch> branchFilter)
     {
         _userRepository = userRepository;
         _userManager = userManager;
@@ -56,73 +67,41 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         _permissionManager = permissionManager;
         _permissionGrantRepository = permissionGrantRepository;
         _grantRepository = grantRepository;
+        _directoryFactory = directoryFactory;
+        _assignmentManager = assignmentManager;
+        _currentBranch = currentBranch;
+        _branchFilter = branchFilter;
     }
+
+    #region Danh sách / thống kê theo chi nhánh
 
     public async Task<PagedResultDto<EmployeeDto>> GetListAsync(GetEmployeesInput input)
     {
-        // Get all users first for filtering (ABP Identity doesn't support advanced filters)
-        var allUsers = await _userRepository.GetListAsync();
+        var directory = await _directoryFactory.CreateAsync();
+        var scope = _directoryFactory.ResolveScope(directory.Editor, input.BranchId);
 
-        // Exclude accounts auto-created by "Lịch trực" (TemporaryAccessGrant with External employees)
-        var externalUserIds = (await _grantRepository.GetListAsync(g => g.ExternalUserId.HasValue))
-            .Select(g => g.ExternalUserId!.Value)
-            .ToHashSet();
-        allUsers = allUsers.Where(u => !externalUserIds.Contains(u.Id)).ToList();
+        var usersList = (await GetVisibleUsersAsync(directory, scope, input.Filter, input.IsActive)).ToList();
 
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
-
-        // Build filtered list with all conditions
-        var filteredUsers = allUsers.AsEnumerable();
-
-        // Filter by search text (name, username, email, phone)
-        if (!string.IsNullOrWhiteSpace(input.Filter))
-        {
-            filteredUsers = filteredUsers.WhereContainsIgnoreCase(
-                input.Filter,
-                u => u.UserName,
-                u => u.Name,
-                u => u.Surname,
-                u => u.Email,
-                u => u.PhoneNumber,
-                u => $"{u.Surname} {u.Name}"
-            );
-        }
-
-        // Filter by department if specified
+        // Phòng ban: theo dòng phân công trong phạm vi (xem tất cả: phòng ban ở bất kỳ chi nhánh nào)
         if (input.DepartmentId.HasValue)
         {
-            filteredUsers = filteredUsers.Where(u => u.GetProperty<Guid?>("DepartmentId") == input.DepartmentId.Value);
+            usersList = usersList.Where(u => scope.IsAll
+                    ? directory.GetAssignments(u.Id).Any(a => a.DepartmentId == input.DepartmentId)
+                      || (directory.GetAssignments(u.Id).Count == 0 && u.GetProperty<Guid?>("DepartmentId") == input.DepartmentId)
+                    : directory.FindScoped(u.Id, scope)?.DepartmentId == input.DepartmentId)
+                .ToList();
         }
 
-        // Filter by active status if specified
-        if (input.IsActive.HasValue)
-        {
-            filteredUsers = filteredUsers.Where(u => u.IsActive == input.IsActive.Value);
-        }
-
-        // Convert to list for role filtering
-        var usersList = filteredUsers.ToList();
-
-        // Filter by role if specified
+        // Nhóm quyền: nhóm quyền hiệu lực trong phạm vi
         if (!string.IsNullOrEmpty(input.Role))
         {
-            var usersWithRole = new List<IdentityUser>();
-            foreach (var user in usersList)
-            {
-                var roles = await _userManager.GetRolesAsync(user);
-                if (roles.Contains(input.Role))
-                {
-                    usersWithRole.Add(user);
-                }
-            }
-            usersList = usersWithRole;
+            usersList = usersList
+                .Where(u => directory.GetScopedRoleNames(u.Id, scope).Contains(input.Role, StringComparer.OrdinalIgnoreCase))
+                .ToList();
         }
 
-        // Get total count after all filters
         var totalCount = usersList.Count;
 
-        // Apply sorting
         var sorting = input.Sorting ?? AppConstants.DefaultEmployeeSorting;
         if (sorting.Contains(SortingFields.CreationTime, StringComparison.OrdinalIgnoreCase))
         {
@@ -137,34 +116,187 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
                 : usersList.OrderBy(u => u.UserName).ToList();
         }
 
-        // Apply pagination
-        var pagedUsers = usersList
+        var dtos = usersList
             .Skip(input.SkipCount)
             .Take(input.MaxResultCount)
+            .Select(u => MapToDto(u, directory, scope))
             .ToList();
-
-        var dtos = new List<EmployeeDto>();
-        foreach (var user in pagedUsers)
-        {
-            var dto = await MapToDtoAsync(user, departmentDict);
-            dtos.Add(dto);
-        }
 
         return new PagedResultDto<EmployeeDto>(totalCount, dtos);
     }
 
+    /// <summary>
+    /// View "Theo chi nhánh": mỗi chi nhánh (trong phạm vi) 1 nhóm; nhân viên làm nhiều chi nhánh xuất hiện ở nhiều nhóm.
+    /// Nhóm "Toàn hệ thống" (dòng "Tất cả chi nhánh") chỉ quản trị hệ thống thấy.
+    /// </summary>
+    public async Task<List<EmployeeBranchGroupDto>> GetListByBranchAsync(GetEmployeesByBranchInput input)
+    {
+        var directory = await _directoryFactory.CreateAsync();
+        var scope = _directoryFactory.ResolveScope(directory.Editor);
+        var users = (await GetVisibleUsersAsync(directory, scope, input.Filter, input.IsActive))
+            .OrderBy(u => u.UserName)
+            .ToList();
+
+        var groups = new List<EmployeeBranchGroupDto>();
+
+        if (directory.Editor.IsSystemAdmin)
+        {
+            var systemWide = users.Where(u => directory.HasAllBranchesRow(u.Id)).ToList();
+            if (systemWide.Count > 0)
+            {
+                groups.Add(new EmployeeBranchGroupDto
+                {
+                    BranchId = null,
+                    BranchName = BranchConsts.SystemWideGroupName,
+                    IsAllBranches = true,
+                    Employees = systemWide.Select(u => MapToMember(u, directory, directory.GetAssignments(u.Id).First(a => a.BranchId == null))).ToList()
+                });
+            }
+        }
+
+        var branches = scope.IsAll
+            ? directory.Editor.AccessibleBranches
+            : directory.ActiveBranches.Where(b => b.Id == scope.BranchId).ToList();
+
+        foreach (var branch in branches)
+        {
+            var members = users
+                .Select(u => (User: u, Row: directory.GetAssignments(u.Id).FirstOrDefault(a => a.BranchId == branch.Id)))
+                .Where(x => x.Row != null)
+                .Select(x => MapToMember(x.User, directory, x.Row!))
+                .ToList();
+
+            groups.Add(new EmployeeBranchGroupDto
+            {
+                BranchId = branch.Id,
+                BranchCode = branch.Code,
+                BranchName = branch.Name,
+                IsAllBranches = false,
+                Employees = members
+            });
+        }
+
+        if (scope.IsAll && directory.Editor.CanViewAllBranches)
+        {
+            var unassigned = users.Where(u => directory.GetAssignments(u.Id).Count == 0).ToList();
+            if (unassigned.Count > 0)
+            {
+                groups.Add(new EmployeeBranchGroupDto
+                {
+                    BranchId = null,
+                    BranchName = BranchConsts.UnassignedGroupName,
+                    IsAllBranches = false,
+                    Employees = unassigned.Select(u => MapToMember(u, directory, null)).ToList()
+                });
+            }
+        }
+
+        return groups;
+    }
+
+    public async Task<EmployeeStatsDto> GetStatsAsync(GetEmployeeStatsInput input)
+    {
+        var directory = await _directoryFactory.CreateAsync();
+        var scope = _directoryFactory.ResolveScope(directory.Editor);
+        var users = (await GetVisibleUsersAsync(directory, scope, input.Filter, null)).ToList();
+
+        return new EmployeeStatsDto
+        {
+            Total = users.Count,
+            Active = users.Count(u => u.IsActive),
+            Inactive = users.Count(u => !u.IsActive),
+            MultiBranch = users.Count(u => directory.IsMultiBranch(u.Id)),
+            Temporary = users.Count(u => u.GetProperty<DateTime?>("AccountExpirationDate").HasValue)
+        };
+    }
+
+    /// <summary>Chi nhánh / phòng ban / nhóm quyền mà người dùng hiện tại được phép gán.</summary>
+    public async Task<EmployeeAssignmentOptionsDto> GetAssignmentOptionsAsync()
+    {
+        var editor = await _directoryFactory.GetEditorAccessAsync();
+        var branches = editor.AccessibleBranches;
+        var branchIds = branches.Select(b => b.Id).ToList();
+
+        List<Department> departments;
+        using (_branchFilter.Disable())
+        {
+            departments = await _departmentRepository.GetListAsync(d => d.IsActive && d.BranchId != null && branchIds.Contains(d.BranchId.Value));
+        }
+
+        var roles = await _roleRepository.GetListAsync();
+
+        return new EmployeeAssignmentOptionsDto
+        {
+            CanAssignAllBranches = editor.CanViewAllBranches,
+            Branches = branches.Select(b => new AssignmentBranchOptionDto { Id = b.Id, Code = b.Code, Name = b.Name }).ToList(),
+            Departments = departments
+                .OrderBy(d => d.SortOrder).ThenBy(d => d.Name)
+                .Select(d => new AssignmentDepartmentOptionDto { Id = d.Id, Name = d.Name, BranchId = d.BranchId })
+                .ToList(),
+            Roles = roles
+                .Where(r => editor.IsSystemAdmin || !UserBranchAssignmentManager.IsAdminRole(r.Name))
+                .OrderBy(r => r.Name)
+                .Select(r => new AssignmentRoleOptionDto { Id = r.Id, Name = r.Name })
+                .ToList()
+        };
+    }
+
+    private async Task<IEnumerable<IdentityUser>> GetVisibleUsersAsync(
+        EmployeeBranchDirectory directory, EmployeeScope scope, string? filter, bool? isActive)
+    {
+        var allUsers = await _userRepository.GetListAsync();
+
+        // Loại tài khoản tự tạo bởi "Lịch trực" (TemporaryAccessGrant với nhân viên bên ngoài)
+        var externalUserIds = (await _grantRepository.GetListAsync(g => g.ExternalUserId.HasValue))
+            .Select(g => g.ExternalUserId!.Value)
+            .ToHashSet();
+
+        var users = allUsers
+            .Where(u => !externalUserIds.Contains(u.Id))
+            .Where(u => directory.IsVisibleInScope(u.Id, scope));
+
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            users = users.WhereContainsIgnoreCase(
+                filter,
+                u => u.UserName,
+                u => u.Name,
+                u => u.Surname,
+                u => u.Email,
+                u => u.PhoneNumber,
+                u => $"{u.Surname} {u.Name}"
+            );
+        }
+
+        if (isActive.HasValue)
+        {
+            users = users.Where(u => u.IsActive == isActive.Value);
+        }
+
+        return users;
+    }
+
+    #endregion
+
     public async Task<EmployeeDto> GetAsync(Guid id)
     {
         var user = await _userRepository.GetAsync(id);
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, id);
 
-        return await MapToDtoAsync(user, departmentDict);
+        return MapToDto(user, directory, _directoryFactory.ResolveScope(directory.Editor));
     }
 
     [Authorize(LabSpecimenManagementPermissions.Users.Create)]
     public async Task<EmployeeDto> CreateAsync(CreateEmployeeDto input)
     {
+        var assignments = BuildAssignmentInputs(input.BranchAssignments);
+        if (assignments.Count == 0)
+        {
+            throw new ValidationException(UserBranchAssignmentManager.FieldName,
+                "Vui lòng phân công nhân viên cho ít nhất 1 chi nhánh.");
+        }
+
         // Parse fullName to get Name and Surname
         var nameParts = input.FullName.Trim().Split(' ', 2);
         var surname = nameParts.Length > 1 ? nameParts[0] : string.Empty;
@@ -181,10 +313,6 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         user.Surname = surname;
         user.SetPhoneNumber(input.Phone ?? string.Empty, false);
         user.SetIsActive(input.IsActive);
-
-        // Set extra properties
-        user.SetProperty("DepartmentId", input.DepartmentId);
-        user.SetProperty("Position", input.Position ?? string.Empty);
 
         // Set account expiration if temporary account
         if (input.IsTemporaryAccount && input.AccountExpirationDate.HasValue)
@@ -213,14 +341,17 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             password = GenerateRandomPassword();
         }
 
+        var editor = await _directoryFactory.GetEditorAccessAsync();
+
         var result = await _userManager.CreateAsync(user, password);
         if (!result.Succeeded)
         {
             throw new ValidationException("user", string.Join(", ", result.Errors.Select(e => e.Description)));
         }
 
-        // Note: Role assignment removed - quản lý quyền thông qua "Quản lý phân quyền"
-        // Nhân viên được gán quyền bằng cách thêm vào nhóm quyền trong Role Management
+        // Phân công chi nhánh (kiểm tra hợp lệ + đồng bộ nhóm quyền). Lỗi → rollback cả user (cùng UoW).
+        await _assignmentManager.ReplaceAsync(user, assignments, editor);
+        await CurrentUnitOfWork!.SaveChangesAsync();
 
         // Send welcome email with credentials (only for auto-generated password)
         if (!input.UseManualPassword)
@@ -241,16 +372,15 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             }
         }
 
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
-
-        return await MapToDtoAsync(user, departmentDict);
+        return await MapToDtoAsync(user);
     }
 
     [Authorize(LabSpecimenManagementPermissions.Users.Edit)]
     public async Task<EmployeeDto> UpdateAsync(Guid id, UpdateEmployeeDto input)
     {
         var user = await _userRepository.GetAsync(id);
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, id);
 
         if (!string.IsNullOrEmpty(input.FullName))
         {
@@ -274,18 +404,19 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             user.SetIsActive(input.IsActive.Value);
         }
 
-        if (input.DepartmentId.HasValue)
+        if (input.BranchAssignments == null)
         {
-            user.SetProperty("DepartmentId", input.DepartmentId.Value);
-        }
+            // Client cũ: chỉ cập nhật thông tin dự phòng (phân công chi nhánh giữ nguyên).
+            if (input.DepartmentId.HasValue)
+            {
+                user.SetProperty("DepartmentId", input.DepartmentId.Value);
+            }
 
-        if (input.Position != null)
-        {
-            user.SetProperty("Position", input.Position);
+            if (input.Position != null)
+            {
+                user.SetProperty("Position", input.Position);
+            }
         }
-
-        // Note: Role update removed - quản lý quyền thông qua "Quản lý phân quyền"
-        // Nhân viên được gán quyền bằng cách thêm vào nhóm quyền trong Role Management
 
         // Update account expiration
         if (input.IsTemporaryAccount.HasValue)
@@ -319,7 +450,14 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             user.SetProperty("AccountExpirationDate", expirationDate);
         }
 
-        await _userManager.UpdateAsync(user);
+        if (input.BranchAssignments != null)
+        {
+            await _assignmentManager.ReplaceAsync(user, BuildAssignmentInputs(input.BranchAssignments), directory.Editor);
+        }
+        else
+        {
+            (await _userManager.UpdateAsync(user)).CheckErrors();
+        }
 
         // M4: sync denormalized employee fields on active temporary access grants
         var grantsQuery = await _grantRepository.GetQueryableAsync();
@@ -336,36 +474,78 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             await _grantRepository.UpdateManyAsync(activeGrants, autoSave: true);
         }
 
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
-
-        return await MapToDtoAsync(user, departmentDict);
+        await CurrentUnitOfWork!.SaveChangesAsync();
+        return await MapToDtoAsync(user);
     }
 
+    /// <summary>
+    /// Xoá nhân viên. Nếu nhân viên còn làm ở chi nhánh người xoá không quản lý
+    /// thì chỉ gỡ phân công tại các chi nhánh người xoá quản lý (tài khoản dùng chung được giữ lại).
+    /// </summary>
     [Authorize(LabSpecimenManagementPermissions.Users.Delete)]
     public async Task DeleteAsync(Guid id)
     {
         var user = await _userRepository.GetAsync(id);
-        await _userManager.DeleteAsync(user);
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, id);
+
+        if (CurrentUser.Id == id)
+        {
+            throw new ValidationException("user", "Không thể tự xoá tài khoản của chính mình.");
+        }
+
+        var rows = directory.GetAssignments(id);
+        var foreignRows = rows.Where(a => !UserBranchAssignmentManager.CanManage(directory.Editor, a.BranchId)).ToList();
+
+        if (foreignRows.Count > 0)
+        {
+            var keep = foreignRows.Select(a => new BranchAssignmentInput
+            {
+                BranchId = a.BranchId,
+                DepartmentId = a.DepartmentId,
+                Position = a.Position,
+                RoleNames = directory.GetRoleNames(a)
+            }).ToList();
+
+            // Chỉ gửi các dòng "không quản lý được" → các dòng quản lý được bị gỡ, các dòng kia giữ nguyên.
+            await _assignmentManager.ReplaceAsync(user, Array.Empty<BranchAssignmentInput>(), directory.Editor);
+            Logger.LogInformation("Gỡ {Count} phân công chi nhánh của {User}; giữ {Kept} phân công ở chi nhánh khác.",
+                rows.Count - keep.Count, user.UserName, keep.Count);
+            return;
+        }
+
+        if (rows.Any(a => a.Roles.Any(r => UserBranchAssignmentManager.IsAdminRole(directory.RoleNames.GetValueOrDefault(r.RoleId))))
+            && !directory.Editor.IsSystemAdmin)
+        {
+            throw new ValidationException("user", "Chỉ quản trị hệ thống mới được xoá tài khoản quản trị.");
+        }
+
+        foreach (var row in rows)
+        {
+            await _assignmentManager.DeleteAssignmentAsync(row);
+        }
+
+        (await _userManager.DeleteAsync(user)).CheckErrors();
     }
 
     [Authorize(LabSpecimenManagementPermissions.Users.Edit)]
     public async Task<EmployeeDto> ToggleActiveAsync(Guid id, bool isActive)
     {
         var user = await _userRepository.GetAsync(id);
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, id);
+
         user.SetIsActive(isActive);
-        await _userManager.UpdateAsync(user);
+        (await _userManager.UpdateAsync(user)).CheckErrors();
 
-        var departments = await _departmentRepository.GetListAsync();
-        var departmentDict = departments.ToDictionary(d => d.Id, d => d.Name);
-
-        return await MapToDtoAsync(user, departmentDict);
+        return MapToDto(user, directory, _directoryFactory.ResolveScope(directory.Editor));
     }
 
     [Authorize(LabSpecimenManagementPermissions.Users.Edit)]
     public async Task<ResetPasswordResultDto> ResetPasswordAsync(Guid id, ResetPasswordDto input)
     {
         var user = await _userRepository.GetAsync(id);
+        EnsureCanAccess(await _directoryFactory.CreateAsync(), id);
 
         // Determine password based on mode
         string newPassword;
@@ -424,18 +604,41 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         return new ResetPasswordResultDto { Password = newPassword };
     }
 
-    private async Task<EmployeeDto> MapToDtoAsync(IdentityUser user, Dictionary<Guid, string> departmentDict)
-    {
-        var departmentId = user.GetProperty<Guid?>("DepartmentId");
-        string? departmentName = null;
-        if (departmentId.HasValue && departmentDict.ContainsKey(departmentId.Value))
+    private static List<BranchAssignmentInput> BuildAssignmentInputs(IEnumerable<EmployeeBranchAssignmentInputDto>? rows) =>
+        (rows ?? Enumerable.Empty<EmployeeBranchAssignmentInputDto>())
+        .Select(r => new BranchAssignmentInput
         {
-            departmentName = departmentDict[departmentId.Value];
-        }
+            BranchId = r.BranchId,
+            DepartmentId = r.DepartmentId,
+            Position = r.Position,
+            RoleNames = r.RoleNames?.ToList() ?? new List<string>()
+        })
+        .ToList();
 
-        var roles = await _userManager.GetRolesAsync(user);
-        var rolesList = roles.ToList();
-        var primaryRole = rolesList.FirstOrDefault(); // Keep for backward compatibility
+    private static void EnsureCanAccess(EmployeeBranchDirectory directory, Guid userId)
+    {
+        if (!directory.CanAccessUser(userId))
+        {
+            throw new EntityNotFoundException("Nhân viên", userId);
+        }
+    }
+
+    private async Task<EmployeeDto> MapToDtoAsync(IdentityUser user)
+    {
+        var directory = await _directoryFactory.CreateAsync();
+        return MapToDto(user, directory, _directoryFactory.ResolveScope(directory.Editor));
+    }
+
+    /// <summary>
+    /// Phòng ban/chức vụ/nhóm quyền ở cấp gốc phản ánh phạm vi đang xem;
+    /// <see cref="EmployeeDto.BranchAssignments"/> chứa toàn bộ phân công.
+    /// </summary>
+    private static EmployeeDto MapToDto(IdentityUser user, EmployeeBranchDirectory directory, EmployeeScope scope)
+    {
+        var scoped = directory.FindScoped(user.Id, scope);
+        var departmentId = scoped != null ? scoped.DepartmentId : user.GetProperty<Guid?>("DepartmentId");
+        var position = scoped != null ? scoped.Position : user.GetProperty<string?>("Position");
+        var rolesList = directory.GetScopedRoleNames(user.Id, scope);
 
         var fullName = $"{user.Surname} {user.Name}".Trim();
 
@@ -447,17 +650,45 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             FullName = string.IsNullOrWhiteSpace(fullName) ? user.UserName ?? string.Empty : fullName,
             Email = user.Email ?? string.Empty,
             Phone = user.PhoneNumber,
-            Role = primaryRole, // @deprecated - kept for backward compatibility
-            Roles = rolesList, // Danh sách nhóm quyền của nhân viên
-            Department = departmentName,
+            Role = rolesList.FirstOrDefault(), // @deprecated - kept for backward compatibility
+            Roles = rolesList,
+            Department = directory.GetDepartmentName(departmentId),
             DepartmentId = departmentId,
-            Position = user.GetProperty<string>("Position"),
+            Position = position,
             IsActive = user.IsActive,
             CreatedAt = user.CreationTime,
             LastLogin = user.GetProperty<DateTime?>("LastLoginTime"),
-            AccountExpirationDate = user.GetProperty<DateTime?>("AccountExpirationDate")
+            AccountExpirationDate = user.GetProperty<DateTime?>("AccountExpirationDate"),
+            BranchAssignments = directory.Ordered(directory.GetAssignments(user.Id)).Select(directory.ToDto).ToList(),
+            BranchCount = directory.GetBranchCount(user.Id),
+            IsMultiBranch = directory.IsMultiBranch(user.Id)
         };
 #pragma warning restore CS0618
+    }
+
+    private static EmployeeBranchMemberDto MapToMember(IdentityUser user, EmployeeBranchDirectory directory, UserBranchAssignment? row)
+    {
+        var fullName = $"{user.Surname} {user.Name}".Trim();
+        var expiration = user.GetProperty<DateTime?>("AccountExpirationDate");
+        var departmentId = row != null ? row.DepartmentId : user.GetProperty<Guid?>("DepartmentId");
+
+        return new EmployeeBranchMemberDto
+        {
+            Id = user.Id,
+            Username = user.UserName ?? string.Empty,
+            FullName = string.IsNullOrWhiteSpace(fullName) ? user.UserName ?? string.Empty : fullName,
+            Email = user.Email ?? string.Empty,
+            Phone = user.PhoneNumber,
+            IsActive = user.IsActive,
+            AccountExpirationDate = expiration,
+            IsExpired = expiration.HasValue && expiration.Value < DateTime.Now,
+            DepartmentId = departmentId,
+            DepartmentName = directory.GetDepartmentName(departmentId),
+            Position = row != null ? row.Position : user.GetProperty<string?>("Position"),
+            RoleNames = row != null ? directory.GetRoleNames(row) : new List<string>(),
+            BranchCount = directory.GetBranchCount(user.Id),
+            IsMultiBranch = directory.IsMultiBranch(user.Id)
+        };
     }
 
     private string GenerateRandomPassword()
@@ -753,20 +984,19 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
 
     #endregion
 
+
     #region User Roles Management
 
     /// <summary>
-    /// Get all roles with assignment status for a user
+    /// Danh sách nhóm quyền + trạng thái gán của nhân viên trong chi nhánh đang chọn.
     /// </summary>
     public async Task<List<UserRoleDto>> GetUserRolesAsync(Guid userId)
     {
-        var user = await _userRepository.GetAsync(userId);
-        if (user == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy người dùng");
-        }
+        await _userRepository.GetAsync(userId);
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
 
-        var userRoles = await _userManager.GetRolesAsync(user);
+        var userRoles = directory.GetScopedRoleNames(userId, _directoryFactory.ResolveScope(directory.Editor));
         var allRoles = await _roleRepository.GetListAsync();
 
         var result = new List<UserRoleDto>();
@@ -781,7 +1011,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
                 Id = role.Id,
                 Name = role.Name,
                 PermissionCount = permissionCount,
-                IsAssigned = userRoles.Contains(role.Name),
+                IsAssigned = userRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase),
                 IsStatic = role.IsStatic
             });
         }
@@ -790,57 +1020,29 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
     }
 
     /// <summary>
-    /// Add a role to user
+    /// Gán nhóm quyền cho nhân viên tại chi nhánh đang chọn.
     /// </summary>
     [Authorize(LabSpecimenManagementPermissions.Users.ManageRoles)]
     public async Task AddRoleToUserAsync(Guid userId, string roleName)
     {
         var user = await _userRepository.GetAsync(userId);
-        if (user == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy người dùng");
-        }
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
 
-        var role = await _roleRepository.FindByNormalizedNameAsync(roleName.ToUpperInvariant());
-        if (role == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy nhóm quyền");
-        }
-
-        var currentRoles = await _userManager.GetRolesAsync(user);
-        if (currentRoles.Contains(roleName))
-        {
-            throw new UserFriendlyException("Người dùng đã có nhóm quyền này");
-        }
-
-        await _userManager.AddToRoleAsync(user, roleName);
+        await _assignmentManager.AddRoleAsync(user, roleName, _currentBranch, directory.Editor);
     }
 
     /// <summary>
-    /// Remove a role from user
+    /// Bỏ nhóm quyền của nhân viên tại chi nhánh đang chọn.
     /// </summary>
     [Authorize(LabSpecimenManagementPermissions.Users.ManageRoles)]
     public async Task RemoveRoleFromUserAsync(Guid userId, string roleName)
     {
         var user = await _userRepository.GetAsync(userId);
-        if (user == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy người dùng");
-        }
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
 
-        var role = await _roleRepository.FindByNormalizedNameAsync(roleName.ToUpperInvariant());
-        if (role == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy nhóm quyền");
-        }
-
-        var currentRoles = await _userManager.GetRolesAsync(user);
-        if (!currentRoles.Contains(roleName))
-        {
-            throw new UserFriendlyException("Người dùng không có nhóm quyền này");
-        }
-
-        await _userManager.RemoveFromRoleAsync(user, roleName);
+        await _assignmentManager.RemoveRoleAsync(user, roleName, _currentBranch, directory.Editor);
     }
 
     #endregion

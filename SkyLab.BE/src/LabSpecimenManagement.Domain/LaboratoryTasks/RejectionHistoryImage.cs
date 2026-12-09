@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// <summary>
 /// Hình ảnh đính kèm trong lịch sử từ chối/báo không TN được
 /// </summary>
-public class RejectionHistoryImage : CreationAuditedEntity<Guid>
+public class RejectionHistoryImage : CreationAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// IndicatorRejectionHistory ID (Foreign Key)
     /// </summary>

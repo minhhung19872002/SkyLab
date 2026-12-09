@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using LabSpecimenManagement.MasterData;
@@ -8,8 +9,17 @@ namespace LabSpecimenManagement.Quotations;
 /// <summary>
 /// Báo giá - Quotation
 /// </summary>
-public class Quotation : FullAuditedAggregateRoot<Guid>
+public class Quotation : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
+    /// <summary>Snapshot mã chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchCode { get; set; }
+
+    /// <summary>Snapshot tên chi nhánh tại thời điểm tạo.</summary>
+    public string? BranchName { get; set; }
+
     /// <summary>
     /// Mã báo giá - tự động sinh (BG-YYYYMMDD-XXXX)
     /// </summary>

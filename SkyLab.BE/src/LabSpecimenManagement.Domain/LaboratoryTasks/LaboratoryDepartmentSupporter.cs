@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Auditing;
 using Volo.Abp.Domain.Entities;
@@ -9,8 +10,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// Khác với LaboratoryTaskSupporter (per-task), entity này scope theo LaboratoryId
 /// Có thời hạn (ExpirationDate), tự động xóa bằng cronjob khi hết hạn
 /// </summary>
-public class LaboratoryDepartmentSupporter : Entity<Guid>, IHasCreationTime, IMayHaveCreator
+public class LaboratoryDepartmentSupporter : Entity<Guid>, IHasCreationTime, IMayHaveCreator, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// Laboratory ID - khoa phòng (Foreign Key)
     /// </summary>

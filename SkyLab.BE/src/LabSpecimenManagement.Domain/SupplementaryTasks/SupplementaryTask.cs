@@ -1,10 +1,14 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
 namespace LabSpecimenManagement.SupplementaryTasks;
 
-public class SupplementaryTask : FullAuditedAggregateRoot<Guid>
+public class SupplementaryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     public string Title { get; set; }
     public string? Description { get; set; }
     public Guid AssignedToId { get; set; }

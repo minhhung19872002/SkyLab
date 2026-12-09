@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.Common;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.MasterData;
 /// <summary>
 /// Chỉ tiêu - Indicator
 /// </summary>
-public class Indicator : FullAuditedAggregateRoot<Guid>, IHasActive
+public class Indicator : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// Mã chỉ tiêu (tự động sinh: CT-0001, CT-0002...)
     /// </summary>

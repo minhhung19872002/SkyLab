@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Entities;
@@ -66,6 +67,13 @@ public interface IEntityValidationService
 /// </summary>
 public class EntityValidationService : IEntityValidationService, ITransientDependency
 {
+    private readonly ICurrentBranch _currentBranch;
+
+    public EntityValidationService(ICurrentBranch currentBranch)
+    {
+        _currentBranch = currentBranch;
+    }
+
     /// <inheritdoc/>
     public async Task ValidateUniqueAsync<T>(
         IRepository<T, Guid> repository,
@@ -75,6 +83,10 @@ public class EntityValidationService : IEntityValidationService, ITransientDepen
         Guid? excludeId = null) where T : class, IEntity<Guid>
     {
         var query = await repository.GetQueryableAsync();
+
+        // Dữ liệu chi nhánh chỉ cần duy nhất trong 1 chi nhánh: ở chi nhánh cụ thể global filter đã lọc sẵn,
+        // còn khi đang xem "Tất cả chi nhánh" thì so trong chi nhánh của bản ghi đang sửa.
+        query = ScopeToEditingBranch(query, excludeId);
 
         // Apply the predicate
         query = query.Where(predicate);
@@ -90,6 +102,31 @@ public class EntityValidationService : IEntityValidationService, ITransientDepen
         {
             throw new ValidationException(field, errorMessage);
         }
+    }
+
+    private IQueryable<T> ScopeToEditingBranch<T>(IQueryable<T> query, Guid? excludeId) where T : class, IEntity<Guid>
+    {
+        if (!typeof(IMultiBranch).IsAssignableFrom(typeof(T)) || !_currentBranch.IsAllBranches)
+        {
+            return query;
+        }
+
+        if (!excludeId.HasValue)
+        {
+            // Tạo mới khi đang xem "Tất cả chi nhánh" → phải chọn 1 chi nhánh cụ thể.
+            throw new ValidationException(BranchConsts.SelectBranchErrorField, BranchConsts.SelectBranchToCreateMessage);
+        }
+
+        var parameter = Expression.Parameter(typeof(T), "x");
+        var branchIdProperty = Expression.Property(parameter, nameof(IMultiBranch.BranchId));
+        var branchIdSelector = Expression.Lambda<Func<T, Guid?>>(branchIdProperty, parameter);
+
+        var editingBranchId = query.Where(x => x.Id == excludeId.Value).Select(branchIdSelector).FirstOrDefault();
+
+        var sameBranch = Expression.Lambda<Func<T, bool>>(
+            Expression.Equal(branchIdProperty, Expression.Constant(editingBranchId, typeof(Guid?))),
+            parameter);
+        return query.Where(sameBranch);
     }
 
     /// <inheritdoc/>

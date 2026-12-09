@@ -39,6 +39,14 @@ public class EmployeeDto
     /// </summary>
     public bool IsTemporaryAccount => AccountExpirationDate.HasValue;
 
+    /// <summary>Toàn bộ phân công chi nhánh của nhân viên.</summary>
+    public List<EmployeeBranchAssignmentDto> BranchAssignments { get; set; } = new();
+
+    /// <summary>Số chi nhánh làm việc (dòng "Tất cả chi nhánh" = mọi chi nhánh đang hoạt động).</summary>
+    public int BranchCount { get; set; }
+
+    public bool IsMultiBranch { get; set; }
+
     /// <summary>
     /// True if account has expired (past expiration date).
     /// </summary>

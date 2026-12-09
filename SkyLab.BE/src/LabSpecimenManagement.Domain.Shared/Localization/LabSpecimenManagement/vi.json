@@ -11,6 +11,11 @@
     "Permission:Organizations.Edit": "Sửa cơ sở/doanh nghiệp",
     "Permission:Organizations.Delete": "Xóa cơ sở/doanh nghiệp",
 
+    "Permission:Branches": "Quản trị doanh nghiệp (chi nhánh)",
+    "Permission:Branches.Create": "Tạo chi nhánh",
+    "Permission:Branches.Edit": "Sửa chi nhánh",
+    "Permission:Branches.Delete": "Xóa chi nhánh",
+
     "Permission:LabReport": "Thống kê phòng lab",
     "Permission:LabReport.ViewStatistics": "Xem thống kê",
     "Permission:LabReport.Export": "Xuất báo cáo thống kê"

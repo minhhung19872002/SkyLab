@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.TestRequests;
 /// <summary>
 /// Lịch sử thay đổi phiếu yêu cầu thử nghiệm
 /// </summary>
-public class TestRequestChangeHistory : CreationAuditedEntity<Guid>
+public class TestRequestChangeHistory : CreationAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// ID phiếu yêu cầu
     /// </summary>

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.Common;
 using Volo.Abp.Domain.Entities;
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.MasterData;
 /// <summary>
 /// Bảng trung gian liên kết Loại mẫu và Chỉ tiêu (Many-to-Many)
 /// </summary>
-public class SpecimenTypeIndicator : Entity<Guid>, IHasActive
+public class SpecimenTypeIndicator : Entity<Guid>, IHasActive, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// ID Loại mẫu
     /// </summary>

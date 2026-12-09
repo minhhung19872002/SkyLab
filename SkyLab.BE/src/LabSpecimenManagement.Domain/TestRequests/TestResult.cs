@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.TestRequests;
 /// Kết quả thử nghiệm - Test Result
 /// ISO/IEC 17025:2017 - Section 7.8 Reporting of results
 /// </summary>
-public class TestResult : FullAuditedAggregateRoot<Guid>
+public class TestResult : FullAuditedAggregateRoot<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     public Guid TestId { get; set; }
 
     /// <summary>

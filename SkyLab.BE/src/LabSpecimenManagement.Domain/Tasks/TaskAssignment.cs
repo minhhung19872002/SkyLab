@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.Tasks;
 /// <summary>
 /// Phân công công việc - Task Assignment
 /// </summary>
-public class TaskAssignment : FullAuditedAggregateRoot<Guid>
+public class TaskAssignment : FullAuditedAggregateRoot<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// Mã công việc (auto-generated: TASK-YYYYMMDD-XXXX)
     /// </summary>

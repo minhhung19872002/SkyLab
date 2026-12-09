@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using LabSpecimenManagement.Common;
 using Volo.Abp.Domain.Entities;
@@ -8,8 +9,11 @@ namespace LabSpecimenManagement.MasterData;
 /// Bảng trung gian liên kết Tiêu chuẩn và Chỉ tiêu (Many-to-Many)
 /// Chỉ tiêu so sánh trong tiêu chuẩn
 /// </summary>
-public class StandardIndicator : Entity<Guid>, IHasActive
+public class StandardIndicator : Entity<Guid>, IHasActive, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// ID Tiêu chuẩn
     /// </summary>

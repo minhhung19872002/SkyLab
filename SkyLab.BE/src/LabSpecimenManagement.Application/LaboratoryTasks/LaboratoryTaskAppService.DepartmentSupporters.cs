@@ -204,7 +204,7 @@ public partial class LaboratoryTaskAppService
         if (!labIds.Any())
         {
             var currentUser = await _userRepository.FindAsync(currentUserId.Value);
-            var departmentId = currentUser?.GetProperty<Guid?>("DepartmentId");
+            var departmentId = currentUser == null ? null : (await BranchProfiles.GetAsync(currentUser)).DepartmentId;
             if (departmentId.HasValue)
             {
                 var labs = await _laboratoryRepository.GetListAsync(l => l.DepartmentId == departmentId.Value);

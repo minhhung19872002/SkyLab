@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using LabSpecimenManagement.MasterData;
@@ -10,8 +11,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// Công việc của khoa phòng - Laboratory Task
 /// Được tạo tự động khi TestRequest được tạo, group theo Laboratory
 /// </summary>
-public class LaboratoryTask : FullAuditedAggregateRoot<Guid>
+public class LaboratoryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// TestRequest ID (Foreign Key)
     /// </summary>

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using LabSpecimenManagement.Common;
@@ -9,8 +10,11 @@ namespace LabSpecimenManagement.Subcontractors;
 /// Nhà thầu phụ - Subcontractor
 /// ISO/IEC 17025:2017 Section 7.1.1
 /// </summary>
-public class Subcontractor : FullAuditedAggregateRoot<Guid>, IHasActive
+public class Subcontractor : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// Mã nhà thầu (auto-generated)
     /// </summary>

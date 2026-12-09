@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.TestRequests;
 /// <summary>
 /// Tệp đính kèm phiếu yêu cầu - Test Request Attachment
 /// </summary>
-public class TestRequestAttachment : CreationAuditedEntity<Guid>
+public class TestRequestAttachment : CreationAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     public Guid TestRequestId { get; set; }
 
     /// <summary>

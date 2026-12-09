@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.ComponentModel.DataAnnotations;
 using LabSpecimenManagement.TestRequests;
@@ -9,8 +10,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// Lưu trạng thái KTV đã nhận mẫu theo (LaboratoryTaskId, SampleId)
 /// KTV phải nhận mẫu trước khi có thể thực hiện thí nghiệm
 /// </summary>
-public class LaboratoryTaskSampleReceived : Entity<Guid>
+public class LaboratoryTaskSampleReceived : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// LaboratoryTask ID (Foreign Key)
     /// </summary>

@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -7,8 +8,11 @@ namespace LabSpecimenManagement.TestRequests;
 /// Lịch sử đường đi của mẫu - Specimen History
 /// ISO/IEC 17025:2017 - Section 7.11 Control of data and information management
 /// </summary>
-public class SpecimenHistory : CreationAuditedEntity<Guid>
+public class SpecimenHistory : CreationAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     public Guid SpecimenId { get; set; }
 
     /// <summary>

@@ -131,16 +131,18 @@ public partial class LaboratoryTaskAppService
             var qlktUser = await _userRepository.FindAsync(task.TechnicalManagerId.Value);
             if (qlktUser != null)
             {
-                qlktDepartmentId = qlktUser.GetProperty<Guid?>("DepartmentId");
+                qlktDepartmentId = (await BranchProfiles.GetAsync(qlktUser, task.BranchId)).DepartmentId;
             }
         }
 
         // Get all active users and exclude existing supporters and QLKT
-        var users = await _userRepository.GetListAsync();
+        var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
+        var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
         var availableUsers = users
             .Where(u => u.IsActive && !existingUserIds.Contains(u.Id))
             // Filter by same department as QLKT (if QLKT has department)
-            .Where(u => !qlktDepartmentId.HasValue || u.GetProperty<Guid?>("DepartmentId") == qlktDepartmentId.Value)
+            .Where(u => profiles[u.Id].IsMember)
+            .Where(u => !qlktDepartmentId.HasValue || profiles[u.Id].DepartmentId == qlktDepartmentId.Value)
             .Select(u => new UserLookupDto
             {
                 Id = u.Id,

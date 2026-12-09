@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.NCRs;
 using LabSpecimenManagement.Tasks;
@@ -44,6 +45,7 @@ public class LabSampleDataSeedContributor : IDataSeedContributor, ITransientDepe
     private readonly LabUsersDataSeedContributor _labUsersDataSeedContributor;
     private readonly IGuidGenerator _guidGenerator;
     private readonly IConfiguration _configuration;
+    private readonly ICurrentBranch _currentBranch;
 
     public LabSampleDataSeedContributor(
         IRepository<Department, Guid> departmentRepository,
@@ -69,7 +71,8 @@ public class LabSampleDataSeedContributor : IDataSeedContributor, ITransientDepe
         IIdentityUserRepository userRepository,
         LabUsersDataSeedContributor labUsersDataSeedContributor,
         IGuidGenerator guidGenerator,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ICurrentBranch currentBranch)
     {
         _departmentRepository = departmentRepository;
         _specimenTypeRepository = specimenTypeRepository;
@@ -95,6 +98,7 @@ public class LabSampleDataSeedContributor : IDataSeedContributor, ITransientDepe
         _labUsersDataSeedContributor = labUsersDataSeedContributor;
         _guidGenerator = guidGenerator;
         _configuration = configuration;
+        _currentBranch = currentBranch;
     }
 
     public async Task SeedAsync(DataSeedContext context)
@@ -105,6 +109,9 @@ public class LabSampleDataSeedContributor : IDataSeedContributor, ITransientDepe
         {
             return;
         }
+
+        // Dữ liệu mẫu thuộc chi nhánh khởi tạo (master data tách riêng theo chi nhánh).
+        using var _ = _currentBranch.Change(BranchConsts.InitialBranchId);
 
         // Bỏ seed master data - dữ liệu sẽ được nhập từ Excel import
         await SeedDepartmentsAsync();

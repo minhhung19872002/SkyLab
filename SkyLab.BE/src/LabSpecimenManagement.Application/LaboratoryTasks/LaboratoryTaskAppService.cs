@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
@@ -30,6 +31,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
     // Positions that are considered as technicians (for dropdown filtering)
     private static readonly string[] TechnicianPositions = { "Nhân viên", "Thử nghiệm viên" };
+
+    private UserBranchProfileProvider BranchProfiles => LazyServiceProvider.LazyGetRequiredService<UserBranchProfileProvider>();
 
     private readonly IRepository<LaboratoryTask, Guid> _laboratoryTaskRepository;
     private readonly IRepository<LaboratoryTaskIndicator, Guid> _laboratoryTaskIndicatorRepository;
@@ -1641,14 +1644,21 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
     public async Task<ListResultDto<UserLookupDto>> GetTechniciansByLaboratoryAsync(Guid? laboratoryId)
     {
-        // Get all active users filtered by Position (Nhân viên, Thử nghiệm viên)
-        var users = await _userRepository.GetListAsync();
+        // Get all active users filtered by Position (Nhân viên, Thử nghiệm viên) tại chi nhánh đang chọn
+        var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
+        var profiles = await BranchProfiles.GetManyAsync(users);
         var technicians = new List<UserLookupDto>();
 
-        foreach (var user in users.Where(u => u.IsActive))
+        foreach (var user in users)
         {
+            var profile = profiles[user.Id];
+            if (!profile.IsMember)
+            {
+                continue;
+            }
+
             // Filter by position
-            var position = user.GetProperty<string>("Position");
+            var position = profile.Position;
             if (string.IsNullOrWhiteSpace(position) || !TechnicianPositions.Contains(position))
             {
                 continue;
@@ -1681,17 +1691,24 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         if (task.TechnicalManagerId.HasValue)
         {
             var qlktUser = await _userRepository.GetAsync(task.TechnicalManagerId.Value);
-            qlktDepartmentId = qlktUser.GetProperty<Guid?>("DepartmentId");
+            qlktDepartmentId = (await BranchProfiles.GetAsync(qlktUser, task.BranchId)).DepartmentId;
         }
 
-        // Get all active users
-        var users = await _userRepository.GetListAsync();
+        // Get all active users thuộc chi nhánh của task
+        var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
+        var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
         var technicians = new List<UserLookupDto>();
 
-        foreach (var user in users.Where(u => u.IsActive))
+        foreach (var user in users)
         {
+            var profile = profiles[user.Id];
+            if (!profile.IsMember)
+            {
+                continue;
+            }
+
             // Filter by position: only "Nhân viên" or "Thử nghiệm viên"
-            var position = user.GetProperty<string>("Position");
+            var position = profile.Position;
             if (string.IsNullOrWhiteSpace(position) || !TechnicianPositions.Contains(position))
             {
                 continue;
@@ -1700,7 +1717,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             // Filter by same department as QLKT (if QLKT has department)
             if (qlktDepartmentId.HasValue)
             {
-                var userDepartmentId = user.GetProperty<Guid?>("DepartmentId");
+                var userDepartmentId = profile.DepartmentId;
                 if (!userDepartmentId.HasValue || userDepartmentId.Value != qlktDepartmentId.Value)
                 {
                     continue;
@@ -2775,13 +2792,15 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         //     qlktDepartmentId = qlktUser.GetProperty<Guid?>("DepartmentId");
         // }
 
-        var users = await _userRepository.GetListAsync();
+        var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
+        var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
         var qualityManagerIds = new List<Guid>();
 
-        foreach (var user in users.Where(u => u.IsActive))
+        foreach (var user in users)
         {
-            var userRoles = await _userRepository.GetRolesAsync(user.Id);
-            if (!userRoles.Any(r => QualityManagerRoleNames.Contains(r.Name)))
+            // Chỉ QLCL làm việc tại chi nhánh của task
+            var profile = profiles[user.Id];
+            if (!profile.IsMember || !profile.RoleNames.Any(r => QualityManagerRoleNames.Contains(r)))
             {
                 continue;
             }
@@ -2812,17 +2831,19 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         if (task.TechnicalManagerId.HasValue)
         {
             var qlktUser = await _userRepository.GetAsync(task.TechnicalManagerId.Value);
-            qlktDepartmentId = qlktUser.GetProperty<Guid?>("DepartmentId");
+            qlktDepartmentId = (await BranchProfiles.GetAsync(qlktUser, task.BranchId)).DepartmentId;
         }
 
-        var users = await _userRepository.GetListAsync();
+        var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
+        var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
         var qualityManagers = new List<UserLookupDto>();
 
-        foreach (var user in users.Where(u => u.IsActive))
+        foreach (var user in users)
         {
-            // Check if user has QualityManager role
-            var userRoles = await _userRepository.GetRolesAsync(user.Id);
-            if (!userRoles.Any(r => QualityManagerRoleNames.Contains(r.Name)))
+            var profile = profiles[user.Id];
+
+            // Check if user has QualityManager role tại chi nhánh của task
+            if (!profile.IsMember || !profile.RoleNames.Any(r => QualityManagerRoleNames.Contains(r)))
             {
                 continue;
             }
@@ -2830,7 +2851,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             // Filter by same department as QLKT (if QLKT has department)
             if (qlktDepartmentId.HasValue)
             {
-                var userDepartmentId = user.GetProperty<Guid?>("DepartmentId");
+                var userDepartmentId = profile.DepartmentId;
                 if (userDepartmentId != qlktDepartmentId)
                 {
                     continue;

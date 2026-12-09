@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -10,8 +11,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// Bảng trung gian liên kết LaboratoryTask với TestRequestSampleIndicator
 /// Bao gồm thông tin gán phương pháp, Thử nghiệm viên, kết quả và duyệt
 /// </summary>
-public class LaboratoryTaskIndicator : Entity<Guid>
+public class LaboratoryTaskIndicator : Entity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// LaboratoryTask ID (Foreign Key)
     /// </summary>

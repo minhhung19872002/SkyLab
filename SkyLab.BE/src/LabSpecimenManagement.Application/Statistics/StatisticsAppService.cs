@@ -406,11 +406,14 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var techCountByDept = new Dictionary<Guid, int>();
         if (techRole != null)
         {
-            var technicians = await _identityUserRepository.GetListAsync(roleId: techRole.Id);
-            techCountByDept = technicians
-                .GroupBy(u => u.GetProperty<Guid?>("DepartmentId"))
-                .Where(g => g.Key.HasValue)
-                .ToDictionary(g => g.Key!.Value, g => g.Count());
+            // Phòng ban + nhóm quyền theo từng dòng phân công chi nhánh (1 user có thể ở nhiều phòng ban của nhiều chi nhánh)
+            var assignmentRepository = LazyServiceProvider.LazyGetRequiredService<IRepository<LabSpecimenManagement.Branches.UserBranchAssignment, Guid>>();
+            var assignmentQuery = await assignmentRepository.WithDetailsAsync(a => a.Roles);
+            var techAssignments = await AsyncExecuter.ToListAsync(assignmentQuery
+                .Where(a => a.DepartmentId != null && a.Roles.Any(r => r.RoleId == techRole.Id)));
+            techCountByDept = techAssignments
+                .GroupBy(a => a.DepartmentId!.Value)
+                .ToDictionary(g => g.Key, g => g.Select(a => a.UserId).Distinct().Count());
         }
 
         return labs.Select(lab =>

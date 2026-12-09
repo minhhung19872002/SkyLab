@@ -24,9 +24,175 @@ namespace LabSpecimenManagement.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LabSpecimenManagement.Branches.Branch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid?>("DeleterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("DeleterId");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("DeletionTime");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("LastModificationTime");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("LastModifierId");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("AppBranches", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.Branches.UserBranchAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("LastModificationTime");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("LastModifierId");
+
+                    b.Property<string>("Position")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("UserId", "BranchId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("UserId", "BranchId"), false);
+
+                    b.ToTable("AppUserBranchAssignments", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.Branches.UserBranchAssignmentRole", b =>
+                {
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("AssignmentId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("AppUserBranchAssignmentRoles", (string)null);
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.IndicatorImage", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -60,6 +226,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LaboratoryTaskIndicatorId");
 
                     b.ToTable("AppIndicatorImages", (string)null);
@@ -68,6 +236,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.IndicatorRejectionHistory", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -101,6 +272,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IndicatorId");
 
                     b.HasIndex("IsCannotTest");
@@ -113,6 +286,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryDepartmentSupporter", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -134,6 +310,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ExpirationDate");
 
                     b.HasIndex("LaboratoryId");
@@ -149,6 +327,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTask", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ConcurrencyStamp")
@@ -254,6 +435,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LaboratoryId");
 
                     b.HasIndex("RequestCompletionDate");
@@ -285,6 +468,9 @@ namespace LabSpecimenManagement.Migrations
 
                     b.Property<DateTime?>("AssignedDate")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("CustomerConfirmationDate")
                         .HasColumnType("timestamp without time zone");
@@ -406,6 +592,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("ApprovalStatus");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LaboratoryTaskId");
 
                     b.HasIndex("MethodId");
@@ -420,6 +608,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskSampleReceived", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("LaboratoryTaskId")
@@ -440,6 +631,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LaboratoryTaskId");
 
                     b.HasIndex("SampleId");
@@ -453,6 +646,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskSupporter", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -471,6 +667,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LaboratoryTaskId");
 
                     b.HasIndex("UserId");
@@ -484,6 +682,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.MethodChangeHistory", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ConfirmedByUserId")
@@ -565,6 +766,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IndicatorId");
 
                     b.HasIndex("IsApproved");
@@ -577,6 +780,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.RejectionHistoryImage", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -610,6 +816,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("RejectionHistoryId");
 
                     b.ToTable("AppRejectionHistoryImages", (string)null);
@@ -618,6 +826,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.SampleTestingImage", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -657,6 +868,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LaboratoryTaskId");
 
                     b.HasIndex("SampleId");
@@ -674,6 +887,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("Address")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -754,9 +970,11 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppCustomers", (string)null);
                 });
@@ -764,6 +982,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.Department", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -829,9 +1050,11 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppDepartments", (string)null);
                 });
@@ -839,6 +1062,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.Indicator", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -914,15 +1140,17 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
-
                     b.HasIndex("IndicatorGroupId");
 
                     b.HasIndex("IsActive");
 
                     b.HasIndex("ParentIndicatorId");
+
+                    b.HasIndex("BranchId", "Code")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppIndicators", (string)null);
                 });
@@ -930,6 +1158,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.IndicatorGroup", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ConcurrencyStamp")
@@ -987,9 +1218,11 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("BranchId", "Name")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Name"), false);
 
                     b.ToTable("AppIndicatorGroups", (string)null);
                 });
@@ -997,6 +1230,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.Laboratory", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -1060,13 +1296,15 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
-
                     b.HasIndex("DepartmentId");
 
                     b.HasIndex("IsActive");
+
+                    b.HasIndex("BranchId", "Code")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppLaboratories", (string)null);
                 });
@@ -1074,6 +1312,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.Note", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -1135,11 +1376,13 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("IsActive");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppNotes", (string)null);
                 });
@@ -1152,6 +1395,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("Address")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -1230,6 +1476,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IsActive");
 
                     b.HasIndex("Name");
@@ -1240,6 +1488,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.SampleCondition", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ConcurrencyStamp")
@@ -1297,6 +1548,8 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("IsActive");
 
@@ -1310,6 +1563,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1366,6 +1622,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IsActive");
 
                     b.ToTable("AppSampleTypeCategories", (string)null);
@@ -1374,6 +1632,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.SpecimenType", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -1449,11 +1710,13 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("SampleTypeCategoryId");
+
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("SampleTypeCategoryId");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppSpecimenTypes", (string)null);
                 });
@@ -1461,6 +1724,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.SpecimenTypeIndicator", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("IndicatorId")
@@ -1477,6 +1743,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IndicatorId");
 
                     b.HasIndex("SpecimenTypeId");
@@ -1490,6 +1758,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.Standard", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -1556,11 +1827,13 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("IsActive");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppStandards", (string)null);
                 });
@@ -1573,6 +1846,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("AllowedLimit")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("ComparisonOperator")
                         .HasMaxLength(10)
@@ -1619,6 +1895,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IndicatorId");
 
                     b.HasIndex("SpecimenTypeId");
@@ -1636,6 +1914,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.StorageLocation", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<int?>("Capacity")
@@ -1715,9 +1996,11 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppStorageLocations", (string)null);
                 });
@@ -1725,6 +2008,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.TestMethod", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -1797,11 +2083,13 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("IsActive");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppTestMethods", (string)null);
                 });
@@ -1809,6 +2097,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.TestMethodIndicator", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("FormattedUnit")
@@ -1847,6 +2138,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IndicatorId");
 
                     b.HasIndex("SpecimenTypeId");
@@ -1862,6 +2155,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.TestResultValue", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -1928,9 +2224,11 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppTestResultValues", (string)null);
                 });
@@ -1938,6 +2236,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.MasterData.TestResultValueIndicator", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("IndicatorId")
@@ -1956,6 +2257,8 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("IndicatorId");
 
@@ -1976,6 +2279,17 @@ namespace LabSpecimenManagement.Migrations
 
                     b.Property<Guid?>("AssignedToId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp without time zone");
@@ -2093,15 +2407,17 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("AssignedToId");
 
-                    b.HasIndex("NCRNumber")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
-
                     b.HasIndex("RelatedEntityId");
 
                     b.HasIndex("Severity");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("BranchId", "NCRNumber")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "NCRNumber"), false);
 
                     b.ToTable("AppNCRs", (string)null);
                 });
@@ -2177,6 +2493,17 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<DateTime>("CreationTime")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("CreationTime");
@@ -2242,6 +2569,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CreationTime");
 
                     b.HasIndex("QualityManagementTaskId");
@@ -2254,6 +2583,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.QualityManagement.QualityIndicatorStatusHistory", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Comment")
@@ -2279,6 +2611,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CreationTime");
 
                     b.HasIndex("QualityManagementIndicatorId");
@@ -2298,6 +2632,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("integer");
 
                     b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsPrinted")
@@ -2333,6 +2670,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("ApprovalStatus");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LaboratoryTaskIndicatorId");
 
                     b.HasIndex("QualityManagementTaskId");
@@ -2348,6 +2687,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("AssignedQualityManagerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ChangeHistoryId")
@@ -2435,6 +2777,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ChangeHistoryId");
 
                     b.HasIndex("ContractNumber");
@@ -2460,6 +2804,17 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("Address")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -2562,10 +2917,12 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("QuotationDate");
 
-                    b.HasIndex("QuotationNumber")
+                    b.HasIndex("Status");
+
+                    b.HasIndex("BranchId", "QuotationNumber")
                         .IsUnique();
 
-                    b.HasIndex("Status");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "QuotationNumber"), false);
 
                     b.ToTable("AppQuotations", (string)null);
                 });
@@ -2573,6 +2930,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.Quotations.QuotationSample", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Quantity")
@@ -2595,6 +2955,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("QuotationId");
 
                     b.ToTable("AppQuotationSamples", (string)null);
@@ -2603,6 +2965,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.Quotations.QuotationSampleIndicator", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("IndicatorFormattedName")
@@ -2650,6 +3015,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IndicatorId");
 
                     b.HasIndex("QuotationSampleId");
@@ -2669,6 +3036,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<decimal>("Amount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
                         .HasColumnType("timestamp without time zone")
@@ -2722,6 +3092,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("PaymentDate");
 
                     b.HasIndex("PaymentNumber");
@@ -2735,6 +3107,17 @@ namespace LabSpecimenManagement.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -2797,6 +3180,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ReceiptNumber");
 
                     b.HasIndex("Status");
@@ -2817,6 +3202,17 @@ namespace LabSpecimenManagement.Migrations
 
                     b.Property<DateTime?>("ApprovedDate")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -2925,13 +3321,15 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReportNumber")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
-
                     b.HasIndex("Status");
 
                     b.HasIndex("TestRequestId");
+
+                    b.HasIndex("BranchId", "ReportNumber")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "ReportNumber"), false);
 
                     b.ToTable("AppReports", (string)null);
                 });
@@ -2961,6 +3359,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("Address")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Capabilities")
                         .HasMaxLength(2000)
@@ -3052,11 +3453,13 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("BranchId", "Code")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("IsActive");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Code"), false);
 
                     b.ToTable("AppSubcontractors", (string)null);
                 });
@@ -3064,6 +3467,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.Subcontractors.SubcontractorCertification", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("CertificateNumber")
@@ -3128,6 +3534,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ExpiryDate");
 
                     b.HasIndex("SubcontractorId");
@@ -3149,6 +3557,9 @@ namespace LabSpecimenManagement.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("CompletionImageUrls")
                         .HasColumnType("text");
@@ -3230,6 +3641,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("AssignedToId");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("DueDate");
 
                     b.HasIndex("Status");
@@ -3240,6 +3653,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.SupplementaryTasks.SupplementaryTaskLog", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("ChangedAt")
@@ -3271,6 +3687,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("TaskId");
 
                     b.ToTable("AppSupplementaryTaskLogs", (string)null);
@@ -3285,6 +3703,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("AssignedToId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("CompletedDate")
@@ -3392,9 +3813,11 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("Status");
 
-                    b.HasIndex("TaskNumber")
+                    b.HasIndex("BranchId", "TaskNumber")
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "TaskNumber"), false);
 
                     b.ToTable("AppTaskAssignments", (string)null);
                 });
@@ -3520,6 +3943,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("ChangeType")
                         .HasColumnType("integer");
 
@@ -3552,6 +3978,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CreationTime");
 
                     b.HasIndex("TestRequestId");
@@ -3562,6 +3990,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.IndicatorNameChangeHistory", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -3598,6 +4029,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("LineId");
 
                     b.HasIndex("Source", "DocumentId");
@@ -3608,6 +4041,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.SampleIndicatorNote", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("CreatedBy")
@@ -3629,6 +4065,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("TestRequestSampleIndicatorId");
 
                     b.ToTable("SampleIndicatorNotes");
@@ -3637,6 +4075,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.Specimen", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -3727,6 +4168,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("Code");
 
                     b.HasIndex("Status");
@@ -3745,6 +4188,9 @@ namespace LabSpecimenManagement.Migrations
                         .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
                         .HasColumnType("timestamp without time zone")
@@ -3782,6 +4228,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("SpecimenId");
 
                     b.ToTable("AppSpecimenHistories", (string)null);
@@ -3797,6 +4245,9 @@ namespace LabSpecimenManagement.Migrations
 
                     b.Property<DateTime?>("AssignmentDate")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -3882,6 +4333,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("AssigneeId");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("Code");
 
                     b.HasIndex("SpecimenId");
@@ -3911,6 +4364,17 @@ namespace LabSpecimenManagement.Migrations
 
                     b.Property<DateTime?>("ApprovedDate")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<string>("CancellationReason")
                         .HasColumnType("text");
@@ -4242,6 +4706,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("ContractNumber");
 
                     b.HasIndex("RequestDate");
@@ -4256,6 +4722,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestAttachment", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -4293,6 +4762,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("TestRequestId");
 
                     b.ToTable("AppTestRequestAttachments", (string)null);
@@ -4310,6 +4781,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("integer");
 
                     b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -4345,6 +4819,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("ApprovalStatus");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CreationTime");
 
                     b.HasIndex("TestRequestId");
@@ -4355,6 +4831,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestDeliveryHistory", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -4377,6 +4856,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("TestRequestId");
 
                     b.ToTable("AppTestRequestDeliveryHistories", (string)null);
@@ -4387,6 +4868,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("IndicatorId")
                         .HasColumnType("uuid");
 
@@ -4394,6 +4878,8 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("IndicatorId");
 
@@ -4408,6 +4894,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestSample", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("CancelledDate")
@@ -4514,6 +5003,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("SampleCode");
 
                     b.HasIndex("TestRequestId");
@@ -4524,6 +5015,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestSampleAttachment", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreationTime")
@@ -4552,6 +5046,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("FileId")
                         .IsUnique();
 
@@ -4563,6 +5059,9 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestSampleIndicator", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("IndicatorCode")
@@ -4641,6 +5140,8 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("IndicatorId");
 
                     b.HasIndex("LaboratoryId");
@@ -4667,6 +5168,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("integer");
 
                     b.Property<Guid?>("ApproverId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ChartData")
@@ -4762,6 +5266,8 @@ namespace LabSpecimenManagement.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApprovalStatus");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("TestId");
 
@@ -6504,6 +7010,40 @@ namespace LabSpecimenManagement.Migrations
                     b.ToTable("AbpTenantConnectionStrings", (string)null);
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.Branches.UserBranchAssignment", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.Branches.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LabSpecimenManagement.MasterData.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Volo.Abp.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.Branches.UserBranchAssignmentRole", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.Branches.UserBranchAssignment", null)
+                        .WithMany("Roles")
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Volo.Abp.Identity.IdentityRole", null)
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.IndicatorImage", b =>
                 {
                     b.HasOne("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicator", "LaboratoryTaskIndicator")
@@ -7094,6 +7634,11 @@ namespace LabSpecimenManagement.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.Branches.UserBranchAssignment", b =>
+                {
+                    b.Navigation("Roles");
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.IndicatorRejectionHistory", b =>

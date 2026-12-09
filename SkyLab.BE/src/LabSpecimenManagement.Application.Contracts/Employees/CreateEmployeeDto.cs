@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace LabSpecimenManagement.Employees;
@@ -24,11 +25,14 @@ public class CreateEmployeeDto
     // Note: Role field removed - quản lý quyền thông qua "Quản lý phân quyền"
     // Nhân viên được gán quyền bằng cách thêm vào nhóm quyền trong Role Management
 
-    [Required]
-    public Guid DepartmentId { get; set; }
+    /// <summary>@deprecated Dùng BranchAssignments. Giữ cho client cũ.</summary>
+    public Guid? DepartmentId { get; set; }
 
     [StringLength(128)]
     public string? Position { get; set; }
+
+    /// <summary>Phân công chi nhánh (bắt buộc ít nhất 1 dòng).</summary>
+    public List<EmployeeBranchAssignmentInputDto>? BranchAssignments { get; set; }
 
     public bool IsActive { get; set; } = true;
 

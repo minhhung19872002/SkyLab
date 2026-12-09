@@ -54,6 +54,11 @@
     "Permission:Organizations": "Organizations",
     "Permission:Organizations.Create": "Create",
     "Permission:Organizations.Edit": "Edit",
-    "Permission:Organizations.Delete": "Delete"
+    "Permission:Organizations.Delete": "Delete",
+
+    "Permission:Branches": "Branches",
+    "Permission:Branches.Create": "Create",
+    "Permission:Branches.Edit": "Edit",
+    "Permission:Branches.Delete": "Delete"
   }
 }

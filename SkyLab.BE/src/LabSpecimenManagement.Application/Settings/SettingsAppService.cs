@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Mail;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
 using Microsoft.AspNetCore.Authorization;
@@ -47,7 +48,8 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
         var userId = CurrentUser.Id ?? throw new Common.Exceptions.UnauthorizedAccessException("Người dùng chưa đăng nhập");
         var user = await _userRepository.GetAsync(userId);
 
-        var departmentId = user.GetProperty<Guid?>("DepartmentId");
+        var profile = await LazyServiceProvider.LazyGetRequiredService<UserBranchProfileProvider>().GetAsync(user);
+        var departmentId = profile.DepartmentId;
         string? departmentName = null;
         if (departmentId.HasValue)
         {
@@ -66,7 +68,7 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
             PhoneNumber = user.PhoneNumber,
             Department = departmentName,
             DepartmentId = departmentId,
-            Position = user.GetProperty<string>("Position")
+            Position = profile.Position
         };
     }
 

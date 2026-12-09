@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -6,8 +7,11 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 /// <summary>
 /// Hình ảnh của chỉ tiêu thử nghiệm
 /// </summary>
-public class IndicatorImage : CreationAuditedEntity<Guid>
+public class IndicatorImage : CreationAuditedEntity<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// LaboratoryTaskIndicator ID (Foreign Key)
     /// </summary>

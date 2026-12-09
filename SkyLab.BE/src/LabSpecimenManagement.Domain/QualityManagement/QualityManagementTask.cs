@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
 using LabSpecimenManagement.TestRequests;
@@ -9,8 +10,11 @@ namespace LabSpecimenManagement.QualityManagement;
 /// Công việc Quản lý chất lượng - Quality Management Task
 /// Mỗi record đại diện cho 1 Hợp đồng (TestRequest) cần phê duyệt
 /// </summary>
-public class QualityManagementTask : FullAuditedAggregateRoot<Guid>
+public class QualityManagementTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
 {
+    /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
+    public Guid? BranchId { get; set; }
+
     /// <summary>
     /// TestRequest ID (Foreign Key)
     /// </summary>

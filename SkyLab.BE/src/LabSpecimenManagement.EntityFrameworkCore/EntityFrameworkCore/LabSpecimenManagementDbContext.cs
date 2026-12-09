@@ -13,6 +13,7 @@ using Volo.Abp.PermissionManagement.EntityFrameworkCore;
 using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.TestRequests;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.MasterData.Indicators;
@@ -34,7 +35,7 @@ namespace LabSpecimenManagement.EntityFrameworkCore;
 [ReplaceDbContext(typeof(IIdentityDbContext))]
 [ReplaceDbContext(typeof(ITenantManagementDbContext))]
 [ConnectionStringName("Default")]
-public class LabSpecimenManagementDbContext :
+public partial class LabSpecimenManagementDbContext :
     AbpDbContext<LabSpecimenManagementDbContext>,
     IIdentityDbContext,
     ITenantManagementDbContext
@@ -132,6 +133,11 @@ public class LabSpecimenManagementDbContext :
     public DbSet<TemporaryAccessGrant> TemporaryAccessGrants { get; set; }
     public DbSet<SupplementaryTask> SupplementaryTasks { get; set; }
     public DbSet<SupplementaryTaskLog> SupplementaryTaskLogs { get; set; }
+
+    // Chi nhánh + phân công nhân viên theo chi nhánh
+    public DbSet<Branch> Branches { get; set; }
+    public DbSet<UserBranchAssignment> UserBranchAssignments { get; set; }
+    public DbSet<UserBranchAssignmentRole> UserBranchAssignmentRoles { get; set; }
 
     #region Entities from the modules
 
@@ -407,7 +413,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Name).IsRequired().HasMaxLength(256);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
         });
 
         // SampleTypeCategory configuration
@@ -446,7 +452,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.DefaultStorageCondition).HasMaxLength(256);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.SampleTypeCategoryId);
 
             // FK to SampleTypeCategory
@@ -477,7 +483,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Unit).HasMaxLength(100);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IsActive);
         });
 
@@ -512,7 +518,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Humidity).HasMaxLength(50);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
         });
 
         // Customer configuration
@@ -530,7 +536,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.ContactPerson).HasMaxLength(256);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
         });
 
         // TestResultValue configuration
@@ -544,7 +550,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Description).HasMaxLength(500);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
         });
 
         // TestResultValueIndicator configuration (Junction Table for Many-to-Many)
@@ -569,7 +575,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Content).IsRequired();
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IsActive);
         });
 
@@ -582,7 +588,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Name).IsRequired().HasMaxLength(256);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Name).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Name }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
         });
 
         // Indicator configuration
@@ -596,7 +602,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.FormattedName).HasMaxLength(1000);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IndicatorGroupId);
             b.HasIndex(x => x.IsActive);
             b.HasIndex(x => x.ParentIndicatorId);
@@ -624,7 +630,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.DepartmentId).IsRequired();
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.DepartmentId);
             b.HasIndex(x => x.IsActive);
         });
@@ -640,7 +646,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.LimitDescription).HasMaxLength(500);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IsActive);
         });
 
@@ -693,7 +699,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.RelatedEntityCode).HasMaxLength(100);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.NCRNumber).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.NCRNumber }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.Status);
             b.HasIndex(x => x.Severity);
             b.HasIndex(x => x.RelatedEntityId);
@@ -715,7 +721,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Notes).HasMaxLength(2000);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.ReportNumber).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.ReportNumber }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.TestRequestId);
             b.HasIndex(x => x.Status);
         });
@@ -758,7 +764,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Notes).HasMaxLength(2000);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.TaskNumber).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.TaskNumber }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.AssignedToId);
             b.HasIndex(x => x.AssignedById);
             b.HasIndex(x => x.Status);
@@ -783,7 +789,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.Notes).HasMaxLength(2000);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
-            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IsActive);
         });
 
@@ -1144,7 +1150,7 @@ public class LabSpecimenManagementDbContext :
             b.Property(x => x.TotalCost).HasPrecision(18, 2);
             b.Property(x => x.Notes).HasMaxLength(2000);
 
-            b.HasIndex(x => x.QuotationNumber).IsUnique();
+            b.HasIndex(x => new { x.BranchId, x.QuotationNumber }).IsUnique().AreNullsDistinct(false);
             b.HasIndex(x => x.QuotationDate);
             b.HasIndex(x => x.CustomerName);
             b.HasIndex(x => x.Status);
@@ -1380,5 +1386,54 @@ public class LabSpecimenManagementDbContext :
             b.HasIndex(x => x.TaskId);
         });
 
+        ConfigureBranches(builder);
+    }
+
+    private static void ConfigureBranches(ModelBuilder builder)
+    {
+        builder.Entity<Branch>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "Branches", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Code).IsRequired().HasMaxLength(BranchConsts.MaxCodeLength);
+            b.Property(x => x.Name).IsRequired().HasMaxLength(BranchConsts.MaxNameLength);
+            b.Property(x => x.Address).HasMaxLength(BranchConsts.MaxAddressLength);
+            b.Property(x => x.Phone).HasMaxLength(BranchConsts.MaxPhoneLength);
+            b.Property(x => x.Email).HasMaxLength(BranchConsts.MaxEmailLength);
+            b.Property(x => x.Description).HasMaxLength(BranchConsts.MaxDescriptionLength);
+
+            b.HasIndex(x => x.Code).IsUnique().HasFilter("\"IsDeleted\" = false");
+        });
+
+        builder.Entity<UserBranchAssignment>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "UserBranchAssignments", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Position).HasMaxLength(BranchConsts.MaxPositionLength);
+
+            b.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<Branch>().WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<Department>().WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.SetNull);
+
+            b.HasMany(x => x.Roles).WithOne().HasForeignKey(x => x.AssignmentId).OnDelete(DeleteBehavior.Cascade);
+
+            // Mỗi user chỉ có 1 dòng / chi nhánh, và tối đa 1 dòng "Tất cả chi nhánh" (BranchId = null)
+            b.HasIndex(x => new { x.UserId, x.BranchId }).IsUnique().AreNullsDistinct(false);
+            b.HasIndex(x => x.BranchId);
+        });
+
+        builder.Entity<UserBranchAssignmentRole>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "UserBranchAssignmentRoles", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.HasKey(x => new { x.AssignmentId, x.RoleId });
+            b.HasOne<IdentityRole>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => x.RoleId);
+        });
+
+        ConfigureMultiBranchEntities(builder);
     }
 }

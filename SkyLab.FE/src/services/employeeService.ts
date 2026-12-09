@@ -35,6 +35,8 @@ export interface EmployeeBranchAssignmentDto {
   departmentName: string | null;
   position: string | null;
   roleNames: string[];
+  /** Nhân viên đang là giám đốc của chi nhánh này */
+  isBranchDirector?: boolean;
 }
 
 export interface EmployeeBranchAssignmentInput {

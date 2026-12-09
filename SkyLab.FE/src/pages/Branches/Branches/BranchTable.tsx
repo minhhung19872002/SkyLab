@@ -2,6 +2,7 @@ import React from "react";
 import { Button, Table, Tag, Tooltip, Typography, type TableColumnsType } from "antd";
 import { DeleteOutlined, EditOutlined } from "../../../components/common/Icon";
 import type { BranchDto } from "../../../services/branchService";
+import PersonAvatar from "./PersonAvatar";
 import { PAGE_SIZE_OPTIONS } from "./utils";
 
 const { Text } = Typography;
@@ -19,6 +20,8 @@ export interface BranchTableProps {
   onDelete: (branch: BranchDto) => void;
 }
 
+const EMPTY = <Text type="secondary">—</Text>;
+
 const BranchTable: React.FC<BranchTableProps> = ({
   items,
   loading,
@@ -33,41 +36,74 @@ const BranchTable: React.FC<BranchTableProps> = ({
 }) => {
   const columns: TableColumnsType<BranchDto> = [
     {
-      title: "Mã",
-      dataIndex: "code",
-      key: "code",
-      width: 120,
-      render: (code: string) => <Text strong>{code}</Text>,
-    },
-    {
-      title: "Tên chi nhánh",
-      dataIndex: "name",
-      key: "name",
-      ellipsis: true,
-      render: (name: string, record) => (
-        <div>
-          <div>{name}</div>
-          {record.description && (
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              {record.description}
-            </Text>
-          )}
+      title: "Chi nhánh",
+      key: "branch",
+      width: 240,
+      render: (_, record) => (
+        <div className="branch-cell-main">
+          <Text strong>{record.name}</Text>
+          <div>
+            <Tag className="branch-code-tag">{record.code}</Tag>
+          </div>
         </div>
       ),
     },
     {
       title: "Địa chỉ",
-      dataIndex: "address",
       key: "address",
-      ellipsis: true,
-      render: (value?: string | null) => value || <Text type="secondary">—</Text>,
+      render: (_, record) =>
+        record.address || record.province ? (
+          <div>
+            <div>{record.address || "—"}</div>
+            {record.province && <Text type="secondary">{record.province}</Text>}
+          </div>
+        ) : (
+          EMPTY
+        ),
     },
     {
-      title: "Số điện thoại",
-      dataIndex: "phone",
-      key: "phone",
-      width: 140,
-      render: (value?: string | null) => value || <Text type="secondary">—</Text>,
+      title: "Liên hệ",
+      key: "contact",
+      width: 210,
+      render: (_, record) =>
+        record.phone || record.email ? (
+          <div>
+            <div>{record.phone || "—"}</div>
+            {record.email && (
+              <Text type="secondary" className="branch-cell-ellipsis" title={record.email}>
+                {record.email}
+              </Text>
+            )}
+          </div>
+        ) : (
+          EMPTY
+        ),
+    },
+    {
+      title: "Giám đốc",
+      key: "director",
+      width: 230,
+      render: (_, record) =>
+        record.director ? (
+          <div className="branch-director-cell">
+            <PersonAvatar fullName={record.director.fullName} />
+            <div className="branch-director-cell-text">
+              <div className="branch-cell-ellipsis">{record.director.fullName}</div>
+              <Text type="secondary" className="branch-cell-ellipsis">
+                @{record.director.userName}
+              </Text>
+            </div>
+          </div>
+        ) : (
+          <Tag color="warning">Chưa có giám đốc</Tag>
+        ),
+    },
+    {
+      title: "Nhân viên",
+      dataIndex: "employeeCount",
+      key: "employeeCount",
+      width: 100,
+      align: "center",
     },
     {
       title: "Trạng thái",
@@ -76,13 +112,6 @@ const BranchTable: React.FC<BranchTableProps> = ({
       width: 150,
       render: (isActive: boolean) =>
         isActive ? <Tag color="success">Đang hoạt động</Tag> : <Tag>Ngừng hoạt động</Tag>,
-    },
-    {
-      title: "Thứ tự",
-      dataIndex: "sortOrder",
-      key: "sortOrder",
-      width: 90,
-      align: "right",
     },
   ];
 
@@ -97,12 +126,18 @@ const BranchTable: React.FC<BranchTableProps> = ({
         <>
           {canEdit && (
             <Tooltip title="Sửa">
-              <Button type="text" icon={<EditOutlined />} onClick={() => onEdit(record)} />
+              <Button type="text" icon={<EditOutlined />} onClick={() => onEdit(record)} aria-label="Sửa" />
             </Tooltip>
           )}
           {canDelete && (
             <Tooltip title="Xoá">
-              <Button type="text" danger icon={<DeleteOutlined />} onClick={() => onDelete(record)} />
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => onDelete(record)}
+                aria-label="Xoá"
+              />
             </Tooltip>
           )}
         </>
@@ -117,7 +152,7 @@ const BranchTable: React.FC<BranchTableProps> = ({
       dataSource={items}
       loading={loading}
       size="middle"
-      scroll={{ x: 900 }}
+      scroll={{ x: 1100 }}
       locale={{ emptyText: "Chưa có chi nhánh nào" }}
       onRow={(record) =>
         canEdit ? { onDoubleClick: () => onEdit(record), style: { cursor: "pointer" } } : {}

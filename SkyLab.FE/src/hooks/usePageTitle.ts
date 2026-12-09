@@ -68,7 +68,8 @@ const ROUTE_TITLES: PageTitleRoute[] = [
   { path: "/employees", title: "Nhân viên", end: false },
   { path: "/role-management/:id", title: "Phân quyền" },
   { path: "/role-management", title: "Phân quyền", end: false },
-  { path: "/branches", title: "Quản trị doanh nghiệp", end: false },
+  { path: "/branches", title: "Quản lý chi nhánh", end: false },
+  { path: "/enterprise", title: "Quản trị doanh nghiệp", end: false },
   { path: "/settings", title: "Cài đặt", end: false },
   { path: "/login", title: "Đăng nhập" },
 ];

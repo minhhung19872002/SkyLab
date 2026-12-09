@@ -395,3 +395,8 @@
     justify-content: flex-end;
   }
 }
+
+/* Form nháp (tạo nhân viên từ màn khác): ghi chú thay cho phần phân công chi nhánh */
+.employee-form-draft-note.ant-alert {
+  margin-top: var(--space-5);
+}

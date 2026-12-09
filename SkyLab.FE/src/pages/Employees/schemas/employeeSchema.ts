@@ -102,4 +102,6 @@ export interface BranchAssignmentFormRow {
   /** Tên hiển thị cho dòng chỉ xem */
   branchLabel: string | null;
   departmentLabel: string | null;
+  /** Nhân viên đang là giám đốc chi nhánh này → khoá chi nhánh + chức vụ, không gỡ được (đổi ở Quản lý chi nhánh) */
+  isDirector: boolean;
 }

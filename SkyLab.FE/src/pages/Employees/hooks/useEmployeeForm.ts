@@ -3,6 +3,7 @@ import { message } from "antd";
 import { useFieldArray, useForm, useWatch, type Resolver } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import employeeService, {
+  type CreateEmployeeDto,
   type EmployeeAssignmentOptionsDto,
   type EmployeeDto,
 } from "../../../services/employeeService";
@@ -26,6 +27,7 @@ import {
   buildUpdatePayload,
   canAddAssignmentRow,
   createEmptyAssignmentRow,
+  createPayloadToFormValues,
   createEmptyEmployeeForm,
   employeeToFormValues,
   getAssignmentSummary,
@@ -62,6 +64,14 @@ export interface UseEmployeeFormOptions {
   currentUserId: string | null;
   onSaved: () => void;
   onAutoPasswordSent: (email: string) => void;
+  /**
+   * Chế độ nháp (openDraft): bấm lưu không gọi API mà trả thông tin nhân viên mới về đây,
+   * nơi gọi tự gửi lên sau (VD tạo giám đốc cùng lúc với lưu chi nhánh). Không có phân công chi nhánh.
+   * Trả về false để giữ form mở (nơi gọi tự báo lỗi).
+   */
+  onDraftSubmit?: (payload: CreateEmployeeDto) => boolean | void;
+  /** Ghi chú thay cho phần phân công chi nhánh ở chế độ nháp */
+  draftAssignmentNote?: string;
 }
 
 export const useEmployeeForm = ({
@@ -70,11 +80,15 @@ export const useEmployeeForm = ({
   currentUserId,
   onSaved,
   onAutoPasswordSent,
+  onDraftSubmit,
+  draftAssignmentNote,
 }: UseEmployeeFormOptions): EmployeeFormModalProps & {
   openCreate: () => void;
   openEdit: (employeeId: string, fallback?: EmployeeDto) => void;
+  openDraft: (initial?: CreateEmployeeDto | null) => void;
 } => {
   const [open, setOpen] = useState(false);
+  const [draftMode, setDraftMode] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<EmployeeDto | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [options, setOptions] = useState<EmployeeAssignmentOptionsDto>(EMPTY_OPTIONS);
@@ -141,6 +155,7 @@ export const useEmployeeForm = ({
   const openCreate = useCallback(async () => {
     const requestId = ++openRequestId.current;
     resetUiState();
+    setDraftMode(false);
     setEditingEmployee(null);
     reset(createEmptyEmployeeForm([createEmptyAssignmentRow()]));
     setOpen(true);
@@ -156,6 +171,7 @@ export const useEmployeeForm = ({
     async (employeeId: string, fallback?: EmployeeDto) => {
       const requestId = ++openRequestId.current;
       resetUiState();
+      setDraftMode(false);
       setEditingEmployee(fallback ?? null);
       setOpen(true);
       setPreparing(true);
@@ -180,6 +196,21 @@ export const useEmployeeForm = ({
     [loadOptions, reset, resetUiState]
   );
 
+  /** Mở form nháp (không cần danh mục phân công); initial = nháp đã nhập trước đó để sửa tiếp */
+  const openDraft = useCallback(
+    (initial?: CreateEmployeeDto | null) => {
+      openRequestId.current++;
+      resetUiState();
+      setDraftMode(true);
+      setEditingEmployee(null);
+      setOptionsError(null);
+      reset(initial ? createPayloadToFormValues(initial) : createEmptyEmployeeForm([createEmptyAssignmentRow()]));
+      setOpen(true);
+      setPreparing(false);
+    },
+    [reset, resetUiState]
+  );
+
   const close = useCallback(() => {
     openRequestId.current++;
     setOpen(false);
@@ -190,7 +221,7 @@ export const useEmployeeForm = ({
     (index: number, value: string | null) => {
       const current = getValues("branchAssignments");
       const row = current[index];
-      if (!row || row.readOnly) return;
+      if (!row || row.readOnly || row.isDirector) return;
       setAssignmentListError(null);
 
       if (value === ALL_BRANCHES_VALUE) {
@@ -228,7 +259,7 @@ export const useEmployeeForm = ({
   const handleRemoveRow = useCallback(
     (index: number) => {
       const current = getValues("branchAssignments");
-      if (current.length <= 1 || current[index]?.readOnly) return;
+      if (current.length <= 1 || current[index]?.readOnly || current[index]?.isDirector) return;
       setAssignmentListError(null);
       remove(index);
     },
@@ -304,6 +335,13 @@ export const useEmployeeForm = ({
   );
 
   const submit = useCallback(async () => {
+    if (draftMode) {
+      await handleSubmit((values) => {
+        if (onDraftSubmit?.({ ...buildCreatePayload(values), branchAssignments: [] }) === false) return;
+        close();
+      })();
+      return;
+    }
     await handleSubmit(
       async (values) => {
         if (applyAssignmentIssues(values.branchAssignments) > 0) return;
@@ -314,7 +352,7 @@ export const useEmployeeForm = ({
         applyAssignmentIssues(getValues("branchAssignments"));
       }
     )();
-  }, [handleSubmit, applyAssignmentIssues, save, getValues]);
+  }, [draftMode, handleSubmit, onDraftSubmit, close, applyAssignmentIssues, save, getValues]);
 
   const rows: BranchAssignmentFormRow[] = watchedRows ?? [];
   const assignments: AssignmentRowView[] = fields.map((field, index) => {
@@ -324,6 +362,7 @@ export const useEmployeeForm = ({
       key: field.id,
       index,
       readOnly: row.readOnly,
+      isDirector: !!row.isDirector,
       isAllBranches: isAllBranchesRow(row),
       branchValue: row.branchValue,
       branchLabel: row.branchLabel,
@@ -333,7 +372,7 @@ export const useEmployeeForm = ({
       branchOptions: buildBranchOptions(rows, index, options.branches, options.canAssignAllBranches),
       departmentOptions: buildDepartmentOptions(row.branchValue, options.departments, options.branches),
       roleOptions: buildRoleOptions(options.roles, row.roleNames ?? [], isSystemAdmin),
-      canRemove: !row.readOnly && fields.length > 1,
+      canRemove: !row.readOnly && !row.isDirector && fields.length > 1,
       branchError: rowErrors?.branchValue?.message,
       departmentError: rowErrors?.departmentId?.message,
       rolesError: rowErrors?.roleNames?.message,
@@ -343,7 +382,8 @@ export const useEmployeeForm = ({
 
   return {
     open,
-    mode: editingEmployee ? "edit" : "create",
+    mode: draftMode ? "draft" : editingEmployee ? "edit" : "create",
+    assignmentNote: draftMode ? draftAssignmentNote ?? null : null,
     preparing,
     optionsError,
     employeeName: editingEmployee?.fullName ?? null,
@@ -366,5 +406,6 @@ export const useEmployeeForm = ({
     onSubmit: submit,
     openCreate,
     openEdit,
+    openDraft,
   };
 };

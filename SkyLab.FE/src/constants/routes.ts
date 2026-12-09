@@ -105,6 +105,8 @@ export const PATH_ROUTES = {
 
   branches: '/branches',
 
+  enterprise: '/enterprise',
+
   settings: '/settings',
 
   login: '/login',

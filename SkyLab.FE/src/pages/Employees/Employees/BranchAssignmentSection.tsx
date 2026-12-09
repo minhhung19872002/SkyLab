@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, AutoComplete, Button, Form, Select, Tag, Tooltip } from "antd";
+import { Alert, AutoComplete, Button, Form, Input, Select, Tag, Tooltip } from "antd";
 import { Controller, type Control } from "react-hook-form";
 import { DeleteOutlined, PlusOutlined } from "../../../components/common/Icon";
 import type { EmployeeFormData } from "../schemas/employeeSchema";
@@ -12,6 +12,8 @@ export interface AssignmentRowView {
   key: string;
   index: number;
   readOnly: boolean;
+  /** Đang là giám đốc chi nhánh của dòng này → khoá chi nhánh, chức vụ, không gỡ được */
+  isDirector: boolean;
   isAllBranches: boolean;
   branchValue: string | null;
   branchLabel: string | null;
@@ -43,6 +45,10 @@ export interface BranchAssignmentSectionProps {
 }
 
 const READ_ONLY_TOOLTIP = "Chi nhánh ngoài phạm vi quản lý của bạn — giữ nguyên khi lưu";
+const DIRECTOR_TOOLTIP = "Đang là giám đốc chi nhánh này. Đổi giám đốc ở Quản lý chi nhánh trước.";
+
+const removeTooltip = (row: AssignmentRowView): string =>
+  row.isDirector ? DIRECTOR_TOOLTIP : row.canRemove ? "Gỡ dòng" : "Cần ít nhất 1 dòng";
 
 const ReadOnlyRow: React.FC<{ row: AssignmentRowView }> = ({ row }) => (
   <div className="branch-assignment-row">
@@ -81,15 +87,18 @@ const EditableRow: React.FC<{
   <div className="branch-assignment-row">
     <div className="branch-assignment-cell">
       <Form.Item validateStatus={row.branchError ? "error" : ""} help={row.branchError}>
-        <Select
-          value={row.branchValue ?? undefined}
-          onChange={(value: string) => onBranchChange(row.index, value ?? null)}
-          options={row.branchOptions}
-          placeholder="Chọn chi nhánh"
-          showSearch
-          optionFilterProp="label"
-          style={{ width: "100%" }}
-        />
+        <Tooltip title={row.isDirector ? DIRECTOR_TOOLTIP : undefined}>
+          <Select
+            value={row.branchValue ?? undefined}
+            onChange={(value: string) => onBranchChange(row.index, value ?? null)}
+            options={row.branchOptions}
+            placeholder="Chọn chi nhánh"
+            disabled={row.isDirector}
+            showSearch
+            optionFilterProp="label"
+            style={{ width: "100%" }}
+          />
+        </Tooltip>
       </Form.Item>
     </div>
     <div className="branch-assignment-cell">
@@ -126,7 +135,12 @@ const EditableRow: React.FC<{
         <Controller
           name={`branchAssignments.${row.index}.position`}
           control={control}
-          render={({ field }) => (
+          render={({ field }) =>
+            row.isDirector ? (
+              <Tooltip title={DIRECTOR_TOOLTIP}>
+                <Input value={field.value ?? ""} disabled />
+              </Tooltip>
+            ) : (
             <AutoComplete
               value={field.value ?? ""}
               onChange={(value: string) => field.onChange(value || null)}
@@ -139,7 +153,8 @@ const EditableRow: React.FC<{
               allowClear
               style={{ width: "100%" }}
             />
-          )}
+            )
+          }
         />
       </Form.Item>
     </div>
@@ -162,7 +177,7 @@ const EditableRow: React.FC<{
       </Form.Item>
     </div>
     <div className="branch-assignment-row-end">
-      <Tooltip title={row.canRemove ? "Gỡ dòng" : "Cần ít nhất 1 dòng"}>
+      <Tooltip title={removeTooltip(row)}>
         <Button
           type="text"
           danger

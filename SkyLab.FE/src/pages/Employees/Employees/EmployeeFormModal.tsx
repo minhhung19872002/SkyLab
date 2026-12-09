@@ -13,7 +13,10 @@ const { Text } = Typography;
 
 export interface EmployeeFormModalProps {
   open: boolean;
-  mode: "create" | "edit";
+  /** draft = nhập thông tin nhân viên mới, chưa gọi API (nơi mở form tự gửi lên sau) */
+  mode: "create" | "edit" | "draft";
+  /** Chế độ nháp: ghi chú hiện thay cho phần phân công chi nhánh */
+  assignmentNote: string | null;
   /** Đang tải danh mục phân công / chi tiết nhân viên */
   preparing: boolean;
   optionsError: string | null;
@@ -41,6 +44,7 @@ export interface EmployeeFormModalProps {
 const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   open,
   mode,
+  assignmentNote,
   preparing,
   optionsError,
   employeeName,
@@ -63,8 +67,12 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
   onSubmit,
 }) => {
   const isEditing = mode === "edit";
-  const subtitle =
-    isEditing && employeeName ? `${employeeName}${employeeUsername ? ` · @${employeeUsername}` : ""}` : null;
+  const isDraft = mode === "draft";
+  const subtitle = isDraft
+    ? "Tài khoản chỉ được tạo khi lưu chi nhánh"
+    : isEditing && employeeName
+      ? `${employeeName}${employeeUsername ? ` · @${employeeUsername}` : ""}`
+      : null;
 
   return (
     <Modal
@@ -75,7 +83,16 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
       className="employee-form-modal"
       onCancel={onCancel}
       // Form cao hơn màn hình → chỉ cuộn phần thân, giữ tiêu đề + nút luôn trong khung nhìn
-      styles={{ body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto", overflowX: "hidden" } }}
+      // Vùng cuộn cắt mọi thứ tràn ra ngoài → chừa 4px cho viền focus của ô nhập, margin âm giữ thẳng hàng với tiêu đề
+      styles={{
+        body: {
+          maxHeight: "calc(100vh - 200px)",
+          overflowY: "auto",
+          overflowX: "hidden",
+          padding: 4,
+          marginInline: -4,
+        },
+      }}
       title={
         <div>
           <div>{isEditing ? "Chỉnh sửa nhân viên" : "Thêm nhân viên mới"}</div>
@@ -90,7 +107,7 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
         <Space>
           <Button onClick={onCancel}>Hủy</Button>
           <AsyncSubmitButton
-            label={isEditing ? "Cập nhật" : "Tạo mới"}
+            label={isEditing ? "Cập nhật" : isDraft ? "Xong" : "Tạo mới"}
             onSubmit={onSubmit}
             disabled={preparing || !!optionsError}
           />
@@ -107,6 +124,9 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
             errors={errors}
             isTemporaryAccount={isTemporaryAccount}
           />
+          {isDraft ? (
+            assignmentNote && <Alert type="info" showIcon title={assignmentNote} className="employee-form-draft-note" />
+          ) : (
           <BranchAssignmentSection
             number={2}
             control={control}
@@ -121,8 +141,14 @@ const EmployeeFormModal: React.FC<EmployeeFormModalProps> = ({
             onAddRow={onAddRow}
             onRemoveRow={onRemoveRow}
           />
+          )}
           {!isEditing && (
-            <PasswordSection number={3} control={control} errors={errors} passwordMode={passwordMode} />
+            <PasswordSection
+              number={isDraft ? 2 : 3}
+              control={control}
+              errors={errors}
+              passwordMode={passwordMode}
+            />
           )}
         </Form>
       </Spin>

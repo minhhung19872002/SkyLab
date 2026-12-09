@@ -130,8 +130,11 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   // Quản lý phân quyền
   [PATH_ROUTES.roleManagement.index]: [ROLES.ADMIN],
 
-  // Quản trị doanh nghiệp (chi nhánh)
+  // Quản lý chi nhánh
   [PATH_ROUTES.branches]: [ROLES.ADMIN],
+
+  // Quản trị doanh nghiệp (đang phát triển)
+  [PATH_ROUTES.enterprise]: [ROLES.ADMIN],
 
   // ============================================
   // Quản lý phiếu thu - Kế toán (A), Admin (A)

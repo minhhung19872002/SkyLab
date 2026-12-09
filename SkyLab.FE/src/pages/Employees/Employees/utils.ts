@@ -151,6 +151,7 @@ export const createEmptyAssignmentRow = (branchValue: string | null = null): Bra
   readOnly: false,
   branchLabel: null,
   departmentLabel: null,
+  isDirector: false,
 });
 
 export const isAllBranchesRow = (row: Pick<BranchAssignmentFormRow, "branchValue">): boolean =>
@@ -176,6 +177,7 @@ export const assignmentDtoToFormRow = (
     readOnly: isOutOfScope(branchId, options),
     branchLabel: isAll ? ALL_BRANCHES_LABEL : formatBranchName(dto.branchName, dto.branchCode),
     departmentLabel: dto.departmentName ?? null,
+    isDirector: !isAll && !!dto.isBranchDirector,
   };
 };
 
@@ -242,7 +244,8 @@ export const validateAssignments = (
       issues.push({ index, field: "departmentId", message: "Phòng ban không thuộc chi nhánh đã chọn" });
     }
 
-    if (row.roleNames.length === 0) {
+    // Dòng giám đốc chi nhánh được tạo ở Quản lý chi nhánh, có thể chưa có nhóm quyền
+    if (row.roleNames.length === 0 && !row.isDirector) {
       issues.push({ index, field: "roleNames", message: "Chọn ít nhất 1 nhóm quyền" });
     }
   });
@@ -419,6 +422,21 @@ export const buildCreatePayload = (data: EmployeeFormData): CreateEmployeeDto =>
     branchAssignments: data.branchAssignments.map(formRowToAssignmentInput),
   };
 };
+
+/** Ngược lại của buildCreatePayload — mở lại form nháp đã nhập (chưa gửi lên server) */
+export const createPayloadToFormValues = (dto: CreateEmployeeDto): EmployeeFormData => ({
+  ...createEmptyEmployeeForm([createEmptyAssignmentRow()]),
+  username: dto.username,
+  fullName: dto.fullName,
+  email: dto.email,
+  phone: dto.phone || null,
+  isActive: dto.isActive ?? true,
+  isTemporaryAccount: !!dto.isTemporaryAccount,
+  accountExpirationDate: dto.accountExpirationDate ? dayjs(dto.accountExpirationDate).toDate() : null,
+  passwordMode: dto.useManualPassword ? "manual" : "auto",
+  password: dto.password ?? "",
+  confirmPassword: dto.confirmPassword ?? "",
+});
 
 export const buildUpdatePayload = (data: EmployeeFormData): UpdateEmployeeDto => ({
   // Tên đăng nhập & email không cho đổi khi sửa → không gửi lên

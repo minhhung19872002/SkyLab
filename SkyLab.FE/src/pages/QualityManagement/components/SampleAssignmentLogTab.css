@@ -39,7 +39,7 @@
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-in-hover-group.row-purple > td {
-  background-color: var(--n-50) !important;
+  background-color: var(--pending-bg) !important;
 }
 
 /* Normal rows (no color) - base state */
@@ -57,7 +57,7 @@
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-purple > td {
-  background-color: var(--n-50) !important;
+  background-color: var(--pending-bg) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-green > td {
@@ -74,7 +74,7 @@
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-purple > td {
-  background-color: var(--n-100) !important;
+  background-color: var(--pending-bg-hover) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-hover.row-green > td {
@@ -100,7 +100,7 @@
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-purple > td.cell-hover {
-  background-color: var(--n-100) !important;
+  background-color: var(--pending-bg-hover) !important;
 }
 
 .sample-assignment-log-tab .ant-table-tbody > tr.row-green > td.cell-hover {

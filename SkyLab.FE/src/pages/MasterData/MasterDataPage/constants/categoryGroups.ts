@@ -23,7 +23,7 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     id: "th",
     name: "Thử nghiệm",
     icon: "M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2M8.5 2h7M7 16h10",
-    color: { c: "#0090e8", bg: "#ddf3ff", t: "#005a96" },
+    color: { c: "#0a84d0", bg: "#cfe7f5", t: "#005a96" },
     keys: ["indicators", "testMethods", "standards"],
   },
   {
@@ -37,7 +37,7 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     id: "kho",
     name: "Kho & Vật tư",
     icon: "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73zM12 22V12M3.3 7 12 12l8.7-5M7.5 4.27l9 5.15",
-    color: { c: "#d97706", bg: "#fff1d6", t: "#7a4e00" },
+    color: { c: "#d97706", bg: "#f6e6c4", t: "#7a4e00" },
     keys: ["storageLocations"],
   },
   {
@@ -61,7 +61,7 @@ export const OTHER_CATEGORY_GROUP: CategoryGroup = {
   id: "khac",
   name: "Khác",
   icon: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z",
-  color: { c: "#3b5568", bg: "#eaf2f8", t: "#0b2233" },
+  color: { c: "#3b5568", bg: "#e0e9f0", t: "#0b2233" },
   keys: [],
 };
 

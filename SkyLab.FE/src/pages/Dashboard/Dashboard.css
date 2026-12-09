@@ -507,8 +507,8 @@
 }
 
 .dashboard-stat-icon.purple {
-  background: var(--n-50);
-  color: var(--chart-teal);
+  background: var(--pending-bg);
+  color: var(--pending-fg);
 }
 
 .dashboard-stat-icon.orange {

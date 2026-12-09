@@ -243,9 +243,13 @@ const Login: React.FC = () => {
           onFinish={onFinish}
           autoComplete="off"
           initialValues={{ rememberMe: false }}
+          layout="vertical"
+          requiredMark={false}
         >
+          {/* Sky Lab DS: nhãn luôn hiện phía trên, placeholder chỉ là gợi ý. */}
           <Form.Item
             name="username"
+            label={t("auth.username")}
             rules={[
               { required: true, message: "Vui lòng nhập tên đăng nhập!" },
               { min: 3, message: "Tên đăng nhập phải có ít nhất 3 ký tự!" },
@@ -253,7 +257,8 @@ const Login: React.FC = () => {
           >
             <Input
               prefix={<UserOutlined />}
-              placeholder={t("auth.username")}
+              placeholder="Nhập tên đăng nhập"
+              autoComplete="username"
               size="large"
               disabled={loading}
             />
@@ -261,6 +266,7 @@ const Login: React.FC = () => {
 
           <Form.Item
             name="password"
+            label={t("auth.password")}
             rules={[
               { required: true, message: "Vui lòng nhập mật khẩu!" },
               { min: 6, message: "Mật khẩu phải có ít nhất 6 ký tự!" },
@@ -268,7 +274,8 @@ const Login: React.FC = () => {
           >
             <Input.Password
               prefix={<LockOutlined />}
-              placeholder={t("auth.password")}
+              placeholder="Nhập mật khẩu"
+              autoComplete="current-password"
               size="large"
               disabled={loading}
             />

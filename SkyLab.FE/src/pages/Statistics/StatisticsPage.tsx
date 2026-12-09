@@ -45,22 +45,12 @@ import { authService } from "../../services/authService";
 import { PERMISSIONS } from "../../constants/permissionMapping";
 import "../Dashboard/Dashboard.css";
 import "../../styles/ListCard.css";
+import { tokens } from "../../theme";
+import { groupTopCategories } from "../../utils/chartCategories";
+import { getAvatarTone } from "../../components/common/avatarColors";
 
 const { RangePicker } = DatePicker;
 
-const PIE_COLORS = ["#5B8FF9","#5AD8A6","#5D7092","#F6BD16","#6F5EF9","#6DC8EC","#945FB9","#FF9845","#1E9493","#FF99C3","#61DDAA","#7262FD","#78D3F8","#9661BC","#F6903D"];
-
-// Nền avatar theo Sky Lab DS: tông nhạt, chữ ink.
-const AVATAR_COLORS = [
-  "var(--sky-100)",
-  "var(--success-bg)",
-  "var(--warning-bg)",
-  "var(--sky-200)",
-  "var(--n-100)",
-  "var(--danger-bg)",
-  "var(--sky-50)",
-  "var(--n-50)",
-];
 
 const STATUS_CONFIG = [
   {
@@ -83,9 +73,9 @@ const STATUS_CONFIG = [
     key: "waitingApprovalCount" as const,
     label: "Duyệt",
     fullLabel: "Chờ duyệt KQ",
-    color: "var(--chart-teal)",
-    fg: "var(--n-900)",
-    bg: "var(--n-100)",
+    color: "var(--pending-fg)",
+    fg: "var(--pending-fg)",
+    bg: "var(--pending-bg)",
   },
   {
     key: "rejectedCount" as const,
@@ -244,6 +234,11 @@ const StatisticsPage: React.FC = () => {
   const overview = statisticsData?.overview;
   const monthlyTrends = statisticsData?.monthlyTrends || [];
   const sampleMatrix = statisticsData?.sampleMatrix || [];
+  // 7 loại lớn nhất + "Khác"; màu gắn theo loại nên ẩn lát không đổi màu lát khác.
+  const pieSlices = groupTopCategories(
+    sampleMatrix.map((item) => ({ type: item.specimenType, value: item.totalCount })),
+  );
+  const visiblePieSlices = pieSlices.filter((slice) => !hiddenPieItems.has(slice.type));
   const workloadByDepartment = statisticsData?.workloadByDepartment || [];
   const tatCompliance = statisticsData?.tatCompliance || [];
   const VISIBLE_LABS = ["lab vi sinh", "lab hóa"];
@@ -541,41 +536,36 @@ const StatisticsPage: React.FC = () => {
                 </>
               }
             >
-              {sampleMatrix.length > 0 ? (
+              {pieSlices.length > 0 ? (
                 <>
                   <div className="pie-custom-legend">
-                    {sampleMatrix.map((item, i) => {
-                      const hidden = hiddenPieItems.has(item.specimenType);
+                    {pieSlices.map((slice) => {
+                      const hidden = hiddenPieItems.has(slice.type);
                       return (
                         <span
-                          key={item.specimenType}
+                          key={slice.type}
                           className={`pie-legend-item ${hidden ? "pie-legend-item--hidden" : ""}`}
-                          title={item.specimenType}
+                          title={slice.type}
                           onClick={() => {
                             setHiddenPieItems((prev) => {
                               const next = new Set(prev);
-                              if (next.has(item.specimenType)) next.delete(item.specimenType);
-                              else next.add(item.specimenType);
+                              if (next.has(slice.type)) next.delete(slice.type);
+                              else next.add(slice.type);
                               return next;
                             });
                           }}
                         >
                           <span
                             className="pie-legend-dot"
-                            style={{ background: hidden ? "#d9d9d9" : PIE_COLORS[i % PIE_COLORS.length] }}
+                            style={{ background: hidden ? "var(--n-150)" : slice.color }}
                           />
-                          <span className="pie-legend-label">{item.specimenType}</span>
+                          <span className="pie-legend-label">{slice.type}</span>
                         </span>
                       );
                     })}
                   </div>
                   <Pie
-                    data={sampleMatrix
-                      .filter((item) => !hiddenPieItems.has(item.specimenType))
-                      .map((item) => ({
-                        type: item.specimenType,
-                        value: item.totalCount,
-                      }))}
+                    data={visiblePieSlices.map(({ type, value }) => ({ type, value }))}
                     angleField="value"
                     colorField="type"
                     height={280}
@@ -588,13 +578,8 @@ const StatisticsPage: React.FC = () => {
                     legend={false}
                     scale={{
                       color: {
-                        domain: sampleMatrix
-                          .filter((item) => !hiddenPieItems.has(item.specimenType))
-                          .map((item) => item.specimenType),
-                        range: sampleMatrix
-                          .map((item, i) => ({ type: item.specimenType, color: PIE_COLORS[i % PIE_COLORS.length] }))
-                          .filter((item) => !hiddenPieItems.has(item.type))
-                          .map((item) => item.color),
+                        domain: visiblePieSlices.map((slice) => slice.type),
+                        range: visiblePieSlices.map((slice) => slice.color),
                       },
                     }}
                     tooltip={{
@@ -643,7 +628,7 @@ const StatisticsPage: React.FC = () => {
                   height={300}
                   radius={0.8}
                   innerRadius={0.5}
-                  color={["#1890ff", "#cf1322"]}
+                  color={[tokens.successFg, tokens.dangerFg]}
                   label={{
                     text: "value",
                     position: "outside",
@@ -895,7 +880,7 @@ const StatisticsPage: React.FC = () => {
                         />
                       ) : deptWorkView === "chart" ? (
                         <div>
-                          {dept.technicians.map((tech, tIdx) => (
+                          {dept.technicians.map((tech) => (
                             <div
                               key={tech.technicianId}
                               className="dept-work-bar-row"
@@ -905,9 +890,7 @@ const StatisticsPage: React.FC = () => {
                                   className="dept-work-avatar"
                                   style={{
                                     background:
-                                      AVATAR_COLORS[
-                                        tIdx % AVATAR_COLORS.length
-                                      ],
+                                      getAvatarTone(tech.technicianName),
                                   }}
                                 >
                                   {getInitials(tech.technicianName)}
@@ -956,7 +939,7 @@ const StatisticsPage: React.FC = () => {
                             </tr>
                           </thead>
                           <tbody>
-                            {dept.technicians.map((tech, tIdx) => (
+                            {dept.technicians.map((tech) => (
                               <tr key={tech.technicianId}>
                                 <td>
                                   <div className="dept-work-name-cell">
@@ -964,9 +947,7 @@ const StatisticsPage: React.FC = () => {
                                       className="dept-work-avatar"
                                       style={{
                                         background:
-                                          AVATAR_COLORS[
-                                            tIdx % AVATAR_COLORS.length
-                                          ],
+                                          getAvatarTone(tech.technicianName),
                                       }}
                                     >
                                       {getInitials(tech.technicianName)}

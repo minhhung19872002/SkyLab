@@ -16,7 +16,8 @@ const success: StatusColorConfig = { bg: "var(--success-bg)", text: "var(--succe
 const warning: StatusColorConfig = { bg: "var(--warning-bg)", text: "var(--warning-fg)", mark: "!" };
 const danger: StatusColorConfig = { bg: "var(--danger-bg)", text: "var(--danger-fg)", mark: "✕" };
 const teal: StatusColorConfig = { bg: "var(--sky-50)", text: "var(--chart-teal)" };
-const muted: StatusColorConfig = { bg: "var(--n-50)", text: "var(--n-700)" };
+/** Chờ duyệt / chờ cấp trên xử lý (antd "purple"). */
+const pending: StatusColorConfig = { bg: "var(--pending-bg)", text: "var(--pending-fg)" };
 
 const colorMap: Record<string, StatusColorConfig> = {
   default: neutral,
@@ -35,7 +36,7 @@ const colorMap: Record<string, StatusColorConfig> = {
   magenta: danger,
   pink: danger,
   cyan: teal,
-  purple: muted,
+  purple: pending,
 };
 
 export const getStatusColorConfig = (color: string): StatusColorConfig =>

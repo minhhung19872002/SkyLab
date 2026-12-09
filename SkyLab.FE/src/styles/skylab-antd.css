@@ -48,6 +48,20 @@ a:focus-visible {
   color: var(--text);
 }
 
+/* ---------- Tiêu đề khối (section header) ---------- */
+/* Vạch nhấn trái 3px cho tiêu đề khối nền sky-100 trong trang chi tiết / in / lịch sử,
+   giúp phân biệt với thẻ thường. Màu link (4,8:1 trên sky-100). Dùng inset box-shadow
+   để không đổi kích thước / bo góc. Không áp cho header app và tiêu đề thẻ danh sách. */
+.org-history-collapse > .ant-collapse-item > .ant-collapse-header,
+.quality-indicator-card > .ant-card-head,
+.quality-print-lab-collapse > .ant-collapse-item > .ant-collapse-header,
+.quality-history-sample-header,
+.quality-change-sample-card.ant-card > .ant-card-head,
+.testrequest-print-lab-collapse > .ant-collapse-item > .ant-collapse-header,
+.testing-detail-collapse > .ant-collapse-item > .ant-collapse-header {
+  box-shadow: inset 3px 0 0 var(--link);
+}
+
 /* ---------- Table ---------- */
 /* Tiêu đề cột: 12px đậm, text-muted, trên nền bg-app. */
 .ant-table-wrapper .ant-table-thead > tr > th,
@@ -74,6 +88,21 @@ a:focus-visible {
 .ant-tag.ant-tag-processing:not(.ant-tag-disabled) {
   color: var(--text);
   background: var(--sky-100);
+  border-color: var(--sky-200);
+}
+
+/* Tag color="purple" = tông "chờ duyệt" (pending), chữ 6,7:1.
+   Áp cả bản solid để không còn chữ trắng trên nền đậm. */
+body .ant-tag.ant-tag-purple:not(.ant-tag-disabled):is(.ant-tag-outlined, .ant-tag-filled, .ant-tag-solid) {
+  color: var(--pending-fg);
+  background: var(--pending-bg);
+  border-color: var(--pending-bg-hover);
+}
+
+/* Tag color="cyan": chữ chart-teal trên sky-50 (4,8:1). */
+body .ant-tag.ant-tag-cyan:not(.ant-tag-disabled):is(.ant-tag-outlined, .ant-tag-filled, .ant-tag-solid) {
+  color: var(--chart-teal);
+  background: var(--sky-50);
   border-color: var(--sky-200);
 }
 

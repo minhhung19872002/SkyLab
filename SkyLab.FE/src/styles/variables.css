@@ -40,8 +40,8 @@
   --color-warning: var(--warning-fg);
   --color-warning-bg: var(--warning-bg);
   --color-warning-light: var(--chart-amber);
-  --color-purple: var(--n-700);
-  --color-purple-bg: var(--n-50);
+  --color-purple: var(--pending-fg);
+  --color-purple-bg: var(--pending-bg);
 
   /* Sidebar */
   --color-sidebar-bg: var(--bg-card);

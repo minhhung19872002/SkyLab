@@ -8,31 +8,41 @@ import type { ThemeConfig } from 'antd';
  * Trong CSS/JSX của trang, dùng `var(--token)` thay vì import các hằng này.
  */
 export const tokens = {
-  sky50: '#f0faff',
-  sky100: '#ddf3ff',
-  sky200: '#c4ecff',
-  sky300: '#7fbfe3',
-  sky400: '#6aaed6',
-  sky500: '#38bdf8',
-  sky600: '#0090e8',
+  sky50: '#e6f2f9',
+  sky100: '#cfe7f5',
+  sky200: '#b6dbef',
+  sky300: '#76b5d8',
+  sky400: '#5fa3cc',
+  sky500: '#3aa8dc',
+  sky600: '#0a84d0',
 
-  n0: '#f5f9fc',
-  n25: '#e3ecf2',
-  n50: '#eaf2f8',
-  n100: '#cbdbe6',
-  n150: '#d5e6f0',
-  n200: '#bad3e3',
+  n0: '#ebf1f5',
+  n25: '#d9e4ec',
+  n50: '#e0e9f0',
+  n100: '#bccddb',
+  n150: '#c5d6e3',
+  n200: '#a9c2d3',
   n600: '#3b5568',
   n700: '#213b4d',
   n900: '#0b2233',
 
   successFg: '#146c43',
-  successBg: '#e3f4ea',
+  successBg: '#d9eee2',
   warningFg: '#7a4e00',
-  warningBg: '#fff1d6',
-  dangerFg: '#b42318',
-  dangerBg: '#fee2e2',
+  warningBg: '#f6e6c4',
+  dangerFg: '#a52015',
+  dangerBg: '#f6d5d5',
+  pendingFg: '#553c8b',
+  pendingBg: '#e4def0',
+  pendingBgHover: '#d8cfe8',
 
+  chartBlue: '#2a82c6',
+  chartOrange: '#c76400',
+  chartGreen: '#0d6b47',
+  chartMagenta: '#a8457f',
+  chartOchre: '#8a6d00',
+  chartPurple: '#6c55b0',
+  chartOlive: '#5f7f00',
   chartTeal: '#0f766e',
   chartAmber: '#d97706',
 
@@ -68,15 +78,23 @@ export const colors = {
   errorBg: tokens.dangerBg,
 };
 
-/** Thứ tự màu chuỗi cho biểu đồ nhiều series (luôn kèm chú giải). */
+/**
+ * Dãy màu phân loại (xem tokens.css): gán theo đúng thứ tự, không xoay vòng.
+ * Loại thứ 8 trở đi gom vào "Khác" với màu `chartOther`. Luôn kèm chú giải.
+ * 4 màu đầu là màu chi nhánh (Hà Nội, TP. HCM, Đà Nẵng, Cần Thơ).
+ */
 export const chartPalette = [
-  tokens.sky600,
-  tokens.sky300,
-  tokens.chartTeal,
-  tokens.chartAmber,
-  tokens.sky400,
-  tokens.n600,
-];
+  tokens.chartBlue,
+  tokens.chartOrange,
+  tokens.chartGreen,
+  tokens.chartMagenta,
+  tokens.chartOchre,
+  tokens.chartPurple,
+  tokens.chartOlive,
+] as const;
+
+/** Màu lát / cột "Khác". */
+export const chartOther = tokens.n600;
 
 export const typography = {
   fontFamily: "'Inter', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif",

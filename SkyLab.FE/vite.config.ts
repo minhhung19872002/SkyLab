@@ -43,8 +43,8 @@ export default defineConfig(({ mode }) => ({
         name: 'Lab Specimen Management',
         short_name: 'LabSpec',
         description: 'Laboratory Specimen Management System - Offline Ready',
-        theme_color: '#e3ecf2', // Sky Lab DS --bg-app
-        background_color: '#e3ecf2',
+        theme_color: '#d9e4ec', // Sky Lab DS --bg-app
+        background_color: '#d9e4ec',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

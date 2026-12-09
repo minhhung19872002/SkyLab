@@ -1,7 +1,7 @@
 // @ts-nocheck
-import React, { useMemo, useState, useRef, useEffect } from "react";
+import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Card, Button, Space, Tag, Alert, Tabs, Form, Empty } from "antd";
+import { Card, Button, Space, Alert, Tabs, Form, Empty } from "antd";
 import {
   PlusOutlined,
   DatabaseOutlined,
@@ -25,12 +25,13 @@ import SampleTypeCategoriesTab, {
 import SampleConditionsTab, {
   type SampleConditionActions,
 } from "../SampleStatuses";
-import { useMasterDataState } from "./hooks";
+import { useMasterDataState, useMasterDataSidebar } from "./hooks";
 import { useMasterDataActions } from "./hooks/useMasterDataActions";
 import {
   MasterDataTable,
   MasterDataModal,
   StatisticsCards,
+  MasterDataSidebar,
 } from "./components";
 import {
   categoryLabels,
@@ -113,6 +114,8 @@ const MasterDataList: React.FC = () => {
     fetchStatistics,
   });
 
+  const sidebar = useMasterDataSidebar(activeCategory);
+
   const [form] = Form.useForm();
   const [testMethodsRefreshKey, setTestMethodsRefreshKey] = useState(0);
   const [standardsRefreshKey, setStandardsRefreshKey] = useState(0);
@@ -188,6 +191,32 @@ const MasterDataList: React.FC = () => {
     [activeCategory, users, handleEdit, handleDelete, form],
   );
 
+  const sidebarCategories = useMemo(
+    () =>
+      visibleCategories.map(([key, label]) => ({
+        key,
+        label,
+        count: getStatCount(key, statistics),
+      })),
+    [visibleCategories, statistics],
+  );
+
+  const handleSelectCategory = useCallback(
+    (key: string) => {
+      setActiveCategory(key);
+      setSearchText("");
+      // Các tab tự quản dữ liệu → tăng refreshKey để tải lại khi chuyển sang
+      if (key === "testMethods") setTestMethodsRefreshKey((prev) => prev + 1);
+      if (key === "standards") setStandardsRefreshKey((prev) => prev + 1);
+      if (key === "specimenTypes") setSpecimenTypesRefreshKey((prev) => prev + 1);
+      if (key === "sampleTypeCategories") setSampleTypeCategoriesRefreshKey((prev) => prev + 1);
+      if (key === "sampleConditions") setSampleConditionsRefreshKey((prev) => prev + 1);
+      if (key === "testResultValues") setTestResultValuesRefreshKey((prev) => prev + 1);
+      if (key === "notes") setNotesRefreshKey((prev) => prev + 1);
+    },
+    [setActiveCategory, setSearchText],
+  );
+
   return (
     <div className="master-data-page">
       {error && (
@@ -205,14 +234,38 @@ const MasterDataList: React.FC = () => {
       <StatisticsCards
         statistics={statistics}
         statisticsLoading={statisticsLoading}
+        open={sidebar.statsOpen}
+        onToggle={sidebar.toggleStats}
       />
 
+      <div className="master-data-layout">
+      {hasVisibleCategories && (
+        <MasterDataSidebar
+          categories={sidebarCategories}
+          activeKey={activeCategory}
+          filterText={sidebar.filterText}
+          rail={sidebar.rail}
+          overlayOpen={sidebar.overlayOpen}
+          flyGroup={sidebar.flyGroup}
+          openGroups={sidebar.openGroups}
+          onFilterChange={sidebar.setFilterText}
+          onSelect={handleSelectCategory}
+          onToggleGroup={sidebar.toggleGroup}
+          onExpandAll={sidebar.expandAllGroups}
+          onCollapseAll={sidebar.collapseAllGroups}
+          onCollapse={sidebar.collapse}
+          onExpand={sidebar.expand}
+          onToggleFlyGroup={sidebar.toggleFlyGroup}
+          onCloseFloating={sidebar.closeFloating}
+        />
+      )}
+
       <Card
-        className="list-card"
+        className="list-card master-data-content"
         title={
           <Space>
             <DatabaseOutlined />
-            Ngân hàng dữ liệu
+            {categoryLabels[activeCategory] ?? "Ngân hàng dữ liệu"}
           </Space>
         }
         extra={
@@ -474,42 +527,12 @@ const MasterDataList: React.FC = () => {
         {hasVisibleCategories ? (
           <Tabs
             activeKey={activeCategory}
-            onChange={(key) => {
-              setActiveCategory(key);
-              setSearchText("");
-              // Trigger refresh when switching to testMethods, standards, or specimenTypes tab
-              if (key === "testMethods") {
-                setTestMethodsRefreshKey((prev) => prev + 1);
-              }
-              if (key === "standards") {
-                setStandardsRefreshKey((prev) => prev + 1);
-              }
-              if (key === "specimenTypes") {
-                setSpecimenTypesRefreshKey((prev) => prev + 1);
-              }
-              if (key === "sampleTypeCategories") {
-                setSampleTypeCategoriesRefreshKey((prev) => prev + 1);
-              }
-              if (key === "sampleConditions") {
-                setSampleConditionsRefreshKey((prev) => prev + 1);
-              }
-              if (key === "testResultValues") {
-                setTestResultValuesRefreshKey((prev) => prev + 1);
-              }
-              if (key === "notes") {
-                setNotesRefreshKey((prev) => prev + 1);
-              }
-            }}
-            tabPosition="left"
-            style={{ minHeight: 400 }}
+            onChange={handleSelectCategory}
+            // Thanh tab cũ thay bằng MasterDataSidebar; Tabs chỉ còn giữ nội dung từng danh mục
+            renderTabBar={() => <></>}
             items={visibleCategories.map(([key, label]) => ({
               key,
-              label: (
-                <Space>
-                  {label}
-                  <Tag>{getStatCount(key, statistics)}</Tag>
-                </Space>
-              ),
+              label,
               children:
                 key === "indicators" ? (
                   <IndicatorsTab
@@ -581,6 +604,7 @@ const MasterDataList: React.FC = () => {
           </div>
         )}
       </Card>
+      </div>
 
       {/* Create/Edit Modal */}
       {hasVisibleCategories && (

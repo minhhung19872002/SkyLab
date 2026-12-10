@@ -5,10 +5,12 @@ import { SamplingTicketStatus } from "../../../types/samplingTicket";
 export interface SamplingStepsProps {
   /** undefined = phiếu mới đang tạo */
   status?: SamplingTicketStatus;
+  /** Giãn hết chiều ngang (trang chi tiết) */
+  block?: boolean;
 }
 
 /** Thanh tiến trình: 1 Tạo phiếu → 2 Phê duyệt → 3 Lấy mẫu */
-const SamplingSteps: React.FC<SamplingStepsProps> = ({ status }) => {
+const SamplingSteps: React.FC<SamplingStepsProps> = ({ status, block }) => {
   let current = 0;
   let stepStatus: "wait" | "process" | "finish" | "error" = "process";
   switch (status) {
@@ -38,7 +40,7 @@ const SamplingSteps: React.FC<SamplingStepsProps> = ({ status }) => {
         { title: status === SamplingTicketStatus.Rejected ? "Bị từ chối" : "Phê duyệt" },
         { title: "Lấy mẫu" },
       ]}
-      style={{ maxWidth: 560 }}
+      style={block ? undefined : { maxWidth: 560 }}
     />
   );
 };

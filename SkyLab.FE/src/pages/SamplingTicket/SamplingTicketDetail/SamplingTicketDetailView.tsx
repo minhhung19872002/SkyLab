@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Button, Card, Col, FormInstance, Result, Row, Space, Spin } from "antd";
+import { Alert, Button, Card, FormInstance, Result, Space, Spin } from "antd";
 import {
   ArrowLeftOutlined,
   CameraOutlined,
@@ -19,7 +19,6 @@ import { SamplingTicketPermissions } from "../SamplingTicketList/SamplingTicketT
 import RejectTicketModal, { RejectFormValues } from "./RejectTicketModal";
 import SampleResultList from "./SampleResultList";
 import TicketInfoCard from "./TicketInfoCard";
-
 
 export interface SamplingTicketDetailViewProps {
   loading: boolean;
@@ -171,35 +170,33 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
         >
           {!isMobile && (
             <div className="sampling-steps-bar">
-              <SamplingSteps status={st} />
+              <SamplingSteps status={st} block />
             </div>
           )}
 
           {alerts}
 
-          <div className="detail-sections-row">
-            <TicketInfoCard ticket={ticket} />
-            <CustomerInfoCard
-              customerName={ticket.customerName}
-              contactPerson={ticket.contactPerson}
-              phone={ticket.phone}
-              address={ticket.address}
-            />
-          </div>
-
-          <Row gutter={[16, 0]}>
-            <Col xs={24} xl={16}>
+          {/* Cột chính: thông tin phiếu + kết quả từng mẫu · Cột phụ: khách hàng + lịch sử */}
+          <div className="sampling-detail-cols">
+            <div className="sampling-detail-col">
+              <TicketInfoCard ticket={ticket} />
               <SampleResultList
                 items={ticket.items}
                 ticketStatus={ticket.displayStatus}
                 openKeys={openKeys}
                 onOpenKeysChange={onOpenKeysChange}
               />
-            </Col>
-            <Col xs={24} xl={8}>
+            </div>
+            <div className="sampling-detail-col sampling-detail-side">
+              <CustomerInfoCard
+                customerName={ticket.customerName}
+                contactPerson={ticket.contactPerson}
+                phone={ticket.phone}
+                address={ticket.address}
+              />
               <SamplingHistoryTimeline logs={ticket.logs} />
-            </Col>
-          </Row>
+            </div>
+          </div>
         </Card>
       </div>
 

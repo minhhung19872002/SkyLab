@@ -15,7 +15,7 @@ const TicketInfoCard: React.FC<TicketInfoCardProps> = ({ ticket }) => {
   return (
     <div className="detail-section">
       <Title level={5}>Thông tin phiếu</Title>
-      <div className="detail-column-list">
+      <div className="detail-column-list detail-grid-2">
         <div className="detail-item">
           <Text type="secondary">Số phiếu lấy mẫu:</Text>
           <Text strong>{ticket.ticketNumber}</Text>

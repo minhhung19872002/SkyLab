@@ -292,6 +292,7 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       pagination={pagination}
       scroll={{ x: 1400 }}
       sticky={{ offsetHeader: headerHeight }}
+      rowClassName={(row) => (isOverdue(row.displayStatus) ? "urgent-row" : "")}
       onRow={(row) => ({
         onDoubleClick: () => onView(row),
         style: { cursor: "pointer" },

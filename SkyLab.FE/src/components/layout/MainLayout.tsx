@@ -1,7 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
-  Menu,
-  MenuProps,
   Dropdown,
   Avatar,
   Space,
@@ -51,6 +49,7 @@ import {
   getBranchLabel,
 } from "../../services/branchContext";
 import BranchSwitcher from "./BranchSwitcher";
+import SidebarNav from "./SidebarNav";
 import "./MainLayout.css";
 import {
   PATH_ROUTES,
@@ -68,8 +67,6 @@ import {
 import PageHeading from "./PageHeading";
 import { useNavLayout } from "../../hooks/useNavLayout";
 import { HeaderHeightContext } from "../../hooks/useHeaderHeight";
-
-type MenuItem = Required<MenuProps>["items"][number];
 
 // Extended menu item type with roles and permissions
 interface MenuItemWithRoles {
@@ -618,25 +615,6 @@ const MainLayout: React.FC = () => {
     return group.children?.some((child) => child.key === selectedKey) || false;
   };
 
-  // Menu dọc (sidebar + ngăn kéo mobile): nhóm = tiêu đề overline, mục con = dòng có ô icon
-  const sidebarMenuItems: MenuItem[] = useMemo(
-    () =>
-      headerMenuGroups.map((group) => ({
-        type: "group" as const,
-        key: group.key,
-        label: group.label,
-        children: (group.children || []).map((item) => ({
-          key: item.key,
-          icon: item.icon,
-          label: item.label,
-          onClick: item.onClick,
-        })),
-      })),
-    [headerMenuGroups]
-  );
-
-  // Nhóm chứa trang hiện tại (hiện trên header khi dùng menu dọc)
-
   const sidebarLogo = (showText: boolean) => (
     <div className="sidebar-logo">
       <div className="sidebar-logo-icon">
@@ -651,15 +629,13 @@ const MainLayout: React.FC = () => {
     </div>
   );
 
+  // Menu dọc (sidebar + ngăn kéo mobile): accordion theo nhóm, dải icon khi thu gọn
   const sidebarMenu = (inlineCollapsed: boolean) => (
-    <nav className="sidebar-menu-wrapper" aria-label="Menu chính">
-      <Menu
-        mode="inline"
-        inlineCollapsed={inlineCollapsed}
-        selectedKeys={[selectedKey]}
-        items={sidebarMenuItems}
-      />
-    </nav>
+    <SidebarNav
+      groups={headerMenuGroups}
+      selectedKey={selectedKey}
+      collapsed={inlineCollapsed}
+    />
   );
 
   // Mobile sidebar content component

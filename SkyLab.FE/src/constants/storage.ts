@@ -20,6 +20,8 @@ export const STORAGE_KEYS = {
   NAV_MODE: "nav_mode",
   // Menu dọc đang thu gọn thành dải icon (màn rộng): "1" | "0"
   SIDEBAR_COLLAPSED: "sidebar_collapsed",
+  // Các nhóm menu dọc đang mở (accordion): JSON string[] key nhóm
+  SIDEBAR_OPEN_GROUPS: "sidebar_open_groups",
 } as const;
 
 export type StorageKeyType = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

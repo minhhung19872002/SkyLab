@@ -935,6 +935,10 @@
 }
 
 /* Collapse mẫu */
+/* Cắt nền xanh header theo góc bo của khung, tránh lòi ra ngoài border */
+.sampling-detail .sampling-collapse {
+  overflow: hidden;
+}
 .sampling-detail .sampling-collapse .ant-collapse-header {
   align-items: center !important;
 }

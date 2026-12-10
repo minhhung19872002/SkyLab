@@ -1,5 +1,5 @@
 import React from "react";
-import { Card, Col, Empty, Row, Table, Typography } from "antd";
+import { Col, Empty, Row, Table, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { CheckOutlined } from "../../../components/common/Icon";
 import { SamplingTicketDisplayStatus, SamplingTicketItemDto } from "../../../types/samplingTicket";
@@ -59,6 +59,7 @@ const BulkEntryPanel: React.FC<BulkEntryPanelProps> = ({
         <Table
           rowKey="id"
           size="small"
+          bordered
           columns={columns}
           dataSource={items}
           pagination={items.length > 15 ? { pageSize: 15, showSizeChanger: false } : false}
@@ -79,7 +80,8 @@ const BulkEntryPanel: React.FC<BulkEntryPanelProps> = ({
         />
       </Col>
       <Col xs={24} xl={11}>
-        <Card size="small" title={`Áp dụng cho ${selectedIds.length} mẫu đã chọn`} style={{ borderRadius: 12 }}>
+        <div className="detail-section">
+          <Typography.Title level={5}>Áp dụng cho {selectedIds.length} mẫu đã chọn</Typography.Title>
           {selectionError && selectedIds.length === 0 && (
             <Text type="danger" style={{ display: "block", marginBottom: 8 }}>
               Chọn ít nhất 1 mẫu ở bảng bên trái
@@ -100,7 +102,7 @@ const BulkEntryPanel: React.FC<BulkEntryPanelProps> = ({
               Thông tin trên được áp dụng cho tất cả mẫu đã chọn. Sau khi lưu vẫn sửa riêng từng mẫu được.
             </Text>
           </div>
-        </Card>
+        </div>
       </Col>
     </Row>
   );

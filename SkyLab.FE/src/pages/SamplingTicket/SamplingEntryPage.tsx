@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { App, Card, Spin } from "antd";
+import { App, Button, Card, Result, Spin } from "antd";
 import dayjs, { Dayjs } from "dayjs";
 import { useNavigate, useParams } from "react-router-dom";
 import { PATH_ROUTES } from "../../constants/routes";
@@ -315,7 +315,15 @@ const SamplingEntryPage: React.FC = () => {
   if (!ticket) {
     return (
       <Spin spinning={loading}>
-        <Card style={{ borderRadius: 12, minHeight: 240 }}>{!loading && "Không tìm thấy phiếu lấy mẫu"}</Card>
+        <Card style={{ minHeight: 240 }}>
+          {!loading && (
+            <Result
+              status="404"
+              title="Không tìm thấy phiếu lấy mẫu"
+              extra={<Button onClick={() => navigate(PATH_ROUTES.samplingTickets.index)}>Về danh sách</Button>}
+            />
+          )}
+        </Card>
       </Spin>
     );
   }

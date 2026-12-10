@@ -23,7 +23,7 @@ const FinishPanel: React.FC<FinishPanelProps> = ({ ticket, canEdit, onReview, on
 
   return (
     <Space direction="vertical" size={12} style={{ width: "100%" }}>
-      <Card size="small" style={{ borderRadius: 12 }}>
+      <Card size="small">
         <Text type="secondary">Tiến độ lấy mẫu</Text>
         <Title level={4} style={{ margin: "4px 0 8px" }}>
           Đã lấy {taken} / {total} mẫu
@@ -40,7 +40,7 @@ const FinishPanel: React.FC<FinishPanelProps> = ({ ticket, canEdit, onReview, on
         </Text>
       </Card>
 
-      <Card size="small" title="Thông tin phiếu" style={{ borderRadius: 12 }}>
+      <Card size="small" title="Thông tin phiếu">
         <Descriptions size="small" column={1} colon={false}>
           <Descriptions.Item label="Khách hàng">
             <b>{ticket.customerName}</b>

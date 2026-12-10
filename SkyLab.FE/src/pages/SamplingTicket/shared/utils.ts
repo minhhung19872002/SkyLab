@@ -6,49 +6,76 @@ import {
   SamplingTicketDisplayStatus,
   SamplingTicketLogAction,
   SamplingTicketLogDto,
+  SamplingTicketStatsDto,
   SamplingTicketStatus,
 } from "../../../types/samplingTicket";
 
 export interface StatusMeta {
   label: string;
+  /** Nền / viền / chữ nhạt — dùng cho sự kiện trên lịch */
   background: string;
   border: string;
   color: string;
-  strong?: boolean;
+  /** Màu StatusTag của hệ thống (components/common/statusColors) */
+  tagColor: string;
+  /** Màu số trên thẻ thống kê */
+  statColor: string;
+  /** Icon (bootstrap-icons) + lớp màu nền icon trong Dashboard.css */
+  icon: string;
+  iconTone: string;
 }
 
-/** Màu tag theo mockup: chờ duyệt vàng, trễ hạn đỏ đặc, chưa lấy xanh dương, đã lấy xanh lá */
+/** Chờ duyệt vàng, trễ hạn đỏ, chưa lấy xanh dương, đã lấy xanh lá, từ chối cam đỏ */
 export const DISPLAY_STATUS_META: Record<SamplingTicketDisplayStatus, StatusMeta> = {
   [SamplingTicketDisplayStatus.PendingApproval]: {
     label: "Chờ duyệt",
     background: "#fffbe6",
     border: "#ffe58f",
     color: "#d48806",
+    tagColor: "warning",
+    statColor: "#FAAD14",
+    icon: "hourglass-split",
+    iconTone: "late",
   },
   [SamplingTicketDisplayStatus.Rejected]: {
     label: "Từ chối",
-    background: "#fff1f0",
-    border: "#ffa39e",
-    color: "#cf1322",
+    background: "#fff2e8",
+    border: "#ffbb96",
+    color: "#d4380d",
+    tagColor: "volcano",
+    statColor: "#FA541C",
+    icon: "x-circle",
+    iconTone: "orange",
   },
   [SamplingTicketDisplayStatus.NotSampled]: {
     label: "Chưa lấy mẫu",
-    background: "#e6f4ff",
-    border: "#91caff",
-    color: "#0958d9",
+    background: "#e6f7ff",
+    border: "#91d5ff",
+    color: "#096dd9",
+    tagColor: "blue",
+    statColor: "#096DD9",
+    icon: "clipboard",
+    iconTone: "blue",
   },
   [SamplingTicketDisplayStatus.Overdue]: {
     label: "Trễ hạn",
-    background: "#cf1322",
-    border: "#cf1322",
-    color: "#ffffff",
-    strong: true,
+    background: "#fff1f0",
+    border: "#ffa39e",
+    color: "#cf1322",
+    tagColor: "error",
+    statColor: "#F5222D",
+    icon: "exclamation-triangle",
+    iconTone: "red",
   },
   [SamplingTicketDisplayStatus.Sampled]: {
     label: "Đã lấy mẫu",
     background: "#f6ffed",
     border: "#b7eb8f",
     color: "#389e0d",
+    tagColor: "success",
+    statColor: "#52C41A",
+    icon: "clipboard-check",
+    iconTone: "green",
   },
 };
 
@@ -152,3 +179,16 @@ export const getSamplingPermissions = (): SamplingTicketPermissions => ({
   canSample: authService.hasPermission(PERMISSIONS.SamplingTickets.Sample),
   canExport: authService.hasPermission(PERMISSIONS.SamplingTickets.Export),
 });
+
+/** Số phiếu theo khoá bộ lọc (thẻ thống kê / chip mobile) */
+export const countOf = (stats: SamplingTicketStatsDto | null, key: string) => {
+  if (!stats) return 0;
+  switch (key) {
+    case "cho": return stats.pendingApproval;
+    case "tre": return stats.overdue;
+    case "chua": return stats.notSampled;
+    case "xong": return stats.sampled;
+    case "tuchoi": return stats.rejected;
+    default: return stats.total;
+  }
+};

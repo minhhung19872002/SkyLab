@@ -33,10 +33,11 @@ const SampleListTable: React.FC<SampleListTableProps> = ({ samples, loading, sta
     },
   ];
   return (
-    <Card size="small" title={`Danh sách mẫu cần lấy (${samples.length} mẫu)`} style={{ borderRadius: 12 }}>
+    <Card className="list-card is-table" title={`Danh sách mẫu cần lấy (${samples.length} mẫu)`}>
       <Table
         rowKey="id"
         size="small"
+        bordered
         columns={columns}
         dataSource={samples}
         loading={loading}

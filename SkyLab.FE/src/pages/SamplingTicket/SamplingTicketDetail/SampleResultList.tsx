@@ -32,14 +32,13 @@ const SampleResultList: React.FC<SampleResultListProps> = ({ items, ticketStatus
 
   return (
     <Card
-      size="small"
-      style={{ borderRadius: 12 }}
+      className="list-card"
       title={
         <Space wrap size={[8, 0]}>
           <span>Kết quả lấy mẫu từng mẫu</span>
-          <Text type="secondary" style={{ fontWeight: 400 }}>
-            Đã lấy {taken}/{items.length} mẫu · {photoCount} hình ảnh
-          </Text>
+          <span style={{ fontWeight: 400, fontSize: 13, opacity: 0.9 }}>
+            (Đã lấy {taken}/{items.length} mẫu · {photoCount} hình ảnh)
+          </span>
         </Space>
       }
       extra={
@@ -56,13 +55,15 @@ const SampleResultList: React.FC<SampleResultListProps> = ({ items, ticketStatus
       }
     >
       {items.length === 0 ? (
-        <Empty description="Phiếu chưa có mẫu" />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Phiếu chưa có mẫu" />
       ) : (
         <Collapse
+          className="sampling-collapse"
           activeKey={openKeys}
           onChange={(k) => onOpenKeysChange(Array.isArray(k) ? k : [k])}
           items={items.map((it) => ({
             key: it.id,
+            className: it.isTaken ? "is-taken" : undefined,
             label: (
               <Space wrap size={[8, 4]}>
                 <b>{it.sampleCode}</b>

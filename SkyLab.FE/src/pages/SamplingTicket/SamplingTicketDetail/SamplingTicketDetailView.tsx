@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Button, Card, Col, FormInstance, Result, Row, Space, Spin, Typography } from "antd";
+import { Alert, Button, Card, Col, FormInstance, Result, Row, Space, Spin } from "antd";
 import {
   ArrowLeftOutlined,
   CameraOutlined,
@@ -8,6 +8,7 @@ import {
   EditOutlined,
 } from "../../../components/common/Icon";
 import { SamplingTicketDisplayStatus, SamplingTicketDto, SamplingTicketStatus } from "../../../types/samplingTicket";
+import "../../../styles/ListCard.css";
 import "../SamplingTicket.css";
 import AsyncButton from "../shared/AsyncButton";
 import CustomerInfoCard from "../shared/CustomerInfoCard";
@@ -19,7 +20,6 @@ import RejectTicketModal, { RejectFormValues } from "./RejectTicketModal";
 import SampleResultList from "./SampleResultList";
 import TicketInfoCard from "./TicketInfoCard";
 
-const { Title } = Typography;
 
 export interface SamplingTicketDetailViewProps {
   loading: boolean;
@@ -59,7 +59,7 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
   if (!ticket) {
     return (
       <Spin spinning={loading}>
-        <Card style={{ borderRadius: 12, minHeight: 240 }}>
+        <Card className="list-card" style={{ minHeight: 240 }}>
           {!loading && (
             <Result
               status="404"
@@ -114,73 +114,94 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
     </Space>
   );
 
+  const alerts = (
+    <>
+      {isRejected && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={
+            <span>
+              Quản lý đã từ chối phiếu. Lý do: <b>{ticket.rejectionReason || "—"}</b>
+              {ticket.rejectedByName && ` (${ticket.rejectedByName})`}. Vui lòng chỉnh lại và gửi duyệt.
+            </span>
+          }
+        />
+      )}
+      {isPending && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Phiếu đang chờ quản lý phê duyệt. Sau khi duyệt mới có thể lấy mẫu."
+        />
+      )}
+      {isOverdue && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`Phiếu đã quá ngày hẹn lấy mẫu ${ticket.overdueDays} ngày. Vẫn có thể xác nhận lấy mẫu, hệ thống ghi nhận thời gian thực tế.`}
+        />
+      )}
+    </>
+  );
+
   return (
     <Spin spinning={loading}>
-      <Space direction="vertical" size={12} style={{ width: "100%" }}>
-        <Card style={{ borderRadius: 12 }} styles={{ body: { padding: isMobile ? 12 : "14px 20px" } }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <Button type="text" icon={<ArrowLeftOutlined />} onClick={onBack} aria-label="Quay lại" />
-            <Title level={isMobile ? 5 : 4} style={{ margin: 0 }}>
-              Phiếu lấy mẫu {ticket.ticketNumber}
-            </Title>
-            <SamplingStatusTag status={ticket.displayStatus} />
-            <div style={{ flex: 1 }} />
-            {actions}
-          </div>
+      <div className="sampling-detail">
+        <div className="sampling-detail-topbar">
+          <Button icon={<ArrowLeftOutlined />} onClick={onBack}>
+            Quay lại
+          </Button>
+        </div>
+
+        <Card
+          className="list-card"
+          title={
+            <div className="card-header-flex">
+              <Space wrap>
+                <span>Phiếu lấy mẫu {ticket.ticketNumber}</span>
+                <SamplingStatusTag status={ticket.displayStatus} />
+              </Space>
+              {actions}
+            </div>
+          }
+        >
           {!isMobile && (
-            <div style={{ marginTop: 14 }}>
+            <div className="sampling-steps-bar">
               <SamplingSteps status={st} />
             </div>
           )}
-        </Card>
 
-        {isRejected && (
-          <Alert
-            type="error"
-            showIcon
-            message={
-              <span>
-                Quản lý đã từ chối phiếu. Lý do: <b>{ticket.rejectionReason || "—"}</b>
-                {ticket.rejectedByName && ` (${ticket.rejectedByName})`}. Vui lòng chỉnh lại và gửi duyệt.
-              </span>
-            }
-          />
-        )}
-        {isPending && (
-          <Alert type="warning" showIcon message="Phiếu đang chờ quản lý phê duyệt. Sau khi duyệt mới có thể lấy mẫu." />
-        )}
-        {isOverdue && (
-          <Alert
-            type="error"
-            showIcon
-            message={`Phiếu đã quá ngày hẹn lấy mẫu ${ticket.overdueDays} ngày. Vẫn có thể xác nhận lấy mẫu, hệ thống ghi nhận thời gian thực tế.`}
-          />
-        )}
+          {alerts}
 
-        <Row gutter={[12, 12]}>
-          <Col xs={24} xl={17}>
-            <Space direction="vertical" size={12} style={{ width: "100%" }}>
-              <TicketInfoCard ticket={ticket} compact={isMobile} />
-              <CustomerInfoCard
-                customerName={ticket.customerName}
-                contactPerson={ticket.contactPerson}
-                phone={ticket.phone}
-                address={ticket.address}
-                compact={isMobile}
-              />
+          <div className="detail-sections-row">
+            <TicketInfoCard ticket={ticket} />
+            <CustomerInfoCard
+              customerName={ticket.customerName}
+              contactPerson={ticket.contactPerson}
+              phone={ticket.phone}
+              address={ticket.address}
+            />
+          </div>
+
+          <Row gutter={[16, 0]}>
+            <Col xs={24} xl={16}>
               <SampleResultList
                 items={ticket.items}
                 ticketStatus={ticket.displayStatus}
                 openKeys={openKeys}
                 onOpenKeysChange={onOpenKeysChange}
               />
-            </Space>
-          </Col>
-          <Col xs={24} xl={7}>
-            <SamplingHistoryTimeline logs={ticket.logs} />
-          </Col>
-        </Row>
-      </Space>
+            </Col>
+            <Col xs={24} xl={8}>
+              <SamplingHistoryTimeline logs={ticket.logs} />
+            </Col>
+          </Row>
+        </Card>
+      </div>
 
       <RejectTicketModal open={rejectOpen} form={rejectForm} onCancel={onCancelReject} onConfirm={onConfirmReject} />
     </Spin>

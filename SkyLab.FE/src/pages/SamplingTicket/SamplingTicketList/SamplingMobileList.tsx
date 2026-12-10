@@ -8,8 +8,7 @@ import {
   SamplingTicketStatsDto,
 } from "../../../types/samplingTicket";
 import SamplingStatusTag from "../shared/SamplingStatusTag";
-import { STATUS_FILTERS, fmtDate } from "../shared/utils";
-import { countOf } from "./SamplingStatsCards";
+import { STATUS_FILTERS, countOf, fmtDate } from "../shared/utils";
 
 const { Text } = Typography;
 

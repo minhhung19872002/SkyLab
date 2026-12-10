@@ -29,7 +29,6 @@ const SamplingTicketListPage: React.FC = () => {
 
   // ── thống kê ──
   const [stats, setStats] = useState<SamplingTicketStatsDto | null>(null);
-  const [statsOpen, setStatsOpen] = useState(true);
 
   // ── bộ lọc ──
   const [status, setStatus] = useState<SamplingTicketDisplayStatus | undefined>();
@@ -43,7 +42,7 @@ const SamplingTicketListPage: React.FC = () => {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
   const [reloadTick, setReloadTick] = useState(0);
   const requestSeq = useRef(0);
 
@@ -266,7 +265,6 @@ const SamplingTicketListPage: React.FC = () => {
       perms={perms}
       view={view}
       stats={stats}
-      statsOpen={statsOpen}
       activeKey={keyOfStatus(status)}
       searchInput={searchInput}
       status={status}
@@ -282,7 +280,6 @@ const SamplingTicketListPage: React.FC = () => {
       calendarEvents={calendarEvents}
       calendarLoading={calendarLoading}
       onViewChange={handleViewChange}
-      onToggleStats={() => setStatsOpen((o) => !o)}
       onSelectStatusKey={handleSelectStatusKey}
       onSearchInputChange={setSearchInput}
       onSearch={handleSearch}

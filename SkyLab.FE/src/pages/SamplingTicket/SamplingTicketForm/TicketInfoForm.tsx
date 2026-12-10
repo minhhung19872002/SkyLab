@@ -1,6 +1,8 @@
 import React from "react";
-import { Card, Col, DatePicker, Form, FormInstance, Input, Row, Select, Spin } from "antd";
+import { Col, DatePicker, Form, FormInstance, Input, Row, Select, Spin, Typography } from "antd";
 import { SamplingTestRequestLookupDto } from "../../../types/samplingTicket";
+
+const { Title } = Typography;
 
 export interface TicketFormValues {
   testRequestId?: string;
@@ -26,7 +28,8 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
   onSearchTestRequest,
   onTestRequestChange,
 }) => (
-  <Card size="small" title="Thông tin phiếu" style={{ borderRadius: 12 }}>
+  <div className="detail-section">
+    <Title level={5}>Thông tin phiếu</Title>
     <Form form={form} layout="vertical" disabled={disabled} requiredMark>
       <Row gutter={16}>
         <Col xs={24} md={8}>
@@ -74,7 +77,7 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
         </Col>
       </Row>
     </Form>
-  </Card>
+  </div>
 );
 
 export default TicketInfoForm;

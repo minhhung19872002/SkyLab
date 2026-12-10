@@ -1,9 +1,9 @@
 import React from "react";
-import { Card, Empty, Timeline, Typography } from "antd";
+import { Empty, Timeline, Typography } from "antd";
 import { SamplingTicketLogDto } from "../../../types/samplingTicket";
 import { LOG_DOT_COLOR, fmtDateTime, logText } from "./utils";
 
-const { Text } = Typography;
+const { Text, Title } = Typography;
 
 export interface SamplingHistoryTimelineProps {
   logs: SamplingTicketLogDto[];
@@ -15,7 +15,8 @@ export interface SamplingHistoryTimelineProps {
 const SamplingHistoryTimeline: React.FC<SamplingHistoryTimelineProps> = ({ logs, newestFirst }) => {
   const list = newestFirst ? [...logs].reverse() : logs;
   return (
-    <Card size="small" title="Lịch sử xử lý" style={{ borderRadius: 12 }}>
+    <div className="detail-section sampling-history">
+      <Title level={5}>Lịch sử xử lý</Title>
       {list.length === 0 ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -38,7 +39,7 @@ const SamplingHistoryTimeline: React.FC<SamplingHistoryTimelineProps> = ({ logs,
           }))}
         />
       )}
-    </Card>
+    </div>
   );
 };
 

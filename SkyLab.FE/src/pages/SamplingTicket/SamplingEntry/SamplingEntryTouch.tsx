@@ -74,7 +74,7 @@ const SamplingEntryTouch: React.FC<SamplingEntryTouchProps> = (p) => {
     ticket.status === SamplingTicketStatus.NotSampled || ticket.status === SamplingTicketStatus.Sampled;
 
   const header = (
-    <Card size="small" style={{ borderRadius: 12 }} styles={{ body: { padding: 12 } }}>
+    <Card size="small" styles={{ body: { padding: 12 } }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <Button
           type="text"
@@ -171,7 +171,7 @@ const SamplingEntryTouch: React.FC<SamplingEntryTouchProps> = (p) => {
   }
 
   const sampleCard = current && (
-    <Card size="small" style={{ borderRadius: 12 }} className={`sampling-sample-card${current.isTaken ? " is-done" : ""}`}>
+    <Card size="small" className={`sampling-sample-card${current.isTaken ? " is-done" : ""}`}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <Text type="secondary" style={{ fontSize: 12 }}>
@@ -288,7 +288,7 @@ const SamplingEntryTouch: React.FC<SamplingEntryTouchProps> = (p) => {
           <Col span={9}>
             <Card
               size="small"
-              style={{ borderRadius: 12, position: "sticky", top: 12 }}
+              style={{ position: "sticky", top: 12 }}
               title={
                 <span>
                   Danh sách mẫu{" "}

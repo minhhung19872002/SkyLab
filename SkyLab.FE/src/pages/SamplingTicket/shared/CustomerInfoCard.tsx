@@ -1,33 +1,44 @@
 import React from "react";
-import { Card, Descriptions } from "antd";
+import { Typography } from "antd";
+
+const { Text, Title } = Typography;
 
 export interface CustomerInfoCardProps {
   customerName?: string;
   contactPerson?: string;
   phone?: string;
   address?: string;
-  /** Hiển thị dạng 1 cột (mobile / cột hẹp) */
-  compact?: boolean;
 }
 
-/** "Thông tin khách hàng" — tự lấy theo phiếu thử nghiệm */
-const CustomerInfoCard: React.FC<CustomerInfoCardProps> = ({ customerName, contactPerson, phone, address, compact }) => (
-  <Card size="small" title="Thông tin khách hàng" style={{ borderRadius: 12 }}>
-    <Descriptions size="small" column={compact ? 1 : { xs: 1, md: 2 }} colon={false} styles={{ label: { minWidth: 120 } }}>
-      <Descriptions.Item label="Tên khách hàng" span={compact ? 1 : 2}>
-        <b>{customerName || "—"}</b>
-      </Descriptions.Item>
-      <Descriptions.Item label="Người liên hệ">{contactPerson || "—"}</Descriptions.Item>
-      <Descriptions.Item label="Số điện thoại">
-        {phone ? <a href={`tel:${phone}`}>{phone}</a> : "—"}
-      </Descriptions.Item>
-      {address && (
-        <Descriptions.Item label="Địa chỉ" span={compact ? 1 : 2}>
-          {address}
-        </Descriptions.Item>
-      )}
-    </Descriptions>
-  </Card>
+/** "Thông tin khách hàng" — tự lấy theo phiếu thử nghiệm (khối nền xám) */
+const CustomerInfoCard: React.FC<CustomerInfoCardProps> = ({ customerName, contactPerson, phone, address }) => (
+  <div className="detail-section">
+    <Title level={5}>Thông tin khách hàng</Title>
+    <div className="detail-column-list">
+      <div className="detail-item">
+        <Text type="secondary">Tên khách hàng:</Text>
+        <Text strong>{customerName || "—"}</Text>
+      </div>
+      <div className="detail-item">
+        <Text type="secondary">Người liên hệ:</Text>
+        <Text strong>{contactPerson || "—"}</Text>
+      </div>
+      <div className="detail-item">
+        <Text type="secondary">Số điện thoại:</Text>
+        {phone ? (
+          <a href={`tel:${phone}`} style={{ fontWeight: 600 }}>
+            {phone}
+          </a>
+        ) : (
+          <Text strong>—</Text>
+        )}
+      </div>
+      <div className="detail-item">
+        <Text type="secondary">Địa chỉ:</Text>
+        <Text strong>{address || "—"}</Text>
+      </div>
+    </div>
+  </div>
 );
 
 export default React.memo(CustomerInfoCard);

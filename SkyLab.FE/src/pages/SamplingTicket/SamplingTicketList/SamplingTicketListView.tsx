@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Card, Space, Tabs } from "antd";
+import { Button, Card, Segmented, Space } from "antd";
 import { Dayjs } from "dayjs";
 import {
   CalendarOutlined,
@@ -29,7 +29,6 @@ export interface SamplingTicketListViewProps {
   view: ListViewMode;
   // thống kê
   stats: SamplingTicketStatsDto | null;
-  statsOpen: boolean;
   activeKey: string;
   // bộ lọc
   searchInput: string;
@@ -49,7 +48,6 @@ export interface SamplingTicketListViewProps {
   calendarLoading: boolean;
   // handlers
   onViewChange: (v: ListViewMode) => void;
-  onToggleStats: () => void;
   onSelectStatusKey: (key: string) => void;
   onSearchInputChange: (v: string) => void;
   onSearch: () => void;
@@ -73,20 +71,25 @@ export interface SamplingTicketListViewProps {
   onCalendarOpenDay: (d: Dayjs) => void;
 }
 
+const MOBILE_VIEW_OPTIONS = [
+  { value: "list" as ListViewMode, label: "Danh sách", icon: <UnorderedListOutlined /> },
+  { value: "calendar" as ListViewMode, label: "Lịch", icon: <CalendarOutlined /> },
+];
+
 const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
   const extra = (
     <Space wrap>
+      <Button icon={<ReloadOutlined />} onClick={p.onReload} title="Tải lại" aria-label="Tải lại" />
       {p.perms.canExport && !p.isMobile && (
         <AsyncButton icon={<FileExcelOutlined />} onClick={p.onExport}>
           Xuất Excel
         </AsyncButton>
       )}
       {p.perms.canCreate && (
-        <Button icon={<PlusOutlined />} onClick={p.onCreate}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={p.onCreate}>
           {p.isMobile ? "Thêm" : "Thêm yêu cầu"}
         </Button>
       )}
-      <Button icon={<ReloadOutlined />} onClick={p.onReload} aria-label="Tải lại" />
     </Space>
   );
 
@@ -106,61 +109,51 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
     />
   );
 
-  const tabs = (
-    <Tabs
-      activeKey={p.view}
-      onChange={(k) => p.onViewChange(k as ListViewMode)}
-      style={{ marginTop: -8 }}
-      items={[
-        { key: "list", label: <span><UnorderedListOutlined /> Danh sách</span> },
-        { key: "calendar", label: <span><CalendarOutlined /> Lịch</span> },
-      ]}
-    />
-  );
-
   if (p.isMobile) {
     return (
       <Card className="list-card" title="Yêu cầu lấy mẫu" extra={extra}>
-        {tabs}
-        {p.view === "list" ? (
-          <SamplingMobileList
-            data={p.data}
-            total={p.total}
-            loading={p.loading}
-            stats={p.stats}
-            activeKey={p.activeKey}
-            searchInput={p.searchInput}
-            hasMore={p.data.length < p.total}
-            onSearchInputChange={p.onSearchInputChange}
-            onSearch={p.onSearch}
-            onSelectStatus={p.onSelectStatusKey}
-            onLoadMore={p.onLoadMore}
-            onOpen={p.onOpenMobile}
+        <div className="sampling-card-pad">
+          <Segmented<ListViewMode>
+            block
+            value={p.view}
+            onChange={p.onViewChange}
+            options={MOBILE_VIEW_OPTIONS}
+            style={{ marginBottom: 12 }}
           />
-        ) : (
-          calendar
-        )}
+          {p.view === "list" ? (
+            <SamplingMobileList
+              data={p.data}
+              total={p.total}
+              loading={p.loading}
+              stats={p.stats}
+              activeKey={p.activeKey}
+              searchInput={p.searchInput}
+              hasMore={p.data.length < p.total}
+              onSearchInputChange={p.onSearchInputChange}
+              onSearch={p.onSearch}
+              onSelectStatus={p.onSelectStatusKey}
+              onLoadMore={p.onLoadMore}
+              onOpen={p.onOpenMobile}
+            />
+          ) : (
+            calendar
+          )}
+        </div>
       </Card>
     );
   }
 
   return (
     <div>
-      <SamplingStatsCards
-        stats={p.stats}
-        open={p.statsOpen}
-        activeKey={p.activeKey}
-        onToggle={p.onToggleStats}
-        onSelect={p.onSelectStatusKey}
-      />
+      <SamplingStatsCards stats={p.stats} activeKey={p.activeKey} onSelect={p.onSelectStatusKey} />
       <Card className="list-card" title="Danh sách yêu cầu lấy mẫu" extra={extra}>
-        {tabs}
         <SamplingListToolbar
           view={p.view}
           searchInput={p.searchInput}
           status={p.status}
           dateRange={p.dateRange}
           sorting={p.sorting}
+          onViewChange={p.onViewChange}
           onSearchInputChange={p.onSearchInputChange}
           onSearch={p.onSearch}
           onStatusChange={p.onStatusChange}
@@ -182,7 +175,7 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
             onDelete={p.onDelete}
           />
         ) : (
-          calendar
+          <div className="sampling-card-pad">{calendar}</div>
         )}
       </Card>
     </div>

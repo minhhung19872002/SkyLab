@@ -6,12 +6,14 @@ import {
   DeleteOutlined,
   EditOutlined,
   EyeOutlined,
+  ExperimentOutlined,
   PictureOutlined,
 } from "../../../components/common/Icon";
 import {
   SamplingTicketDisplayStatus,
   SamplingTicketListItemDto,
 } from "../../../types/samplingTicket";
+import { useHeaderHeight } from "../../../hooks/useHeaderHeight";
 import SamplingStatusTag from "../shared/SamplingStatusTag";
 import { fmtDate, fmtDateTime, isOverdue } from "../shared/utils";
 
@@ -55,7 +57,7 @@ const DeleteTicketButton = React.memo<{ id: string; onDelete: (id: string) => Pr
       >
         <Tooltip title="Xóa">
           <Button
-            type="text"
+            type="link"
             size="small"
             danger
             icon={<DeleteOutlined />}
@@ -87,6 +89,8 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
   onSample,
   onDelete,
 }) => {
+  const headerHeight = useHeaderHeight();
+
   const columns: ColumnsType<SamplingTicketListItemDto> = [
     {
       title: "Số phiếu lấy mẫu",
@@ -173,18 +177,18 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       width: 170,
       fixed: "right",
       render: (_, row) => (
-        <Space size={4} onClick={(e) => e.stopPropagation()}>
+        <Space size={0} onClick={(e) => e.stopPropagation()}>
           {perms.canSample && canTakeSample(row.displayStatus) && (
-            <Button type="primary" size="small" onClick={() => onSample(row)}>
+            <Button type="link" size="small" icon={<ExperimentOutlined />} onClick={() => onSample(row)}>
               Lấy mẫu
             </Button>
           )}
           <Tooltip title="Xem phiếu">
-            <Button type="text" size="small" icon={<EyeOutlined />} onClick={() => onView(row)} />
+            <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => onView(row)} />
           </Tooltip>
           {perms.canEdit && canEditTicket(row.displayStatus) && (
             <Tooltip title={row.displayStatus === SamplingTicketDisplayStatus.Rejected ? "Sửa và gửi lại" : "Sửa phiếu"}>
-              <Button type="text" size="small" icon={<EditOutlined />} onClick={() => onEdit(row)} />
+              <Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(row)} />
             </Tooltip>
           )}
           {perms.canDelete && row.takenSamples === 0 && row.displayStatus !== SamplingTicketDisplayStatus.Sampled && (
@@ -200,9 +204,14 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
     pageSize,
     total,
     showSizeChanger: true,
-    pageSizeOptions: [20, 50, 100],
+    pageSizeOptions: [50, 100, 150],
     showTotal: (t, range) => (
-      <>Hiển thị <b>{range[0]}–{range[1]}</b> / {t} yêu cầu</>
+      <>
+        Hiển thị{" "}
+        <b>
+          {range[0]}-{range[1]}/{t}
+        </b>
+      </>
     ),
     onChange: onPageChange,
   };
@@ -211,12 +220,12 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
     <Table<SamplingTicketListItemDto>
       className="sampling-table"
       rowKey="id"
-      size="middle"
       columns={columns}
       dataSource={data}
       loading={loading}
       pagination={pagination}
       scroll={{ x: 1400 }}
+      sticky={{ offsetHeader: headerHeight }}
       rowClassName={(row) => (isOverdue(row.displayStatus) ? "sampling-row-overdue" : "")}
       onRow={(row) => ({ onDoubleClick: () => onView(row), style: { cursor: "pointer" } })}
     />

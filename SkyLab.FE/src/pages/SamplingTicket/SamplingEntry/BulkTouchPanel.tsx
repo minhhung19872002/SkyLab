@@ -60,7 +60,6 @@ const BulkTouchPanel: React.FC<BulkTouchPanelProps> = ({
     <Space direction="vertical" size={12} style={{ width: "100%" }}>
       <Card
         size="small"
-        style={{ borderRadius: 12 }}
         title={`Áp dụng ${selectedIds.length} mẫu`}
         extra={
           pendingCount > 0 && (
@@ -88,7 +87,7 @@ const BulkTouchPanel: React.FC<BulkTouchPanelProps> = ({
           onToggleSelect={onToggleSelect}
         />
       </Card>
-      <Card size="small" title="Thông tin chung cho các mẫu đã chọn" style={{ borderRadius: 12 }}>
+      <Card size="small" title="Thông tin chung cho các mẫu đã chọn">
         <SampleEntryFields
           draft={draft}
           specimenTypes={specimenTypes}

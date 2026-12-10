@@ -170,7 +170,7 @@ interface OfflineDB extends DBSchema {
   };
 }
 
-const DB_NAME = 'lab-specimen-offline';
+const DB_NAME = 'skylab-offline';
 const DB_VERSION = 4;
 
 let dbInstance: IDBPDatabase<OfflineDB> | null = null;

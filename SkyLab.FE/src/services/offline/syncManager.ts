@@ -123,7 +123,7 @@ type SyncEventType =
   | 'itemsDiscarded';
 type SyncEventCallback = (data?: unknown) => void;
 
-const SYNC_LOCK_NAME = 'lab-specimen-offline-sync';
+const SYNC_LOCK_NAME = 'skylab-offline-sync';
 // Không có Web Locks: item 'syncing' quá thời gian này mới coi là kẹt (tab khác có thể đang sync)
 const STUCK_SYNCING_TIMEOUT_MS = 5 * 60 * 1000;
 

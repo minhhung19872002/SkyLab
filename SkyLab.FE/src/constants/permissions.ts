@@ -142,6 +142,13 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
     ROLES.ACCOUNTANT,
   ],
 
+  // Quản lý lấy mẫu hiện trường
+  [PATH_ROUTES.samplingTickets.index]: [
+    ROLES.ADMIN,
+    ROLES.QUALITY_MANAGER,
+    ROLES.SAMPLE_RECEIVER,
+  ],
+
   // ============================================
   // Báo giá - Tất cả roles đều có quyền
   // ============================================

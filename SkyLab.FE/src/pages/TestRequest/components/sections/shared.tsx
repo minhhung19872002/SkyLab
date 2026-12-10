@@ -7,6 +7,7 @@ import {
   TestRequestStatusColors,
   ResultLanguage,
   SamplingRequirement,
+  SamplingMethod,
   SampleStorageOption,
 } from "../../../../types/testRequest";
 import StatusTag from "../../../../components/common/StatusTag";
@@ -77,6 +78,9 @@ export const getSamplingRequirementText = (req: SamplingRequirement) => {
   };
   return reqMap[req] || "KH tự lấy mẫu";
 };
+
+export const getSamplingMethodText = (method?: SamplingMethod) =>
+  method === SamplingMethod.OnSite ? "Lấy mẫu tại nhà" : "Nhận mẫu trực tiếp";
 
 export const getSampleStorageText = (opt: SampleStorageOption) => {
   const optMap = {

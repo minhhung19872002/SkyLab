@@ -106,6 +106,12 @@ const LabReportPage = Loadable(
 // NCR
 const NCRList = Loadable(lazy(() => import("./pages/NCR/NCRList")));
 
+// Sampling tickets - Quản lý lấy mẫu hiện trường
+const SamplingTicketListPage = Loadable(lazy(() => import("./pages/SamplingTicket/SamplingTicketListPage")));
+const SamplingTicketFormPage = Loadable(lazy(() => import("./pages/SamplingTicket/SamplingTicketFormPage")));
+const SamplingTicketDetailPage = Loadable(lazy(() => import("./pages/SamplingTicket/SamplingTicketDetailPage")));
+const SamplingEntryPage = Loadable(lazy(() => import("./pages/SamplingTicket/SamplingEntryPage")));
+
 // Receipt - Phiếu thu
 const ReceiptList = Loadable(lazy(() => import("./pages/Receipt/ReceiptList")));
 const ReceiptDetail = Loadable(
@@ -288,6 +294,13 @@ function App() {
 
           {/* NCR - Non-Conformance Reports */}
           <Route path="ncr" element={<NCRList />} />
+
+          {/* Sampling tickets - Quản lý lấy mẫu hiện trường */}
+          <Route path="sampling-tickets" element={<SamplingTicketListPage />} />
+          <Route path="sampling-tickets/create" element={<SamplingTicketFormPage />} />
+          <Route path="sampling-tickets/:id" element={<SamplingTicketDetailPage />} />
+          <Route path="sampling-tickets/:id/edit" element={<SamplingTicketFormPage />} />
+          <Route path="sampling-tickets/:id/sampling" element={<SamplingEntryPage />} />
 
           {/* Receipt - Phiếu thu */}
           <Route path="receipts" element={<ReceiptList />} />

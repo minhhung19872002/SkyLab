@@ -1,0 +1,226 @@
+import React, { useState } from "react";
+import type { SamplingTicketPermissions } from "../shared/utils";
+import { Button, Popconfirm, Space, Table, Tooltip, Typography } from "antd";
+import type { ColumnsType, TablePaginationConfig } from "antd/es/table";
+import {
+  DeleteOutlined,
+  EditOutlined,
+  EyeOutlined,
+  PictureOutlined,
+} from "../../../components/common/Icon";
+import {
+  SamplingTicketDisplayStatus,
+  SamplingTicketListItemDto,
+} from "../../../types/samplingTicket";
+import SamplingStatusTag from "../shared/SamplingStatusTag";
+import { fmtDate, fmtDateTime, isOverdue } from "../shared/utils";
+
+const { Text } = Typography;
+
+export type { SamplingTicketPermissions };
+
+export interface SamplingTicketTableProps {
+  data: SamplingTicketListItemDto[];
+  loading: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
+  perms: SamplingTicketPermissions;
+  onPageChange: (page: number, pageSize: number) => void;
+  onView: (row: SamplingTicketListItemDto) => void;
+  onEdit: (row: SamplingTicketListItemDto) => void;
+  onSample: (row: SamplingTicketListItemDto) => void;
+  onDelete: (id: string) => Promise<void>;
+}
+
+/** Nút xóa tự quản loading (pattern self-loading) */
+const DeleteTicketButton = React.memo<{ id: string; onDelete: (id: string) => Promise<void> }>(
+  function DeleteTicketButton({ id, onDelete }) {
+    const [loading, setLoading] = useState(false);
+    return (
+      <Popconfirm
+        title="Xóa phiếu lấy mẫu?"
+        description="Phiếu đã xóa không thể khôi phục."
+        okText="Xóa"
+        okButtonProps={{ danger: true }}
+        cancelText="Hủy"
+        onConfirm={async () => {
+          setLoading(true);
+          try {
+            await onDelete(id);
+          } finally {
+            setLoading(false);
+          }
+        }}
+      >
+        <Tooltip title="Xóa">
+          <Button
+            type="text"
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            loading={loading}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </Tooltip>
+      </Popconfirm>
+    );
+  }
+);
+
+const canTakeSample = (s: SamplingTicketDisplayStatus) =>
+  s === SamplingTicketDisplayStatus.NotSampled || s === SamplingTicketDisplayStatus.Overdue;
+
+const canEditTicket = (s: SamplingTicketDisplayStatus) =>
+  s === SamplingTicketDisplayStatus.PendingApproval || s === SamplingTicketDisplayStatus.Rejected;
+
+const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
+  data,
+  loading,
+  page,
+  pageSize,
+  total,
+  perms,
+  onPageChange,
+  onView,
+  onEdit,
+  onSample,
+  onDelete,
+}) => {
+  const columns: ColumnsType<SamplingTicketListItemDto> = [
+    {
+      title: "Số phiếu lấy mẫu",
+      dataIndex: "ticketNumber",
+      width: 150,
+      fixed: "left",
+      render: (v: string, row) => (
+        <a onClick={(e) => { e.stopPropagation(); onView(row); }} style={{ fontWeight: 500 }}>{v}</a>
+      ),
+    },
+    {
+      title: "Số phiếu thử nghiệm",
+      dataIndex: "testRequestCode",
+      width: 240,
+      render: (v: string, row) => (
+        <div style={{ minWidth: 0 }}>
+          <div>{v || "—"}</div>
+          <Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: row.customerName }}>
+            {row.customerName}
+          </Text>
+        </div>
+      ),
+    },
+    {
+      title: "Người lấy mẫu",
+      dataIndex: "samplerName",
+      width: 150,
+      render: (v?: string) => v || <Text type="secondary">—</Text>,
+    },
+    {
+      title: "Tổng số mẫu",
+      dataIndex: "totalSamples",
+      width: 110,
+      align: "center",
+      render: (v: number, row) =>
+        row.takenSamples > 0 && row.takenSamples < v ? `${row.takenSamples}/${v}` : v,
+    },
+    {
+      title: "Trạng thái",
+      dataIndex: "displayStatus",
+      width: 130,
+      render: (v: SamplingTicketDisplayStatus) => <SamplingStatusTag status={v} />,
+    },
+    {
+      title: "Thư viện hình ảnh",
+      dataIndex: "imageCount",
+      width: 130,
+      render: (v: number, row) =>
+        v > 0 ? (
+          <a onClick={(e) => { e.stopPropagation(); onView(row); }}>
+            <PictureOutlined /> {v} ảnh
+          </a>
+        ) : (
+          <Text type="secondary">—</Text>
+        ),
+    },
+    {
+      title: "Ngày hẹn lấy mẫu",
+      dataIndex: "appointmentDate",
+      width: 140,
+      render: (v: string, row) => (
+        <div>
+          <div>{fmtDate(v)}</div>
+          {isOverdue(row.displayStatus) && row.overdueDays > 0 && (
+            <Text style={{ color: "#cf1322", fontSize: 12, fontWeight: 500 }}>
+              Quá hẹn {row.overdueDays} ngày
+            </Text>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: "Ngày lấy mẫu",
+      key: "takenAt",
+      width: 150,
+      render: (_, row) => {
+        const v = row.completedAt || row.firstTakenAt;
+        return v ? fmtDateTime(v) : <Text type="secondary">—</Text>;
+      },
+    },
+    {
+      title: "Thao tác",
+      key: "actions",
+      width: 170,
+      fixed: "right",
+      render: (_, row) => (
+        <Space size={4} onClick={(e) => e.stopPropagation()}>
+          {perms.canSample && canTakeSample(row.displayStatus) && (
+            <Button type="primary" size="small" onClick={() => onSample(row)}>
+              Lấy mẫu
+            </Button>
+          )}
+          <Tooltip title="Xem phiếu">
+            <Button type="text" size="small" icon={<EyeOutlined />} onClick={() => onView(row)} />
+          </Tooltip>
+          {perms.canEdit && canEditTicket(row.displayStatus) && (
+            <Tooltip title={row.displayStatus === SamplingTicketDisplayStatus.Rejected ? "Sửa và gửi lại" : "Sửa phiếu"}>
+              <Button type="text" size="small" icon={<EditOutlined />} onClick={() => onEdit(row)} />
+            </Tooltip>
+          )}
+          {perms.canDelete && row.takenSamples === 0 && row.displayStatus !== SamplingTicketDisplayStatus.Sampled && (
+            <DeleteTicketButton id={row.id} onDelete={onDelete} />
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  const pagination: TablePaginationConfig = {
+    current: page,
+    pageSize,
+    total,
+    showSizeChanger: true,
+    pageSizeOptions: [20, 50, 100],
+    showTotal: (t, range) => (
+      <>Hiển thị <b>{range[0]}–{range[1]}</b> / {t} yêu cầu</>
+    ),
+    onChange: onPageChange,
+  };
+
+  return (
+    <Table<SamplingTicketListItemDto>
+      className="sampling-table"
+      rowKey="id"
+      size="middle"
+      columns={columns}
+      dataSource={data}
+      loading={loading}
+      pagination={pagination}
+      scroll={{ x: 1400 }}
+      rowClassName={(row) => (isOverdue(row.displayStatus) ? "sampling-row-overdue" : "")}
+      onRow={(row) => ({ onDoubleClick: () => onView(row), style: { cursor: "pointer" } })}
+    />
+  );
+};
+
+export default React.memo(SamplingTicketTable);

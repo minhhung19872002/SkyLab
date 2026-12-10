@@ -128,6 +128,7 @@ export interface PreviewTestRequestFormInput {
   otherRequirements?: string;
   subContract?: string;
   samplingRequirement: number; // 0=CustomerSampling, 1=LabSampling
+  samplingMethod?: number; // 0=Nhận mẫu trực tiếp, 1=Lấy mẫu tại nhà
   deliveryDirectPickup: boolean;
   deliveryPostal: boolean;
   returnStoredSample: boolean;
@@ -810,6 +811,7 @@ export const offlineTestRequestService = {
       conformityDeclaration: data.conformityDeclaration,
       otherRequirements: data.otherRequirements,
       samplingRequirement: data.samplingRequirement,
+      samplingMethod: data.samplingMethod,
       sampleStorage: data.sampleStorage,
       // Mark as offline for UI indication
       isOffline: true,

@@ -6,6 +6,7 @@ import { specimenTypeService } from "../../../../services/masterDataService";
 import {
   ResultLanguage,
   SamplingRequirement,
+  SamplingMethod,
   SampleStorageOption,
   SampleStatus,
 } from "../../../../types/testRequest";
@@ -173,7 +174,7 @@ export const useTestRequestFormActions = ({
       'contractNumber', 'customerName', 'address', 'taxCode', 'contactPerson', 'phone', 'email',
       'province', 'ward', 'methodWestHighlandInstitute', 'methodCustomer', 'methodCustomerDetail',
       'resultLanguage', 'resultCopyCount', 'separatePassedResults', 'conformityDeclaration',
-      'otherRequirements', 'subContract', 'samplingRequirement', 'deliveryDirectPickup',
+      'otherRequirements', 'subContract', 'samplingRequirement', 'samplingMethod', 'deliveryDirectPickup',
       'deliveryPostal', 'returnStoredSample', 'sampleTypeService', 'sampleTypeContract', 'sampleTypeTask', 'sampleTypeSubContract', 'sampleTypeSurveillance',
       'sampleStorage', 'totalCost', 'totalCostInWords',
       'receiptNumber', 'notes', 'changeRequest', 'agreeTerms', 'sentToAccounting',
@@ -1163,6 +1164,7 @@ export const useTestRequestFormActions = ({
         otherRequirements: values.otherRequirements || undefined,
         subContract: normalizedSubContract,
         samplingRequirement: values.samplingRequirement ?? SamplingRequirement.CustomerSampling,
+        samplingMethod: values.samplingMethod ?? SamplingMethod.DirectReceipt,
         deliveryDirectPickup: values.deliveryDirectPickup || false,
         deliveryPostal: values.deliveryPostal || false,
         returnStoredSample: values.returnStoredSample || false,
@@ -1333,6 +1335,7 @@ export const useTestRequestFormActions = ({
         otherRequirements: values.otherRequirements || undefined,
         subContract: normalizedSubContract,
         samplingRequirement: values.samplingRequirement ?? SamplingRequirement.CustomerSampling,
+        samplingMethod: values.samplingMethod ?? SamplingMethod.DirectReceipt,
         deliveryDirectPickup: values.deliveryDirectPickup || false,
         deliveryPostal: values.deliveryPostal || false,
         returnStoredSample: values.returnStoredSample || false,

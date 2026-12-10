@@ -99,6 +99,7 @@ const routeToKeyMap: Record<string, string> = {
   "/reports": "reports",
   "/ncr": "ncr",
   "/receipts": "receipts",
+  "/sampling-tickets": "samplingTickets",
   "/statistics": "statistics",
   "/lab-report": "lab-report",
   "/supplementary-tasks": "supplementary-tasks",
@@ -438,6 +439,13 @@ const MainLayout: React.FC = () => {
           icon: <Icon name="file-earmark-text" />,
           label: menuLabel(t("menu.requests")),
           onClick: () => navigate(PATH_ROUTES.testRequests.index),
+          roles: [ROLES.ADMIN, ROLES.QUALITY_MANAGER, ROLES.SAMPLE_RECEIVER],
+        },
+        {
+          key: "samplingTickets",
+          icon: <Icon name="geo-alt" />,
+          label: menuLabel("Quản lý lấy mẫu"),
+          onClick: () => navigate(PATH_ROUTES.samplingTickets.index),
           roles: [ROLES.ADMIN, ROLES.QUALITY_MANAGER, ROLES.SAMPLE_RECEIVER],
         },
         {

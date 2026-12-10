@@ -80,6 +80,14 @@ export const PATH_ROUTES = {
     detail: (id: string) => `/receipts/${id}`,
   },
 
+  samplingTickets: {
+    index: '/sampling-tickets',
+    create: '/sampling-tickets/create',
+    detail: (id: string) => `/sampling-tickets/${id}`,
+    edit: (id: string) => `/sampling-tickets/${id}/edit`,
+    sampling: (id: string) => `/sampling-tickets/${id}/sampling`,
+  },
+
   supplementaryTasks: '/supplementary-tasks',
 
   subcontractors: '/subcontractors',

@@ -1,7 +1,7 @@
 // @ts-nocheck
 import React from "react";
-import { Form, Input, DatePicker, Checkbox, Typography, Row, Col } from "antd";
-import { TestRequestStatus } from "../../../../types/testRequest";
+import { Form, Input, DatePicker, Checkbox, Typography, Row, Col, Radio } from "antd";
+import { TestRequestStatus, SamplingMethod } from "../../../../types/testRequest";
 
 const { Title, Text } = Typography;
 
@@ -150,6 +150,17 @@ const ContractInfoSection: React.FC<ContractInfoSectionProps> = ({
           placeholder="Nhập hợp đồng phụ"
           disabled={!isSubContractSelected || isFieldLocked("subContract")}
         />
+      </Form.Item>
+      <Form.Item
+        name="samplingMethod"
+        label="Hình thức lấy mẫu"
+        rules={[{ required: true, message: "Vui lòng chọn hình thức lấy mẫu" }]}
+        style={{ marginBottom: 0, marginTop: 12 }}
+      >
+        <Radio.Group disabled={isFieldLocked("samplingMethod")}>
+          <Radio value={SamplingMethod.DirectReceipt}>Nhận mẫu trực tiếp</Radio>
+          <Radio value={SamplingMethod.OnSite}>Lấy mẫu tại nhà</Radio>
+        </Radio.Group>
       </Form.Item>
       {isEditMode && showSentToAccounting && (
         <Form.Item

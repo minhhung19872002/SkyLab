@@ -1049,6 +1049,7 @@ export const useTestRequestFormData = () => {
         conformityDeclaration: data.conformityDeclaration,
         otherRequirements: data.otherRequirements,
         samplingRequirement: data.samplingRequirement,
+        samplingMethod: data.samplingMethod ?? 0,
         deliveryDirectPickup: data.deliveryDirectPickup,
         deliveryPostal: data.deliveryPostal,
         returnStoredSample: data.returnStoredSample,

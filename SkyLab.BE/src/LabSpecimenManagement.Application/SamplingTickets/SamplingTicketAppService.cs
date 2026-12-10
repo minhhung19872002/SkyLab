@@ -378,6 +378,8 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             throw new UserFriendlyException("Danh sách mẫu bị trùng.");
 
         var takenAt = input.TakenAt ?? Clock.Now;
+        if (takenAt > Clock.Now.AddMinutes(5))
+            throw new UserFriendlyException("Thời gian lấy mẫu không được ở tương lai.");
         var itemIds = input.Items.Select(x => x.ItemId).ToList();
         var items = await AsyncExecuter.ToListAsync(
             (await _itemRepository.GetQueryableAsync()).Where(i => i.SamplingTicketId == id && itemIds.Contains(i.Id)));

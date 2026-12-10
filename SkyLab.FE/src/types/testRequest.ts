@@ -223,6 +223,12 @@ export enum SamplingRequirement {
   CustomerSampling = 1
 }
 
+/** Hình thức lấy mẫu: nhận mẫu trực tiếp / lấy mẫu tại nhà (hiện trường) */
+export enum SamplingMethod {
+  DirectReceipt = 0,
+  OnSite = 1
+}
+
 export enum SampleStorageOption {
   No = 0,
   Yes = 1
@@ -470,6 +476,7 @@ export interface TestRequestDto {
   otherRequirements?: string;
   subContract?: string;
   samplingRequirement: SamplingRequirement;
+  samplingMethod?: SamplingMethod;
   deliveryDirectPickup: boolean;
   deliveryPostal: boolean;
   returnStoredSample: boolean;
@@ -561,6 +568,7 @@ export interface CreateTestRequestDto {
   otherRequirements?: string;
   subContract?: string;
   samplingRequirement?: SamplingRequirement;
+  samplingMethod?: SamplingMethod;
   deliveryDirectPickup?: boolean;
   deliveryPostal?: boolean;
   returnStoredSample?: boolean;
@@ -629,6 +637,7 @@ export interface UpdateTestRequestDto {
   otherRequirements?: string;
   subContract?: string;
   samplingRequirement?: SamplingRequirement;
+  samplingMethod?: SamplingMethod;
   deliveryDirectPickup?: boolean;
   deliveryPostal?: boolean;
   returnStoredSample?: boolean;

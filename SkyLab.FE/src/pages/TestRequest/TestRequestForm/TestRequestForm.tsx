@@ -435,6 +435,7 @@ const TestRequestForm: React.FC = () => {
               status: TestRequestStatus.Pending,
               resultLanguage: ResultLanguage.Vietnamese,
               samplingRequirement: SamplingRequirement.CustomerSampling,
+              samplingMethod: 0,
               sampleStorageOption: SampleStorageOption.No,
               sampleType: ["service"],
               separatePassedResults: true,

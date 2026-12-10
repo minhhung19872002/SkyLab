@@ -4,7 +4,7 @@ import dayjs from "dayjs";
 import { CheckCircleOutlined, CloseCircleOutlined } from "../../../../components/common/Icon";
 import { TestRequestDto } from "../../../../types/testRequest";
 import { formatDate } from "../../../../utils/formatters";
-import { getSamplingRequirementText, getSampleStorageText } from "./shared";
+import { getSamplingRequirementText, getSamplingMethodText, getSampleStorageText } from "./shared";
 
 const { Title, Text } = Typography;
 
@@ -44,6 +44,10 @@ const SamplingDeliverySection: React.FC<SamplingDeliverySectionProps> = ({
         <div className="detail-item">
           <Text type="secondary">Lấy mẫu:</Text>
           <Text>{getSamplingRequirementText(data.samplingRequirement)}</Text>
+        </div>
+        <div className="detail-item">
+          <Text type="secondary">Hình thức lấy mẫu:</Text>
+          <Text>{getSamplingMethodText(data.samplingMethod)}</Text>
         </div>
         <div className="detail-item">
           <Text type="secondary">Lưu mẫu:</Text>

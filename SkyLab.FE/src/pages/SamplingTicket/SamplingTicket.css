@@ -1,0 +1,175 @@
+/* ===== Quản lý lấy mẫu hiện trường ===== */
+
+/* Dòng phiếu quá hẹn: nền đỏ nhạt */
+.sampling-table .sampling-row-overdue > td {
+  background: #fff1f0 !important;
+}
+.sampling-table .sampling-row-overdue:hover > td {
+  background: #ffe7e5 !important;
+}
+
+/* Thẻ thống kê */
+.sampling-stat-card {
+  flex: 1 1 120px;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+  padding: 10px 12px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border: 2px solid transparent;
+  font-family: inherit;
+}
+.sampling-stat-card:focus-visible {
+  outline: 2px solid #096dd9;
+  outline-offset: 2px;
+}
+.sampling-stat-card .label {
+  font-size: 13px;
+  color: #595959;
+}
+.sampling-stat-card .value {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+/* Lịch */
+.sampling-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid #f0f0f0;
+  border-left: 1px solid #f0f0f0;
+}
+.sampling-cal-grid > div {
+  border-right: 1px solid #f0f0f0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.sampling-cal-head {
+  padding: 8px;
+  font-weight: 500;
+  text-align: center;
+  background: #fafafa;
+}
+.sampling-cal-cell {
+  min-height: 112px;
+  padding: 6px;
+  cursor: pointer;
+  background: #fff;
+}
+.sampling-cal-cell.is-outside {
+  background: #fafafa;
+  color: rgba(0, 0, 0, 0.35);
+}
+.sampling-cal-cell.is-today {
+  background: #e6f4ff;
+}
+.sampling-cal-event {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-left: 3px solid;
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+  font-family: inherit;
+  overflow: hidden;
+}
+.sampling-cal-event .ptn {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sampling-cal-event .customer {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+
+/* Thẻ mẫu (nhập lấy mẫu / xem phiếu) */
+.sampling-sample-card {
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  background: #fff;
+}
+.sampling-sample-card.is-done {
+  border-color: #b7eb8f;
+}
+
+/* Mobile: thanh hành động dính đáy */
+.sampling-mobile-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: #fff;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid #f0f0f0;
+}
+.sampling-chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.sampling-chip-row::-webkit-scrollbar {
+  display: none;
+}
+.sampling-chip {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
+  border: 1px solid #d9d9d9;
+  background: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.sampling-chip.is-active {
+  background: #096dd9;
+  border-color: #096dd9;
+  color: #fff;
+  font-weight: 500;
+}
+.sampling-mobile-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  font-family: inherit;
+}
+.sampling-mobile-card.is-overdue {
+  border-color: #ffa39e;
+  background: #fff1f0;
+}
+.sampling-sample-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #f0f0f0;
+  border-radius: 10px;
+  background: #fff;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.sampling-sample-pick.is-current {
+  border-color: #096dd9;
+  background: #e6f4ff;
+}

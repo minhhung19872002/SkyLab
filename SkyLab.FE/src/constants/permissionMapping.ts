@@ -130,6 +130,17 @@ export const PERMISSIONS = {
     Confirm: `${P}.Receipts.Confirm`,
   },
 
+  // Sampling Tickets (Quản lý lấy mẫu hiện trường)
+  SamplingTickets: {
+    Default: `${P}.SamplingTickets`,
+    Create: `${P}.SamplingTickets.Create`,
+    Edit: `${P}.SamplingTickets.Edit`,
+    Delete: `${P}.SamplingTickets.Delete`,
+    Approve: `${P}.SamplingTickets.Approve`,
+    Sample: `${P}.SamplingTickets.Sample`,
+    Export: `${P}.SamplingTickets.Export`,
+  },
+
   // Organizations (Cơ sở/Doanh nghiệp)
   Organizations: {
     Default: `${P}.Organizations`,
@@ -335,6 +346,9 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   // Receipts
   '/receipts': [PERMISSIONS.Receipts.View, PERMISSIONS.Receipts.Default],
 
+  // Sampling Tickets
+  '/sampling-tickets': [PERMISSIONS.SamplingTickets.Default],
+
   // Quotations
   '/quotations': [PERMISSIONS.Quotations.Default],
 
@@ -451,6 +465,15 @@ export const ACTION_PERMISSION_MAP = {
     view: PERMISSIONS.Receipts.View,
     confirm: PERMISSIONS.Receipts.Confirm,
   },
+  samplingTickets: {
+    view: PERMISSIONS.SamplingTickets.Default,
+    create: PERMISSIONS.SamplingTickets.Create,
+    edit: PERMISSIONS.SamplingTickets.Edit,
+    delete: PERMISSIONS.SamplingTickets.Delete,
+    approve: PERMISSIONS.SamplingTickets.Approve,
+    sample: PERMISSIONS.SamplingTickets.Sample,
+    export: PERMISSIONS.SamplingTickets.Export,
+  },
   quotations: {
     create: PERMISSIONS.Quotations.Create,
     view: PERMISSIONS.Quotations.Default,
@@ -513,6 +536,7 @@ export const MENU_PERMISSION_MAP = {
   'lab-report': [PERMISSIONS.LabReport.Default],
   quotations: [PERMISSIONS.Quotations.Default],
   receipts: [PERMISSIONS.Receipts.View, PERMISSIONS.Receipts.Default],
+  samplingTickets: [PERMISSIONS.SamplingTickets.Default],
   requests: [PERMISSIONS.TestRequests.Default], // menu key is 'requests'
   testRequests: [PERMISSIONS.TestRequests.Default], // alias
   taskManagement: [PERMISSIONS.LaboratoryTasks.Default], // menu key is 'taskManagement'

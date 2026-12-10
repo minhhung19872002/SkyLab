@@ -144,6 +144,7 @@ const FIELD_LABELS: Record<string, string> = {
   otherRequirements: 'Yêu cầu khác',
   subContract: 'Hợp đồng phụ',
   samplingRequirement: 'Yêu cầu lấy mẫu',
+  samplingMethod: 'Hình thức lấy mẫu',
   deliveryDirectPickup: 'Nhận trực tiếp',
   deliveryPostal: 'Gửi bưu điện',
   returnStoredSample: 'Trả mẫu lưu',
@@ -191,6 +192,7 @@ const FIELD_LABELS: Record<string, string> = {
   OtherRequirements: 'Yêu cầu khác',
   SubContract: 'Hợp đồng phụ',
   SamplingRequirement: 'Yêu cầu lấy mẫu',
+  SamplingMethod: 'Hình thức lấy mẫu',
   DeliveryDirectPickup: 'Nhận trực tiếp',
   DeliveryPostal: 'Gửi bưu điện',
   ReturnStoredSample: 'Trả mẫu lưu',
@@ -628,6 +630,12 @@ const ChangeApprovalModal: React.FC<ChangeApprovalModalProps> = ({
     if (lowerField === 'samplingrequirement') {
       const map: Record<string, string> = { '0': 'Phòng TN lấy mẫu', '1': 'Khách hàng lấy mẫu' };
       return map[String(value)] || value;
+    }
+
+    // SamplingMethod
+    if (lowerField === 'samplingmethod') {
+      const map: Record<string, string> = { '0': 'Nhận mẫu trực tiếp', '1': 'Lấy mẫu tại nhà', 'directreceipt': 'Nhận mẫu trực tiếp', 'onsite': 'Lấy mẫu tại nhà' };
+      return map[String(value).toLowerCase()] || value;
     }
 
     // SampleStorage
@@ -1208,7 +1216,7 @@ const ChangeApprovalModal: React.FC<ChangeApprovalModalProps> = ({
   );
 
   const deliveryFields = fieldChanges.filter(f =>
-    matchField(f.fieldName, ['samplingRequirement', 'deliveryDirectPickup', 'deliveryPostal', 'returnStoredSample', 'sampleStorage'])
+    matchField(f.fieldName, ['samplingRequirement', 'samplingMethod', 'deliveryDirectPickup', 'deliveryPostal', 'returnStoredSample', 'sampleStorage'])
   );
 
   const costFields = fieldChanges.filter(f =>

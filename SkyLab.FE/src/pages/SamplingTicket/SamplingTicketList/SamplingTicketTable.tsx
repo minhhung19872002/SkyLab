@@ -31,50 +31,54 @@ export interface SamplingTicketTableProps {
   onPageChange: (page: number, pageSize: number) => void;
   onView: (row: SamplingTicketListItemDto) => void;
   onOpenTestRequest: (row: SamplingTicketListItemDto) => void;
+  onOpenImages: (row: SamplingTicketListItemDto) => void;
   onEdit: (row: SamplingTicketListItemDto) => void;
   onSample: (row: SamplingTicketListItemDto) => void;
   onDelete: (id: string) => Promise<void>;
 }
 
 /** Nút xóa tự quản loading (pattern self-loading) */
-const DeleteTicketButton = React.memo<{ id: string; onDelete: (id: string) => Promise<void> }>(
-  function DeleteTicketButton({ id, onDelete }) {
-    const [loading, setLoading] = useState(false);
-    return (
-      <Popconfirm
-        title="Xóa phiếu lấy mẫu?"
-        description="Phiếu đã xóa không thể khôi phục."
-        okText="Xóa"
-        okButtonProps={{ danger: true }}
-        cancelText="Hủy"
-        onConfirm={async () => {
-          setLoading(true);
-          try {
-            await onDelete(id);
-          } finally {
-            setLoading(false);
-          }
-        }}
-      >
-        <Tooltip title="Xóa">
-          <Button
-            type="link"
-            danger
-            icon={<DeleteOutlined />}
-            loading={loading}
-            onClick={(e) => e.stopPropagation()}
-          />
-        </Tooltip>
-      </Popconfirm>
-    );
-  }
-);
+const DeleteTicketButton = React.memo<{
+  id: string;
+  onDelete: (id: string) => Promise<void>;
+}>(function DeleteTicketButton({ id, onDelete }) {
+  const [loading, setLoading] = useState(false);
+  return (
+    <Popconfirm
+      title="Xóa phiếu lấy mẫu?"
+      description="Phiếu đã xóa không thể khôi phục."
+      okText="Xóa"
+      okButtonProps={{ danger: true }}
+      cancelText="Hủy"
+      onConfirm={async () => {
+        setLoading(true);
+        try {
+          await onDelete(id);
+        } finally {
+          setLoading(false);
+        }
+      }}
+    >
+      <Tooltip title="Xóa">
+        <Button
+          type="link"
+          danger
+          icon={<DeleteOutlined />}
+          loading={loading}
+          onClick={(e) => e.stopPropagation()}
+        />
+      </Tooltip>
+    </Popconfirm>
+  );
+});
 
 const canTakeSample = (s: SamplingTicketDisplayStatus) =>
-  s === SamplingTicketDisplayStatus.NotSampled || s === SamplingTicketDisplayStatus.Overdue;
+  s === SamplingTicketDisplayStatus.NotSampled ||
+  s === SamplingTicketDisplayStatus.Overdue;
 
 const canEditTicket = (s: SamplingTicketDisplayStatus) =>
-  s === SamplingTicketDisplayStatus.PendingApproval || s === SamplingTicketDisplayStatus.Rejected;
+  s === SamplingTicketDisplayStatus.PendingApproval ||
+  s === SamplingTicketDisplayStatus.Rejected;
 
 const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
   data,
@@ -86,6 +90,7 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
   onPageChange,
   onView,
   onOpenTestRequest,
+  onOpenImages,
   onEdit,
   onSample,
   onDelete,
@@ -99,7 +104,15 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       width: 150,
       fixed: "left",
       render: (v: string, row) => (
-        <a onClick={(e) => { e.stopPropagation(); onView(row); }} style={{ fontWeight: 500 }}>{v}</a>
+        <a
+          onClick={(e) => {
+            e.stopPropagation();
+            onView(row);
+          }}
+          style={{ fontWeight: 500 }}
+        >
+          {v}
+        </a>
       ),
     },
     {
@@ -121,7 +134,11 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
           ) : (
             <Text type="secondary">—</Text>
           )}
-          <Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: row.customerName }}>
+          <Text
+            type="secondary"
+            style={{ fontSize: 12 }}
+            ellipsis={{ tooltip: row.customerName }}
+          >
             {row.customerName}
           </Text>
         </div>
@@ -139,13 +156,17 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       width: 110,
       align: "right",
       render: (v: number, row) =>
-        row.takenSamples > 0 && row.takenSamples < v ? `${row.takenSamples}/${v}` : v,
+        row.takenSamples > 0 && row.takenSamples < v
+          ? `${row.takenSamples}/${v}`
+          : v,
     },
     {
       title: "Trạng thái",
       dataIndex: "displayStatus",
       width: 130,
-      render: (v: SamplingTicketDisplayStatus) => <SamplingStatusTag status={v} />,
+      render: (v: SamplingTicketDisplayStatus) => (
+        <SamplingStatusTag status={v} />
+      ),
     },
     {
       title: "Thư viện hình ảnh",
@@ -153,7 +174,14 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       width: 130,
       render: (v: number, row) =>
         v > 0 ? (
-          <a className="sampling-image-link" onClick={(e) => { e.stopPropagation(); onView(row); }}>
+          <a
+            className="sampling-image-link"
+            title="Xem hình ảnh"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenImages(row);
+            }}
+          >
             <span className="sampling-image-box">
               <PictureOutlined />
             </span>
@@ -197,20 +225,40 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
         <Space size={0} onClick={(e) => e.stopPropagation()}>
           {perms.canSample && canTakeSample(row.displayStatus) && (
             <Tooltip title="Nhập lấy mẫu">
-              <Button type="link" icon={<ExperimentOutlined />} onClick={() => onSample(row)} />
+              <Button
+                type="link"
+                icon={<ExperimentOutlined />}
+                onClick={() => onSample(row)}
+              />
             </Tooltip>
           )}
           <Tooltip title="Xem phiếu">
-            <Button type="link" icon={<EyeOutlined />} onClick={() => onView(row)} />
+            <Button
+              type="link"
+              icon={<EyeOutlined />}
+              onClick={() => onView(row)}
+            />
           </Tooltip>
           {perms.canEdit && canEditTicket(row.displayStatus) && (
-            <Tooltip title={row.displayStatus === SamplingTicketDisplayStatus.Rejected ? "Sửa và gửi lại" : "Sửa phiếu"}>
-              <Button type="link" icon={<EditOutlined />} onClick={() => onEdit(row)} />
+            <Tooltip
+              title={
+                row.displayStatus === SamplingTicketDisplayStatus.Rejected
+                  ? "Sửa và gửi lại"
+                  : "Sửa phiếu"
+              }
+            >
+              <Button
+                type="link"
+                icon={<EditOutlined />}
+                onClick={() => onEdit(row)}
+              />
             </Tooltip>
           )}
-          {perms.canDelete && row.takenSamples === 0 && row.displayStatus !== SamplingTicketDisplayStatus.Sampled && (
-            <DeleteTicketButton id={row.id} onDelete={onDelete} />
-          )}
+          {perms.canDelete &&
+            row.takenSamples === 0 &&
+            row.displayStatus !== SamplingTicketDisplayStatus.Sampled && (
+              <DeleteTicketButton id={row.id} onDelete={onDelete} />
+            )}
         </Space>
       ),
     },
@@ -244,7 +292,10 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       pagination={pagination}
       scroll={{ x: 1400 }}
       sticky={{ offsetHeader: headerHeight }}
-      onRow={(row) => ({ onDoubleClick: () => onView(row), style: { cursor: "pointer" } })}
+      onRow={(row) => ({
+        onDoubleClick: () => onView(row),
+        style: { cursor: "pointer" },
+      })}
     />
   );
 };

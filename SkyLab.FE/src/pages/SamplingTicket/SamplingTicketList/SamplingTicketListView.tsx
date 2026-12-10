@@ -22,6 +22,7 @@ import SamplingListToolbar from "./SamplingListToolbar";
 import SamplingTicketTable, { SamplingTicketPermissions } from "./SamplingTicketTable";
 import SamplingCalendar from "./SamplingCalendar";
 import SamplingMobileList from "./SamplingMobileList";
+import SamplingImagePreviewModal, { SamplingImagePreviewState } from "./SamplingImagePreviewModal";
 import { CalendarMode, ListViewMode } from "./utils";
 
 export interface SamplingTicketListViewProps {
@@ -64,6 +65,11 @@ export interface SamplingTicketListViewProps {
   onCreate: () => void;
   onView: (row: SamplingTicketListItemDto) => void;
   onOpenTestRequest: (row: SamplingTicketListItemDto) => void;
+  imagePreview: SamplingImagePreviewState | null;
+  onOpenImages: (row: SamplingTicketListItemDto) => void;
+  onCloseImages: () => void;
+  onRetryImages: () => void;
+  onImagesViewDetail: () => void;
   onEdit: (row: SamplingTicketListItemDto) => void;
   onSample: (row: SamplingTicketListItemDto) => void;
   onOpenMobile: (row: SamplingTicketListItemDto) => void;
@@ -194,6 +200,7 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
             onPageChange={p.onPageChange}
             onView={p.onView}
             onOpenTestRequest={p.onOpenTestRequest}
+            onOpenImages={p.onOpenImages}
             onEdit={p.onEdit}
             onSample={p.onSample}
             onDelete={p.onDelete}
@@ -202,6 +209,12 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
           <div className="sampling-card-pad">{calendar}</div>
         )}
       </Card>
+      <SamplingImagePreviewModal
+        state={p.imagePreview}
+        onClose={p.onCloseImages}
+        onRetry={p.onRetryImages}
+        onViewDetail={p.onImagesViewDetail}
+      />
     </div>
   );
 };

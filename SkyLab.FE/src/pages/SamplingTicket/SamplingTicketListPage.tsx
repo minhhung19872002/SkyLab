@@ -13,6 +13,7 @@ import {
   SamplingTicketStatsDto,
 } from "../../types/samplingTicket";
 import SamplingTicketListView from "./SamplingTicketList/SamplingTicketListView";
+import type { SamplingImagePreviewState } from "./SamplingTicketList/SamplingImagePreviewModal";
 import { CalendarMode, calendarRange, ListViewMode, MOBILE_PAGE_SIZE, shiftAnchor } from "./SamplingTicketList/utils";
 import { apiErrorMessage, STATUS_FILTERS, toApiDate, getSamplingPermissions } from "./shared/utils";
 
@@ -228,6 +229,31 @@ const SamplingTicketListPage: React.FC = () => {
     [navigate]
   );
   const handleToggleStats = useCallback(() => setStatsOpen((o) => !o), []);
+
+  /** Modal xem nhanh hình ảnh của phiếu (bấm "N ảnh" ở bảng) */
+  const [imagePreview, setImagePreview] = useState<SamplingImagePreviewState | null>(null);
+  const imagePreviewSeq = useRef(0);
+  const handleOpenImages = useCallback(async (row: SamplingTicketListItemDto) => {
+    const seq = ++imagePreviewSeq.current;
+    setImagePreview({ open: true, row, ticket: null, loading: true, error: null });
+    try {
+      const ticket = await samplingTicketService.get(row.id);
+      if (seq === imagePreviewSeq.current) setImagePreview((p) => p && { ...p, ticket, loading: false });
+    } catch (err) {
+      if (seq === imagePreviewSeq.current)
+        setImagePreview((p) => p && { ...p, loading: false, error: apiErrorMessage(err, "Không tải được hình ảnh") });
+    }
+  }, []);
+  const handleCloseImages = useCallback(() => {
+    imagePreviewSeq.current++;
+    setImagePreview((p) => p && { ...p, open: false });
+  }, []);
+  const handleRetryImages = useCallback(() => {
+    if (imagePreview) handleOpenImages(imagePreview.row);
+  }, [imagePreview, handleOpenImages]);
+  const handleImagesViewDetail = useCallback(() => {
+    if (imagePreview) navigate(PATH_ROUTES.samplingTickets.detail(imagePreview.row.id));
+  }, [imagePreview, navigate]);
   const handleEdit = useCallback(
     (row: SamplingTicketListItemDto) => navigate(PATH_ROUTES.samplingTickets.edit(row.id)),
     [navigate]
@@ -301,6 +327,11 @@ const SamplingTicketListPage: React.FC = () => {
       onCreate={() => navigate(PATH_ROUTES.samplingTickets.create)}
       onView={handleView}
       onOpenTestRequest={handleOpenTestRequest}
+      imagePreview={imagePreview}
+      onOpenImages={handleOpenImages}
+      onCloseImages={handleCloseImages}
+      onRetryImages={handleRetryImages}
+      onImagesViewDetail={handleImagesViewDetail}
       onEdit={handleEdit}
       onSample={handleSample}
       onOpenMobile={handleOpenMobile}

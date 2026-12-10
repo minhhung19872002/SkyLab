@@ -560,6 +560,67 @@
   }
 }
 
+/* ---------- Modal xem ảnh (bấm "N ảnh" ở bảng) ---------- */
+.sampling-gallery-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-bottom: 12px;
+  color: #595959;
+}
+.sampling-gallery-info .customer {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sampling-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 60vh;
+  overflow: auto;
+}
+.sampling-gallery-group {
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  padding: 12px;
+}
+.sampling-gallery-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.sampling-gallery-head .code {
+  font-weight: 500;
+  color: #096dd9;
+}
+.sampling-gallery-head .name {
+  font-weight: 500;
+}
+.sampling-gallery-head .count {
+  margin-left: auto;
+  color: #8c8c8c;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sampling-gallery-meta {
+  font-size: 13px;
+  color: #595959;
+  margin-top: 2px;
+}
+.sampling-gallery-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.sampling-gallery-thumb img {
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #f0f0f0;
+}
+
 /* ---------- Mobile ---------- */
 .sampling-mobile-footer {
   position: sticky;

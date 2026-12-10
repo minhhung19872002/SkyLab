@@ -29,6 +29,7 @@ const SamplingTicketListPage: React.FC = () => {
 
   // ── thống kê ──
   const [stats, setStats] = useState<SamplingTicketStatsDto | null>(null);
+  const [statsOpen, setStatsOpen] = useState(true);
 
   // ── bộ lọc ──
   const [status, setStatus] = useState<SamplingTicketDisplayStatus | undefined>();
@@ -222,6 +223,11 @@ const SamplingTicketListPage: React.FC = () => {
     (row: SamplingTicketListItemDto) => navigate(PATH_ROUTES.samplingTickets.detail(row.id)),
     [navigate]
   );
+  const handleOpenTestRequest = useCallback(
+    (row: SamplingTicketListItemDto) => navigate(PATH_ROUTES.testRequests.detail(row.testRequestId)),
+    [navigate]
+  );
+  const handleToggleStats = useCallback(() => setStatsOpen((o) => !o), []);
   const handleEdit = useCallback(
     (row: SamplingTicketListItemDto) => navigate(PATH_ROUTES.samplingTickets.edit(row.id)),
     [navigate]
@@ -266,6 +272,8 @@ const SamplingTicketListPage: React.FC = () => {
       view={view}
       stats={stats}
       activeKey={keyOfStatus(status)}
+      statsOpen={statsOpen}
+      onToggleStats={handleToggleStats}
       searchInput={searchInput}
       status={status}
       dateRange={dateRange}
@@ -292,6 +300,7 @@ const SamplingTicketListPage: React.FC = () => {
       onExport={handleExport}
       onCreate={() => navigate(PATH_ROUTES.samplingTickets.create)}
       onView={handleView}
+      onOpenTestRequest={handleOpenTestRequest}
       onEdit={handleEdit}
       onSample={handleSample}
       onOpenMobile={handleOpenMobile}

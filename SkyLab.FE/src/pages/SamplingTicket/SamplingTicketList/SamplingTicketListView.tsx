@@ -1,8 +1,9 @@
 import React from "react";
-import { Button, Card, Segmented, Space } from "antd";
+import { Button, Card, Radio, Space } from "antd";
 import { Dayjs } from "dayjs";
 import {
   CalendarOutlined,
+  ExperimentOutlined,
   FileExcelOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -30,6 +31,7 @@ export interface SamplingTicketListViewProps {
   // thống kê
   stats: SamplingTicketStatsDto | null;
   activeKey: string;
+  statsOpen: boolean;
   // bộ lọc
   searchInput: string;
   status?: SamplingTicketDisplayStatus;
@@ -48,6 +50,7 @@ export interface SamplingTicketListViewProps {
   calendarLoading: boolean;
   // handlers
   onViewChange: (v: ListViewMode) => void;
+  onToggleStats: () => void;
   onSelectStatusKey: (key: string) => void;
   onSearchInputChange: (v: string) => void;
   onSearch: () => void;
@@ -60,6 +63,7 @@ export interface SamplingTicketListViewProps {
   onExport: () => Promise<void>;
   onCreate: () => void;
   onView: (row: SamplingTicketListItemDto) => void;
+  onOpenTestRequest: (row: SamplingTicketListItemDto) => void;
   onEdit: (row: SamplingTicketListItemDto) => void;
   onSample: (row: SamplingTicketListItemDto) => void;
   onOpenMobile: (row: SamplingTicketListItemDto) => void;
@@ -71,15 +75,26 @@ export interface SamplingTicketListViewProps {
   onCalendarOpenDay: (d: Dayjs) => void;
 }
 
-const MOBILE_VIEW_OPTIONS = [
-  { value: "list" as ListViewMode, label: "Danh sách", icon: <UnorderedListOutlined /> },
-  { value: "calendar" as ListViewMode, label: "Lịch", icon: <CalendarOutlined /> },
-];
+/** Tab Danh sách / Lịch — cùng kiểu tab các trang khác (Quản lý công việc khoa phòng, Nhân viên...) */
+const ViewTabs: React.FC<{ view: ListViewMode; onChange: (v: ListViewMode) => void }> = ({ view, onChange }) => (
+  <>
+    <div className="statistics-detail-tabs sampling-view-tabs">
+      <Radio.Group value={view} onChange={(e) => onChange(e.target.value as ListViewMode)} optionType="button">
+        <Radio.Button value="list">
+          <UnorderedListOutlined /> Danh sách
+        </Radio.Button>
+        <Radio.Button value="calendar">
+          <CalendarOutlined /> Lịch
+        </Radio.Button>
+      </Radio.Group>
+    </div>
+    <div className="sampling-view-tabs-line" />
+  </>
+);
 
 const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
   const extra = (
     <Space wrap>
-      <Button icon={<ReloadOutlined />} onClick={p.onReload} title="Tải lại" aria-label="Tải lại" />
       {p.perms.canExport && !p.isMobile && (
         <AsyncButton icon={<FileExcelOutlined />} onClick={p.onExport}>
           Xuất Excel
@@ -90,6 +105,14 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
           {p.isMobile ? "Thêm" : "Thêm yêu cầu"}
         </Button>
       )}
+      <Button icon={<ReloadOutlined />} onClick={p.onReload} title="Tải lại" aria-label="Tải lại" />
+    </Space>
+  );
+
+  const title = (
+    <Space>
+      <ExperimentOutlined />
+      {p.isMobile ? "Yêu cầu lấy mẫu" : "Danh sách yêu cầu lấy mẫu"}
     </Space>
   );
 
@@ -111,15 +134,9 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
 
   if (p.isMobile) {
     return (
-      <Card className="list-card" title="Yêu cầu lấy mẫu" extra={extra}>
-        <div className="sampling-card-pad">
-          <Segmented<ListViewMode>
-            block
-            value={p.view}
-            onChange={p.onViewChange}
-            options={MOBILE_VIEW_OPTIONS}
-            style={{ marginBottom: 12 }}
-          />
+      <Card className="list-card sampling-list-card" title={title} extra={extra} styles={{ body: { padding: 0 } }}>
+        <ViewTabs view={p.view} onChange={p.onViewChange} />
+        <div className="sampling-card-body">
           {p.view === "list" ? (
             <SamplingMobileList
               data={p.data}
@@ -144,16 +161,22 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
   }
 
   return (
-    <div>
-      <SamplingStatsCards stats={p.stats} activeKey={p.activeKey} onSelect={p.onSelectStatusKey} />
-      <Card className="list-card" title="Danh sách yêu cầu lấy mẫu" extra={extra}>
+    <div className="sampling-list-page">
+      <SamplingStatsCards
+        stats={p.stats}
+        activeKey={p.activeKey}
+        open={p.statsOpen}
+        onToggle={p.onToggleStats}
+        onSelect={p.onSelectStatusKey}
+      />
+      <Card className="list-card sampling-list-card" title={title} extra={extra} styles={{ body: { padding: 0 } }}>
+        <ViewTabs view={p.view} onChange={p.onViewChange} />
         <SamplingListToolbar
           view={p.view}
           searchInput={p.searchInput}
           status={p.status}
           dateRange={p.dateRange}
           sorting={p.sorting}
-          onViewChange={p.onViewChange}
           onSearchInputChange={p.onSearchInputChange}
           onSearch={p.onSearch}
           onStatusChange={p.onStatusChange}
@@ -170,6 +193,7 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
             perms={p.perms}
             onPageChange={p.onPageChange}
             onView={p.onView}
+            onOpenTestRequest={p.onOpenTestRequest}
             onEdit={p.onEdit}
             onSample={p.onSample}
             onDelete={p.onDelete}

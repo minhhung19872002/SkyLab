@@ -1,77 +1,82 @@
 import React from "react";
-import { Card, Typography } from "antd";
-import Icon from "../../../components/common/Icon";
+import Icon, { BarChartOutlined, DownOutlined } from "../../../components/common/Icon";
 import { SamplingTicketStatsDto } from "../../../types/samplingTicket";
-import "../../Dashboard/Dashboard.css";
 import { DISPLAY_STATUS_META, STATUS_FILTERS, countOf } from "../shared/utils";
-
-const { Text } = Typography;
 
 export interface SamplingStatsCardsProps {
   stats: SamplingTicketStatsDto | null;
   activeKey: string;
+  open: boolean;
+  onToggle: () => void;
   onSelect: (key: string) => void;
 }
 
-const cardMeta = (key: string) => {
+const ALL_TONE = { icon: "clipboard-data", iconBg: "#096dd9", iconColor: "#fff", valueColor: "#096dd9" };
+
+const toneOf = (key: string) => {
   const f = STATUS_FILTERS.find((x) => x.key === key);
-  if (!f || f.status === undefined) {
-    return { icon: "clipboard-data", iconTone: "contract", statColor: undefined as string | undefined };
-  }
+  if (!f || f.status === undefined) return ALL_TONE;
   const meta = DISPLAY_STATUS_META[f.status];
-  return { icon: meta.icon, iconTone: meta.iconTone, statColor: meta.statColor };
+  return { icon: meta.icon, iconBg: meta.background, iconColor: meta.color, valueColor: meta.color };
 };
 
-/** Thẻ thống kê yêu cầu lấy mẫu (kiểu thẻ Dashboard) — bấm thẻ để lọc theo trạng thái */
-const SamplingStatsCards: React.FC<SamplingStatsCardsProps> = ({ stats, activeKey, onSelect }) => {
+/** Thống kê yêu cầu lấy mẫu (theo mock BA): thanh tiêu đề thu gọn/mở rộng + thẻ bấm để lọc */
+const SamplingStatsCards: React.FC<SamplingStatsCardsProps> = ({ stats, activeKey, open, onToggle, onSelect }) => {
   const filters = STATUS_FILTERS.filter((f) => f.key !== "tuchoi" || (stats?.rejected ?? 0) > 0);
   return (
-    <div className={`dashboard-stats-grid sampling-stats-grid cols-${filters.length}`}>
-      {filters.map((f) => {
-        const active = activeKey === f.key;
-        const { icon, iconTone, statColor } = cardMeta(f.key);
-        return (
-          <Card
-            key={f.key}
-            variant="borderless"
-            className={`dashboard-stat-card sampling-stat-clickable${active ? " is-active" : ""}`}
-            role="button"
-            tabIndex={0}
-            aria-pressed={active}
-            onClick={() => onSelect(f.key)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect(f.key);
-              }
-            }}
-          >
-            <div className="dashboard-stat-content">
-              <div className="dashboard-stat-info">
-                <Text className="dashboard-stat-title">{f.key === "all" ? "Tổng yêu cầu" : f.label}</Text>
-                <div
-                  className="dashboard-stat-value"
-                  style={
-                    statColor
-                      ? {
-                          background: statColor,
-                          WebkitBackgroundClip: "text",
-                          WebkitTextFillColor: "transparent",
-                          backgroundClip: "text",
-                        }
-                      : undefined
-                  }
-                >
+    <div className="sampling-stats">
+      <div className="sampling-stats-bar">
+        <span className="sampling-stats-title">
+          <BarChartOutlined />
+          <span>Thống kê yêu cầu lấy mẫu</span>
+        </span>
+        {!open && (
+          <div className="sampling-stats-inline">
+            {filters.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={activeKey === f.key ? "is-active" : undefined}
+                aria-pressed={activeKey === f.key}
+                onClick={() => onSelect(f.key)}
+              >
+                {f.label} <b style={{ color: toneOf(f.key).valueColor }}>{countOf(stats, f.key)}</b>
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" className="sampling-stats-toggle" aria-expanded={open} onClick={onToggle}>
+          {open ? "Thu gọn" : "Mở rộng"}
+          <DownOutlined rotate={open ? 180 : 0} />
+        </button>
+      </div>
+      {open && (
+        <div className="sampling-stats-cards">
+          {filters.map((f) => {
+            const tone = toneOf(f.key);
+            const active = activeKey === f.key;
+            return (
+              <button
+                key={f.key}
+                type="button"
+                className={`sampling-stat-card${active ? " is-active" : ""}`}
+                aria-pressed={active}
+                onClick={() => onSelect(f.key)}
+              >
+                <span className="sampling-stat-head">
+                  <span className="sampling-stat-label">{f.label}</span>
+                  <span className="sampling-stat-icon" style={{ background: tone.iconBg, color: tone.iconColor }}>
+                    <Icon name={tone.icon} />
+                  </span>
+                </span>
+                <span className="sampling-stat-value" style={{ color: tone.valueColor }}>
                   {countOf(stats, f.key)}
-                </div>
-              </div>
-              <div className={`dashboard-stat-icon ${iconTone}`}>
-                <Icon name={icon} />
-              </div>
-            </div>
-          </Card>
-        );
-      })}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

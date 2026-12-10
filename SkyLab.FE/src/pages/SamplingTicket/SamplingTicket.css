@@ -1,190 +1,379 @@
 /* ===== Quản lý lấy mẫu hiện trường ===== */
 
-/* ---------- Danh sách ---------- */
+/* ---------- Danh sách (theo mock BA) ---------- */
 
-/* Thẻ thống kê: kiểu thẻ Dashboard thu gọn, bấm để lọc */
-.sampling-stats-grid.dashboard-stats-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+/* Thống kê: thanh tiêu đề thu gọn/mở rộng + thẻ */
+.sampling-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin-bottom: 16px;
 }
-.sampling-stats-grid.dashboard-stats-grid.cols-6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-.sampling-stats-grid .dashboard-stat-card {
-  height: 100px;
-  padding: 12px;
-}
-.sampling-stats-grid .dashboard-stat-value {
-  font-size: 24px;
-  line-height: 32px;
-}
-.sampling-stats-grid .dashboard-stat-title {
-  font-size: 13px;
-  line-height: 20px;
-}
-.sampling-stats-grid .dashboard-stat-icon {
-  width: 32px;
-  height: 32px;
-  padding: 6px;
-  border-radius: 8px;
-}
-.sampling-stats-grid .dashboard-stat-icon .anticon,
-.sampling-stats-grid .dashboard-stat-icon i.bi {
-  font-size: 18px;
-}
-.sampling-stat-clickable {
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: 2px solid transparent !important;
-}
-.sampling-stat-clickable:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-.sampling-stat-clickable:focus-visible {
-  outline: 2px solid #096dd9;
-  outline-offset: 2px;
-}
-.sampling-stat-clickable.is-active {
-  border-color: #096dd9 !important;
-  box-shadow: 0 2px 8px rgba(9, 109, 217, 0.2);
-}
-@media (max-width: 1199px) {
-  .sampling-stats-grid.dashboard-stats-grid,
-  .sampling-stats-grid.dashboard-stats-grid.cols-6 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 767px) {
-  .sampling-stats-grid.dashboard-stats-grid,
-  .sampling-stats-grid.dashboard-stats-grid.cols-6 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .sampling-stats-grid .dashboard-stat-card {
-    height: auto;
-    min-height: 80px;
-  }
-}
-
-/* Thanh lọc: sort + chuyển Danh sách/Lịch dồn phải */
-.sampling-toolbar-right {
+.sampling-stats-bar {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 8px 16px;
+  min-height: 44px;
+  padding: 6px 16px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.sampling-stats-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #096dd9;
+}
+.sampling-stats-title > span:last-child {
+  font-weight: 500;
+  color: rgba(0, 0, 0, 0.85);
+}
+.sampling-stats-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.sampling-stats-inline > button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: inherit;
+  color: #595959;
+}
+.sampling-stats-inline > button.is-active {
+  color: rgba(0, 0, 0, 0.85);
+  font-weight: 500;
+}
+.sampling-stats-inline b {
+  font-weight: 500;
+}
+.sampling-stats-toggle {
+  margin-left: auto;
+  height: 32px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: #096dd9;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sampling-stats-cards {
+  display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
+.sampling-stat-card {
+  flex: 1 1 120px;
+  min-width: 0;
+  text-align: left;
+  cursor: pointer;
+  padding: 10px 12px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border: 2px solid transparent;
+  font-family: inherit;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.sampling-stat-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.sampling-stat-card:focus-visible {
+  outline: 2px solid #096dd9;
+  outline-offset: 2px;
+}
+.sampling-stat-card.is-active {
+  border-color: #096dd9;
+}
+.sampling-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sampling-stat-label {
+  font-size: 13px;
+  line-height: 20px;
+  color: rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sampling-stat-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.sampling-stat-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 500;
+}
 
-/* Nội dung không phải bảng trong list-card (list-card bỏ padding 2 bên của body) */
+/* Tab Danh sách / Lịch (dùng .statistics-detail-tabs global) */
+.sampling-view-tabs {
+  padding: 16px 16px 0;
+}
+.sampling-view-tabs .ant-radio-button-wrapper .anticon,
+.sampling-view-tabs .ant-radio-button-wrapper i.bi {
+  margin-right: 4px;
+}
+.sampling-view-tabs-line {
+  border-bottom: 1px solid #f0f0f0;
+}
+
+/* Thanh lọc */
+.sampling-toolbar {
+  padding: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+.sampling-toolbar-search {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.sampling-toolbar-status {
+  width: 240px;
+  flex: none;
+}
+.sampling-toolbar-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  white-space: nowrap;
+}
+.sampling-toolbar-date .ant-picker {
+  width: 300px;
+}
+.sampling-toolbar-sort {
+  width: 230px;
+  flex: none;
+  margin-left: auto;
+}
+@media (max-width: 991px) {
+  .sampling-toolbar-status,
+  .sampling-toolbar-sort {
+    flex: 1 1 200px;
+    width: auto;
+    margin-left: 0;
+  }
+  .sampling-toolbar-date {
+    flex: 1 1 100%;
+  }
+  .sampling-toolbar-date .ant-picker {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* Nội dung không phải bảng trong list-card */
 .sampling-card-pad {
   padding: 0 16px 16px;
+}
+.sampling-card-body {
+  padding: 16px;
 }
 @media (max-width: 575px) {
   .sampling-card-pad {
     padding: 0 12px 12px;
   }
+  .sampling-card-body {
+    padding: 12px;
+  }
 }
 
-/* Dòng phiếu quá hẹn: nền đỏ nhạt (giống dòng khẩn ở Phiếu thử nghiệm) */
-.sampling-table .sampling-row-overdue > td {
-  background: #fff2f0 !important;
+/* Bảng */
+.sampling-image-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
-.sampling-table .sampling-row-overdue:hover > td {
-  background: #ffebe8 !important;
+.sampling-image-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #e6f7ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* ---------- Lịch ---------- */
+/* ---------- Lịch (theo mock BA) ---------- */
 .sampling-cal-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 12px;
+  gap: 12px 16px;
+  padding-bottom: 12px;
+}
+.sampling-cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .sampling-cal-range {
   display: inline-block;
   min-width: 150px;
   text-align: center;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 500;
+}
+.sampling-cal-today-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 32px;
+  border-radius: 8px;
+  background: #e6f7ff;
+  color: rgba(0, 0, 0, 0.85);
+}
+.sampling-cal-today-chip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #096dd9;
 }
 .sampling-cal-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-bottom: 12px;
-  color: rgba(0, 0, 0, 0.65);
+  align-items: center;
+  gap: 4px 16px;
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 20px;
+  color: rgba(0, 0, 0, 0.85);
 }
-.sampling-cal-legend-dot {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
+.sampling-cal-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sampling-cal-legend-box {
+  width: 14px;
+  height: 14px;
   border-radius: 3px;
-  margin-right: 6px;
-  vertical-align: -1px;
+  border: 1px solid;
+}
+
+/* Khung lịch tháng / tuần */
+.sampling-cal-frame {
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  overflow: hidden;
 }
 .sampling-cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  border-top: 1px solid #f0f0f0;
-  border-left: 1px solid #f0f0f0;
-}
-.sampling-cal-grid > div {
-  border-right: 1px solid #f0f0f0;
-  border-bottom: 1px solid #f0f0f0;
 }
 .sampling-cal-head {
   padding: 8px;
   font-weight: 500;
   text-align: center;
-  background: #e6f7ff;
+  background: #f0f2f5;
+  border-bottom: 1px solid #f0f0f0;
 }
 .sampling-cal-cell {
-  min-height: 112px;
-  padding: 6px;
-  cursor: pointer;
+  min-height: 100px;
+  padding: 6px 8px;
+  border-right: 1px solid #f0f0f0;
+  border-bottom: 1px solid #f0f0f0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
   background: #fff;
+  cursor: pointer;
   transition: background 0.2s;
 }
+.sampling-cal-cell:nth-child(7n) {
+  border-right: 0;
+}
+.sampling-cal-cell:nth-last-child(-n + 7) {
+  border-bottom: 0;
+}
 .sampling-cal-cell:hover {
-  background: #fafafa;
+  background: #f5faff;
 }
 .sampling-cal-cell.is-outside {
   background: #fafafa;
-  color: rgba(0, 0, 0, 0.35);
+}
+.sampling-cal-cell.is-outside .num {
+  color: #8c8c8c;
 }
 .sampling-cal-cell.is-today {
   background: #e6f7ff;
+  box-shadow: inset 0 0 0 2px #096dd9;
 }
 .sampling-cal-day-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.sampling-cal-day-head .num {
+  font-size: 14px;
+  line-height: 24px;
+  min-width: 24px;
+  text-align: center;
+  border-radius: 9999px;
+  color: rgba(0, 0, 0, 0.85);
+}
+.sampling-cal-cell.is-today .num {
+  background: #096dd9;
+  color: #fff;
+  font-weight: 500;
 }
 .sampling-cal-today-label {
   font-size: 12px;
+  line-height: 20px;
   color: #096dd9;
+  font-weight: 500;
 }
 .sampling-cal-more {
-  display: block;
-  margin-top: 4px;
   font-size: 12px;
+  line-height: 18px;
   color: #096dd9;
 }
+
+/* Sự kiện */
 .sampling-cal-event {
   display: block;
   width: 100%;
+  min-width: 0;
   text-align: left;
-  border: 0;
-  border-left: 3px solid;
+  border: 1px solid;
   border-radius: 4px;
   padding: 2px 6px;
-  margin-top: 4px;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 18px;
   cursor: pointer;
   font-family: inherit;
   overflow: hidden;
+}
+.sampling-cal-event:hover {
+  filter: brightness(0.97);
 }
 .sampling-cal-event .ptn {
   font-weight: 500;
@@ -196,66 +385,178 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0.85;
 }
-.sampling-cal-event.is-card {
-  padding: 10px 12px;
-  margin-top: 8px;
+.sampling-cal-event.is-week {
+  padding: 8px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sampling-cal-event.is-week .ptn {
   font-size: 13px;
   line-height: 20px;
 }
-.sampling-cal-event.is-card .ptn {
-  font-size: 14px;
+.sampling-cal-badge {
+  display: inline-block;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 4px;
+  border: 1px solid;
+  white-space: nowrap;
 }
-.sampling-cal-event.is-card .meta {
-  margin-top: 6px;
-  color: rgba(0, 0, 0, 0.65);
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 16px;
-}
-.sampling-cal-days {
+
+/* Tuần: 7 cột */
+.sampling-cal-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.sampling-cal-col {
+  min-width: 0;
+  min-height: 300px;
+  border-right: 1px solid #f0f0f0;
+  background: #fff;
+}
+.sampling-cal-col:last-child {
+  border-right: 0;
+}
+.sampling-cal-col.is-today {
+  background: #f5fbff;
+}
+.sampling-cal-col-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px;
+  border: 0;
+  border-bottom: 1px solid #f0f0f0;
+  background: #f0f2f5;
+  color: rgba(0, 0, 0, 0.85);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sampling-cal-col-head .wd {
+  font-weight: 500;
+  font-size: 14px;
+}
+.sampling-cal-col.is-today .sampling-cal-col-head {
+  background: #096dd9;
+  color: #fff;
+  font-weight: 500;
+}
+.sampling-cal-col-body {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
-.sampling-cal-days.is-single {
+.sampling-cal-empty {
+  font-size: 12px;
+  line-height: 18px;
+  color: #595959;
+}
+/* Màn vừa / mobile: mỗi ngày 1 hàng */
+.sampling-cal-week.is-single {
   grid-template-columns: minmax(0, 1fr);
 }
-.sampling-cal-day {
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
-  padding: 8px;
-  background: #fff;
-  min-width: 0;
+.sampling-cal-week.is-single .sampling-cal-col {
+  min-height: 0;
+  border-right: 0;
+  border-bottom: 1px solid #f0f0f0;
 }
-.sampling-cal-days:not(.is-single) .sampling-cal-day {
-  min-height: 200px;
-}
-.sampling-cal-day.is-today {
-  background: #e6f7ff;
-  border-color: #91d5ff;
-}
-.sampling-cal-day-link {
-  border: 0;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-  font-family: inherit;
-  font-weight: 500;
-  color: rgba(0, 0, 0, 0.88);
-  text-align: left;
-}
-.sampling-cal-day-link:hover {
-  color: #096dd9;
+.sampling-cal-week.is-single .sampling-cal-col:last-child {
+  border-bottom: 0;
 }
 @media (max-width: 1199px) {
-  /* Tuần trên màn vừa: 7 cột quá hẹp → mỗi ngày 1 hàng */
-  .sampling-cal-days {
+  .sampling-cal-week {
     grid-template-columns: minmax(0, 1fr);
   }
-  .sampling-cal-days:not(.is-single) .sampling-cal-day {
+  .sampling-cal-col {
     min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .sampling-cal-col:last-child {
+    border-bottom: 0;
+  }
+}
+
+/* Ngày */
+.sampling-cal-dayframe {
+  border: 1px solid #f0f0f0;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sampling-cal-today-pill {
+  align-self: flex-start;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: #096dd9;
+  color: #fff;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.sampling-cal-day-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: #595959;
+}
+.sampling-cal-dayrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid;
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.85);
+  cursor: pointer;
+}
+.sampling-cal-dayrow:hover {
+  filter: brightness(0.98);
+}
+.sampling-cal-dayrow .main {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.sampling-cal-dayrow .ptn {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: #096dd9;
+}
+.sampling-cal-dayrow .meta {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: #595959;
+  font-size: 13px;
+  line-height: 20px;
+}
+.sampling-cal-dayrow .meta span {
+  color: rgba(0, 0, 0, 0.85);
+}
+@media (max-width: 767px) {
+  .sampling-cal-legend {
+    margin-left: 0;
+  }
+  .sampling-cal-range {
+    min-width: 0;
+    font-size: 14px;
+  }
+  .sampling-cal-dayframe {
+    padding: 12px;
   }
 }
 

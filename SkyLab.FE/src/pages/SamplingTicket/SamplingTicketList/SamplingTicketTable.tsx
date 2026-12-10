@@ -30,6 +30,7 @@ export interface SamplingTicketTableProps {
   perms: SamplingTicketPermissions;
   onPageChange: (page: number, pageSize: number) => void;
   onView: (row: SamplingTicketListItemDto) => void;
+  onOpenTestRequest: (row: SamplingTicketListItemDto) => void;
   onEdit: (row: SamplingTicketListItemDto) => void;
   onSample: (row: SamplingTicketListItemDto) => void;
   onDelete: (id: string) => Promise<void>;
@@ -58,7 +59,6 @@ const DeleteTicketButton = React.memo<{ id: string; onDelete: (id: string) => Pr
         <Tooltip title="Xóa">
           <Button
             type="link"
-            size="small"
             danger
             icon={<DeleteOutlined />}
             loading={loading}
@@ -85,6 +85,7 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
   perms,
   onPageChange,
   onView,
+  onOpenTestRequest,
   onEdit,
   onSample,
   onDelete,
@@ -107,7 +108,19 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       width: 240,
       render: (v: string, row) => (
         <div style={{ minWidth: 0 }}>
-          <div>{v || "—"}</div>
+          {v ? (
+            <a
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenTestRequest(row);
+              }}
+              title="Xem phiếu thử nghiệm"
+            >
+              {v}
+            </a>
+          ) : (
+            <Text type="secondary">—</Text>
+          )}
           <Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: row.customerName }}>
             {row.customerName}
           </Text>
@@ -124,7 +137,7 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       title: "Tổng số mẫu",
       dataIndex: "totalSamples",
       width: 110,
-      align: "center",
+      align: "right",
       render: (v: number, row) =>
         row.takenSamples > 0 && row.takenSamples < v ? `${row.takenSamples}/${v}` : v,
     },
@@ -140,8 +153,11 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       width: 130,
       render: (v: number, row) =>
         v > 0 ? (
-          <a onClick={(e) => { e.stopPropagation(); onView(row); }}>
-            <PictureOutlined /> {v} ảnh
+          <a className="sampling-image-link" onClick={(e) => { e.stopPropagation(); onView(row); }}>
+            <span className="sampling-image-box">
+              <PictureOutlined />
+            </span>
+            {v} ảnh
           </a>
         ) : (
           <Text type="secondary">—</Text>
@@ -174,21 +190,22 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
     {
       title: "Thao tác",
       key: "actions",
-      width: 170,
+      width: 150,
+      align: "center",
       fixed: "right",
       render: (_, row) => (
         <Space size={0} onClick={(e) => e.stopPropagation()}>
           {perms.canSample && canTakeSample(row.displayStatus) && (
-            <Button type="link" size="small" icon={<ExperimentOutlined />} onClick={() => onSample(row)}>
-              Lấy mẫu
-            </Button>
+            <Tooltip title="Nhập lấy mẫu">
+              <Button type="link" icon={<ExperimentOutlined />} onClick={() => onSample(row)} />
+            </Tooltip>
           )}
           <Tooltip title="Xem phiếu">
-            <Button type="link" size="small" icon={<EyeOutlined />} onClick={() => onView(row)} />
+            <Button type="link" icon={<EyeOutlined />} onClick={() => onView(row)} />
           </Tooltip>
           {perms.canEdit && canEditTicket(row.displayStatus) && (
             <Tooltip title={row.displayStatus === SamplingTicketDisplayStatus.Rejected ? "Sửa và gửi lại" : "Sửa phiếu"}>
-              <Button type="link" size="small" icon={<EditOutlined />} onClick={() => onEdit(row)} />
+              <Button type="link" icon={<EditOutlined />} onClick={() => onEdit(row)} />
             </Tooltip>
           )}
           {perms.canDelete && row.takenSamples === 0 && row.displayStatus !== SamplingTicketDisplayStatus.Sampled && (
@@ -209,8 +226,9 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       <>
         Hiển thị{" "}
         <b>
-          {range[0]}-{range[1]}/{t}
-        </b>
+          {range[0]}–{range[1]} / {t}
+        </b>{" "}
+        yêu cầu
       </>
     ),
     onChange: onPageChange,
@@ -226,7 +244,6 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
       pagination={pagination}
       scroll={{ x: 1400 }}
       sticky={{ offsetHeader: headerHeight }}
-      rowClassName={(row) => (isOverdue(row.displayStatus) ? "sampling-row-overdue" : "")}
       onRow={(row) => ({ onDoubleClick: () => onView(row), style: { cursor: "pointer" } })}
     />
   );

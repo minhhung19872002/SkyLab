@@ -22,7 +22,8 @@ export interface DraftErrors {
 
 export type EntryMode = "one" | "bulk";
 export type PickerFilter = "all" | "todo" | "done";
-export type TouchScreen = "sample" | "bulk" | "finish";
+/** sample: nhập từng mẫu · select: chọn mẫu để nhập nhiều · bulk: nhập chung cho mẫu đã chọn · finish: hoàn tất phiếu */
+export type TouchScreen = "sample" | "select" | "bulk" | "finish";
 
 export interface SpecimenTypeOption {
   value: string;

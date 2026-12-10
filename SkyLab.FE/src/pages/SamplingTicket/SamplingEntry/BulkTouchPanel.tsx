@@ -1,12 +1,13 @@
 import React from "react";
-import { Button, Card, Space, Typography } from "antd";
+import { Button } from "antd";
+import { EditOutlined } from "../../../components/common/Icon";
 import { SamplingTicketItemDto } from "../../../types/samplingTicket";
 import AsyncButton from "../shared/AsyncButton";
 import SampleEntryFields from "./SampleEntryFields";
-import SamplePickerList from "./SamplePickerList";
-import { PickerFilter, SampleDraft, SpecimenTypeOption } from "./utils";
+import { SampleDraft, SpecimenTypeOption } from "./utils";
 
-const { Text } = Typography;
+/** Mobile chỉ hiện vài chip mã mẫu, phần còn lại gom vào "+N mẫu" (bấm để sửa danh sách) */
+const MOBILE_CHIP_LIMIT = 6;
 
 export interface BulkTouchPanelProps {
   items: SamplingTicketItemDto[];
@@ -14,92 +15,103 @@ export interface BulkTouchPanelProps {
   draft: SampleDraft;
   specimenTypes: SpecimenTypeOption[];
   canEdit: boolean;
-  selectionError: boolean;
-  filter: PickerFilter;
-  search: string;
-  /** Trong hộp thoại (iPad) thì bỏ thanh dính đáy */
+  /** Trong hộp thoại (iPad): hiện đủ chip mã mẫu */
   inDialog?: boolean;
-  onFilterChange: (f: PickerFilter) => void;
-  onSearchChange: (v: string) => void;
-  onToggleSelect: (id: string) => void;
-  onSelectAllPending: () => void;
+  /** Quay lại màn chọn mẫu */
+  onEditSelection: () => void;
   onDraftChange: (patch: Partial<SampleDraft>) => void;
-  onApply: () => Promise<void>;
 }
 
-/** "Nhập nhiều mẫu cùng lúc" trên mobile / iPad */
+/** "Nhập nhiều mẫu" trên mobile / iPad: các mẫu đã chọn + thông tin chung + ảnh */
 const BulkTouchPanel: React.FC<BulkTouchPanelProps> = ({
   items,
   selectedIds,
   draft,
   specimenTypes,
   canEdit,
-  selectionError,
-  filter,
-  search,
   inDialog,
-  onFilterChange,
-  onSearchChange,
-  onToggleSelect,
-  onSelectAllPending,
+  onEditSelection,
   onDraftChange,
-  onApply,
 }) => {
-  const pendingCount = items.filter((i) => !i.isTaken).length;
-  const footer = (
+  const selected = new Set(selectedIds);
+  const codes = items.filter((i) => selected.has(i.id)).map((i) => i.sampleCode);
+  const shown = inDialog ? codes : codes.slice(0, MOBILE_CHIP_LIMIT);
+  const hidden = codes.length - shown.length;
+
+  return (
     <>
-      <AsyncButton type="primary" size="large" block disabled={!canEdit} onClick={onApply}>
-        {`Lưu thông tin cho ${selectedIds.length} mẫu`}
-      </AsyncButton>
-      <Text type="secondary" style={{ display: "block", textAlign: "center", marginTop: 6, fontSize: 12 }}>
-        Sau khi lưu, bạn vẫn sửa riêng từng mẫu được.
-      </Text>
+      <section className="sampling-touch-card">
+        <div className="sampling-touch-card-head">
+          <h3 className="sampling-touch-card-title">Áp dụng {codes.length} mẫu</h3>
+          <Button
+            type="text"
+            size="large"
+            icon={<EditOutlined />}
+            aria-label="Sửa danh sách mẫu"
+            title="Sửa danh sách mẫu"
+            onClick={onEditSelection}
+          />
+        </div>
+        {codes.length === 0 ? (
+          <Button type="dashed" block size="large" onClick={onEditSelection}>
+            Chọn mẫu cần nhập
+          </Button>
+        ) : (
+          <div className={`sampling-code-chips${inDialog ? " is-scroll" : ""}`}>
+            {shown.map((c) => (
+              <span key={c} className="sampling-code-chip">
+                {c}
+              </span>
+            ))}
+            {hidden > 0 && (
+              <button type="button" className="sampling-code-chip is-more" onClick={onEditSelection}>
+                +{hidden} mẫu
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+      <SampleEntryFields
+        draft={draft}
+        specimenTypes={specimenTypes}
+        disabled={!canEdit}
+        touch
+        infoTitle="Thông tin chung cho các mẫu đã chọn"
+        imageHint="Cần tối thiểu 1 hình ảnh"
+        onChange={onDraftChange}
+      />
     </>
   );
-  return (
-    <Space direction="vertical" size={12} style={{ width: "100%" }}>
-      <Card
-        size="small"
-        title={`Áp dụng ${selectedIds.length} mẫu`}
-        extra={
-          pendingCount > 0 && (
-            <Button size="small" type="link" onClick={onSelectAllPending}>
-              {selectedIds.length === pendingCount ? "Bỏ chọn tất cả" : `Chọn tất cả chưa lấy (${pendingCount})`}
-            </Button>
-          )
-        }
-      >
-        {selectionError && selectedIds.length === 0 && (
-          <Text type="danger" style={{ display: "block", marginBottom: 8 }}>
-            Chọn ít nhất 1 mẫu chưa lấy
-          </Text>
-        )}
-        <SamplePickerList
-          items={items}
-          filter={filter}
-          search={search}
-          multi
-          selectedIds={selectedIds}
-          maxHeight={inDialog ? 260 : 320}
-          onFilterChange={onFilterChange}
-          onSearchChange={onSearchChange}
-          onPick={onToggleSelect}
-          onToggleSelect={onToggleSelect}
-        />
-      </Card>
-      <Card size="small" title="Thông tin chung cho các mẫu đã chọn">
-        <SampleEntryFields
-          draft={draft}
-          specimenTypes={specimenTypes}
-          disabled={!canEdit}
-          touch
-          imageHint="Cần tối thiểu 1 hình ảnh"
-          onChange={onDraftChange}
-        />
-      </Card>
-      {inDialog ? footer : <div className="sampling-mobile-footer">{footer}</div>}
-    </Space>
-  );
 };
+
+export interface BulkTouchFooterProps {
+  count: number;
+  canEdit: boolean;
+  /** iPad: thêm nút Hủy cạnh nút lưu */
+  onCancel?: () => void;
+  onApply: () => Promise<void>;
+}
+
+/** Thanh đáy màn nhập nhiều (mobile: dính đáy, iPad: chân hộp thoại) */
+export const BulkTouchFooter: React.FC<BulkTouchFooterProps> = ({ count, canEdit, onCancel, onApply }) => (
+  <div className={`sampling-touch-actions${onCancel ? " is-row" : ""}`}>
+    <div className="sampling-touch-note">Sau khi lưu, bạn vẫn sửa riêng từng mẫu được.</div>
+    {onCancel && (
+      <Button size="large" className="sampling-btn-touch" onClick={onCancel}>
+        Hủy
+      </Button>
+    )}
+    <AsyncButton
+      type="primary"
+      size="large"
+      block={!onCancel}
+      className="sampling-btn-touch"
+      disabled={!canEdit || count === 0}
+      onClick={onApply}
+    >
+      {`Lưu thông tin cho ${count} mẫu`}
+    </AsyncButton>
+  </div>
+);
 
 export default BulkTouchPanel;

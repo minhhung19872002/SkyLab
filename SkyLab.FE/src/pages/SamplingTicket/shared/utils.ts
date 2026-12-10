@@ -115,6 +115,9 @@ export const toDisplayStatus = (
 
 export const isOverdue = (s: SamplingTicketDisplayStatus) => s === SamplingTicketDisplayStatus.Overdue;
 
+/** iPad (màn cảm ứng 768–1366px, cả dọc lẫn ngang) dùng giao diện cảm ứng như mobile */
+export const TOUCH_TABLET_QUERY = "(pointer: coarse) and (min-width: 768px) and (max-width: 1366px)";
+
 export const fmtDate = (v?: string | null) => (v ? dayjs(v).format("DD/MM/YYYY") : "—");
 export const fmtDateTime = (v?: string | null) => (v ? dayjs(v).format("DD/MM/YYYY HH:mm") : "—");
 

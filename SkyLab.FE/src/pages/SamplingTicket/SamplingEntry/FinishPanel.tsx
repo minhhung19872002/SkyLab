@@ -1,83 +1,141 @@
 import React from "react";
-import { Button, Card, Descriptions, Progress, Space, Typography } from "antd";
+import { Button } from "antd";
 import { CheckCircleOutlined, UnorderedListOutlined } from "../../../components/common/Icon";
 import { SamplingTicketDto, SamplingTicketStatus } from "../../../types/samplingTicket";
 import AsyncButton from "../shared/AsyncButton";
 
-const { Text, Title } = Typography;
-
-export interface FinishPanelProps {
-  ticket: SamplingTicketDto;
-  canEdit: boolean;
-  onReview: () => void;
-  onComplete: () => Promise<void>;
-}
-
-/** "Xác nhận hoàn tất phiếu": tiến độ + tóm tắt, bấm hoàn tất khi đã lấy đủ */
-const FinishPanel: React.FC<FinishPanelProps> = ({ ticket, canEdit, onReview, onComplete }) => {
+const finishStats = (ticket: SamplingTicketDto) => {
   const total = ticket.items.length;
   const taken = ticket.items.filter((i) => i.isTaken).length;
   const withImage = ticket.items.filter((i) => i.isTaken && i.images.length > 0).length;
-  const all = total > 0 && taken === total;
-  const done = ticket.status === SamplingTicketStatus.Sampled;
+  return { total, taken, withImage, all: total > 0 && taken === total };
+};
+
+export interface FinishPanelProps {
+  ticket: SamplingTicketDto;
+  /** Trong hộp thoại (iPad): nút "Xem lại danh sách mẫu" nằm ở chân hộp thoại */
+  inDialog?: boolean;
+  onReview: () => void;
+}
+
+/** "Hoàn tất phiếu": tiến độ, thông tin phiếu, số mẫu đã lấy / có ảnh */
+const FinishPanel: React.FC<FinishPanelProps> = ({ ticket, inDialog, onReview }) => {
+  const { total, taken, withImage, all } = finishStats(ticket);
+  const percent = total ? Math.round((taken / total) * 100) : 0;
+  const contact = [ticket.contactPerson, ticket.phone].filter(Boolean).join(" · ");
 
   return (
-    <Space direction="vertical" size={12} style={{ width: "100%" }}>
-      <Card size="small">
-        <Text type="secondary">Tiến độ lấy mẫu</Text>
-        <Title level={4} style={{ margin: "4px 0 8px" }}>
+    <>
+      <section className={`sampling-finish-progress${all ? " is-done" : ""}`}>
+        <div className="sampling-finish-progress-label">Tiến độ lấy mẫu</div>
+        <div className="sampling-finish-progress-value">
           Đã lấy {taken} / {total} mẫu
-        </Title>
-        <Progress percent={total ? Math.round((taken / total) * 100) : 0} strokeColor="#52c41a" showInfo={false} />
-        <Text type={all ? "success" : "warning"}>
+        </div>
+        <div className="sampling-finish-bar">
+          <div style={{ width: `${percent}%` }} />
+        </div>
+        <div className="sampling-finish-progress-msg">
           {all ? (
             <>
               <CheckCircleOutlined /> Tất cả mẫu của phiếu đã có đủ thông tin và ảnh.
             </>
           ) : (
-            `Còn ${total - taken} mẫu chưa lấy.`
+            `Còn ${total - taken} mẫu chưa lấy, cần lấy đủ trước khi hoàn tất phiếu.`
           )}
-        </Text>
-      </Card>
+        </div>
+      </section>
 
-      <Card size="small" title="Thông tin phiếu">
-        <Descriptions size="small" column={1} colon={false}>
-          <Descriptions.Item label="Khách hàng">
-            <b>{ticket.customerName}</b>
-          </Descriptions.Item>
-          <Descriptions.Item label="Người liên hệ">
-            {[ticket.contactPerson, ticket.phone].filter(Boolean).join(" · ") || "—"}
-          </Descriptions.Item>
-          {ticket.address && <Descriptions.Item label="Địa chỉ lấy mẫu">{ticket.address}</Descriptions.Item>}
-          <Descriptions.Item label="Số mẫu đã lấy">
+      <section className="sampling-touch-card">
+        <h3 className="sampling-touch-card-title">Thông tin phiếu</h3>
+        <div className="sampling-kv-grid">
+          <div>
+            <div className="sampling-kv-label">Khách hàng</div>
+            <div className="sampling-kv-value">{ticket.customerName}</div>
+          </div>
+          <div>
+            <div className="sampling-kv-label">Người liên hệ</div>
+            <div className="sampling-kv-value">{contact || "—"}</div>
+          </div>
+          {ticket.address && (
+            <div className="is-wide">
+              <div className="sampling-kv-label">Địa chỉ lấy mẫu</div>
+              <div className="sampling-kv-value">{ticket.address}</div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="sampling-touch-card sampling-kv-grid">
+        <div>
+          <div className="sampling-kv-label">Số mẫu đã lấy</div>
+          <div className={`sampling-kv-big${all ? " is-success" : ""}`}>
             {taken} / {total}
-          </Descriptions.Item>
-          <Descriptions.Item label="Mẫu có ảnh">
+          </div>
+        </div>
+        <div>
+          <div className="sampling-kv-label">Mẫu có ảnh</div>
+          <div className={`sampling-kv-big${total > 0 && withImage === total ? " is-success" : ""}`}>
             {withImage} / {total}
-          </Descriptions.Item>
-        </Descriptions>
-        <Button block icon={<UnorderedListOutlined />} onClick={onReview} style={{ marginTop: 8 }}>
+          </div>
+        </div>
+      </section>
+
+      {!inDialog && (
+        <Button size="large" block className="sampling-btn-touch" icon={<UnorderedListOutlined />} onClick={onReview}>
           Xem lại danh sách mẫu
         </Button>
-      </Card>
+      )}
+    </>
+  );
+};
 
-      <div className="sampling-mobile-footer">
-        {done ? (
-          <Text type="success" style={{ display: "block", textAlign: "center" }}>
-            <CheckCircleOutlined /> Phiếu đã ở trạng thái Đã lấy mẫu.
-          </Text>
-        ) : (
-          <>
-            <Text type="secondary" style={{ display: "block", textAlign: "center", marginBottom: 8, fontSize: 13 }}>
-              Sau khi xác nhận, phiếu chuyển sang trạng thái Đã lấy mẫu.
-            </Text>
-            <AsyncButton type="primary" size="large" block disabled={!all || !canEdit} onClick={onComplete}>
-              Xác nhận hoàn tất phiếu lấy mẫu
-            </AsyncButton>
-          </>
+export interface FinishFooterProps {
+  ticket: SamplingTicketDto;
+  canEdit: boolean;
+  /** iPad: nút "Xem lại danh sách mẫu" đặt cạnh nút xác nhận */
+  onReview?: () => void;
+  onComplete: () => Promise<void>;
+}
+
+/** Chân màn hoàn tất: ghi chú + nút xác nhận (xanh lá) */
+export const FinishFooter: React.FC<FinishFooterProps> = ({ ticket, canEdit, onReview, onComplete }) => {
+  const { all } = finishStats(ticket);
+  if (ticket.status === SamplingTicketStatus.Sampled) {
+    return (
+      <div className="sampling-touch-actions">
+        <div className="sampling-touch-note is-success">
+          <CheckCircleOutlined /> Phiếu đã ở trạng thái Đã lấy mẫu.
+        </div>
+        {onReview && (
+          <Button size="large" block className="sampling-btn-touch" onClick={onReview}>
+            Xem lại danh sách mẫu
+          </Button>
         )}
       </div>
-    </Space>
+    );
+  }
+  return (
+    <div className="sampling-touch-actions">
+      <div className="sampling-touch-note is-center">Sau khi xác nhận, phiếu chuyển sang trạng thái Đã lấy mẫu.</div>
+      <div className="sampling-touch-actions-row">
+        {onReview && (
+          <Button size="large" className="sampling-btn-touch" style={{ flex: 1 }} onClick={onReview}>
+            Xem lại danh sách mẫu
+          </Button>
+        )}
+        <AsyncButton
+          color="green"
+          variant="solid"
+          size="large"
+          className="sampling-btn-touch"
+          style={{ flex: 1.3 }}
+          disabled={!all || !canEdit}
+          onClick={onComplete}
+        >
+          Xác nhận hoàn tất phiếu lấy mẫu
+        </AsyncButton>
+      </div>
+    </div>
   );
 };
 

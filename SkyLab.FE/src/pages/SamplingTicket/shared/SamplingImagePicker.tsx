@@ -18,6 +18,8 @@ export interface SamplingImagePickerProps {
   disabled?: boolean;
   /** Hiện nút chụp ảnh trực tiếp bằng camera (mobile / iPad) */
   camera?: boolean;
+  /** Mobile / iPad: lưới ảnh 4:3 giãn theo bề rộng (3 cột mobile, 4 cột iPad) thay cho ô vuông cố định */
+  grid?: boolean;
   /** Cạnh ô ảnh (px) */
   size?: number;
   /** Viền đỏ khi bắt buộc mà chưa có ảnh */
@@ -37,6 +39,7 @@ const SamplingImagePicker: React.FC<SamplingImagePickerProps> = ({
   onChange,
   disabled,
   camera,
+  grid,
   size = 88,
   error,
   addLabel = "Thêm hình",
@@ -98,6 +101,77 @@ const SamplingImagePicker: React.FC<SamplingImagePickerProps> = ({
     color: error ? "#cf1322" : "rgba(0,0,0,.65)",
     fontSize: 12,
   };
+
+  const pick = (ref: React.RefObject<HTMLInputElement | null>) => !uploading && ref.current?.click();
+
+  const inputs = (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(e) => {
+          handleFiles(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {camera && (
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={(e) => {
+            handleFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      )}
+    </>
+  );
+
+  if (grid) {
+    return (
+      <div>
+        <div className={`sampling-photo-grid${error ? " has-error" : ""}`}>
+          <Image.PreviewGroup>
+            {value.map((img, idx) => (
+              <div key={`${img.fileId}-${idx}`} className="sampling-photo-tile">
+                <Image src={imageUrl(img.fileId)} alt={img.fileName} width="100%" height="100%" />
+                {!disabled && (
+                  <button
+                    type="button"
+                    className="sampling-photo-del"
+                    aria-label={`Xóa ảnh ${idx + 1}`}
+                    onClick={() => onChange(value.filter((_, i) => i !== idx))}
+                  >
+                    <CloseOutlined />
+                  </button>
+                )}
+              </div>
+            ))}
+          </Image.PreviewGroup>
+          {!disabled && (
+            <button type="button" className="sampling-photo-add" disabled={uploading} onClick={() => pick(fileRef)}>
+              {uploading ? <LoadingOutlined /> : <PlusOutlined />}
+              <span>{uploading ? "Đang tải..." : addLabel}</span>
+            </button>
+          )}
+          {!disabled && camera && (
+            <button type="button" className="sampling-photo-add" disabled={uploading} onClick={() => pick(cameraRef)}>
+              <CameraOutlined />
+              <span>Chụp ảnh</span>
+            </button>
+          )}
+        </div>
+        {disabled && value.length === 0 && <Text type="secondary">Chưa có hình ảnh</Text>}
+        {inputs}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -163,30 +237,7 @@ const SamplingImagePicker: React.FC<SamplingImagePickerProps> = ({
         )}
       </div>
       {disabled && value.length === 0 && <Text type="secondary">Chưa có hình ảnh</Text>}
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        multiple
-        hidden
-        onChange={(e) => {
-          handleFiles(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      {camera && (
-        <input
-          ref={cameraRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onChange={(e) => {
-            handleFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-      )}
+      {inputs}
     </div>
   );
 };

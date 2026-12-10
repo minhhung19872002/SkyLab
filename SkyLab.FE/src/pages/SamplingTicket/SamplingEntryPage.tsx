@@ -21,10 +21,8 @@ import {
   emptyDraft,
   isDraftValid,
 } from "./SamplingEntry/utils";
-import { apiErrorMessage, getSamplingPermissions, toApiDateTime } from "./shared/utils";
+import { TOUCH_TABLET_QUERY, apiErrorMessage, getSamplingPermissions, toApiDateTime } from "./shared/utils";
 
-/** iPad ngang (≤1366px, màn cảm ứng) cũng dùng luồng cảm ứng */
-const TOUCH_TABLET_QUERY = "(pointer: coarse) and (min-width: 768px) and (max-width: 1366px)";
 /** Phiếu nhiều mẫu: chỉ mở sẵn mẫu đầu tiên chưa lấy */
 const OPEN_ALL_LIMIT = 10;
 
@@ -287,7 +285,10 @@ const SamplingEntryPage: React.FC = () => {
 
   const handleScreenChange = useCallback((s: TouchScreen) => {
     setScreen(s);
-    if (s === "bulk") setPickerFilter("todo");
+    if (s === "select") {
+      setPickerFilter("todo");
+      setPickerSearch("");
+    }
     window.scrollTo({ top: 0 });
   }, []);
 
@@ -343,7 +344,6 @@ const SamplingEntryPage: React.FC = () => {
         pickerSearch={pickerSearch}
         bulkSelected={bulkSelected}
         bulkDraft={bulkDraft}
-        bulkSelectionError={bulkSelectionError}
         onBack={handleBack}
         onScreenChange={handleScreenChange}
         onPick={handlePick}

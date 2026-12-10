@@ -15,7 +15,7 @@ import {
 import SamplingTicketListView from "./SamplingTicketList/SamplingTicketListView";
 import type { SamplingImagePreviewState } from "./SamplingTicketList/SamplingImagePreviewModal";
 import { CalendarMode, calendarRange, ListViewMode, MOBILE_PAGE_SIZE, shiftAnchor } from "./SamplingTicketList/utils";
-import { apiErrorMessage, STATUS_FILTERS, toApiDate, getSamplingPermissions } from "./shared/utils";
+import { apiErrorMessage, STATUS_FILTERS, TOUCH_TABLET_QUERY, toApiDate, getSamplingPermissions } from "./shared/utils";
 
 const keyOfStatus = (s?: SamplingTicketDisplayStatus) => STATUS_FILTERS.find((f) => f.status === s)?.key ?? "all";
 
@@ -23,6 +23,9 @@ const SamplingTicketListPage: React.FC = () => {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const isMobile = useMediaQuery(MOBILE_QUERY);
+  const isTouchTablet = useMediaQuery(TOUCH_TABLET_QUERY);
+  /** Mobile + iPad: danh sách dạng thẻ, "Xem thêm" nối trang (theo mock BA) */
+  const cardList = isMobile || isTouchTablet;
   const [searchParams, setSearchParams] = useSearchParams();
   const view: ListViewMode = searchParams.get("view") === "calendar" ? "calendar" : "list";
 
@@ -54,7 +57,7 @@ const SamplingTicketListPage: React.FC = () => {
   const [calendarEvents, setCalendarEvents] = useState<SamplingTicketListItemDto[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
 
-  const effectivePageSize = isMobile ? MOBILE_PAGE_SIZE : pageSize;
+  const effectivePageSize = cardList ? MOBILE_PAGE_SIZE : pageSize;
 
   const buildFilter = useCallback((): GetSamplingTicketListInput => {
     const [from, to] = dateRange ?? [null, null];
@@ -83,7 +86,7 @@ const SamplingTicketListPage: React.FC = () => {
   useEffect(() => {
     if (view !== "list") return;
     const seq = ++requestSeq.current;
-    const append = isMobile && page > 1;
+    const append = cardList && page > 1;
     setLoading(true);
     samplingTicketService
       .getList({
@@ -107,15 +110,15 @@ const SamplingTicketListPage: React.FC = () => {
       .finally(() => {
         if (seq === requestSeq.current) setLoading(false);
       });
-  }, [view, isMobile, page, effectivePageSize, buildFilter, reloadTick, message]);
+  }, [view, cardList, page, effectivePageSize, buildFilter, reloadTick, message]);
 
   // Đổi qua lại mobile/desktop: kích thước trang khác nhau → về trang 1
-  const prevIsMobile = useRef(isMobile);
+  const prevCardList = useRef(cardList);
   useEffect(() => {
-    if (prevIsMobile.current === isMobile) return;
-    prevIsMobile.current = isMobile;
+    if (prevCardList.current === cardList) return;
+    prevCardList.current = cardList;
     setPage(1);
-  }, [isMobile]);
+  }, [cardList]);
 
   // Lịch
   useEffect(() => {
@@ -211,13 +214,13 @@ const SamplingTicketListPage: React.FC = () => {
         await samplingTicketService.delete(id);
         message.success("Đã xoá phiếu lấy mẫu");
         // mobile nối trang: tải lại từ đầu để không bị trùng dòng
-        if (isMobile) setPage(1);
+        if (cardList) setPage(1);
         setReloadTick((t) => t + 1);
       } catch (err) {
         message.error(apiErrorMessage(err, "Xoá phiếu thất bại"));
       }
     },
-    [isMobile, message]
+    [cardList, message]
   );
 
   const handleView = useCallback(
@@ -294,6 +297,7 @@ const SamplingTicketListPage: React.FC = () => {
   return (
     <SamplingTicketListView
       isMobile={isMobile}
+      cardList={cardList}
       perms={perms}
       view={view}
       stats={stats}

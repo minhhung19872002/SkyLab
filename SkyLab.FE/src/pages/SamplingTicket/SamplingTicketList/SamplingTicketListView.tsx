@@ -27,6 +27,8 @@ import { CalendarMode, ListViewMode } from "./utils";
 
 export interface SamplingTicketListViewProps {
   isMobile: boolean;
+  /** Mobile + iPad cảm ứng: danh sách dạng thẻ thay cho bảng */
+  cardList: boolean;
   perms: SamplingTicketPermissions;
   view: ListViewMode;
   // thống kê
@@ -134,11 +136,11 @@ const SamplingTicketListView: React.FC<SamplingTicketListViewProps> = (p) => {
       onNext={p.onCalendarNext}
       onToday={p.onCalendarToday}
       onOpenDay={p.onCalendarOpenDay}
-      onEventClick={p.isMobile ? p.onOpenMobile : p.onView}
+      onEventClick={p.cardList ? p.onOpenMobile : p.onView}
     />
   );
 
-  if (p.isMobile) {
+  if (p.cardList) {
     return (
       <Card className="list-card sampling-list-card" title={title} extra={extra} styles={{ body: { padding: 0 } }}>
         <ViewTabs view={p.view} onChange={p.onViewChange} />

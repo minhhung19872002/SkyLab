@@ -34,4 +34,15 @@ public static class StringHelper
 
         return input.Normalize(NormalizationForm.FormC).Trim();
     }
+
+    /// <summary>
+    /// Khóa so trùng tên danh mục: NFC + trim + gộp mọi khoảng trắng (kể cả NBSP, tab, xuống dòng)
+    /// thành 1 dấu cách + không phân biệt hoa thường. Dùng chung cho import và thêm/sửa trên UI.
+    /// </summary>
+    public static string ToComparisonKey(string? input)
+    {
+        return System.Text.RegularExpressions.Regex
+            .Replace(NormalizeAndTrim(input), @"\s+", " ")
+            .ToLowerInvariant();
+    }
 }

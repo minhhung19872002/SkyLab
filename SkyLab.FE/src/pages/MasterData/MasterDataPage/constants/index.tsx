@@ -21,25 +21,29 @@ export const categoryPermissionMap: Record<string, string> = {
   standards: PERMISSIONS.Standards.Default,
   storageLocations: PERMISSIONS.StorageLocations.Default,
   indicators: PERMISSIONS.Indicators.Default,
+  indicatorGroups: PERMISSIONS.Indicators.Default, // trước đây nhóm quản lý trong màn chỉ tiêu → giữ cùng quyền
   formTemplates: PERMISSIONS.FormTemplates.Default,
   testResultValues: PERMISSIONS.TestResultValues.Default,
   notes: PERMISSIONS.Notes.Default,
+  services: PERMISSIONS.MasterData.Default,
 };
 
 export const categoryLabels: Record<string, string> = {
   departments: "Phòng ban",
   laboratories: "Khoa phòng",
-  sampleTypeCategories: "Danh mục loại mẫu",
+  sampleTypeCategories: "Danh mục nền mẫu",
   sampleConditions: "Tình trạng mẫu",
-  specimenTypes: "Loại mẫu",
+  specimenTypes: "Nền mẫu",
   testMethods: "Phương pháp thử",
   standards: "Tiêu chuẩn",
   storageLocations: "Vị trí lưu kho",
   // customers: "Khách hàng",
-  indicators: "Nhóm chỉ tiêu",
+  indicators: "Chỉ tiêu",
+  indicatorGroups: "Nhóm chỉ tiêu",
   formTemplates: "Form mẫu",
   testResultValues: "Quản lý kết quả",
   notes: "Quản lý ghi chú",
+  services: "Dịch vụ & Bảng giá",
 };
 
 // Categories that don't use server-side pagination (load all at once)
@@ -264,6 +268,8 @@ export const getStatCount = (
       return statistics.customerCount;
     case "indicators":
       return statistics.indicatorCount;
+    case "indicatorGroups":
+      return statistics.indicatorGroupCount || 0;
     case "formTemplates":
       return statistics.formTemplateCount;
     case "testResultValues":

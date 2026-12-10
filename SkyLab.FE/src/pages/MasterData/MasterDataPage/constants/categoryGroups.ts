@@ -24,7 +24,7 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     name: "Thử nghiệm",
     icon: "M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2M8.5 2h7M7 16h10",
     color: { c: "#0a84d0", bg: "#cfe7f5", t: "#005a96" },
-    keys: ["indicators", "testMethods", "standards"],
+    keys: ["indicators", "indicatorGroups", "testMethods", "standards"],
   },
   {
     id: "mau",
@@ -39,6 +39,13 @@ export const CATEGORY_GROUPS: CategoryGroup[] = [
     icon: "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73zM12 22V12M3.3 7 12 12l8.7-5M7.5 4.27l9 5.15",
     color: { c: "#d97706", bg: "#f6e6c4", t: "#7a4e00" },
     keys: ["storageLocations"],
+  },
+  {
+    id: "dv",
+    name: "Dịch vụ & Bảng giá",
+    icon: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8",
+    color: { c: "#389e0d", bg: "#e3f4d7", t: "#237804" },
+    keys: ["services"],
   },
   {
     id: "tc",

@@ -108,7 +108,7 @@ public class SampleTypeCategoryAppService :
 
         if (hasSpecimenTypes)
         {
-            throw new UserFriendlyException("Không thể xóa danh mục vì còn loại mẫu bên trong. Vui lòng di chuyển hoặc xóa các loại mẫu trước.");
+            throw new UserFriendlyException("Không thể xóa danh mục vì còn nền mẫu bên trong. Vui lòng di chuyển hoặc xóa các nền mẫu trước.");
         }
 
         await base.DeleteAsync(id);
@@ -189,7 +189,7 @@ public class SampleTypeCategoryAppService :
 
         if (exists)
         {
-            throw new UserFriendlyException("Tên danh mục loại mẫu đã tồn tại. Vui lòng chọn tên khác.");
+            throw new UserFriendlyException("Tên danh mục nền mẫu đã tồn tại. Vui lòng chọn tên khác.");
         }
     }
 }

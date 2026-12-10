@@ -30,6 +30,8 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
     private readonly IRepository<TestMethodIndicator, Guid> _testMethodIndicatorRepository;
     private readonly IRepository<TestMethod, Guid> _testMethodRepository;
     private readonly IRepository<SpecimenType, Guid> _specimenTypeRepository;
+    private readonly IRepository<Laboratory, Guid> _laboratoryRepository;
+    private readonly IRepository<Department, Guid> _departmentRepository;
     private readonly IDataFilter _dataFilter;
     private readonly ICodeGeneratorService _codeGenerator;
 
@@ -40,6 +42,8 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         IRepository<TestMethodIndicator, Guid> testMethodIndicatorRepository,
         IRepository<TestMethod, Guid> testMethodRepository,
         IRepository<SpecimenType, Guid> specimenTypeRepository,
+        IRepository<Laboratory, Guid> laboratoryRepository,
+        IRepository<Department, Guid> departmentRepository,
         IDataFilter dataFilter,
         ICodeGeneratorService codeGenerator)
     {
@@ -49,6 +53,8 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         _testMethodIndicatorRepository = testMethodIndicatorRepository;
         _testMethodRepository = testMethodRepository;
         _specimenTypeRepository = specimenTypeRepository;
+        _laboratoryRepository = laboratoryRepository;
+        _departmentRepository = departmentRepository;
         _dataFilter = dataFilter;
         _codeGenerator = codeGenerator;
     }
@@ -64,7 +70,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         // Apply filters
         if (!string.IsNullOrWhiteSpace(input.Search))
         {
-            var searchLower = input.Search.ToLower();
+            var searchLower = input.Search.Trim().ToLower();
             var matchingGroupIds = groupQuery
                 .Where(g => g.Name.ToLower().Contains(searchLower))
                 .Select(g => g.Id)
@@ -73,7 +79,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
             query = query.Where(x =>
                 x.Code.ToLower().Contains(searchLower) ||
                 x.Name.ToLower().Contains(searchLower) ||
-                matchingGroupIds.Contains(x.IndicatorGroupId)
+                (x.IndicatorGroupId.HasValue && matchingGroupIds.Contains(x.IndicatorGroupId.Value))
             );
         }
 
@@ -128,13 +134,16 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
     [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
     public async Task<IndicatorDto> CreateAsync(CreateIndicatorDto input)
     {
-        // Validate group exists
-        var group = await _indicatorGroupRepository.GetAsync(input.IndicatorGroupId);
+        // Validate group (optional) and laboratory exist
+        await EnsureGroupExistsAsync(input.IndicatorGroupId);
+        await _laboratoryRepository.GetAsync(input.LaboratoryId);
 
-        var code = await GenerateCodeAsync();
         // Normalize name for consistent Unicode representation
         var normalizedName = StringHelper.NormalizeAndTrim(input.Name);
-        var entity = new Indicator(GuidGenerator.Create(), code, normalizedName, input.IndicatorGroupId)
+        await EnsureIndicatorNamesUniqueAsync(new[] { normalizedName });
+
+        var code = await GenerateCodeAsync();
+        var entity = new Indicator(GuidGenerator.Create(), code, normalizedName, input.IndicatorGroupId, input.LaboratoryId)
         {
             IsActive = input.IsActive,
             SortOrder = input.SortOrder,
@@ -149,8 +158,30 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
     [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
     public async Task<List<IndicatorDto>> CreateBulkAsync(CreateBulkIndicatorsDto input)
     {
-        // Validate group exists
-        var group = await _indicatorGroupRepository.GetAsync(input.IndicatorGroupId);
+        // Validate group exists (optional)
+        await EnsureGroupExistsAsync(input.IndicatorGroupId);
+
+        // Validate all referenced laboratories exist
+        var labIds = input.Indicators.Select(i => i.LaboratoryId).Distinct().ToList();
+        foreach (var labId in labIds)
+        {
+            await _laboratoryRepository.GetAsync(labId);
+        }
+
+        // Trùng tên: chỉ tiêu cha so toàn hệ thống + trong danh sách nhập (kể cả tên chỉ tiêu phụ đang nhập);
+        // chỉ tiêu phụ không trùng cha / không trùng nhau
+        var parentNames = input.Indicators.Select(i => StringHelper.NormalizeAndTrim(i.Name)).ToList();
+        foreach (var item in input.Indicators)
+            EnsureSubIndicatorNamesValid(item.Name, item.SubIndicators?.Select(s => s.Name) ?? Enumerable.Empty<string>());
+        var batchSubByKey = input.Indicators
+            .SelectMany(i => (i.SubIndicators ?? new()).Select(s => (Parent: i.Name, Sub: s.Name)))
+            .GroupBy(x => NameKey(x.Sub)).ToDictionary(g => g.Key, g => g.First());
+        foreach (var name in parentNames)
+        {
+            if (batchSubByKey.TryGetValue(NameKey(name), out var sub))
+                throw new UserFriendlyException($"Chỉ tiêu '{name}' trùng tên chỉ tiêu phụ '{sub.Sub}' của '{sub.Parent}' đang nhập");
+        }
+        await EnsureIndicatorNamesUniqueAsync(parentNames);
 
         var results = new List<Indicator>();
 
@@ -183,6 +214,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
                 parentCode,
                 normalizedParentName,
                 input.IndicatorGroupId,
+                item.LaboratoryId,
                 parentIndicatorId: null
             )
             {
@@ -213,6 +245,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
                         subCode,
                         normalizedSubName,
                         input.IndicatorGroupId,
+                        item.LaboratoryId,
                         parentIndicatorId: parentEntity.Id
                     )
                     {
@@ -237,14 +270,18 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
     {
         var entity = await _indicatorRepository.GetAsync(id);
 
-        // Validate group exists
-        var group = await _indicatorGroupRepository.GetAsync(input.IndicatorGroupId);
+        // Validate group (optional) and laboratory exist
+        await EnsureGroupExistsAsync(input.IndicatorGroupId);
+        await _laboratoryRepository.GetAsync(input.LaboratoryId);
 
         // Normalize name for consistent Unicode representation
-        entity.Name = StringHelper.NormalizeAndTrim(input.Name);
+        var newName = StringHelper.NormalizeAndTrim(input.Name);
+        await EnsureRenameAllowedAsync(entity, newName);
+        entity.Name = newName;
         entity.FormattedName = SanitizeHtml(input.FormattedName);
         entity.IsActive = input.IsActive;
         entity.IndicatorGroupId = input.IndicatorGroupId;
+        entity.LaboratoryId = input.LaboratoryId;
         entity.SortOrder = input.SortOrder;
 
         await _indicatorRepository.UpdateAsync(entity);
@@ -257,12 +294,26 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
     {
         // 1. Update parent indicator
         var entity = await _indicatorRepository.GetAsync(id);
-        await _indicatorGroupRepository.GetAsync(input.IndicatorGroupId); // validate group exists
+        await EnsureGroupExistsAsync(input.IndicatorGroupId);
+        await _laboratoryRepository.GetAsync(input.LaboratoryId); // validate laboratory exists
 
-        entity.Name = StringHelper.NormalizeAndTrim(input.Name);
+        var newName = StringHelper.NormalizeAndTrim(input.Name);
+        await EnsureRenameAllowedAsync(entity, newName);
+
+        // Chỉ tiêu phụ: chỉ kiểm tra dòng mới / đổi tên (tên cha mới trùng phụ đang có đã bị chặn ở bước trên)
+        var currentSubQuery = await _indicatorRepository.GetQueryableAsync();
+        var currentSubNames = currentSubQuery.Where(x => x.ParentIndicatorId == id)
+            .Select(x => new { x.Id, x.Name }).ToList().ToDictionary(x => x.Id, x => x.Name);
+        EnsureSubIndicatorNamesValid(newName, input.SubIndicators
+            .Select(s => (s.Name, !s.Id.HasValue
+                || !currentSubNames.TryGetValue(s.Id.Value, out var oldName)
+                || NameKey(oldName) != NameKey(s.Name)))
+            .ToList());
+        entity.Name = newName;
         entity.FormattedName = SanitizeHtml(input.FormattedName);
         entity.IsActive = input.IsActive;
         entity.IndicatorGroupId = input.IndicatorGroupId;
+        entity.LaboratoryId = input.LaboratoryId;
         entity.SortOrder = input.SortOrder;
         await _indicatorRepository.UpdateAsync(entity);
 
@@ -312,6 +363,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
                     subCode,
                     normalizedName,
                     entity.IndicatorGroupId,
+                    entity.LaboratoryId,
                     parentIndicatorId: id
                 )
                 {
@@ -410,6 +462,10 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         var rows = MiniExcelLibs.MiniExcel.Query(fileStream, useHeaderRow: true).ToList();
         result.TotalRows = rows.Count;
 
+        // Tên chỉ tiêu đang có (cả chỉ tiêu phụ) → trùng thì báo lỗi dòng, không tạo
+        var indicatorQuery = await _indicatorRepository.GetQueryableAsync();
+        var existingNameKeys = indicatorQuery.Select(x => x.Name).ToList().Select(NameKey).ToHashSet();
+
         // Get next sequence once before the loop
         var nextSequence = await GetNextSequenceAsync();
         var sequenceOffset = 0;
@@ -453,37 +509,41 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
                 continue;
             }
 
-            // Validate group
-            if (string.IsNullOrWhiteSpace(groupName))
+            if (!existingNameKeys.Add(NameKey(name)))
             {
                 result.ErrorCount++;
                 result.Errors.Add(new ImportIndicatorErrorDto
                 {
                     RowNumber = rowNumber,
                     IndicatorName = name,
-                    ErrorMessage = "Tên nhóm chỉ tiêu không được để trống"
+                    ErrorMessage = $"Chỉ tiêu '{name}' đã tồn tại"
                 });
                 continue;
             }
 
-            var groupKey = groupName.ToLower();
-            if (!groups.ContainsKey(groupKey))
+            // Nhóm không bắt buộc; nếu có ghi thì phải khớp nhóm đã tồn tại
+            Guid? groupId = null;
+            if (!string.IsNullOrWhiteSpace(groupName))
             {
-                result.ErrorCount++;
-                result.Errors.Add(new ImportIndicatorErrorDto
+                if (!groups.TryGetValue(groupName.ToLower(), out var foundGroupId))
                 {
-                    RowNumber = rowNumber,
-                    IndicatorName = name,
-                    ErrorMessage = $"Không tìm thấy nhóm chỉ tiêu '{groupName}'"
-                });
-                continue;
+                    result.ErrorCount++;
+                    result.Errors.Add(new ImportIndicatorErrorDto
+                    {
+                        RowNumber = rowNumber,
+                        IndicatorName = name,
+                        ErrorMessage = $"Không tìm thấy nhóm chỉ tiêu '{groupName}'"
+                    });
+                    continue;
+                }
+                groupId = foundGroupId;
             }
 
             // Create indicator
             try
             {
                 var code = $"CT-{(nextSequence + sequenceOffset).ToString("D4")}";
-                var entity = new Indicator(GuidGenerator.Create(), code, name, groups[groupKey])
+                var entity = new Indicator(GuidGenerator.Create(), code, name, groupId, Guid.Empty)
                 {
                     IsActive = true
                 };
@@ -667,13 +727,32 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         return newCode;
     }
 
+    /// <summary>
+    /// Nhóm chỉ tiêu không bắt buộc — chỉ kiểm tra tồn tại khi có chọn nhóm.
+    /// </summary>
+    private async Task EnsureGroupExistsAsync(Guid? groupId)
+    {
+        if (groupId.HasValue)
+        {
+            await _indicatorGroupRepository.GetAsync(groupId.Value);
+        }
+    }
+
+    private static string GroupNameOf(Dictionary<Guid, string> groups, Guid? groupId)
+        => groupId.HasValue ? groups.GetValueOrDefault(groupId.Value, "") : "";
+
     private async Task<IndicatorDto> MapToDtoAsync(Indicator entity)
     {
         var dto = ObjectMapper.Map<Indicator, IndicatorDto>(entity);
 
         // Get group name
-        var group = await _indicatorGroupRepository.FindAsync(entity.IndicatorGroupId);
+        var group = entity.IndicatorGroupId.HasValue
+            ? await _indicatorGroupRepository.FindAsync(entity.IndicatorGroupId.Value)
+            : null;
         dto.IndicatorGroupName = group?.Name ?? "";
+
+        // Get laboratory name
+        dto.LaboratoryName = await GetLaboratoryNameAsync(entity.LaboratoryId);
 
         // Check can delete
         dto.CanDelete = await CanDeleteAsync(entity.Id);
@@ -683,15 +762,19 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
 
     private async Task<List<IndicatorDto>> MapToDtosAsync(List<Indicator> entities)
     {
-        var groupIds = entities.Select(x => x.IndicatorGroupId).Distinct().ToList();
+        var groupIds = entities.Where(x => x.IndicatorGroupId.HasValue).Select(x => x.IndicatorGroupId!.Value).Distinct().ToList();
         var groupQuery = await _indicatorGroupRepository.GetQueryableAsync();
         var groups = groupQuery.Where(x => groupIds.Contains(x.Id)).ToDictionary(x => x.Id, x => x.Name);
+
+        // Resolve laboratory names
+        var labNames = await GetLaboratoryNamesAsync(entities.Select(x => x.LaboratoryId).Distinct().ToList());
 
         var dtos = new List<IndicatorDto>();
         foreach (var entity in entities)
         {
             var dto = ObjectMapper.Map<Indicator, IndicatorDto>(entity);
-            dto.IndicatorGroupName = groups.GetValueOrDefault(entity.IndicatorGroupId, "");
+            dto.IndicatorGroupName = GroupNameOf(groups, entity.IndicatorGroupId);
+            dto.LaboratoryName = labNames.GetValueOrDefault(entity.LaboratoryId, "");
             dto.CanDelete = true;
             dtos.Add(dto);
         }
@@ -720,16 +803,23 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
             .ToDictionary(g => g.Key, g => g.ToList());
 
         // Get group names
-        var groupIds = parentIndicators.Select(x => x.IndicatorGroupId).Distinct().ToList();
+        var groupIds = parentIndicators.Where(x => x.IndicatorGroupId.HasValue).Select(x => x.IndicatorGroupId!.Value).Distinct().ToList();
         var groupQuery = await _indicatorGroupRepository.GetQueryableAsync();
         var groups = groupQuery.Where(x => groupIds.Contains(x.Id)).ToDictionary(x => x.Id, x => x.Name);
+
+        // Resolve laboratory names
+        var allLabIds = parentIndicators.Select(x => x.LaboratoryId)
+            .Concat(allSubIndicators.Select(x => x.LaboratoryId))
+            .Distinct().ToList();
+        var labNames = await GetLaboratoryNamesAsync(allLabIds);
 
         var dtos = new List<IndicatorDto>();
 
         foreach (var parent in parentIndicators)
         {
             var dto = ObjectMapper.Map<Indicator, IndicatorDto>(parent);
-            dto.IndicatorGroupName = groups.GetValueOrDefault(parent.IndicatorGroupId, "");
+            dto.IndicatorGroupName = GroupNameOf(groups, parent.IndicatorGroupId);
+            dto.LaboratoryName = labNames.GetValueOrDefault(parent.LaboratoryId, "");
             dto.CanDelete = true;
             dto.HasSubIndicators = subIndicatorsByParent.ContainsKey(parent.Id);
 
@@ -739,7 +829,8 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
                 dto.SubIndicators = subs.Select(sub =>
                 {
                     var subDto = ObjectMapper.Map<Indicator, IndicatorDto>(sub);
-                    subDto.IndicatorGroupName = groups.GetValueOrDefault(sub.IndicatorGroupId, "");
+                    subDto.IndicatorGroupName = GroupNameOf(groups, sub.IndicatorGroupId);
+                    subDto.LaboratoryName = labNames.GetValueOrDefault(sub.LaboratoryId, "");
                     subDto.CanDelete = true;
                     subDto.ParentIndicatorCode = parent.Code;
                     return subDto;
@@ -833,7 +924,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         }
 
         // Get indicator group names
-        var groupIds = indicators.Select(x => x.IndicatorGroupId).Distinct().ToList();
+        var groupIds = indicators.Where(x => x.IndicatorGroupId.HasValue).Select(x => x.IndicatorGroupId!.Value).Distinct().ToList();
         var groupQuery = await _indicatorGroupRepository.GetQueryableAsync();
         var groups = groupQuery
             .Where(x => groupIds.Contains(x.Id))
@@ -869,7 +960,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
                 Name = indicator.Name,
                 FormattedName = indicator.FormattedName,
                 IndicatorGroupId = indicator.IndicatorGroupId,
-                IndicatorGroupName = groups.GetValueOrDefault(indicator.IndicatorGroupId, ""),
+                IndicatorGroupName = GroupNameOf(groups, indicator.IndicatorGroupId),
                 IsActive = indicator.IsActive,
                 SortOrder = indicator.SortOrder,
                 Methods = new List<IndicatorMethodDto>()
@@ -888,11 +979,12 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
                     var specimenType = methodIndicator.SpecimenTypeId.HasValue && specimenTypeDict.TryGetValue(methodIndicator.SpecimenTypeId.Value, out var st) ? st : null;
                     dto.Methods.Add(new IndicatorMethodDto
                     {
+                        TestMethodIndicatorId = methodIndicator.Id,
                         TestMethodId = testMethod.Id,
                         TestMethodCode = testMethod.Code,
                         TestMethodName = testMethod.Name,
                         TestMethodFormattedName = testMethod.FormattedName,
-                        UnitPrice = methodIndicator.UnitPrice,
+                        UnitPrice = methodIndicator.UnitPrice ?? 0,
                         IsActive = methodIndicator.IsActive,
                         SortOrder = methodIndicator.SortOrder,
                         SpecimenTypeId = methodIndicator.SpecimenTypeId,
@@ -909,6 +1001,58 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         }
 
         return result;
+    }
+
+    private async Task<string?> GetLaboratoryNameAsync(Guid laboratoryId)
+    {
+        var lab = await _laboratoryRepository.FindAsync(laboratoryId);
+        if (lab == null) return null;
+        var dept = await _departmentRepository.FindAsync(lab.DepartmentId);
+        return dept?.Name;
+    }
+
+    private async Task<Dictionary<Guid, string>> GetLaboratoryNamesAsync(List<Guid> laboratoryIds)
+    {
+        if (laboratoryIds.Count == 0) return new Dictionary<Guid, string>();
+
+        var labs = await _laboratoryRepository.GetListAsync(l => laboratoryIds.Contains(l.Id));
+        var deptIds = labs.Select(l => l.DepartmentId).Distinct().ToList();
+        var depts = await _departmentRepository.GetListAsync(d => deptIds.Contains(d.Id));
+        var deptDict = depts.ToDictionary(d => d.Id, d => d.Name);
+        return labs.ToDictionary(l => l.Id, l => deptDict.TryGetValue(l.DepartmentId, out var name) ? name : "");
+    }
+
+    // Quy tắc trùng tên dùng chung với tạo nhanh chỉ tiêu trong phiếu yêu cầu — xem IndicatorNameRules.
+    private static string NameKey(string? value) => IndicatorNameRules.NameKey(value);
+
+    private Task EnsureIndicatorNamesUniqueAsync(IReadOnlyCollection<string> names, Guid? excludeId = null)
+        => IndicatorNameRules.EnsureUniqueAsync(_indicatorRepository, names, excludeId);
+
+    private static void EnsureSubIndicatorNamesValid(string parentName, IEnumerable<string> subNames)
+        => IndicatorNameRules.EnsureSubNamesValid(parentName, subNames);
+
+    private static void EnsureSubIndicatorNamesValid(string parentName, IReadOnlyList<(string Name, bool IsChanged)> subs)
+        => IndicatorNameRules.EnsureSubNamesValid(parentName, subs);
+
+    /// <summary>
+    /// Sửa tên: chỉ kiểm tra khi tên thực sự đổi. Chỉ tiêu cha/độc lập → không trùng toàn hệ thống (trừ chính nó);
+    /// chỉ tiêu phụ → không trùng tên cha và các chỉ tiêu phụ cùng cha.
+    /// </summary>
+    private async Task EnsureRenameAllowedAsync(Indicator entity, string newName)
+    {
+        if (NameKey(newName) == NameKey(entity.Name)) return;
+
+        if (!entity.ParentIndicatorId.HasValue)
+        {
+            await EnsureIndicatorNamesUniqueAsync(new[] { newName }, entity.Id);
+            return;
+        }
+
+        var parent = await _indicatorRepository.GetAsync(entity.ParentIndicatorId.Value);
+        var query = await _indicatorRepository.GetQueryableAsync();
+        var siblingNames = query.Where(x => x.ParentIndicatorId == parent.Id && x.Id != entity.Id).Select(x => x.Name).ToList();
+        var subs = siblingNames.Select(n => (n, false)).Append((newName, true)).ToList();
+        EnsureSubIndicatorNamesValid(parent.Name, subs);
     }
 
     /// <summary>

@@ -25,9 +25,9 @@ interface SpecimenTypeImportTableItem {
   rowNumber: number;
   categoryName: string;
   specimenTypeName: string;
-  isNewSpecimenType: boolean;
-  indicatorName: string;
+  generatedCode?: string;
   isValid: boolean;
+  errors: string[];
 }
 
 interface ImportSpecimenTypeModalProps {
@@ -102,38 +102,18 @@ const ImportSpecimenTypeModal: React.FC<ImportSpecimenTypeModalProps> = ({
     }
   };
 
-  // Flatten groups to table items
-  const tableItems = React.useMemo(() => {
+  // Mỗi nền mẫu 1 dòng (danh sách phẳng, không kèm chỉ tiêu)
+  const tableItems = React.useMemo<SpecimenTypeImportTableItem[]>(() => {
     if (!previewData?.groups) return [];
-    const items: SpecimenTypeImportTableItem[] = [];
-    let keyIndex = 0;
-    previewData.groups.forEach((group) => {
-      // If no indicators or all indicators have empty names, show one row for the specimen type
-      if (group.indicators.length === 0) {
-        items.push({
-          key: keyIndex++,
-          rowNumber: 0,
-          categoryName: group.categoryName,
-          specimenTypeName: group.specimenTypeName,
-          isNewSpecimenType: group.isNew,
-          indicatorName: "",
-          isValid: group.isValid,
-        });
-      } else {
-        group.indicators.forEach((indicator) => {
-          items.push({
-            key: keyIndex++,
-            rowNumber: indicator.rowNumber,
-            categoryName: group.categoryName,
-            specimenTypeName: group.specimenTypeName,
-            isNewSpecimenType: group.isNew,
-            indicatorName: indicator.indicatorName,
-            isValid: indicator.isValid && group.isValid,
-          });
-        });
-      }
-    });
-    return items;
+    return previewData.groups.map((group, index) => ({
+      key: index,
+      rowNumber: group.rowNumber,
+      categoryName: group.categoryName,
+      specimenTypeName: group.specimenTypeName,
+      generatedCode: group.generatedCode,
+      isValid: group.isValid,
+      errors: group.errors ?? [],
+    }));
   }, [previewData?.groups]);
 
   const columns = [
@@ -144,54 +124,48 @@ const ImportSpecimenTypeModal: React.FC<ImportSpecimenTypeModalProps> = ({
       width: 60,
     },
     {
-      title: "Danh mục loại",
+      title: "Danh mục nền mẫu",
       dataIndex: "categoryName",
       key: "categoryName",
-      width: 150,
+      width: 180,
+      render: (text: string) => text || "-",
     },
     {
       title: "Nền mẫu",
       dataIndex: "specimenTypeName",
       key: "specimenTypeName",
-      width: 200,
+      width: 220,
       render: (text: string, record: SpecimenTypeImportTableItem) => (
         <Space>
-          <span>{text}</span>
-          {record.isNewSpecimenType ? (
-            <Tag color="green">Mới</Tag>
-          ) : (
-            <Tag color="blue">Cập nhật</Tag>
-          )}
+          <span>{text || "-"}</span>
+          {record.generatedCode && <Tag>{record.generatedCode}</Tag>}
         </Space>
       ),
     },
     {
-      title: "Chỉ tiêu",
-      dataIndex: "indicatorName",
-      key: "indicatorName",
-      width: 200,
-      render: (text: string) => text || <span style={{ color: "#999" }}>-</span>,
-    },
-    {
       title: "Trạng thái",
       key: "status",
-      width: 80,
+      width: 260,
       render: (_: unknown, record: SpecimenTypeImportTableItem) =>
         record.isValid ? (
-          <Tag color="green">OK</Tag>
+          <Tag color="green">Mới</Tag>
         ) : (
-          <Tag color="red">Lỗi</Tag>
+          <Space direction="vertical" size={2}>
+            <Tag color="error">Lỗi</Tag>
+            <span style={{ color: "#ff4d4f", fontSize: 12 }}>
+              {record.errors.join("; ")}
+            </span>
+          </Space>
         ),
     },
   ];
 
   return (
     <Modal
-      title="Import Loại mẫu từ Excel"
+      title="Import Nền mẫu từ Excel"
       open={open}
       onCancel={onCancel}
       width={950}
-      centered
       styles={{ body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto" } }}
       footer={[
         <Button key="cancel" onClick={onCancel}>
@@ -208,7 +182,7 @@ const ImportSpecimenTypeModal: React.FC<ImportSpecimenTypeModalProps> = ({
             Xem trước
           </Button>
         ),
-        previewData && !hasErrors && (
+        previewData && !hasErrors && previewData.newSpecimenTypes > 0 && (
           <Button
             key="import"
             type="primary"
@@ -223,6 +197,12 @@ const ImportSpecimenTypeModal: React.FC<ImportSpecimenTypeModalProps> = ({
       {/* Step 1: Upload file */}
       {!previewData && (
         <Space direction="vertical" style={{ width: "100%" }} size="middle">
+          <Alert
+            type="info"
+            showIcon
+            message="Chỉ thêm mới nền mẫu"
+            description="File gồm 2 cột: Tên Danh mục nền mẫu | Nền mẫu. Nền mẫu trùng tên nền mẫu đã có (kể cả đang ngừng sử dụng) hoặc trùng giữa các dòng trong file sẽ báo lỗi và không ghi gì."
+          />
           <Upload.Dragger
             fileList={fileList}
             onChange={({ fileList }) => onFileListChange(fileList)}
@@ -247,30 +227,24 @@ const ImportSpecimenTypeModal: React.FC<ImportSpecimenTypeModalProps> = ({
           {/* Summary */}
           <Card size="small">
             <Row gutter={16}>
-              <Col span={6}>
+              <Col span={8}>
                 <Statistic
-                  title="Tổng loại mẫu"
+                  title="Tổng dòng"
                   value={previewData.totalSpecimenTypes}
                 />
               </Col>
-              <Col span={6}>
+              <Col span={8}>
                 <Statistic
-                  title="Mới"
+                  title="Thêm mới"
                   value={previewData.newSpecimenTypes}
                   valueStyle={{ color: "#52c41a" }}
                 />
               </Col>
-              <Col span={6}>
+              <Col span={8}>
                 <Statistic
-                  title="Cập nhật"
-                  value={previewData.updateSpecimenTypes}
-                  valueStyle={{ color: "#1890ff" }}
-                />
-              </Col>
-              <Col span={6}>
-                <Statistic
-                  title="Tổng chỉ tiêu"
-                  value={previewData.totalIndicators}
+                  title="Dòng lỗi"
+                  value={groupedErrors.length}
+                  valueStyle={{ color: groupedErrors.length > 0 ? "#ff4d4f" : undefined }}
                 />
               </Col>
             </Row>
@@ -322,7 +296,7 @@ const ImportSpecimenTypeModal: React.FC<ImportSpecimenTypeModalProps> = ({
               dataSource={tableItems}
               columns={columns}
               pagination={false}
-              scroll={{ x: 850 }}
+              scroll={{ x: 720 }}
               rowClassName={(record) =>
                 record.isValid ? "" : "ant-table-row-error"
               }

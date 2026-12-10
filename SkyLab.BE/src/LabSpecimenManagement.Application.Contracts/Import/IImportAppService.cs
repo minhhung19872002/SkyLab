@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -183,7 +184,7 @@ public interface IImportAppService : IApplicationService
 
     #endregion
 
-    #region Admin Indicator Name Import (simplified — chỉ cập nhật tên chỉ tiêu theo ID)
+    #region Admin Indicator Import (cột Action A/U/D — khớp theo ID)
 
     Task<byte[]> GetAdminIndicatorGroupTemplateAsync();
 
@@ -192,6 +193,18 @@ public interface IImportAppService : IApplicationService
 
     [DisableValidation]
     Task<ImportResultDto> ImportAdminIndicatorGroupsAsync(byte[] fileBytes);
+
+    #endregion
+
+    #region Admin TestMethod Import (ID | Tên phương pháp | Action A/U/D — khớp theo ID)
+
+    Task<byte[]> GetAdminTestMethodTemplateAsync();
+
+    [DisableValidation]
+    Task<AdminTestMethodPreviewDto> PreviewAdminTestMethodsAsync(byte[] fileBytes);
+
+    [DisableValidation]
+    Task<ImportResultDto> ImportAdminTestMethodsAsync(byte[] fileBytes);
 
     #endregion
 
@@ -234,13 +247,13 @@ public interface IImportAppService : IApplicationService
 
     /// <summary>
     /// Get template for importing SpecimenType
-    /// Template columns: Tên Danh mục loại, Nền mẫu, Tên chỉ tiêu
+    /// Template trống, cột: Tên Danh mục nền mẫu, Nền mẫu
     /// </summary>
     Task<byte[]> GetSpecimenTypeTemplateAsync();
 
     /// <summary>
     /// Preview SpecimenType import - validates data without saving
-    /// Upsert: match by (CategoryName + SpecimenTypeName) normalized
+    /// Chỉ thêm mới: tên nền mẫu trùng nền mẫu đã có / trùng trong file → lỗi
     /// Auto-generate unique Code for new SpecimenTypes
     /// </summary>
     [DisableValidation]
@@ -248,7 +261,7 @@ public interface IImportAppService : IApplicationService
 
     /// <summary>
     /// Import SpecimenTypes from Excel file
-    /// Upsert logic: match by (CategoryName + SpecimenTypeName) normalized
+    /// Chỉ thêm mới: có dòng lỗi thì không ghi gì
     /// Auto-generate unique Code for new SpecimenTypes
     /// </summary>
     [DisableValidation]
@@ -305,4 +318,5 @@ public interface IImportAppService : IApplicationService
     Task<ImportResultDto> ImportTestResultValuesAsync(byte[] fileBytes);
 
     #endregion
+
 }

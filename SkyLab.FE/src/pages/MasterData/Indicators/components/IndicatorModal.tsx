@@ -4,8 +4,9 @@ import Icon, { DeleteOutlined, PlusOutlined } from "../../../../components/commo
 import { IndicatorDto } from "../types";
 import { IndicatorFormData } from "../schemas/indicatorSchema";
 import { RichTextEditor } from "../../../../components/common";
+import { clearableSelectProps } from "../../../../utils/formHelpers";
 
-interface GroupOption {
+interface SelectOption {
   value: string;
   label: string;
 }
@@ -15,7 +16,8 @@ interface IndicatorModalProps {
   loading: boolean;
   editingIndicator: IndicatorDto | null;
   form: UseFormReturn<IndicatorFormData>;
-  groupOptions: GroupOption[];
+  groupOptions: SelectOption[];
+  laboratoryOptions: SelectOption[];
   onOk: (data: IndicatorFormData) => void;
   onCancel: () => void;
 }
@@ -26,6 +28,7 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
   editingIndicator,
   form,
   groupOptions,
+  laboratoryOptions,
   onOk,
   onCancel,
 }) => {
@@ -40,6 +43,22 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
     control,
     name: "subIndicators",
   });
+
+  // Khoa phòng đang gán không có trong danh sách chọn (ngoài 2 lab được chọn, hoặc lab đã ngừng)
+  // → thêm option dự phòng (tên lấy từ chỉ tiêu, không cho chọn lại) để ô không hiện chuỗi ID.
+  // Không gắn nhãn "Ngừng" vì lab có thể vẫn hoạt động, chỉ là nằm ngoài danh sách chọn.
+  const currentLabId = editingIndicator?.laboratoryId;
+  const labOptions: { value: string; label: string; disabled?: boolean }[] =
+    currentLabId && !laboratoryOptions.some((o) => o.value === currentLabId)
+      ? [
+          ...laboratoryOptions,
+          {
+            value: currentLabId,
+            label: editingIndicator?.laboratoryName || "(Không xác định)",
+            disabled: true,
+          },
+        ]
+      : laboratoryOptions;
 
   return (
     <Modal
@@ -57,7 +76,6 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
       <Form layout="vertical">
         <Form.Item
           label="Nhóm chỉ tiêu"
-          required
           validateStatus={errors.indicatorGroupId ? "error" : ""}
           help={errors.indicatorGroupId?.message}
         >
@@ -66,11 +84,32 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
             control={control}
             render={({ field }) => (
               <Select
-                {...field}
-                placeholder="Chọn nhóm"
+                {...clearableSelectProps(field)}
+                placeholder="Không phân nhóm"
+                allowClear
                 showSearch
                 optionFilterProp="label"
                 options={groupOptions}
+              />
+            )}
+          />
+        </Form.Item>
+        <Form.Item
+          label="Khoa phòng thực hiện"
+          required
+          validateStatus={errors.laboratoryId ? "error" : ""}
+          help={errors.laboratoryId?.message}
+        >
+          <Controller
+            name="laboratoryId"
+            control={control}
+            render={({ field }) => (
+              <Select
+                {...field}
+                placeholder="Chọn khoa phòng"
+                showSearch
+                optionFilterProp="label"
+                options={labOptions}
               />
             )}
           />

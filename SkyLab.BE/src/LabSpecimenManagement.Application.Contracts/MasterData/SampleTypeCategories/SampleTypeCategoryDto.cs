@@ -5,7 +5,7 @@ using Volo.Abp.Application.Dtos;
 namespace LabSpecimenManagement.MasterData.SampleTypeCategories;
 
 /// <summary>
-/// DTO cho Danh mục loại mẫu
+/// DTO cho Danh mục nền mẫu
 /// </summary>
 public class SampleTypeCategoryDto : FullAuditedEntityDto<Guid>
 {
@@ -16,11 +16,11 @@ public class SampleTypeCategoryDto : FullAuditedEntityDto<Guid>
 }
 
 /// <summary>
-/// DTO tạo/cập nhật Danh mục loại mẫu
+/// DTO tạo/cập nhật Danh mục nền mẫu
 /// </summary>
 public class CreateUpdateSampleTypeCategoryDto
 {
-    [Required(ErrorMessage = "Vui lòng nhập tên danh mục loại mẫu")]
+    [Required(ErrorMessage = "Vui lòng nhập tên danh mục nền mẫu")]
     [StringLength(256, ErrorMessage = "Tên danh mục không được vượt quá 256 ký tự")]
     public string Name { get; set; }
 

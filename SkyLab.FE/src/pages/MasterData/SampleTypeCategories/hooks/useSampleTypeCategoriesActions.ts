@@ -49,7 +49,7 @@ export const useSampleTypeCategoriesActions = ({
 
     try {
       await sampleTypeCategoryService.delete(id);
-      message.success("Đã xóa danh mục loại mẫu");
+      message.success("Đã xóa danh mục nền mẫu");
       await fetchData();
       onDataChange?.();
     } catch (error: any) {
@@ -69,7 +69,7 @@ export const useSampleTypeCategoriesActions = ({
     const statusText = newStatus ? "kích hoạt" : "hủy kích hoạt";
 
     const warningText = category.specimenTypeCount > 0
-      ? `\n\nLưu ý: ${category.specimenTypeCount} loại mẫu trong danh mục này cũng sẽ được ${statusText}.`
+      ? `\n\nLưu ý: ${category.specimenTypeCount} nền mẫu trong danh mục này cũng sẽ được ${statusText}.`
       : "";
 
     Modal.confirm({
@@ -80,7 +80,7 @@ export const useSampleTypeCategoriesActions = ({
       onOk: async () => {
         try {
           await sampleTypeCategoryService.toggleActive(category.id);
-          message.success(`Đã ${statusText} danh mục và các loại mẫu bên trong`);
+          message.success(`Đã ${statusText} danh mục và các nền mẫu bên trong`);
           await fetchData();
           onDataChange?.();
         } catch (error: any) {
@@ -104,14 +104,14 @@ export const useSampleTypeCategoriesActions = ({
           description: data.description || undefined,
           isActive: data.isActive,
         });
-        message.success("Đã cập nhật danh mục loại mẫu");
+        message.success("Đã cập nhật danh mục nền mẫu");
       } else {
         await sampleTypeCategoryService.create({
           name: data.name,
           description: data.description || undefined,
           isActive: data.isActive,
         });
-        message.success("Đã tạo danh mục loại mẫu mới");
+        message.success("Đã tạo danh mục nền mẫu mới");
       }
       setModalOpen(false);
       form.reset();

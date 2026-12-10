@@ -7,12 +7,17 @@ namespace LabSpecimenManagement.Import;
 
 /// <summary>
 /// Row data từ Excel import cho SpecimenType
-/// Mapping columns: Tên Danh mục loại, Nền mẫu, Tên chỉ tiêu
+/// Mapping columns: Tên Danh mục loại, Nền mẫu (danh sách phẳng, không kèm chỉ tiêu)
 /// </summary>
 public class SpecimenTypeImportRow
 {
     /// <summary>
-    /// Tên danh mục loại mẫu - để lookup SampleTypeCategoryId
+    /// Số dòng trong file Excel (dòng 1 = header)
+    /// </summary>
+    public int RowNumber { get; set; }
+
+    /// <summary>
+    /// Tên danh mục nền mẫu - để lookup SampleTypeCategoryId
     /// </summary>
     public string CategoryName { get; set; } = string.Empty;
 
@@ -20,11 +25,6 @@ public class SpecimenTypeImportRow
     /// Nền mẫu (Tên loại mẫu) - SpecimenType Name
     /// </summary>
     public string SpecimenTypeName { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Tên chỉ tiêu - để lookup IndicatorId
-    /// </summary>
-    public string IndicatorName { get; set; } = string.Empty;
 }
 
 #endregion
@@ -32,41 +32,15 @@ public class SpecimenTypeImportRow
 #region Preview DTOs
 
 /// <summary>
-/// Item chỉ tiêu trong preview
-/// </summary>
-public class SpecimenTypeIndicatorImportItem
-{
-    /// <summary>
-    /// Số dòng trong Excel
-    /// </summary>
-    public int RowNumber { get; set; }
-
-    /// <summary>
-    /// Tên chỉ tiêu
-    /// </summary>
-    public string IndicatorName { get; set; } = string.Empty;
-
-    /// <summary>
-    /// ID chỉ tiêu (nếu tìm thấy)
-    /// </summary>
-    public Guid? IndicatorId { get; set; }
-
-    /// <summary>
-    /// Hợp lệ hay không
-    /// </summary>
-    public bool IsValid { get; set; }
-
-    /// <summary>
-    /// Thông báo lỗi
-    /// </summary>
-    public string? ErrorMessage { get; set; }
-}
-
-/// <summary>
 /// Group preview cho mỗi SpecimenType (gộp nhiều dòng có cùng Category + SpecimenType)
 /// </summary>
 public class SpecimenTypeImportPreviewGroup
 {
+    /// <summary>
+    /// Số dòng Excel đầu tiên của nền mẫu này
+    /// </summary>
+    public int RowNumber { get; set; }
+
     /// <summary>
     /// Tên danh mục loại mẫu
     /// </summary>
@@ -98,12 +72,7 @@ public class SpecimenTypeImportPreviewGroup
     public Guid? ExistingId { get; set; }
 
     /// <summary>
-    /// Danh sách chỉ tiêu
-    /// </summary>
-    public List<SpecimenTypeIndicatorImportItem> Indicators { get; set; } = new();
-
-    /// <summary>
-    /// Hợp lệ hay không (tất cả indicators đều valid và category tồn tại)
+    /// Hợp lệ hay không (danh mục tồn tại, tên nền mẫu không trống)
     /// </summary>
     public bool IsValid { get; set; }
 
@@ -144,11 +113,6 @@ public class SpecimenTypeImportPreviewDto
     /// Số loại mẫu sẽ được cập nhật
     /// </summary>
     public int UpdateSpecimenTypes { get; set; }
-
-    /// <summary>
-    /// Tổng số chỉ tiêu
-    /// </summary>
-    public int TotalIndicators { get; set; }
 
     #endregion
 

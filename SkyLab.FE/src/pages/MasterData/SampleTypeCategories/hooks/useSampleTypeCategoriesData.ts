@@ -34,7 +34,7 @@ export const useSampleTypeCategoriesData = () => {
       }
     } catch (error) {
       console.error("Failed to fetch data:", error);
-      message.error("Không thể tải dữ liệu danh mục loại mẫu");
+      message.error("Không thể tải dữ liệu danh mục nền mẫu");
       setCategories([]);
       setSpecimenTypes([]);
     } finally {

@@ -4,14 +4,14 @@ import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import type { UploadFile } from "antd/es/upload/interface";
 import { useSpecimenTypesData, useSpecimenTypesActions } from "./hooks";
-import { SpecimenTypesTable, SpecimenTypeModal, AddIndicatorsModal, ImportSpecimenTypeModal } from "./components";
-import { getSpecimenTypeColumns, getIndicatorColumns } from "./constants";
+import { SpecimenTypesTable, SpecimenTypeModal, ImportSpecimenTypeModal } from "./components";
+import { getSpecimenTypeColumns } from "./constants";
 import { SpecimenTypesTabProps, SpecimenTypesActions, SpecimenTypeImportPreviewDto } from "./types";
 import {
   specimenTypeSchema,
   SpecimenTypeFormData,
 } from "./schemas/specimenTypeSchema";
-import { API_BASE_URL, api } from "../../../services/api";
+import { api } from "../../../services/api";
 import { getApiErrorMessage } from "../../../utils/errorHandler";
 
 const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps>(({ onDataChange, refreshKey }, ref) => {
@@ -19,18 +19,9 @@ const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps
     loading,
     searchText,
     groupedData,
-    expandedSpecimenTypeKeys,
-    indicatorGroups,
-    indicatorsByGroup,
     categoryOptions,
     setSearchText,
-    setExpandedSpecimenTypeKeys,
     fetchData,
-    // Batch selection for indicators
-    selectedIndicatorKeys,
-    setSelectedIndicatorKeys,
-    batchLoading,
-    setBatchLoading,
   } = useSpecimenTypesData();
 
   // Refresh data when refreshKey changes (when switching to this tab)
@@ -55,25 +46,9 @@ const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps
     handleDelete,
     handleModalOk,
     handleModalCancel,
-    // Add indicators modal
-    addIndicatorsModalOpen,
-    addIndicatorsLoading,
-    selectedSpecimenTypeId,
-    handleOpenAddIndicators,
-    handleAddIndicatorsOk,
-    handleAddIndicatorsCancel,
-    handleRemoveIndicator,
-    handleToggleIndicatorActive,
-    // Batch remove indicators
-    handleBatchRemoveIndicators,
   } = useSpecimenTypesActions({
     fetchData,
     onDataChange,
-    expandedSpecimenTypeKeys,
-    setExpandedSpecimenTypeKeys,
-    selectedIndicatorKeys,
-    setSelectedIndicatorKeys,
-    setBatchLoading,
   });
 
   const specimenTypeForm = useForm<SpecimenTypeFormData>({
@@ -89,11 +64,20 @@ const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps
   const [fileList, setFileList] = useState<UploadFile[]>([]);
 
   // Import handlers
-  const handleDownloadTemplate = () => {
-    window.open(
-      `${API_BASE_URL}/api/v1/import/specimen-types/template`,
-      "_blank",
-    );
+  const handleDownloadTemplate = async () => {
+    try {
+      const response = await api.download("/api/v1/import/specimen-types/template");
+      const url = window.URL.createObjectURL(response.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Template_nen_mau.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, "Không thể tải template"));
+    }
   };
 
   const handlePreviewImport = async () => {
@@ -159,13 +143,6 @@ const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps
     setFileList([]);
   };
 
-  // Get existing indicator IDs for the selected specimen type
-  const existingIndicatorIds = useMemo(() => {
-    if (!selectedSpecimenTypeId) return [];
-    const type = groupedData.find((t) => t.id === selectedSpecimenTypeId);
-    return type?.indicators?.map((ind) => ind.indicatorId) || [];
-  }, [selectedSpecimenTypeId, groupedData]);
-
   // Memoized columns for specimen types (with category column)
   const specimenTypeColumns = useMemo(
     () =>
@@ -174,12 +151,6 @@ const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps
         handleDelete
       ),
     [handleEdit, handleDelete, specimenTypeForm]
-  );
-
-  // Memoized columns for indicators
-  const indicatorColumns = useMemo(
-    () => getIndicatorColumns(handleRemoveIndicator, handleToggleIndicatorActive),
-    [handleRemoveIndicator, handleToggleIndicatorActive]
   );
 
   // Expose actions to parent
@@ -192,23 +163,13 @@ const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps
   return (
     <>
 
-      {/* SpecimenTypes Table with nested Indicators */}
+      {/* Danh sách phẳng nền mẫu */}
       <SpecimenTypesTable
         loading={loading}
-        batchLoading={batchLoading}
         groupedData={groupedData}
         specimenTypeColumns={specimenTypeColumns}
-        indicatorColumns={indicatorColumns}
-        expandedSpecimenTypeKeys={expandedSpecimenTypeKeys}
         searchText={searchText}
-        // Batch selection for indicators
-        selectedIndicatorKeys={selectedIndicatorKeys}
-        onSelectedIndicatorKeysChange={setSelectedIndicatorKeys}
-        onBatchRemoveIndicators={handleBatchRemoveIndicators}
-        // Handlers
         onSearchChange={setSearchText}
-        onExpandedSpecimenTypeKeysChange={setExpandedSpecimenTypeKeys}
-        onAddIndicators={handleOpenAddIndicators}
       />
 
       {/* Create/Edit SpecimenType Modal */}
@@ -220,17 +181,6 @@ const SpecimenTypesList = forwardRef<SpecimenTypesActions, SpecimenTypesTabProps
         categoryOptions={categoryOptions}
         onOk={(data) => handleModalOk(data, specimenTypeForm)}
         onCancel={() => handleModalCancel(specimenTypeForm)}
-      />
-
-      {/* Add Indicators Modal */}
-      <AddIndicatorsModal
-        open={addIndicatorsModalOpen}
-        loading={addIndicatorsLoading}
-        indicatorGroups={indicatorGroups}
-        indicatorsByGroup={indicatorsByGroup}
-        existingIndicatorIds={existingIndicatorIds}
-        onOk={handleAddIndicatorsOk}
-        onCancel={handleAddIndicatorsCancel}
       />
 
       {/* Import Modal */}

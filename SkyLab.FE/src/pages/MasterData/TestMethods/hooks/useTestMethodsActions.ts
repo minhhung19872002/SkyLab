@@ -10,7 +10,7 @@ import {
   TestMethodDto,
 } from "../../../../services/masterDataService";
 import { TestMethodFormData } from "../schemas/testMethodSchema";
-import { getApiErrorMessage } from "../../../../utils/errorHandler";
+import { getApiErrorMessage, getApiFieldError } from "../../../../utils/errorHandler";
 
 interface UseTestMethodsActionsParams {
   fetchData: () => Promise<void>;
@@ -89,7 +89,11 @@ export const useTestMethodsActions = ({
       onDataChange?.();
     } catch (error: unknown) {
       console.error("Failed to save:", error);
-      message.error(getApiErrorMessage(error, "Không thể lưu phương pháp thử"));
+      const nameError = getApiFieldError(error, "name");
+      if (nameError) {
+        form.setError("name", { type: "server", message: nameError }, { shouldFocus: true });
+      }
+      message.error(nameError ?? getApiErrorMessage(error, "Không thể lưu phương pháp thử"));
     } finally {
       setModalLoading(false);
     }

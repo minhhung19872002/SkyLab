@@ -192,27 +192,85 @@ export interface IndicatorGroupImportPreviewDto {
   errorFileName?: string;
 }
 
-// ==================== Admin Indicator Name Import (simplified) ====================
+// ==================== Admin Indicator Import (cột Action: A thêm / U sửa / D xóa) ====================
 
+export type AdminIndicatorRowStatus = 'Add' | 'Update' | 'Delete' | 'Unchanged' | 'Skip' | 'Error';
+
+/** 1 dòng có Action trong file admin chỉ tiêu */
 export interface AdminIndicatorNamePreviewItem {
   rowNumber: number;
-  indicatorId: string;
+  action: string;
+  status: AdminIndicatorRowStatus;
+  indicatorId?: string | null;
+  code?: string | null;
+  isSubIndicator: boolean;
+  /** Nhóm hiện tại (U/D) */
   groupName: string;
+  /** Nhóm trong file (A/U) */
+  newGroupName: string;
   currentFormattedName: string;
   newFormattedName: string;
+  currentLaboratoryName: string;
+  /** Khoa phòng sau khi import */
+  laboratoryName: string;
+  /** Số chỉ tiêu phụ bị xóa kèm (D) */
+  subIndicatorCount: number;
+  note?: string | null;
   isChanged: boolean;
   isValid: boolean;
   errors: string[];
 }
 
 export interface AdminIndicatorNamePreviewDto {
+  /** Tổng dòng có dữ liệu (kể cả dòng không có Action) */
   totalRows: number;
+  addRows: number;
+  updateRows: number;
+  deleteRows: number;
+  /** Số chỉ tiêu phụ bị xóa kèm theo các dòng D */
+  deleteSubIndicatorCount: number;
   changedRows: number;
   unchangedRows: number;
+  /** Dòng không có Action + dòng A trùng chỉ tiêu đã có */
+  skippedRows: number;
   errorRows: number;
+  /** Chỉ gồm các dòng có Action */
   items: AdminIndicatorNamePreviewItem[];
   errorFileBase64?: string;
   errorFileName?: string;
+}
+
+// ==================== Admin TestMethod Import (ID | Tên phương pháp | Action A/U/D) ====================
+
+/** 1 dòng có Action trong file admin phương pháp */
+export interface AdminTestMethodPreviewItem {
+  rowNumber: number;
+  action: string;
+  status: AdminIndicatorRowStatus;
+  testMethodId?: string | null;
+  code?: string | null;
+  currentFormattedName: string;
+  newFormattedName: string;
+  isInactive: boolean;
+  note?: string | null;
+  isChanged: boolean;
+  isValid: boolean;
+  errors: string[];
+}
+
+export interface AdminTestMethodPreviewDto {
+  /** Tổng dòng có dữ liệu (kể cả dòng không có Action) */
+  totalRows: number;
+  addRows: number;
+  updateRows: number;
+  deleteRows: number;
+  changedRows: number;
+  unchangedRows: number;
+  /** Dòng không có Action */
+  skippedRows: number;
+  errorRows: number;
+  /** Chỉ gồm các dòng có Action */
+  items: AdminTestMethodPreviewItem[];
 }
 
 // ==================== Test Requests ====================
@@ -437,6 +495,27 @@ export const importService = {
     const formData = new FormData();
     formData.append('file', file);
     const response = await api.upload<ImportResultDto>(`${BASE_URL}/indicator-groups/admin`, formData);
+    return response.data;
+  },
+
+  // ==================== Admin TestMethod Import (A thêm / U sửa tên / D xóa) ====================
+
+  downloadAdminTestMethodTemplate: async (): Promise<Blob> => {
+    const response = await api.download(`${BASE_URL}/test-methods/admin-template`);
+    return response.data;
+  },
+
+  previewAdminTestMethods: async (file: File): Promise<AdminTestMethodPreviewDto> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await api.upload<AdminTestMethodPreviewDto>(`${BASE_URL}/test-methods/admin-preview`, formData);
+    return response.data;
+  },
+
+  importAdminTestMethods: async (file: File): Promise<ImportResultDto> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await api.upload<ImportResultDto>(`${BASE_URL}/test-methods/admin`, formData);
     return response.data;
   },
 

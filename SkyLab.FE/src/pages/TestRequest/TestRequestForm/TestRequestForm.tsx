@@ -564,6 +564,7 @@ const TestRequestForm: React.FC = () => {
           {/* Indicator Selection Modal */}
           <IndicatorSelectionModal
             visible={indicatorModalVisible}
+            laboratories={laboratories}
             onOk={handleIndicatorModalOk}
             onCancel={handleIndicatorModalCancel}
             currentSampleKey={currentSampleKey}

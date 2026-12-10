@@ -9,6 +9,7 @@ import {
   TestMethodModal,
   EditIndicatorModal,
   ImportTestMethodModal,
+  AdminImportTestMethodModal,
 } from "./components";
 import { getTestMethodColumns } from "./constants";
 import { TestMethodsTabProps, TestMethodsActions, TestMethodImportPreviewDto } from "./types";
@@ -16,8 +17,23 @@ import {
   testMethodSchema,
   TestMethodFormData,
 } from "./schemas/testMethodSchema";
-import { API_BASE_URL, api } from "../../../services/api";
+import { api } from "../../../services/api";
 import { getApiErrorMessage } from "../../../utils/errorHandler";
+import {
+  importService,
+  type AdminTestMethodPreviewDto,
+} from "../../../services/importService";
+
+const downloadBlob = (blob: Blob, fileName: string) => {
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
+};
 
 const TestMethodsList = forwardRef<TestMethodsActions, TestMethodsTabProps>(({
   onDataChange,
@@ -80,12 +96,22 @@ const TestMethodsList = forwardRef<TestMethodsActions, TestMethodsTabProps>(({
     useState<TestMethodImportPreviewDto | null>(null);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
 
+  // Admin import state (ID | Tên phương pháp | Action A/U/D)
+  const [adminImportOpen, setAdminImportOpen] = useState(false);
+  const [adminImportLoading, setAdminImportLoading] = useState(false);
+  const [adminPreview, setAdminPreview] = useState<AdminTestMethodPreviewDto | null>(null);
+  const [adminFileList, setAdminFileList] = useState<UploadFile[]>([]);
+
   // Import handlers
-  const handleDownloadTemplate = () => {
-    window.open(
-      `${API_BASE_URL}/api/v1/import/test-methods-with-indicators/template`,
-      "_blank",
-    );
+  const handleDownloadTemplate = async () => {
+    try {
+      const response = await api.download(
+        "/api/v1/import/test-methods-with-indicators/template",
+      );
+      downloadBlob(response.data, "Template_PhuongPhapThu.xlsx");
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, "Không thể tải template"));
+    }
   };
 
   const handlePreviewImport = async () => {
@@ -151,6 +177,69 @@ const TestMethodsList = forwardRef<TestMethodsActions, TestMethodsTabProps>(({
     setFileList([]);
   };
 
+  // Admin import handlers — tự try/catch để Promise luôn resolve (AsyncDropdownButton)
+  const handleDownloadAdminTemplate = async () => {
+    try {
+      const blob = await importService.downloadAdminTestMethodTemplate();
+      downloadBlob(blob, "AdminTemplate_PhuongPhapThu.xlsx");
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, "Không thể tải template admin"));
+    }
+  };
+
+  const handlePreviewAdminImport = async () => {
+    const file = adminFileList[0]?.originFileObj;
+    if (!file) {
+      message.error("Vui lòng chọn file Excel");
+      return;
+    }
+    setAdminImportLoading(true);
+    try {
+      setAdminPreview(await importService.previewAdminTestMethods(file));
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, "Không thể đọc file Excel"));
+    } finally {
+      setAdminImportLoading(false);
+    }
+  };
+
+  const handleConfirmAdminImport = async () => {
+    const file = adminFileList[0]?.originFileObj;
+    if (!file) {
+      message.error("Vui lòng chọn file Excel");
+      return;
+    }
+    setAdminImportLoading(true);
+    try {
+      const result = await importService.importAdminTestMethods(file);
+      if (result.success) {
+        message.success(result.message || "[Admin] Nhập phương pháp thành công");
+        setAdminImportOpen(false);
+        setAdminPreview(null);
+        setAdminFileList([]);
+        fetchData();
+        onDataChange?.();
+      } else {
+        message.error(result.message || "Nhập không thành công");
+      }
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, "Không thể nhập dữ liệu"));
+    } finally {
+      setAdminImportLoading(false);
+    }
+  };
+
+  const handleAdminImportCancel = () => {
+    setAdminImportOpen(false);
+    setAdminPreview(null);
+    setAdminFileList([]);
+  };
+
+  const handleAdminImportReset = () => {
+    setAdminPreview(null);
+    setAdminFileList([]);
+  };
+
   // Memoized columns for test methods
   const methodColumns = useMemo(
     () =>
@@ -167,6 +256,8 @@ const TestMethodsList = forwardRef<TestMethodsActions, TestMethodsTabProps>(({
     handleCreate: () => handleCreate(form),
     handleDownloadTemplate,
     handleImport: () => setImportModalOpen(true),
+    handleDownloadAdminTemplate,
+    handleAdminImport: () => setAdminImportOpen(true),
   }));
 
   return (
@@ -214,6 +305,19 @@ const TestMethodsList = forwardRef<TestMethodsActions, TestMethodsTabProps>(({
         onConfirm={handleConfirmImport}
         onCancel={handleImportCancel}
         onReset={handleImportReset}
+      />
+
+      {/* [Admin] Import A/U/D */}
+      <AdminImportTestMethodModal
+        open={adminImportOpen}
+        loading={adminImportLoading}
+        fileList={adminFileList}
+        previewData={adminPreview}
+        onFileListChange={setAdminFileList}
+        onPreview={handlePreviewAdminImport}
+        onConfirm={handleConfirmAdminImport}
+        onCancel={handleAdminImportCancel}
+        onReset={handleAdminImportReset}
       />
     </>
   );

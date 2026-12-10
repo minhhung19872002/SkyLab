@@ -270,7 +270,7 @@ public class ApiExceptionFilter : IAsyncExceptionFilter
             "Standard" => "Tiêu chuẩn",
             "Employee" => "Nhân viên",
             "Specimen" => "Mẫu",
-            "SpecimenType" => "Loại mẫu",
+            "SpecimenType" => "Nền mẫu",
             "Department" => "Phòng ban",
             "StorageLocation" => "Vị trí lưu trữ",
             "IndicatorGroup" => "Nhóm chỉ tiêu",

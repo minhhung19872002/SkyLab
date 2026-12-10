@@ -152,6 +152,12 @@ export interface TestMethodIndicatorDto {
   unit?: string;               // Đơn vị tính
   formattedUnit?: string;      // Đơn vị tính có định dạng HTML
   isSubcontract: boolean;
+  serviceGroupId?: string;     // Dịch vụ cấp 1 (null = chưa thuộc dịch vụ)
+  serviceGroupCode?: string;   // Mã dịch vụ (NDV...)
+  serviceGroupName?: string;   // Tên dịch vụ
+  serviceGroupIsActive?: boolean; // false = mọi tên dịch vụ của bộ đã ngừng hoạt động
+  /** BA 07/12: mọi tên dịch vụ của bộ (tên chính trước) — 1 bộ thuộc nhiều dịch vụ, dùng chung ĐVT / giá / HĐ phụ */
+  serviceGroups?: { id: string; code?: string | null; name: string; isActive: boolean }[];
 }
 
 export interface TestMethodWithIndicatorsDto extends TestMethodDto {
@@ -319,16 +325,11 @@ export interface IndicatorGroupDto {
   isActive: boolean;
   indicatorCount: number;
   creationTime: string;
-  /** Khoa phòng thực hiện (để auto-fill khi gửi QLKT) */
-  laboratoryId?: string;
-  laboratoryName?: string;
 }
 
 export interface CreateUpdateIndicatorGroupDto {
   name: string;
   isActive: boolean;
-  /** Khoa phòng thực hiện (không bắt buộc) - để auto-fill khi gửi QLKT */
-  laboratoryId?: string;
 }
 
 // Indicator
@@ -339,8 +340,10 @@ export interface IndicatorDto {
   /** Tên có định dạng HTML (bold, italic, underline, sub, sup) */
   formattedName?: string;
   isActive: boolean;
-  indicatorGroupId: string;
-  indicatorGroupName: string;
+  indicatorGroupId?: string | null;
+  indicatorGroupName?: string | null;
+  laboratoryId: string;
+  laboratoryName?: string;
   sortOrder: number;
   canDelete: boolean;
   creationTime: string;
@@ -359,7 +362,8 @@ export interface CreateIndicatorDto {
   /** Tên có định dạng HTML */
   formattedName?: string;
   isActive: boolean;
-  indicatorGroupId: string;
+  indicatorGroupId?: string | null;
+  laboratoryId: string;
   sortOrder?: number;
 }
 
@@ -368,7 +372,8 @@ export interface UpdateIndicatorDto {
   /** Tên có định dạng HTML */
   formattedName?: string;
   isActive: boolean;
-  indicatorGroupId: string;
+  indicatorGroupId?: string | null;
+  laboratoryId: string;
   sortOrder?: number;
 }
 
@@ -380,11 +385,12 @@ export interface BulkSubIndicatorItemDto {
 export interface BulkIndicatorItemDto {
   name: string;
   formattedName?: string;
+  laboratoryId: string;
   subIndicators: BulkSubIndicatorItemDto[];
 }
 
 export interface CreateBulkIndicatorsDto {
-  indicatorGroupId: string;
+  indicatorGroupId?: string | null;
   indicators: BulkIndicatorItemDto[];
 }
 
@@ -398,12 +404,14 @@ export interface UpdateIndicatorWithSubsDto {
   name: string;
   formattedName?: string;
   isActive: boolean;
-  indicatorGroupId: string;
+  indicatorGroupId?: string | null;
+  laboratoryId: string;
   sortOrder?: number;
   subIndicators: UpsertSubIndicatorDto[];
 }
 
 export interface IndicatorMethodDto {
+  testMethodIndicatorId: string;
   testMethodId: string;
   testMethodCode: string;
   testMethodName: string;
@@ -424,8 +432,8 @@ export interface IndicatorWithMethodsDto {
   code: string;
   name: string;
   formattedName?: string;
-  indicatorGroupId: string;
-  indicatorGroupName: string;
+  indicatorGroupId?: string | null;
+  indicatorGroupName?: string | null;
   isActive: boolean;
   sortOrder: number;
   methods: IndicatorMethodDto[];
@@ -859,7 +867,7 @@ export const laboratoryService = {
     if (Array.isArray(response.data)) {
       return response.data;
     }
-    return response.data.items || [];
+    return response.data?.items || [];
   },
   get: async (id: string): Promise<LaboratoryDto> => {
     const response = await api.get<LaboratoryDto>(`${LABORATORY_URL}/${id}`);
@@ -881,7 +889,7 @@ export const laboratoryService = {
     if (Array.isArray(response.data)) {
       return response.data;
     }
-    return response.data.items || [];
+    return response.data?.items || [];
   },
 };
 

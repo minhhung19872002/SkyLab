@@ -62,6 +62,9 @@ public partial class LabSpecimenManagementDbContext :
     public DbSet<SpecimenType> SpecimenTypes { get; set; }
     public DbSet<TestMethod> TestMethods { get; set; }
     public DbSet<TestMethodIndicator> TestMethodIndicators { get; set; }
+    public DbSet<ServicePriceVersion> ServicePriceVersions { get; set; }
+    public DbSet<ServiceGroup> ServiceGroups { get; set; }
+    public DbSet<ServiceGroupLink> ServiceGroupLinks { get; set; }
     public DbSet<StorageLocation> StorageLocations { get; set; }
     public DbSet<Customer> Customers { get; set; }
     public DbSet<IndicatorGroup> IndicatorGroups { get; set; }
@@ -183,6 +186,10 @@ public partial class LabSpecimenManagementDbContext :
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        // Sequence sinh mã dịch vụ (DV0001) / mã tên dịch vụ (NDV0001) — dùng chung mọi chi nhánh
+        builder.HasSequence<long>("AppServiceCodeSeq");
+        builder.HasSequence<long>("AppServiceGroupCodeSeq");
 
         /* Include modules to your migration db context */
 
@@ -504,13 +511,60 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.FormattedUnit).HasMaxLength(500).IsRequired(false);
             b.Property(x => x.IsActive).HasDefaultValue(true);
             b.Property(x => x.IsSubcontract).HasDefaultValue(false);
+            b.Property(x => x.ServiceCode).HasMaxLength(20)
+                .HasDefaultValueSql("'DV' || app_pad_code(nextval('\"AppServiceCodeSeq\"'))");
 
             b.HasIndex(x => x.TestMethodId);
+            b.HasIndex(x => x.ServiceCode).IsUnique();
             b.HasIndex(x => x.IndicatorId);
             b.HasIndex(x => x.SpecimenTypeId);
-            // Unique constraint: TestMethodId + IndicatorId + SpecimenTypeId
+            b.HasIndex(x => x.SubcontractorId);
+            b.HasIndex(x => x.ServiceGroupId);
+            b.HasOne<ServiceGroup>().WithMany().HasForeignKey(x => x.ServiceGroupId).OnDelete(DeleteBehavior.SetNull);
+            // Unique constraint: TestMethodId + IndicatorId + SpecimenTypeId (chỉ dòng chưa xóa mềm)
             // Allows same indicator multiple times with different specimen types
-            b.HasIndex(x => new { x.TestMethodId, x.IndicatorId, x.SpecimenTypeId }).IsUnique();
+            b.HasIndex(x => new { x.TestMethodId, x.IndicatorId, x.SpecimenTypeId })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false");
+        });
+
+        // Version giá dịch vụ (bảng giá theo ngày hiệu lực)
+        builder.Entity<ServicePriceVersion>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "ServicePriceVersions", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            b.Property(x => x.EffectiveDate).HasColumnType("date");
+            b.Property(x => x.Note).HasMaxLength(500);
+            b.HasIndex(x => x.TestMethodIndicatorId);
+            b.HasIndex(x => new { x.TestMethodIndicatorId, x.EffectiveDate })
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false");
+            b.HasOne<TestMethodIndicator>().WithMany().HasForeignKey(x => x.TestMethodIndicatorId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Tên dịch vụ (cấp 1, gom nhiều dòng phương pháp × chỉ tiêu × nền mẫu)
+        builder.Entity<ServiceGroup>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "ServiceGroups", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.Property(x => x.Code).HasMaxLength(20).IsRequired()
+                .HasDefaultValueSql("'NDV' || app_pad_code(nextval('\"AppServiceGroupCodeSeq\"'))");
+            b.Property(x => x.Name).HasMaxLength(256).IsRequired();
+            b.Property(x => x.IsActive).HasDefaultValue(true);
+            b.HasIndex(x => x.Code).IsUnique();
+            b.HasIndex(x => new { x.BranchId, x.Name }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
+        });
+
+        // Tên dịch vụ phụ của 1 bộ PP + Nền + CT (tên chính = TestMethodIndicator.ServiceGroupId)
+        builder.Entity<ServiceGroupLink>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "ServiceGroupLinks", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+            b.HasIndex(x => new { x.TestMethodIndicatorId, x.ServiceGroupId }).IsUnique();
+            b.HasIndex(x => x.ServiceGroupId);
+            b.HasOne<TestMethodIndicator>().WithMany().HasForeignKey(x => x.TestMethodIndicatorId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<ServiceGroup>().WithMany().HasForeignKey(x => x.ServiceGroupId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // StorageLocation configuration
@@ -611,6 +665,7 @@ public partial class LabSpecimenManagementDbContext :
             // Filtered unique index - only enforce uniqueness for non-deleted records
             b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IndicatorGroupId);
+            b.HasIndex(x => x.LaboratoryId);
             b.HasIndex(x => x.IsActive);
             b.HasIndex(x => x.ParentIndicatorId);
         });

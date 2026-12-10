@@ -21,6 +21,7 @@ import type {
   IndicatorGroupImportPreviewDto,
   IndicatorGroupImportPreviewItem,
 } from "../../../../services/importService";
+import { UNGROUPED_NAME } from "../../../../utils/indicatorGroups";
 
 interface ImportIndicatorGroupModalProps {
   open: boolean;
@@ -55,7 +56,8 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
     const errorMap = new Map<number, string[]>();
     previewData.validationResult.errors.forEach((err) => {
       const messages = errorMap.get(err.rowNumber) || [];
-      const message = err.value
+      // Thông báo lỗi đã chứa giá trị (vd tên chỉ tiêu) thì không lặp lại trong ngoặc
+      const message = err.value && !err.errorMessage.includes(err.value)
         ? `${err.errorMessage} (${err.value})`
         : err.errorMessage;
       messages.push(message);
@@ -94,6 +96,15 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
     }
   };
 
+  // Template BA 02/12: 4 cột — Tên nhóm chỉ tiêu | Khoa phòng thực hiện | Chỉ tiêu | Chỉ tiêu phụ.
+  // Import chỉ thêm mới; trùng tên chỉ tiêu (toàn hệ thống / trong file) → lỗi, không import.
+  const renderName = (text?: string, formatted?: string) =>
+    formatted ? (
+      <span dangerouslySetInnerHTML={{ __html: formatted }} />
+    ) : (
+      <span>{text}</span>
+    );
+
   const columns = [
     {
       title: "Dòng",
@@ -105,147 +116,70 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
       title: "Tên nhóm chỉ tiêu",
       dataIndex: "indicatorGroupName",
       key: "indicatorGroupName",
-      width: 200,
-      render: (text: string, record: IndicatorGroupImportPreviewItem) => (
-        <Space>
+      width: 170,
+      render: (text: string) =>
+        // Nhóm không bắt buộc: để trống → chỉ tiêu chưa phân nhóm
+        !text?.trim() ? (
+          <span style={{ color: "#999" }}>{UNGROUPED_NAME}</span>
+        ) : (
           <span>{text}</span>
-          {record.isNewIndicatorGroup ? (
-            <Tag color="green">Mới</Tag>
-          ) : <Tag color="blue">Cập nhật</Tag>}
-        </Space>
-      ),
+        ),
     },
     {
       title: "Khoa phòng thực hiện",
       dataIndex: "departmentName",
       key: "departmentName",
-      width: 180,
-      render: (text: string, record: IndicatorGroupImportPreviewItem) => (
-        <Space>
-          <span>{text || "-"}</span>
-          {record.isDepartmentInvalid && <Tag color="red">Không tồn tại</Tag>}
-        </Space>
-      ),
+      width: 150,
+      render: (text: string) => <span>{text || "-"}</span>,
     },
     {
-      title: "Nền mẫu",
-      dataIndex: "specimenTypeName",
-      key: "specimenTypeName",
-      width: 160,
-      render: (text: string, record: IndicatorGroupImportPreviewItem) => (
-        <Space>
-          <span>{text || "-"}</span>
-          {record.isSpecimenTypeInvalid && <Tag color="red">Không tồn tại</Tag>}
-        </Space>
-      ),
-    },
-    {
-      title: "Tên chỉ tiêu",
+      title: "Chỉ tiêu",
       dataIndex: "indicatorName",
       key: "indicatorName",
-      width: 180,
-      render: (text: string, record: IndicatorGroupImportPreviewItem) => (
-        <Space>
-          {record.formattedIndicatorName ? (
-            <span
-              dangerouslySetInnerHTML={{
-                __html: record.formattedIndicatorName,
-              }}
-            />
-          ) : (
-            <span>{text}</span>
-          )}
-          {record.isNewIndicator ? (
-            <Tag color="green">Mới</Tag>
-          ) : <Tag color="orange">Cập nhật</Tag>}
-        </Space>
-      ),
+      width: 240,
+      render: (text: string, record: IndicatorGroupImportPreviewItem) =>
+        renderName(text, record.formattedIndicatorName),
     },
     {
       title: "Chỉ tiêu phụ",
       dataIndex: "subIndicatorName",
       key: "subIndicatorName",
-      width: 180,
-      render: (text: string, record: IndicatorGroupImportPreviewItem) => {
-        if (!record.hasSubIndicator || !text) {
-          return <span style={{ color: "#999" }}>-</span>;
-        }
-        return (
-          <Space>
-            {record.formattedSubIndicatorName ? (
-              <span
-                dangerouslySetInnerHTML={{
-                  __html: record.formattedSubIndicatorName,
-                }}
-              />
-            ) : (
-              <span>{text}</span>
-            )}
-            {record.isNewSubIndicator ? (
-              <Tag color="green">Mới</Tag>
-            ) : <Tag color="orange">Cập nhật</Tag>}
-          </Space>
-        );
-      },
-    },
-    {
-      title: "Tên phương pháp",
-      dataIndex: "testMethodName",
-      key: "testMethodName",
-      width: 200,
-      render: (text: string, record: IndicatorGroupImportPreviewItem) => (
-        <Space>
-          <span>{text || "-"}</span>
-          {record.isTestMethodInvalid && <Tag color="red">Không tồn tại</Tag>}
-          {!record.isTestMethodInvalid &&
-            !record.isSpecimenTypeInvalid &&
-            (record.isNewMethodLink ? (
-              <Tag color="green">Liên kết mới</Tag>
-            ) : <Tag color="blue">Liên kết cập nhật</Tag>)}
-        </Space>
-      ),
-    },
-    {
-      title: "Đơn vị tính",
-      dataIndex: "unit",
-      key: "unit",
-      width: 120,
-      render: (text?: string) => <span>{text || "-"}</span>,
-    },
-    {
-      title: "Đơn giá",
-      dataIndex: "unitPrice",
-      key: "unitPrice",
-      width: 120,
-      render: (value: number) => (
-        <span>{Number(value || 0).toLocaleString("vi-VN")}</span>
-      ),
-    },
-    {
-      title: "HĐ phụ",
-      dataIndex: "isSubcontract",
-      key: "isSubcontract",
-      width: 80,
-      render: (value: boolean) => (
-        <Tag color={value ? "orange" : "default"}>{value ? "Y" : "N"}</Tag>
-      ),
+      width: 170,
+      render: (text: string, record: IndicatorGroupImportPreviewItem) =>
+        !record.hasSubIndicator || !text ? (
+          <span style={{ color: "#999" }}>-</span>
+        ) : (
+          renderName(text, record.formattedSubIndicatorName)
+        ),
     },
     {
       title: "Trạng thái",
       key: "status",
-      width: 80,
+      width: 300,
       render: (_: unknown, record: IndicatorGroupImportPreviewItem) =>
         record.isValid ? (
-          <Tag color="green">OK</Tag>
+          record.isNewIndicator ? (
+            <Tag color="green">Thêm mới</Tag>
+          ) : (
+            // Chỉ tiêu đã có → chỉ thêm chỉ tiêu phụ mới cho nó
+            <Tag color="blue">Thêm chỉ tiêu phụ</Tag>
+          )
         ) : (
-          <Tag color="red">Lỗi</Tag>
+          <Space direction="vertical" size={2}>
+            <Tag color="red">Lỗi</Tag>
+            {record.errors?.map((err, i) => (
+              <span key={i} style={{ color: "#ff4d4f", fontSize: 12 }}>
+                {err}
+              </span>
+            ))}
+          </Space>
         ),
     },
   ];
 
   return (
     <Modal
-      title="Import Nhóm chỉ tiêu + Chỉ tiêu từ Excel"
+      title="Import Chỉ tiêu từ Excel"
       open={open}
       onCancel={onCancel}
       width={1200}
@@ -281,25 +215,16 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
       {/* Step 1: Upload file */}
       {!previewData && (
         <Space direction="vertical" style={{ width: "100%" }} size="middle">
-          {/* <Alert
-            message="Hướng dẫn"
-            description={
-              <ul style={{ marginBottom: 0, paddingLeft: 20 }}>
-                <li>Tải template Excel mẫu bằng nút "Tải template mẫu"</li>
-                <li>Điền thông tin theo các cột: Tên nhóm chỉ tiêu, Khoa phòng thực hiện, Tên chỉ tiêu</li>
-                <li>Tên nhóm chỉ tiêu và Tên chỉ tiêu là bắt buộc</li>
-                <li>Khoa phòng có thể để trống, sửa sau</li>
-                <li>Nếu nhóm/chỉ tiêu đã tồn tại sẽ được cập nhật</li>
-              </ul>
-            }
+          <Alert
             type="info"
             showIcon
-          /> */}
+            message="Template gồm sẵn danh sách chỉ tiêu hiện có. Chỉ để lại các dòng MỚI để import: chỉ tiêu mới, hoặc chỉ tiêu phụ mới cho chỉ tiêu đã có (giữ đúng nhóm, khoa phòng). Tên trùng với hệ thống hoặc trùng trong file sẽ báo lỗi và không import."
+          />
           <Upload.Dragger
             fileList={fileList}
             onChange={({ fileList }) => onFileListChange(fileList)}
             beforeUpload={() => false}
-            accept=".xlsx,.xls"
+            accept=".xlsx"
             maxCount={1}
           >
             <p className="ant-upload-drag-icon">
@@ -308,7 +233,7 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
             <p className="ant-upload-text">
               Kéo thả file Excel hoặc click để chọn file
             </p>
-            <p className="ant-upload-hint">Chỉ hỗ trợ file .xlsx, .xls</p>
+            <p className="ant-upload-hint">Chỉ hỗ trợ file .xlsx</p>
           </Upload.Dragger>
         </Space>
       )}
@@ -319,84 +244,32 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
           {/* Summary */}
           <Card size="small">
             <Row gutter={[16, 8]}>
-              <Col span={4}>
+              <Col span={6}>
                 <Statistic title="Tổng dòng" value={previewData.totalRows} />
               </Col>
-              <Col span={4}>
-                <Statistic
-                  title="Nhóm mới"
-                  value={previewData.newIndicatorGroups}
-                  valueStyle={{ color: "#52c41a" }}
-                />
-              </Col>
-              <Col span={4}>
-                <Statistic
-                  title="Nhóm cập nhật"
-                  value={previewData.updateIndicatorGroups}
-                  valueStyle={{ color: "#1890ff" }}
-                />
-              </Col>
-              <Col span={4}>
+              <Col span={6}>
                 <Statistic
                   title="Chỉ tiêu mới"
                   value={previewData.newIndicators}
                   valueStyle={{ color: "#52c41a" }}
                 />
               </Col>
-              <Col span={4}>
+              <Col span={6}>
                 <Statistic
-                  title="Chỉ tiêu cập nhật"
-                  value={previewData.updateIndicators}
-                  valueStyle={{ color: "#fa8c16" }}
+                  title="Chỉ tiêu phụ mới"
+                  value={previewData.newSubIndicators}
+                  valueStyle={{ color: "#52c41a" }}
                 />
               </Col>
-              <Col span={4}>
+              <Col span={6}>
                 <Statistic
-                  title="Lỗi"
+                  title="Dòng lỗi"
                   value={previewData.invalidRows}
                   valueStyle={{
                     color: previewData.invalidRows > 0 ? "#ff4d4f" : undefined,
                   }}
                 />
               </Col>
-              {(previewData.newSubIndicators > 0 ||
-                previewData.updateSubIndicators > 0) && (
-                <>
-                  <Col span={4} offset={8}>
-                    <Statistic
-                      title="Chỉ tiêu phụ mới"
-                      value={previewData.newSubIndicators}
-                      valueStyle={{ color: "#52c41a" }}
-                    />
-                  </Col>
-                  <Col span={4}>
-                    <Statistic
-                      title="Chỉ tiêu phụ cập nhật"
-                      value={previewData.updateSubIndicators}
-                      valueStyle={{ color: "#fa8c16" }}
-                    />
-                  </Col>
-                </>
-              )}
-              {(previewData.newMethodLinks > 0 ||
-                previewData.updateMethodLinks > 0) && (
-                <>
-                  <Col span={4}>
-                    <Statistic
-                      title="LK phương pháp mới"
-                      value={previewData.newMethodLinks}
-                      valueStyle={{ color: "#52c41a" }}
-                    />
-                  </Col>
-                  <Col span={4}>
-                    <Statistic
-                      title="LK phương pháp cập nhật"
-                      value={previewData.updateMethodLinks}
-                      valueStyle={{ color: "#1890ff" }}
-                    />
-                  </Col>
-                </>
-              )}
             </Row>
           </Card>
 
@@ -446,21 +319,19 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
           )}
 
           {/* Preview Table */}
-          <div style={{ maxHeight: 400, overflow: "auto" }}>
-            <Table
-              size="small"
-              dataSource={previewData.items.map((item, i) => ({
-                ...item,
-                key: i,
-              }))}
-              columns={columns}
-              pagination={false}
-              scroll={{ x: 1500 }}
-              rowClassName={(record) =>
-                record.isValid ? "" : "ant-table-row-error"
-              }
-            />
-          </div>
+          <Table
+            size="small"
+            dataSource={previewData.items.map((item, i) => ({
+              ...item,
+              key: i,
+            }))}
+            columns={columns}
+            pagination={{ pageSize: 50, showSizeChanger: false, size: "small" }}
+            scroll={{ x: 1090, y: 400 }}
+            rowClassName={(record) =>
+              record.isValid ? "" : "ant-table-row-error"
+            }
+          />
 
           <Button onClick={onReset}>Chọn file khác</Button>
         </Space>

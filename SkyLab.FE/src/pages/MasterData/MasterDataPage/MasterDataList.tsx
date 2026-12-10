@@ -11,6 +11,7 @@ import {
 } from "../../../components/common/Icon";
 import ImportExcelModal from "../../../components/common/ImportExcelModal";
 import IndicatorsTab, { type IndicatorsActions } from "../Indicators";
+import IndicatorGroupsTab, { type IndicatorGroupsActions } from "../IndicatorGroups";
 import FormTemplatesTab from "../FormTemplatesTab";
 import TestMethodsTab, { type TestMethodsActions } from "../TestMethods";
 import StandardsTab, { type StandardsActions } from "../Standards";
@@ -25,12 +26,15 @@ import SampleTypeCategoriesTab, {
 import SampleConditionsTab, {
   type SampleConditionActions,
 } from "../SampleStatuses";
+import ServiceCatalogPage, { type ServiceCatalogActions } from "../ServiceCatalog/ServiceCatalogPage";
+import ExportExcelButton from "./components/ExportExcelButton";
 import { useMasterDataState, useMasterDataSidebar } from "./hooks";
 import { useMasterDataActions } from "./hooks/useMasterDataActions";
 import {
   MasterDataTable,
   MasterDataModal,
   StatisticsCards,
+  AsyncDropdownButton,
   MasterDataSidebar,
 } from "./components";
 import {
@@ -45,6 +49,9 @@ import { authService } from "../../../services/authService";
 import { PERMISSIONS } from "../../../constants/permissionMapping";
 import "../../../styles/ListCard.css";
 import "../MasterData.css";
+
+// Tab tự quản dữ liệu + nút thao tác, không có số đếm thống kê
+const SELF_MANAGED_TABS = ["services"];
 
 const MasterDataList: React.FC = () => {
   const visibleCategories = useMemo(
@@ -171,8 +178,13 @@ const MasterDataList: React.FC = () => {
   const testMethodsRef = useRef<TestMethodsActions>(null);
   const standardsRef = useRef<StandardsActions>(null);
   const indicatorsRef = useRef<IndicatorsActions>(null);
+  const indicatorGroupsRef = useRef<IndicatorGroupsActions>(null);
   const testResultValuesRef = useRef<TestResultValuesActions>(null);
   const notesRef = useRef<NotesActions>(null);
+  const servicesRef = useRef<ServiceCatalogActions>(null);
+  const exportServices = useCallback(async () => {
+    await servicesRef.current?.exportExcel();
+  }, []);
 
   // Permission check - All Master Data uses unified permissions now
   const canCreate = authService.hasPermission(PERMISSIONS.MasterData.Create);
@@ -196,12 +208,12 @@ const MasterDataList: React.FC = () => {
       visibleCategories.map(([key, label]) => ({
         key,
         label,
-        count: getStatCount(key, statistics),
+        count: SELF_MANAGED_TABS.includes(key) ? undefined : getStatCount(key, statistics),
       })),
     [visibleCategories, statistics],
   );
 
-  const handleSelectCategory = useCallback(
+  const switchCategory = useCallback(
     (key: string) => {
       setActiveCategory(key);
       setSearchText("");
@@ -217,11 +229,23 @@ const MasterDataList: React.FC = () => {
     [setActiveCategory, setSearchText],
   );
 
+  // Rời "Dịch vụ & Bảng giá" khi còn đơn giá chưa lưu → hỏi xác nhận trước
+  const handleSelectCategory = useCallback(
+    (key: string) => {
+      if (key !== activeCategory && activeCategory === "services" && servicesRef.current) {
+        servicesRef.current.confirmDiscard(() => switchCategory(key));
+        return;
+      }
+      switchCategory(key);
+    },
+    [activeCategory, switchCategory],
+  );
+
   return (
     <div className="master-data-page">
       {error && (
         <Alert
-          message="Error"
+          message="Lỗi"
           description={error}
           type="error"
           closable
@@ -336,7 +360,7 @@ const MasterDataList: React.FC = () => {
                     icon={<PlusOutlined />}
                     onClick={() => specimenTypesRef.current?.handleCreate()}
                   >
-                    Thêm loại mẫu
+                    Thêm nền mẫu
                   </Button>
                 </>
               )}
@@ -365,6 +389,37 @@ const MasterDataList: React.FC = () => {
                   >
                     Thêm phương pháp
                   </Button>
+                  {authService.isAdmin() && (
+                    <>
+                      <AsyncDropdownButton
+                        label="Tải template (Admin)"
+                        icon={<DownloadOutlined />}
+                        style={{ borderColor: "#faad14", color: "#faad14" }}
+                        items={[
+                          {
+                            key: "testMethod",
+                            label: "Tải template phương pháp",
+                            icon: <DownloadOutlined />,
+                            onClick: () =>
+                              testMethodsRef.current?.handleDownloadAdminTemplate(),
+                          },
+                        ]}
+                      />
+                      <AsyncDropdownButton
+                        label="Nhập danh sách (Admin)"
+                        icon={<UploadOutlined />}
+                        style={{ borderColor: "#faad14", color: "#faad14" }}
+                        items={[
+                          {
+                            key: "testMethod",
+                            label: "Nhập template phương pháp",
+                            icon: <UploadOutlined />,
+                            onClick: () => testMethodsRef.current?.handleAdminImport(),
+                          },
+                        ]}
+                      />
+                    </>
+                  )}
                 </>
               )}
 
@@ -413,12 +468,6 @@ const MasterDataList: React.FC = () => {
                     Nhập danh sách
                   </Button>
                   <Button
-                    icon={<FolderAddOutlined />}
-                    onClick={() => indicatorsRef.current?.handleCreateGroup()}
-                  >
-                    Thêm nhóm
-                  </Button>
-                  <Button
                     type="primary"
                     icon={<PlusOutlined />}
                     onClick={() => indicatorsRef.current?.handleBulkCreate()}
@@ -427,26 +476,60 @@ const MasterDataList: React.FC = () => {
                   </Button>
                   {authService.isAdmin() && (
                     <>
-                      <Button
+                      <AsyncDropdownButton
+                        label="Tải template (Admin)"
                         icon={<DownloadOutlined />}
-                        onClick={() =>
-                          indicatorsRef.current?.handleDownloadAdminTemplate()
-                        }
                         style={{ borderColor: "#faad14", color: "#faad14" }}
-                      >
-                        Tải template (Admin)
-                      </Button>
-                      <Button
+                        items={[
+                          {
+                            key: "indicator",
+                            label: "Tải template chỉ tiêu",
+                            icon: <DownloadOutlined />,
+                            onClick: () =>
+                              indicatorsRef.current?.handleDownloadAdminTemplate(),
+                          },
+                        ]}
+                      />
+                      <AsyncDropdownButton
+                        label="Nhập danh sách (Admin)"
                         icon={<UploadOutlined />}
-                        onClick={() =>
-                          indicatorsRef.current?.handleAdminImport()
-                        }
                         style={{ borderColor: "#faad14", color: "#faad14" }}
-                      >
-                        Nhập danh sách (Admin)
-                      </Button>
+                        items={[
+                          {
+                            key: "indicator",
+                            label: "Nhập template chỉ tiêu",
+                            icon: <UploadOutlined />,
+                            onClick: () => indicatorsRef.current?.handleAdminImport(),
+                          },
+                        ]}
+                      />
                     </>
                   )}
+                </>
+              )}
+
+              {/* Indicator Groups Tab */}
+              {activeCategory === "indicatorGroups" && (
+                <>
+                  <Button
+                    icon={<DownloadOutlined />}
+                    onClick={() => indicatorGroupsRef.current?.handleDownloadTemplate()}
+                  >
+                    Tải template
+                  </Button>
+                  <Button
+                    icon={<UploadOutlined />}
+                    onClick={() => indicatorGroupsRef.current?.handleImport()}
+                  >
+                    Nhập danh sách
+                  </Button>
+                  <Button
+                    type="primary"
+                    icon={<FolderAddOutlined />}
+                    onClick={() => indicatorGroupsRef.current?.handleCreate()}
+                  >
+                    Thêm nhóm
+                  </Button>
                 </>
               )}
 
@@ -473,6 +556,25 @@ const MasterDataList: React.FC = () => {
                     onClick={() => testResultValuesRef.current?.handleCreate()}
                   >
                     Thêm kết quả
+                  </Button>
+                </>
+              )}
+
+              {/* Services Tab (L2) */}
+              {activeCategory === "services" && (
+                <>
+                  <ExportExcelButton onExport={exportServices} />
+                  {authService.hasPermission(PERMISSIONS.MasterData.Import) && (
+                    <Button icon={<UploadOutlined />} onClick={() => servicesRef.current?.openImport()}>
+                      Nhập Excel
+                    </Button>
+                  )}
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => servicesRef.current?.openBuilder()}
+                  >
+                    Tạo dịch vụ
                   </Button>
                 </>
               )}
@@ -504,6 +606,7 @@ const MasterDataList: React.FC = () => {
 
               {/* Other tabs (departments, laboratories, etc.) - use old handleCreate */}
               {activeCategory !== "indicators" &&
+                activeCategory !== "indicatorGroups" &&
                 activeCategory !== "formTemplates" &&
                 activeCategory !== "testMethods" &&
                 activeCategory !== "standards" &&
@@ -511,7 +614,8 @@ const MasterDataList: React.FC = () => {
                 activeCategory !== "notes" &&
                 activeCategory !== "specimenTypes" &&
                 activeCategory !== "sampleTypeCategories" &&
-                activeCategory !== "sampleConditions" && (
+                activeCategory !== "sampleConditions" &&
+                !SELF_MANAGED_TABS.includes(activeCategory) && (
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
@@ -537,6 +641,11 @@ const MasterDataList: React.FC = () => {
                 key === "indicators" ? (
                   <IndicatorsTab
                     ref={indicatorsRef}
+                    onDataChange={() => fetchStatistics()}
+                  />
+                ) : key === "indicatorGroups" ? (
+                  <IndicatorGroupsTab
+                    ref={indicatorGroupsRef}
                     onDataChange={() => fetchStatistics()}
                   />
                 ) : key === "formTemplates" ? (
@@ -583,6 +692,8 @@ const MasterDataList: React.FC = () => {
                     onDataChange={() => fetchStatistics()}
                     refreshKey={sampleConditionsRefreshKey}
                   />
+                ) : key === "services" ? (
+                  activeCategory === "services" && <ServiceCatalogPage ref={servicesRef} />
                 ) : (
                   <MasterDataTable
                     activeCategory={activeCategory}

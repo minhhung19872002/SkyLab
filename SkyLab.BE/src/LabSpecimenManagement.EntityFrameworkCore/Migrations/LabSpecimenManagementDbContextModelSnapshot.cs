@@ -24,6 +24,10 @@ namespace LabSpecimenManagement.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("AppServiceCodeSeq");
+
+            modelBuilder.HasSequence("AppServiceGroupCodeSeq");
+
             modelBuilder.Entity("LabSpecimenManagement.Branches.Branch", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1117,7 +1121,7 @@ namespace LabSpecimenManagement.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
-                    b.Property<Guid>("IndicatorGroupId")
+                    b.Property<Guid?>("IndicatorGroupId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsActive")
@@ -1128,6 +1132,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("IsDeleted");
+
+                    b.Property<Guid>("LaboratoryId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("LastModificationTime")
                         .HasColumnType("timestamp without time zone")
@@ -1156,6 +1163,8 @@ namespace LabSpecimenManagement.Migrations
                     b.HasIndex("IndicatorGroupId");
 
                     b.HasIndex("IsActive");
+
+                    b.HasIndex("LaboratoryId");
 
                     b.HasIndex("ParentIndicatorId");
 
@@ -1212,9 +1221,6 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("IsDeleted");
-
-                    b.Property<Guid?>("LaboratoryId")
-                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("LastModificationTime")
                         .HasColumnType("timestamp without time zone")
@@ -1640,6 +1646,189 @@ namespace LabSpecimenManagement.Migrations
                     b.HasIndex("IsActive");
 
                     b.ToTable("AppSampleTypeCategories", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.MasterData.ServiceGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValueSql("'NDV' || app_pad_code(nextval('\"AppServiceGroupCodeSeq\"'))");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid?>("DeleterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("DeleterId");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("DeletionTime");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("LastModificationTime");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("LastModifierId");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("BranchId", "Name")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "Name"), false);
+
+                    b.ToTable("AppServiceGroups", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.MasterData.ServiceGroupLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid>("ServiceGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TestMethodIndicatorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("ServiceGroupId");
+
+                    b.HasIndex("TestMethodIndicatorId", "ServiceGroupId")
+                        .IsUnique();
+
+                    b.ToTable("AppServiceGroupLinks", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.MasterData.ServicePriceVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid?>("DeleterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("DeleterId");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("DeletionTime");
+
+                    b.Property<DateTime?>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsDeleted");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("LastModificationTime");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("LastModifierId");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TestMethodIndicatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("TurnaroundDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("TestMethodIndicatorId");
+
+                    b.HasIndex("TestMethodIndicatorId", "EffectiveDate")
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
+
+                    b.ToTable("AppServicePriceVersions", (string)null);
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.MasterData.SpecimenType", b =>
@@ -2127,10 +2316,25 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("IsDeleted");
+
                     b.Property<bool>("IsSubcontract")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<string>("ServiceCode")
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValueSql("'DV' || app_pad_code(nextval('\"AppServiceCodeSeq\"'))");
+
+                    b.Property<Guid?>("ServiceGroupId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
@@ -2138,14 +2342,20 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid?>("SpecimenTypeId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("SubcontractorId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TestMethodId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("TurnaroundDays")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Unit")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<decimal>("UnitPrice")
+                    b.Property<decimal?>("UnitPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -2155,12 +2365,20 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("IndicatorId");
 
+                    b.HasIndex("ServiceCode")
+                        .IsUnique();
+
+                    b.HasIndex("ServiceGroupId");
+
                     b.HasIndex("SpecimenTypeId");
+
+                    b.HasIndex("SubcontractorId");
 
                     b.HasIndex("TestMethodId");
 
                     b.HasIndex("TestMethodId", "IndicatorId", "SpecimenTypeId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("AppTestMethodIndicators", (string)null);
                 });
@@ -7455,11 +7673,43 @@ namespace LabSpecimenManagement.Migrations
                     b.Navigation("LaboratoryTask");
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.MasterData.ServiceGroupLink", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.MasterData.ServiceGroup", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceGroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LabSpecimenManagement.MasterData.TestMethodIndicator", null)
+                        .WithMany()
+                        .HasForeignKey("TestMethodIndicatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.MasterData.ServicePriceVersion", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.MasterData.TestMethodIndicator", null)
+                        .WithMany()
+                        .HasForeignKey("TestMethodIndicatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.MasterData.SpecimenType", b =>
                 {
                     b.HasOne("LabSpecimenManagement.MasterData.SampleTypeCategory", null)
                         .WithMany()
                         .HasForeignKey("SampleTypeCategoryId");
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.MasterData.TestMethodIndicator", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.MasterData.ServiceGroup", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.PublishedReports.PublishedReport", b =>

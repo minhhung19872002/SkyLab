@@ -21,6 +21,7 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
     private readonly IRepository<TestMethodIndicator, Guid> _testMethodIndicatorRepository;
     private readonly IRepository<Indicator, Guid> _indicatorRepository;
     private readonly IRepository<SpecimenType, Guid> _specimenTypeRepository;
+    private readonly IRepository<ServiceGroup, Guid> _serviceGroupRepository;
     private readonly IDataFilter _dataFilter;
 
     public TestMethodAppService(
@@ -28,12 +29,14 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
         IRepository<TestMethodIndicator, Guid> testMethodIndicatorRepository,
         IRepository<Indicator, Guid> indicatorRepository,
         IRepository<SpecimenType, Guid> specimenTypeRepository,
+        IRepository<ServiceGroup, Guid> serviceGroupRepository,
         IDataFilter dataFilter)
     {
         _testMethodRepository = testMethodRepository;
         _testMethodIndicatorRepository = testMethodIndicatorRepository;
         _indicatorRepository = indicatorRepository;
         _specimenTypeRepository = specimenTypeRepository;
+        _serviceGroupRepository = serviceGroupRepository;
         _dataFilter = dataFilter;
     }
 
@@ -74,8 +77,34 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
         return dto;
     }
 
+    /// <summary>
+    /// Chặn trùng tên phương pháp khi thêm/sửa trên UI — cùng luật với import (BA 02/12):
+    /// không phân biệt hoa thường, gộp khoảng trắng, chuẩn hóa NFC; tính cả PP ngừng sử dụng,
+    /// không tính PP đã xóa (soft delete); khi sửa bỏ qua chính nó.
+    /// </summary>
+    private async Task EnsureTestMethodNameUniqueAsync(string name, Guid? excludeId)
+    {
+        var key = StringHelper.ToComparisonKey(name);
+        if (key.Length == 0) return;
+
+        var query = await _testMethodRepository.GetQueryableAsync();
+        var others = await AsyncExecuter.ToListAsync(
+            query.Where(x => excludeId == null || x.Id != excludeId)
+                 .Select(x => new { x.Code, x.Name, x.IsActive }));
+
+        var duplicate = others.FirstOrDefault(x => StringHelper.ToComparisonKey(x.Name) == key);
+        if (duplicate != null)
+        {
+            var suffix = duplicate.IsActive ? "" : ", đang ngừng sử dụng";
+            throw new Common.Exceptions.ValidationException(
+                "name", $"Tên phương pháp đã tồn tại ({duplicate.Code}{suffix})");
+        }
+    }
+
     public async Task<TestMethodDto> CreateAsync(CreateTestMethodDto input)
     {
+        await EnsureTestMethodNameUniqueAsync(input.Name, null);
+
         var code = await GenerateCodeAsync();
 
         var entity = new TestMethod(
@@ -98,6 +127,8 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
     public async Task<TestMethodDto> UpdateAsync(Guid id, UpdateTestMethodDto input)
     {
         var entity = await _testMethodRepository.GetAsync(id);
+
+        await EnsureTestMethodNameUniqueAsync(input.Name, id);
 
         entity.Name = input.Name;
         entity.FormattedName = input.FormattedName;
@@ -203,6 +234,11 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
         var indicators = await _indicatorRepository.GetListAsync();
         var specimenTypes = await _specimenTypeRepository.GetListAsync();
         var specimenTypeDict = specimenTypes.ToDictionary(st => st.Id);
+        // Dịch vụ cấp 1 cho modal chọn chỉ tiêu (Dịch vụ → Nền mẫu → Chỉ tiêu → Phương pháp)
+        var serviceGroupDict = (await _serviceGroupRepository.GetListAsync()).ToDictionary(sg => sg.Id);
+        // BA 07/12: 1 bộ thuộc được nhiều tên dịch vụ → modal chọn hiện bộ ở mọi tên
+        var extraGroupIds = await LazyServiceProvider.LazyGetRequiredService<ServiceGroupMembershipManager>()
+            .GetExtraGroupIdsAsync(testMethodIndicators.Select(x => x.Id).ToList());
 
         // Index 1 lần thay cho quét tuyến tính trong vòng lặp (O(N*M) -> O(N));
         // ToLookup giữ nguyên thứ tự nguồn nên kết quả sort không đổi
@@ -231,6 +267,18 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
                 {
                     var indicator = indicatorById.GetValueOrDefault(tmi.IndicatorId);
                     var specimenType = tmi.SpecimenTypeId.HasValue && specimenTypeDict.TryGetValue(tmi.SpecimenTypeId.Value, out var st) ? st : null;
+                    // Dịch vụ đã xóa mềm → bỏ; không còn tên nào → coi như chưa thuộc dịch vụ
+                    var memberGroups = ServiceGroupMembershipManager.GroupIdsOf(tmi, extraGroupIds.GetValueOrDefault(tmi.Id))
+                        .Select(id => serviceGroupDict.GetValueOrDefault(id))
+                        .Where(g => g != null)
+                        .Select(g => g!)
+                        .ToList();
+                    var serviceGroup = memberGroups.FirstOrDefault();
+                    // Bộ chỉ coi là ngừng khi mọi tên dịch vụ của nó đều ngừng
+                    var serviceGroupIsActive = memberGroups.Count == 0 || memberGroups.Any(g => g.IsActive);
+                    var serviceGroupDtos = memberGroups
+                        .Select(g => new TestMethodIndicatorServiceGroupDto { Id = g.Id, Code = g.Code, Name = g.Name, IsActive = g.IsActive })
+                        .ToList();
 
                     var effectiveUnit = tmi.Unit ?? tm.Unit;
                     var effectiveFormattedUnit = tmi.FormattedUnit ?? tm.FormattedUnit;
@@ -244,7 +292,7 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
                         IndicatorCode = indicator?.Code ?? "",
                         IndicatorName = indicator?.Name ?? "",
                         IndicatorFormattedName = indicator?.FormattedName,
-                        UnitPrice = tmi.UnitPrice,
+                        UnitPrice = tmi.UnitPrice ?? 0,
                         IsActive = tmi.IsActive,
                         SortOrder = tmi.SortOrder,
                         ParentIndicatorId = indicator?.ParentIndicatorId,
@@ -253,7 +301,12 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
                         SpecimenTypeName = specimenType?.Name,
                         Unit = effectiveUnit,
                         FormattedUnit = effectiveFormattedUnit,
-                        IsSubcontract = tmi.IsSubcontract
+                        IsSubcontract = tmi.IsSubcontract,
+                        ServiceGroupId = serviceGroup?.Id,
+                        ServiceGroupCode = serviceGroup?.Code,
+                        ServiceGroupName = serviceGroup?.Name,
+                        ServiceGroupIsActive = serviceGroupIsActive,
+                        ServiceGroups = serviceGroupDtos
                     });
 
                     // Add sub-indicators of this parent (from Indicator table, not stored in TestMethodIndicator)
@@ -281,7 +334,12 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
                             SpecimenTypeName = specimenType?.Name,
                             Unit = effectiveUnit,
                             FormattedUnit = effectiveFormattedUnit,
-                            IsSubcontract = tmi.IsSubcontract
+                            IsSubcontract = tmi.IsSubcontract,
+                            ServiceGroupId = serviceGroup?.Id,
+                            ServiceGroupCode = serviceGroup?.Code,
+                            ServiceGroupName = serviceGroup?.Name,
+                            ServiceGroupIsActive = serviceGroupIsActive,
+                            ServiceGroups = serviceGroupDtos
                         });
                     }
                 }
@@ -335,7 +393,7 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
                 IndicatorCode = indicator?.Code ?? "",
                 IndicatorName = indicator?.Name ?? "",
                 IndicatorFormattedName = indicator?.FormattedName,
-                UnitPrice = tmi.UnitPrice,
+                UnitPrice = tmi.UnitPrice ?? 0,
                 IsActive = tmi.IsActive,
                 SortOrder = tmi.SortOrder,
                 ParentIndicatorId = indicator?.ParentIndicatorId,
@@ -420,7 +478,7 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
                 IndicatorCode = indicator?.Code ?? "",
                 IndicatorName = indicator?.Name ?? "",
                 IndicatorFormattedName = indicator?.FormattedName,
-                UnitPrice = tmi.UnitPrice,
+                UnitPrice = tmi.UnitPrice ?? 0,
                 IsActive = tmi.IsActive,
                 SortOrder = tmi.SortOrder,
                 ParentIndicatorId = indicator?.ParentIndicatorId,
@@ -616,7 +674,7 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
             IndicatorCode = indicator?.Code ?? "",
             IndicatorName = indicator?.Name ?? "",
             IndicatorFormattedName = indicator?.FormattedName,
-            UnitPrice = entity.UnitPrice,
+            UnitPrice = entity.UnitPrice ?? 0,
             IsActive = entity.IsActive,
             SortOrder = entity.SortOrder,
             ParentIndicatorId = indicator?.ParentIndicatorId,

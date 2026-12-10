@@ -35,22 +35,14 @@ export interface ImportValidationResult {
   errors: ImportRowError[];
 }
 
-export interface SpecimenTypeIndicatorImportItem {
-  rowNumber: number;
-  indicatorName: string;
-  indicatorId?: string;
-  isValid: boolean;
-  errorMessage?: string;
-}
-
 export interface SpecimenTypeImportPreviewGroup {
+  rowNumber: number;
   categoryName: string;
   categoryId?: string;
   specimenTypeName: string;
   generatedCode?: string;
   isNew: boolean;
   existingId?: string;
-  indicators: SpecimenTypeIndicatorImportItem[];
   isValid: boolean;
   errors: string[];
 }
@@ -61,7 +53,6 @@ export interface SpecimenTypeImportPreviewDto {
   totalSpecimenTypes: number;
   newSpecimenTypes: number;
   updateSpecimenTypes: number;
-  totalIndicators: number;
   errorFileBase64?: string;
   errorFileName?: string;
 }

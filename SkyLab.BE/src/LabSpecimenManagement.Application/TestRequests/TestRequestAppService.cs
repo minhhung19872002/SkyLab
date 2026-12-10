@@ -279,8 +279,8 @@ public partial class TestRequestAppService :
         var indicatorEntityById = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(detailIndicatorIds);
 
         var detailGroupIds = indicatorEntityById.Values
-            .Where(i => i.IndicatorGroupId != Guid.Empty)
-            .Select(i => i.IndicatorGroupId).Distinct().ToList();
+            .Where(i => i.IndicatorGroupId.HasValue && i.IndicatorGroupId != Guid.Empty)
+            .Select(i => i.IndicatorGroupId!.Value).Distinct().ToList();
         var groupById = await Snapshot.GetDictionaryIncludingDeletedAsync<IndicatorGroup>(detailGroupIds);
 
         var labNameById = await Snapshot.GetLaboratoryNamesIncludingDeletedAsync(allSampleIndicators.Select(i => i.LaboratoryId));
@@ -327,16 +327,14 @@ public partial class TestRequestAppService :
                 // Snapshot trước, master (kể cả đã xóa mềm) làm fallback — không throw khi chỉ tiêu đã bị xóa
                 var indicatorEntity = indicatorEntityById.GetValueOrDefault(indicator.IndicatorId);
 
-                // Get indicator group info for auto-fill LaboratoryId
+                // Get indicator group name
                 string? indicatorGroupName = null;
-                Guid? indicatorGroupLaboratoryId = null;
-                if (indicatorEntity != null && indicatorEntity.IndicatorGroupId != Guid.Empty)
+                if (indicatorEntity?.IndicatorGroupId is Guid groupId && groupId != Guid.Empty)
                 {
-                    var indicatorGroup = groupById.GetValueOrDefault(indicatorEntity.IndicatorGroupId);
+                    var indicatorGroup = groupById.GetValueOrDefault(groupId);
                     if (indicatorGroup != null)
                     {
                         indicatorGroupName = indicatorGroup.Name;
-                        indicatorGroupLaboratoryId = indicatorGroup.LaboratoryId;
                     }
                 }
                 indicatorGroupName = MasterDataSnapshotService.Pick(indicator.IndicatorGroupName, indicatorGroupName);
@@ -408,7 +406,7 @@ public partial class TestRequestAppService :
                     IndicatorName = MasterDataSnapshotService.Pick(indicator.IndicatorName, indicatorEntity?.Name),
                     IndicatorFormattedName = MasterDataSnapshotService.Pick(indicator.IndicatorFormattedName, indicatorEntity?.FormattedName),
                     IndicatorGroupName = indicatorGroupName,
-                    IndicatorGroupLaboratoryId = indicatorGroupLaboratoryId,
+                    IndicatorDefaultLaboratoryId = indicatorEntity != null && indicatorEntity.LaboratoryId != Guid.Empty ? indicatorEntity.LaboratoryId : null,
                     TestMethodId = indicator.TestMethodId,
                     TestMethodCode = testMethodCode,
                     TestMethodName = testMethodName,

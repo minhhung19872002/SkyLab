@@ -62,6 +62,29 @@ export const getApiErrorMessage = (
 };
 
 /**
+ * Lấy lỗi của 1 field cụ thể (vd "name") từ response validation của API,
+ * để gắn vào đúng ô trên form. Tên field so không phân biệt hoa thường.
+ * Hỗ trợ { errors: { name: ["..."] } } và { name: ["..."] }.
+ */
+export const getApiFieldError = (error: unknown, field: string): string | null => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const responseData = (error as any)?.response?.data;
+  if (!responseData || typeof responseData !== "object") return null;
+
+  const wanted = field.toLowerCase();
+  const sources = [responseData.errors, responseData];
+  for (const source of sources) {
+    if (!source || typeof source !== "object") continue;
+    for (const [key, value] of Object.entries(source)) {
+      if (key.toLowerCase() !== wanted) continue;
+      if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+      if (typeof value === "string") return value;
+    }
+  }
+  return null;
+};
+
+/**
  * Extract all error messages from an errors object
  */
 const extractAllErrorsFromObject = (obj: unknown): string[] => {

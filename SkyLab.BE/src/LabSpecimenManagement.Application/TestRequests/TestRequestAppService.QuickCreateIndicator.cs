@@ -27,7 +27,10 @@ public partial class TestRequestAppService
             throw new UserFriendlyException("Vui lòng thêm ít nhất 1 chỉ tiêu");
         }
 
-        var group = await _indicatorGroupRepository.GetAsync(input.IndicatorGroupId);
+        // Nhóm chỉ tiêu không bắt buộc
+        var group = input.IndicatorGroupId.HasValue
+            ? await _indicatorGroupRepository.GetAsync(input.IndicatorGroupId.Value)
+            : null;
 
         var specimenTypeIds = input.Indicators.Select(i => i.SpecimenTypeId).Distinct().ToList();
         var specimenTypes = await _specimenTypeRepository.GetListAsync(s => specimenTypeIds.Contains(s.Id));
@@ -38,6 +41,23 @@ public partial class TestRequestAppService
 
         var existingCodes = await GetAllExistingIndicatorCodesAsync();
         var nextSequence = GetMaxIndicatorSequence(existingCodes) + 1;
+
+        // Cùng quy tắc trùng tên với danh mục Chỉ tiêu: tên chỉ tiêu không trùng toàn hệ thống
+        // (kể cả chỉ tiêu phụ, chỉ tiêu ngừng), chỉ tiêu phụ không trùng tên cha / trùng nhau trong cùng cha.
+        var validItems = input.Indicators
+            .Where(i => !string.IsNullOrWhiteSpace(StringHelper.NormalizeAndTrim(i.Name)))
+            .ToList();
+        foreach (var item in validItems)
+        {
+            IndicatorNameRules.EnsureSubNamesValid(
+                StringHelper.NormalizeAndTrim(item.Name),
+                item.SubIndicators
+                    .Select(s => StringHelper.NormalizeAndTrim(s.Name))
+                    .Where(n => !string.IsNullOrWhiteSpace(n)));
+        }
+        await IndicatorNameRules.EnsureUniqueAsync(
+            _indicatorRepository,
+            validItems.Select(i => StringHelper.NormalizeAndTrim(i.Name)).ToList());
 
         var results = new List<QuickCreateIndicatorResultItemDto>();
 
@@ -54,8 +74,6 @@ public partial class TestRequestAppService
                 continue;
             }
 
-            await EnsureIndicatorDoesNotExistAsync(item.SpecimenTypeId, normalizedName);
-
             var parentCode = _codeGenerator.GenerateCode(IndicatorCodePrefix, nextSequence - 1);
             existingCodes.Add(parentCode);
             nextSequence++;
@@ -64,7 +82,8 @@ public partial class TestRequestAppService
                 GuidGenerator.Create(),
                 parentCode,
                 normalizedName,
-                input.IndicatorGroupId)
+                input.IndicatorGroupId,
+                input.LaboratoryId)
             {
                 IsActive = true,
                 FormattedName = SanitizeIndicatorHtml(item.FormattedName),
@@ -117,6 +136,7 @@ public partial class TestRequestAppService
                     subCode,
                     normalizedSubName,
                     input.IndicatorGroupId,
+                    input.LaboratoryId,
                     parentIndicator.Id)
                 {
                     IsActive = true,
@@ -160,7 +180,7 @@ public partial class TestRequestAppService
         return new QuickCreateIndicatorsFromTestRequestResultDto { Results = results };
     }
 
-    private static IndicatorDto MapToIndicatorDto(Indicator indicator, IndicatorGroup group)
+    private static IndicatorDto MapToIndicatorDto(Indicator indicator, IndicatorGroup? group)
     {
         return new IndicatorDto
         {
@@ -168,38 +188,13 @@ public partial class TestRequestAppService
             Code = indicator.Code,
             Name = indicator.Name,
             FormattedName = indicator.FormattedName,
-            IndicatorGroupId = group.Id,
-            IndicatorGroupName = group.Name,
+            IndicatorGroupId = group?.Id,
+            IndicatorGroupName = group?.Name,
             IsActive = indicator.IsActive,
             SortOrder = indicator.SortOrder,
             CanDelete = true,
             ParentIndicatorId = indicator.ParentIndicatorId,
         };
-    }
-
-    private async Task EnsureIndicatorDoesNotExistAsync(Guid specimenTypeId, string normalizedName)
-    {
-        var specimenTypeIndicatorQuery = await _specimenTypeIndicatorRepository.GetQueryableAsync();
-        var linkedIndicatorIds = specimenTypeIndicatorQuery
-            .Where(x => x.SpecimenTypeId == specimenTypeId)
-            .Select(x => x.IndicatorId)
-            .Distinct()
-            .ToList();
-
-        if (linkedIndicatorIds.Count == 0)
-        {
-            return;
-        }
-
-        var indicatorQuery = await _indicatorRepository.GetQueryableAsync();
-        var alreadyExists = indicatorQuery.Any(x =>
-            linkedIndicatorIds.Contains(x.Id) &&
-            x.Name.ToLower() == normalizedName.ToLower());
-
-        if (alreadyExists)
-        {
-            throw new UserFriendlyException($"Chỉ tiêu \"{normalizedName}\" đã tồn tại trong nền mẫu này");
-        }
     }
 
     private async Task<HashSet<string>> GetAllExistingIndicatorCodesAsync()

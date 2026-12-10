@@ -1,88 +1,58 @@
-import { useMemo, useRef, forwardRef, useImperativeHandle } from "react";
+import { useMemo, forwardRef, useImperativeHandle } from "react";
 import { Form } from "antd";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useIndicatorsData, useIndicatorsActions, useIndicatorMethodsActions } from "./hooks";
-import { getIndicatorColumns, getGroupColumns } from "./constants";
+import { useIndicatorsData, useIndicatorsActions } from "./hooks";
+import { getIndicatorColumns } from "./constants";
 import {
   IndicatorsTable,
-  GroupModal,
   IndicatorModal,
   BulkCreateModal,
   ImportIndicatorModal,
-  ImportGroupModal,
   ImportIndicatorGroupModal,
   AdminImportNameModal,
-  AddMethodToIndicatorModal,
-  EditMethodModal,
 } from "./components";
-import type { IndicatorsTableRef } from "./components/IndicatorsTable";
 import { IndicatorsTabProps, IndicatorsActions } from "./types";
-import {
-  indicatorSchema,
-  indicatorGroupSchema,
-  IndicatorFormData,
-  IndicatorGroupFormData,
-} from "./schemas/indicatorSchema";
+import { indicatorSchema, IndicatorFormData } from "./schemas/indicatorSchema";
 
 const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDataChange }, ref) => {
-  const tableRef = useRef<IndicatorsTableRef>(null);
 
   const {
     indicators,
     loading,
     searchText,
-    expandedRowKeys,
+    groupFilter,
     selectedRowKeys,
     batchLoading,
     groupOptions,
+    groupFilterOptions,
     laboratoryOptions,
-    groupedData,
+    pagedIndicators,
     totalCount,
     currentPage,
     pageSize,
-    filterSpecimenTypeIds,
-    filterTestMethodIds,
-    specimenTypeFilterOptions,
-    testMethodFilterOptions,
     setSearchText,
-    setExpandedRowKeys,
+    setGroupFilter,
     setSelectedRowKeys,
     setBatchLoading,
-    setFilterSpecimenTypeIds,
-    setFilterTestMethodIds,
     handlePageChange,
     fetchData,
   } = useIndicatorsData();
 
   const {
     // Modal states
-    groupModalOpen,
-    setGroupModalOpen,
     indicatorModalOpen,
     setIndicatorModalOpen,
     bulkModalOpen,
     setBulkModalOpen,
     importModalOpen,
     setImportModalOpen,
-    importGroupModalOpen,
-    setImportGroupModalOpen,
-    editingGroup,
     editingIndicator,
     modalLoading,
     importResult,
     setImportResult,
-    importGroupResult,
-    setImportGroupResult,
     fileList,
     setFileList,
-    groupFileList,
-    setGroupFileList,
-    // Group actions
-    handleCreateGroup,
-    handleEditGroup,
-    handleDeleteGroup,
-    handleGroupModalOk,
     // Indicator actions
     handleEditIndicator,
     handleDeleteIndicator,
@@ -97,7 +67,6 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
     handleBulkModalOk,
     // Import
     handleImportExcel,
-    handleImportGroupExcel,
     // Import nhóm chỉ tiêu mới (với preview)
     importIndicatorGroupModalOpen,
     setImportIndicatorGroupModalOpen,
@@ -120,46 +89,15 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
     handleConfirmAdminImport,
     handleResetAdminImport,
   } = useIndicatorsActions({
-    indicators,
     selectedRowKeys,
     setSelectedRowKeys,
     setBatchLoading,
     fetchData,
     onDataChange,
   });
-
-  const {
-    specimenTypes,
-    testMethods,
-    addMethodModalOpen,
-    addMethodLoading,
-    addMethodTarget,
-    handleOpenAddMethod,
-    handleAddMethodOk,
-    handleAddMethodCancel,
-    editMethodModalOpen,
-    editMethodLoading,
-    editingMethod,
-    editMethodIndicatorName,
-    editMethodIndicatorFormattedName,
-    editMethodExistingKeys,
-    handleOpenEditMethod,
-    handleEditMethodOk,
-    handleEditMethodCancel,
-    handleToggleMethodActive,
-    handleDeleteMethod,
-  } = useIndicatorMethodsActions({
-    invalidateMethodsMap: () => tableRef.current?.invalidateMethodsCache(),
-    fetchData,
-  });
-
-  const groupForm = useForm<IndicatorGroupFormData>({
-    resolver: yupResolver(indicatorGroupSchema) as any,
-    defaultValues: { name: "", isActive: true, laboratoryId: undefined },
-  });
   const indicatorForm = useForm<IndicatorFormData>({
     resolver: yupResolver(indicatorSchema) as any,
-    defaultValues: { indicatorGroupId: "", name: "", isActive: true },
+    defaultValues: { indicatorGroupId: null, laboratoryId: "", name: "", isActive: true },
   });
   const [bulkForm] = Form.useForm();
 
@@ -179,19 +117,9 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
     ],
   );
 
-  const groupColumns = useMemo(
-    () =>
-      getGroupColumns(
-        (group) => handleEditGroup(group, groupForm),
-        handleDeleteGroup,
-      ),
-    [handleEditGroup, handleDeleteGroup, groupForm],
-  );
-
   // Expose actions to parent
   useImperativeHandle(ref, () => ({
     handleBulkCreate: () => handleBulkCreate(bulkForm),
-    handleCreateGroup: () => handleCreateGroup(groupForm),
     handleDownloadTemplate: handleDownloadIndicatorGroupTemplate,
     handleImport: () => setImportIndicatorGroupModalOpen(true),
     handleDownloadAdminTemplate,
@@ -200,52 +128,26 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
 
   return (
     <>
-
       <IndicatorsTable
-        ref={tableRef}
         loading={loading}
         batchLoading={batchLoading}
-        groupedData={groupedData}
-        expandedRowKeys={expandedRowKeys}
+        dataSource={pagedIndicators}
         selectedRowKeys={selectedRowKeys}
         indicators={indicators}
-        groupColumns={groupColumns}
-        indicatorColumns={indicatorColumns}
-        onExpandedRowsChange={setExpandedRowKeys}
+        columns={indicatorColumns}
         onSelectedRowsChange={setSelectedRowKeys}
         onBatchDelete={handleBatchDelete}
         onBatchDeactivate={handleBatchDeactivate}
         onBatchActivate={handleBatchActivate}
-        onAddMethod={handleOpenAddMethod}
-        onEditMethod={handleOpenEditMethod}
-        onDeleteMethod={handleDeleteMethod}
-        onToggleMethodActive={handleToggleMethodActive}
         searchText={searchText}
-        filterSpecimenTypeIds={filterSpecimenTypeIds}
-        filterTestMethodIds={filterTestMethodIds}
-        specimenTypeOptions={specimenTypeFilterOptions}
-        testMethodOptions={testMethodFilterOptions}
         onSearchChange={setSearchText}
-        onFilterSpecimenTypeChange={setFilterSpecimenTypeIds}
-        onFilterTestMethodChange={setFilterTestMethodIds}
+        groupFilter={groupFilter}
+        groupFilterOptions={groupFilterOptions}
+        onGroupFilterChange={setGroupFilter}
         totalCount={totalCount}
         currentPage={currentPage}
         pageSize={pageSize}
         onPageChange={handlePageChange}
-      />
-
-      {/* Group Modal */}
-      <GroupModal
-        open={groupModalOpen}
-        loading={modalLoading}
-        editingGroup={editingGroup}
-        form={groupForm}
-        laboratoryOptions={laboratoryOptions}
-        onOk={(data) => handleGroupModalOk(data, groupForm)}
-        onCancel={() => {
-          setGroupModalOpen(false);
-          groupForm.reset();
-        }}
       />
 
       {/* Single Indicator Modal */}
@@ -255,6 +157,7 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
         editingIndicator={editingIndicator}
         form={indicatorForm}
         groupOptions={groupOptions}
+        laboratoryOptions={laboratoryOptions}
         onOk={(data) => handleIndicatorModalOk(data, indicatorForm)}
         onCancel={() => {
           setIndicatorModalOpen(false);
@@ -268,6 +171,7 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
         loading={modalLoading}
         form={bulkForm}
         groupOptions={groupOptions}
+        laboratoryOptions={laboratoryOptions}
         onOk={() => handleBulkModalOk(bulkForm)}
         onCancel={() => {
           setBulkModalOpen(false);
@@ -287,21 +191,6 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
           setImportModalOpen(false);
           setImportResult(null);
           setFileList([]);
-        }}
-      />
-
-      {/* Import Group Excel Modal */}
-      <ImportGroupModal
-        open={importGroupModalOpen}
-        loading={modalLoading}
-        fileList={groupFileList}
-        importResult={importGroupResult}
-        onFileListChange={setGroupFileList}
-        onOk={handleImportGroupExcel}
-        onCancel={() => {
-          setImportGroupModalOpen(false);
-          setImportGroupResult(null);
-          setGroupFileList([]);
         }}
       />
 
@@ -336,36 +225,6 @@ const IndicatorsList = forwardRef<IndicatorsActions, IndicatorsTabProps>(({ onDa
           handleResetAdminImport();
         }}
         onReset={handleResetAdminImport}
-      />
-
-      {/* Add Method to Indicator Modal */}
-      {addMethodTarget && (
-        <AddMethodToIndicatorModal
-          open={addMethodModalOpen}
-          loading={addMethodLoading}
-          indicatorId={addMethodTarget.id}
-          indicatorName={addMethodTarget.name}
-          indicatorFormattedName={addMethodTarget.formattedName}
-          specimenTypes={specimenTypes}
-          testMethods={testMethods}
-          existingMethodKeys={addMethodTarget.existingKeys}
-          onOk={handleAddMethodOk}
-          onCancel={handleAddMethodCancel}
-        />
-      )}
-
-      {/* Edit Method Modal */}
-      <EditMethodModal
-        open={editMethodModalOpen}
-        loading={editMethodLoading}
-        indicatorName={editMethodIndicatorName}
-        indicatorFormattedName={editMethodIndicatorFormattedName}
-        record={editingMethod}
-        specimenTypes={specimenTypes}
-        testMethods={testMethods}
-        existingMethodKeys={editMethodExistingKeys}
-        onOk={handleEditMethodOk}
-        onCancel={handleEditMethodCancel}
       />
     </>
   );

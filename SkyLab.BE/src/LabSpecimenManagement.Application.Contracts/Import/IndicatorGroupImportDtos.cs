@@ -13,6 +13,11 @@ namespace LabSpecimenManagement.Import;
 public class IndicatorGroupImportRow
 {
     /// <summary>
+    /// Số dòng trong file Excel (dòng 1 = header)
+    /// </summary>
+    public int RowNumber { get; set; }
+
+    /// <summary>
     /// Tên nhóm chỉ tiêu - dùng để match IndicatorGroup (upsert)
     /// </summary>
     public string IndicatorGroupName { get; set; } = string.Empty;
@@ -387,15 +392,44 @@ public class IndicatorGroupImportPreviewDto
 
 #endregion
 
-#region Admin Indicator Name Import (simplified — chỉ cập nhật tên chỉ tiêu)
+#region Admin Indicator Import (cột Action A/U/D — khớp theo ID)
+
+/// <summary>Trạng thái 1 dòng khi xem trước import admin chỉ tiêu.</summary>
+public static class AdminIndicatorRowStatus
+{
+    public const string Add = "Add";
+    public const string Update = "Update";
+    public const string Delete = "Delete";
+    public const string Unchanged = "Unchanged";
+    /// <summary>A trùng chỉ tiêu đã có → bỏ qua</summary>
+    public const string Skip = "Skip";
+    public const string Error = "Error";
+}
 
 public class AdminIndicatorNamePreviewItem
 {
     public int RowNumber { get; set; }
-    public Guid IndicatorId { get; set; }
+    /// <summary>A / U / D (giá trị cột Action)</summary>
+    public string Action { get; set; } = string.Empty;
+    /// <summary>Xem <see cref="AdminIndicatorRowStatus"/></summary>
+    public string Status { get; set; } = string.Empty;
+    public Guid? IndicatorId { get; set; }
+    public string? Code { get; set; }
+    public bool IsSubIndicator { get; set; }
+    /// <summary>Nhóm hiện tại (U/D)</summary>
     public string GroupName { get; set; } = string.Empty;
+    /// <summary>Nhóm trong file (A/U)</summary>
+    public string NewGroupName { get; set; } = string.Empty;
+    public Guid? NewGroupId { get; set; }
     public string CurrentFormattedName { get; set; } = string.Empty;
     public string NewFormattedName { get; set; } = string.Empty;
+    public string CurrentLaboratoryName { get; set; } = string.Empty;
+    /// <summary>Khoa phòng sau khi import</summary>
+    public string LaboratoryName { get; set; } = string.Empty;
+    public Guid? LaboratoryId { get; set; }
+    /// <summary>Số chỉ tiêu phụ bị xóa kèm (D)</summary>
+    public int SubIndicatorCount { get; set; }
+    public string? Note { get; set; }
     public bool IsChanged { get; set; }
     public bool IsValid { get; set; }
     public List<string> Errors { get; set; } = new();
@@ -403,13 +437,24 @@ public class AdminIndicatorNamePreviewItem
 
 public class AdminIndicatorNamePreviewDto
 {
+    /// <summary>Tổng số dòng có dữ liệu (kể cả dòng không có Action)</summary>
     public int TotalRows { get; set; }
+    public int AddRows { get; set; }
+    public int UpdateRows { get; set; }
+    public int DeleteRows { get; set; }
+    /// <summary>Số chỉ tiêu phụ bị xóa kèm theo các dòng D</summary>
+    public int DeleteSubIndicatorCount { get; set; }
+    /// <summary>= Add + Update + Delete</summary>
     public int ChangedRows { get; set; }
     public int UnchangedRows { get; set; }
+    /// <summary>Dòng không có Action + dòng A trùng chỉ tiêu đã có</summary>
+    public int SkippedRows { get; set; }
     public int ErrorRows { get; set; }
+    /// <summary>Chỉ gồm các dòng có Action</summary>
     public List<AdminIndicatorNamePreviewItem> Items { get; set; } = new();
     public string? ErrorFileBase64 { get; set; }
     public string? ErrorFileName { get; set; }
 }
 
 #endregion
+

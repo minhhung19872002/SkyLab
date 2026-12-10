@@ -132,6 +132,22 @@ public class SpecimenTypeAppService :
         return await base.UpdateAsync(id, input);
     }
 
+    /// <summary>
+    /// Nền mẫu không còn quản lý chỉ tiêu riêng (BA 02/12) — chỉ tiêu của nền mẫu nằm ở
+    /// Dịch vụ &amp; Bảng giá, nên chặn xóa khi còn dòng dịch vụ dùng nền mẫu này.
+    /// </summary>
+    public override async Task DeleteAsync(Guid id)
+    {
+        var inUse = await _testMethodIndicatorRepository.AnyAsync(x => x.SpecimenTypeId == id);
+        if (inUse)
+        {
+            throw new UserFriendlyException(
+                "Không thể xóa nền mẫu vì đang được dùng trong Dịch vụ & Bảng giá. Vui lòng ngừng hoạt động thay vì xóa.");
+        }
+
+        await base.DeleteAsync(id);
+    }
+
     private async Task<Dictionary<string, string>> ValidateDuplicateAsync(string? code, string name, Guid? excludeId)
     {
         var errors = new Dictionary<string, string>();
@@ -146,18 +162,25 @@ public class SpecimenTypeAppService :
 
             if (duplicateCode != null)
             {
-                errors["code"] = "Mã loại mẫu đã tồn tại";
+                errors["code"] = "Mã nền mẫu đã tồn tại";
             }
         }
 
-        // Check duplicate name
-        var duplicateName = query.FirstOrDefault(x =>
-            x.Name.ToLower() == name.ToLower() &&
-            (excludeId == null || x.Id != excludeId));
-
-        if (duplicateName != null)
+        // Check duplicate name — cùng luật với import (BA 02/12): không phân biệt hoa thường,
+        // gộp khoảng trắng (kể cả NBSP), chuẩn hóa NFC; tính cả nền mẫu ngừng sử dụng.
+        var nameKey = StringHelper.ToComparisonKey(name);
+        if (nameKey.Length > 0)
         {
-            errors["name"] = "Tên loại mẫu đã tồn tại";
+            var others = await AsyncExecuter.ToListAsync(
+                query.Where(x => excludeId == null || x.Id != excludeId)
+                     .Select(x => new { x.Code, x.Name, x.IsActive }));
+
+            var duplicateName = others.FirstOrDefault(x => StringHelper.ToComparisonKey(x.Name) == nameKey);
+            if (duplicateName != null)
+            {
+                var suffix = duplicateName.IsActive ? "" : ", đang ngừng sử dụng";
+                errors["name"] = $"Tên nền mẫu đã tồn tại ({duplicateName.Code}{suffix})";
+            }
         }
 
         return errors;
@@ -264,8 +287,8 @@ public class SpecimenTypeAppService :
                     .Select(sti =>
                     {
                         var indicator = indicatorById.GetValueOrDefault(sti.IndicatorId);
-                        var indicatorGroup = indicator != null
-                            ? groupById.GetValueOrDefault(indicator.IndicatorGroupId)
+                        var indicatorGroup = indicator?.IndicatorGroupId is Guid groupId
+                            ? groupById.GetValueOrDefault(groupId)
                             : null;
 
                         return new SpecimenTypeIndicatorDto
@@ -519,9 +542,9 @@ public class SpecimenTypeAppService :
         // Get indicator and group info for response
         var indicator = await _indicatorRepository.FindAsync(entity.IndicatorId);
         IndicatorGroup? indicatorGroup = null;
-        if (indicator != null)
+        if (indicator?.IndicatorGroupId is Guid groupId)
         {
-            indicatorGroup = await _indicatorGroupRepository.FindAsync(indicator.IndicatorGroupId);
+            indicatorGroup = await _indicatorGroupRepository.FindAsync(groupId);
         }
 
         return new SpecimenTypeIndicatorDto

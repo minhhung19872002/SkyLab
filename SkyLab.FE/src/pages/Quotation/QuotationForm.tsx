@@ -72,6 +72,10 @@ interface ComboGroupInfo {
 
 const stripHtml = (s: string) => s.replace(/<[^>]*>/g, "");
 
+// Khớp [StringLength(256)] của CreateUpdateQuotationSampleDto.SampleName (BE)
+const SAMPLE_NAME_MAX_LENGTH = 256;
+const getSampleNameInputId = (sampleKey: string) => `quotation-sample-name-${sampleKey}`;
+
 const getComboGroups = (
   indicators: QuotationSampleIndicatorFormData[]
 ): Record<string, ComboGroupInfo> => {
@@ -172,6 +176,8 @@ const QuotationForm: React.FC = () => {
   const [currentSampleKey, setCurrentSampleKey] = useState<string | null>(null);
   const [expandedSamples, setExpandedSamples] = useState<Set<string>>(new Set());
   const [importModalVisible, setImportModalVisible] = useState(false);
+  // Bật sau lần bấm Lưu đầu tiên: ô tên mẫu trống mới hiện lỗi (gõ lại tên thì lỗi tự mất)
+  const [showSampleNameErrors, setShowSampleNameErrors] = useState(false);
   const [organizationOptions, setOrganizationOptions] = useState<
     OrganizationOption[]
   >([]);
@@ -472,6 +478,12 @@ const QuotationForm: React.FC = () => {
     0
   );
 
+  // Tổng số mẫu = tổng SL các dòng (khớp số mẫu sinh ra ở phiếu yêu cầu và PDF)
+  const totalSampleQuantity = samples.reduce(
+    (sum, sample) => sum + (sample.quantity || 1),
+    0
+  );
+
   // Calculate total indicator count
   const totalIndicatorCount = samples.reduce(
     (sum, sample) => sum + sample.indicators.length,
@@ -499,12 +511,19 @@ const QuotationForm: React.FC = () => {
 
   // Handle save
   const handleSave = async () => {
+    const firstEmptyNameSample = samples.find((s) => !s.sampleName?.trim());
+    setShowSampleNameErrors(true);
     try {
       await form.validateFields();
       const values = form.getFieldsValue();
 
       if (samples.length === 0) {
         message.warning("Vui lòng thêm ít nhất một mẫu");
+        return;
+      }
+
+      if (firstEmptyNameSample) {
+        document.getElementById(getSampleNameInputId(firstEmptyNameSample.key))?.focus();
         return;
       }
 
@@ -532,7 +551,7 @@ const QuotationForm: React.FC = () => {
         samples: samples.map((sample, sampleIdx) => ({
           id: sample.id,
           sortOrder: sampleIdx + 1,
-          sampleName: sample.sampleName,
+          sampleName: sample.sampleName.trim(),
           quantity: sample.quantity || 1,
           indicators: sample.indicators.map((ind, indIdx) => ({
             id: ind.id,
@@ -572,6 +591,8 @@ const QuotationForm: React.FC = () => {
         navigate(PATH_ROUTES.quotations.view(created.id));
       }
     } catch (error: any) {
+      // Lỗi nhập liệu của form (antd validateFields) đã hiện tại từng ô → không toast chung
+      if (error?.errorFields) return;
       console.error("Failed to save quotation:", error);
       message.error(getApiErrorMessage(error, "Lưu báo giá thất bại"));
     } finally {
@@ -736,6 +757,7 @@ const QuotationForm: React.FC = () => {
     const hasIndicators = sample.indicators.length > 0;
     const sortedIndicators = sortIndicatorsForCombo(sample.indicators);
     const comboGroups = getComboGroups(sortedIndicators);
+    const sampleNameError = showSampleNameErrors && !sample.sampleName?.trim();
 
     return (
       <React.Fragment key={sample.key}>
@@ -758,12 +780,22 @@ const QuotationForm: React.FC = () => {
                 >
                   {isExpanded ? <DownOutlined style={{ fontSize: 12 }} /> : <RightOutlined style={{ fontSize: 12 }} />}
                 </span>
-                <Input
-                  value={sample.sampleName}
-                  onChange={(e) => handleUpdateSampleName(sample.key, e.target.value)}
-                  onClick={(e) => e.stopPropagation()}
-                  style={{ width: 200 }}
-                />
+                <div style={{ width: 200 }}>
+                  <Input
+                    id={getSampleNameInputId(sample.key)}
+                    value={sample.sampleName}
+                    onChange={(e) => handleUpdateSampleName(sample.key, e.target.value)}
+                    onClick={(e) => e.stopPropagation()}
+                    maxLength={SAMPLE_NAME_MAX_LENGTH}
+                    placeholder="Tên mẫu"
+                    status={sampleNameError ? "error" : undefined}
+                  />
+                  {sampleNameError && (
+                    <div style={{ color: "#ff4d4f", fontSize: 12, marginTop: 2 }}>
+                      Vui lòng nhập tên mẫu
+                    </div>
+                  )}
+                </div>
                 <InputNumber
                   value={sample.quantity}
                   onChange={(val) => handleUpdateSampleQuantity(sample.key, val)}
@@ -1038,7 +1070,7 @@ const QuotationForm: React.FC = () => {
             >
               <Row gutter={48}>
                 <Col>
-                  <Statistic title="Tổng số mẫu" value={samples.length} />
+                  <Statistic title="Tổng số mẫu" value={totalSampleQuantity} />
                 </Col>
                 <Col>
                   <Statistic title="Tổng số chỉ tiêu" value={totalIndicatorCount} />

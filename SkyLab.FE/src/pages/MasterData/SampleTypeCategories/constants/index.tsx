@@ -23,7 +23,7 @@ export const getCategoryColumns = (
     render: (name: string, record) => (
       <Space wrap style={{ maxWidth: "100%" }}>
         <span style={{ fontWeight: 500 }}>{name}</span>
-        <Tag color="blue">{record.specimenTypeCount || record.specimenTypes?.length || 0} loại mẫu</Tag>
+        <Tag color="blue">{record.specimenTypeCount || record.specimenTypes?.length || 0} nền mẫu</Tag>
       </Space>
     ),
   },
@@ -94,7 +94,7 @@ export const getCategoryColumns = (
           {canDelete && (
             <Popconfirm
               title="Bạn có chắc chắn muốn xóa danh mục này?"
-              description="Chỉ có thể xóa nếu không còn loại mẫu bên trong."
+              description="Chỉ có thể xóa nếu không còn nền mẫu bên trong."
               onConfirm={(e) => {
                 e?.stopPropagation();
                 handleDelete(record.id);
@@ -128,7 +128,7 @@ export const getSpecimenTypeColumns = (): ColumnsType<SpecimenTypeWithKey> => [
     width: 100,
   },
   {
-    title: "Tên loại mẫu",
+    title: "Tên nền mẫu",
     dataIndex: "name",
     key: "name",
     width: 200,

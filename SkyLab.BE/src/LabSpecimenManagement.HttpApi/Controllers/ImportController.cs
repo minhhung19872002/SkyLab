@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -176,7 +177,7 @@ public class ImportController : LabSpecimenManagementController
     }
 
     /// <summary>
-    /// Import TestMethods with Indicators (upsert logic)
+    /// Import TestMethods: chỉ thêm mới, tên trùng PP đã có / trùng trong file → lỗi, không ghi gì
     /// </summary>
     [HttpPost("test-methods-with-indicators")]
     [Authorize(LabSpecimenManagementPermissions.Import.TestMethods)]
@@ -378,6 +379,40 @@ public class ImportController : LabSpecimenManagementController
 
     #endregion
 
+    #region Admin TestMethod Import (ID | Tên phương pháp | Action A/U/D — khớp theo ID)
+
+    [HttpGet("test-methods/admin-template")]
+    [Authorize(LabSpecimenManagementPermissions.Import.Default)]
+    public virtual async Task<IActionResult> GetAdminTestMethodTemplateAsync()
+    {
+        var bytes = await _importAppService.GetAdminTestMethodTemplateAsync();
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "AdminTemplate_PhuongPhapThu.xlsx");
+    }
+
+    [HttpPost("test-methods/admin-preview")]
+    [Authorize(LabSpecimenManagementPermissions.Import.Default)]
+    [DisableValidation]
+    public virtual async Task<AdminTestMethodPreviewDto> PreviewAdminTestMethodsAsync(IFormFile file)
+    {
+        ValidateFile(file);
+        using var memoryStream = new System.IO.MemoryStream();
+        await file.CopyToAsync(memoryStream);
+        return await _importAppService.PreviewAdminTestMethodsAsync(memoryStream.ToArray());
+    }
+
+    [HttpPost("test-methods/admin")]
+    [Authorize(LabSpecimenManagementPermissions.Import.Default)]
+    [DisableValidation]
+    public virtual async Task<ImportResultDto> ImportAdminTestMethodsAsync(IFormFile file)
+    {
+        ValidateFile(file);
+        using var memoryStream = new System.IO.MemoryStream();
+        await file.CopyToAsync(memoryStream);
+        return await _importAppService.ImportAdminTestMethodsAsync(memoryStream.ToArray());
+    }
+
+    #endregion
+
     #region Specimen Import for TestRequestForm
 
     /// <summary>
@@ -472,7 +507,7 @@ public class ImportController : LabSpecimenManagementController
 
     /// <summary>
     /// Get template for importing SpecimenType
-    /// Template columns: Tên Danh mục loại, Nền mẫu, Tên chỉ tiêu
+    /// Template trống, cột: Tên Danh mục nền mẫu, Nền mẫu
     /// </summary>
     [HttpGet("specimen-types/template")]
     [Authorize(LabSpecimenManagementPermissions.MasterData.Default)]
@@ -484,7 +519,7 @@ public class ImportController : LabSpecimenManagementController
 
     /// <summary>
     /// Preview SpecimenType import - validates data without saving
-    /// Upsert: match by (CategoryName + SpecimenTypeName) normalized
+    /// Chỉ thêm mới: tên nền mẫu trùng nền mẫu đã có / trùng trong file → lỗi
     /// Auto-generate unique Code for new SpecimenTypes
     /// </summary>
     [HttpPost("specimen-types/preview")]
@@ -501,7 +536,7 @@ public class ImportController : LabSpecimenManagementController
 
     /// <summary>
     /// Import SpecimenTypes from Excel file
-    /// Upsert logic: match by (CategoryName + SpecimenTypeName) normalized
+    /// Chỉ thêm mới: có dòng lỗi thì không ghi gì
     /// Auto-generate unique Code for new SpecimenTypes
     /// </summary>
     [HttpPost("specimen-types")]

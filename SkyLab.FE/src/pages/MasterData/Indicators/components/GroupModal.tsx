@@ -3,19 +3,15 @@ import { Controller, UseFormReturn } from "react-hook-form";
 import { IndicatorGroupDto } from "../types";
 import { IndicatorGroupFormData } from "../schemas/indicatorSchema";
 
-interface LaboratoryOption {
-  value: string;
-  label: string;
-}
-
 interface GroupModalProps {
   open: boolean;
   loading: boolean;
   editingGroup: IndicatorGroupDto | null;
   form: UseFormReturn<IndicatorGroupFormData>;
-  laboratoryOptions: LaboratoryOption[];
   onOk: (data: IndicatorGroupFormData) => void;
   onCancel: () => void;
+  /** Tiêu đề khi thêm mới (mặc định "Thêm nhóm chỉ tiêu mới") */
+  title?: string;
 }
 
 const GroupModal: React.FC<GroupModalProps> = ({
@@ -23,9 +19,9 @@ const GroupModal: React.FC<GroupModalProps> = ({
   loading,
   editingGroup,
   form,
-  laboratoryOptions,
   onOk,
   onCancel,
+  title,
 }) => {
   const {
     control,
@@ -33,27 +29,9 @@ const GroupModal: React.FC<GroupModalProps> = ({
     formState: { errors },
   } = form;
 
-  // Khoa phòng đang gán cho nhóm đã ngừng → không có trong danh sách khoa đang hoạt động.
-  // Thêm option dự phòng (tên lấy từ nhóm, không cho chọn lại) để ô không hiện chuỗi ID.
-  const currentLabId = editingGroup?.laboratoryId;
-  const labOptions =
-    currentLabId && !laboratoryOptions.some((o) => o.value === currentLabId)
-      ? [
-          ...laboratoryOptions,
-          {
-            value: currentLabId,
-            label:
-              laboratoryOptions.length > 0
-                ? `${editingGroup?.laboratoryName || "(Không xác định)"} (Ngừng)`
-                : editingGroup?.laboratoryName || "(Không xác định)",
-            disabled: true,
-          },
-        ]
-      : laboratoryOptions;
-
   return (
     <Modal
-      title={editingGroup ? "Sửa nhóm chỉ tiêu" : "Thêm nhóm chỉ tiêu mới"}
+      title={editingGroup ? "Sửa nhóm chỉ tiêu" : (title ?? "Thêm nhóm chỉ tiêu mới")}
       open={open}
       onOk={handleSubmit(onOk)}
       onCancel={onCancel}
@@ -76,22 +54,6 @@ const GroupModal: React.FC<GroupModalProps> = ({
             control={control}
             render={({ field }) => (
               <Input {...field} placeholder="Nhập tên nhóm" />
-            )}
-          />
-        </Form.Item>
-        <Form.Item label="Khoa phòng thực hiện">
-          <Controller
-            name="laboratoryId"
-            control={control}
-            render={({ field }) => (
-              <Select
-                {...field}
-                allowClear
-                showSearch
-                placeholder="Chọn khoa phòng (không bắt buộc)"
-                optionFilterProp="label"
-                options={labOptions}
-              />
             )}
           />
         </Form.Item>

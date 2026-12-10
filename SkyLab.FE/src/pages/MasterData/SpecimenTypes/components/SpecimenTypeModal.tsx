@@ -39,7 +39,7 @@ const SpecimenTypeModal: React.FC<SpecimenTypeModalProps> = ({
 
   return (
     <Modal
-      title={editingItem ? "Sửa loại mẫu" : "Thêm loại mẫu mới"}
+      title={editingItem ? "Sửa nền mẫu" : "Thêm nền mẫu mới"}
       open={open}
       onOk={handleSubmit(onOk)}
       onCancel={onCancel}
@@ -52,7 +52,7 @@ const SpecimenTypeModal: React.FC<SpecimenTypeModalProps> = ({
     >
       <Form layout="vertical">
         <Form.Item
-          label="Danh mục loại mẫu"
+          label="Danh mục nền mẫu"
           required
           validateStatus={errors.sampleTypeCategoryId ? "error" : ""}
           help={errors.sampleTypeCategoryId?.message}
@@ -64,7 +64,7 @@ const SpecimenTypeModal: React.FC<SpecimenTypeModalProps> = ({
               <Select
                 {...field}
                 showSearch
-                placeholder="Chọn danh mục loại mẫu"
+                placeholder="Chọn danh mục nền mẫu"
                 optionFilterProp="label"
                 options={categoryOptions}
               />
@@ -73,7 +73,7 @@ const SpecimenTypeModal: React.FC<SpecimenTypeModalProps> = ({
         </Form.Item>
 
         <Form.Item
-          label="Tên loại mẫu"
+          label="Tên nền mẫu"
           required
           validateStatus={errors.name ? "error" : ""}
           help={errors.name?.message}
@@ -82,7 +82,7 @@ const SpecimenTypeModal: React.FC<SpecimenTypeModalProps> = ({
             name="name"
             control={control}
             render={({ field }) => (
-              <Input {...field} placeholder="Nhập tên loại mẫu" />
+              <Input {...field} placeholder="Nhập tên nền mẫu" />
             )}
           />
         </Form.Item>

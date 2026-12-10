@@ -35,9 +35,9 @@ public class Indicator : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranc
     public bool IsActive { get; set; }
 
     /// <summary>
-    /// ID nhóm chỉ tiêu
+    /// ID nhóm chỉ tiêu (không bắt buộc)
     /// </summary>
-    public Guid IndicatorGroupId { get; set; }
+    public Guid? IndicatorGroupId { get; set; }
 
     /// <summary>
     /// Thứ tự hiển thị
@@ -54,15 +54,21 @@ public class Indicator : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranc
     /// </summary>
     public bool NeedsMethodSetup { get; set; }
 
+    /// <summary>
+    /// Khoa phòng thực hiện (bắt buộc)
+    /// </summary>
+    public Guid LaboratoryId { get; set; }
+
     protected Indicator()
     {
     }
 
-    public Indicator(Guid id, string code, string name, Guid indicatorGroupId, Guid? parentIndicatorId = null) : base(id)
+    public Indicator(Guid id, string code, string name, Guid? indicatorGroupId, Guid laboratoryId, Guid? parentIndicatorId = null) : base(id)
     {
         Code = code;
         Name = name;
         IndicatorGroupId = indicatorGroupId;
+        LaboratoryId = laboratoryId;
         ParentIndicatorId = parentIndicatorId;
         IsActive = true;
         SortOrder = 0;

@@ -10,13 +10,17 @@ import {
   Button,
   Row,
   Col,
+  Alert,
 } from "antd";
 import {
   UploadOutlined,
   DownloadOutlined,
 } from "../../../../components/common/Icon";
 import type { UploadFile } from "antd/es/upload/interface";
-import type { TestMethodImportPreviewDto } from "../types";
+import type {
+  TestMethodImportPreviewDto,
+  TestMethodImportPreviewGroup,
+} from "../types";
 
 interface ImportTestMethodModalProps {
   open: boolean;
@@ -100,26 +104,28 @@ const ImportTestMethodModal: React.FC<ImportTestMethodModalProps> = ({
     {
       title: "Tên phương pháp",
       key: "testMethodName",
-      render: (_: unknown, record: TestMethodImportPreviewDto["groups"][number] & { rowNumber: number }) => (
-        <Space>
-          {record.formattedName ? (
-            <span dangerouslySetInnerHTML={{ __html: record.formattedName }} />
-          ) : (
-            <span>{record.testMethodName}</span>
-          )}
-          {record.isNew ? (
-            <Tag color="green">Mới</Tag>
-          ) : (
-            <Tag color="blue">Cập nhật</Tag>
-          )}
-        </Space>
-      ),
+      render: (_: unknown, record: TestMethodImportPreviewGroup) =>
+        record.formattedName ? (
+          <span dangerouslySetInnerHTML={{ __html: record.formattedName }} />
+        ) : (
+          <span>{record.testMethodName || "-"}</span>
+        ),
     },
     {
-      title: "Mô tả",
-      dataIndex: "description",
-      key: "description",
-      render: (text: string) => text || "-",
+      title: "Trạng thái",
+      key: "status",
+      width: 260,
+      render: (_: unknown, record: TestMethodImportPreviewGroup) =>
+        record.isValid ? (
+          <Tag color="green">Mới</Tag>
+        ) : (
+          <Space direction="vertical" size={2}>
+            <Tag color="error">Lỗi</Tag>
+            <span style={{ color: "#ff4d4f", fontSize: 12 }}>
+              {record.errors.join("; ")}
+            </span>
+          </Space>
+        ),
     },
   ];
 
@@ -128,8 +134,7 @@ const ImportTestMethodModal: React.FC<ImportTestMethodModalProps> = ({
       title="Import Phương pháp thử từ Excel"
       open={open}
       onCancel={onCancel}
-      width={700}
-      centered
+      width={800}
       styles={{ body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto" } }}
       footer={[
         <Button key="cancel" onClick={onCancel}>
@@ -146,7 +151,7 @@ const ImportTestMethodModal: React.FC<ImportTestMethodModalProps> = ({
             Xem trước
           </Button>
         ),
-        previewData && !hasErrors && (
+        previewData && !hasErrors && previewData.newTestMethods > 0 && (
           <Button
             key="import"
             type="primary"
@@ -161,6 +166,12 @@ const ImportTestMethodModal: React.FC<ImportTestMethodModalProps> = ({
       {/* Step 1: Upload file */}
       {!previewData && (
         <Space direction="vertical" style={{ width: "100%" }} size="middle">
+          <Alert
+            type="info"
+            showIcon
+            message="Chỉ thêm mới phương pháp"
+            description="Tên trùng phương pháp đã có (kể cả đang ngừng sử dụng) hoặc trùng giữa các dòng trong file sẽ báo lỗi và không ghi gì. Sửa / xóa phương pháp đã có dùng Nhập danh sách (Admin)."
+          />
           <Upload.Dragger
             fileList={fileList}
             onChange={({ fileList }) => onFileListChange(fileList)}
@@ -187,22 +198,22 @@ const ImportTestMethodModal: React.FC<ImportTestMethodModalProps> = ({
             <Row gutter={16}>
               <Col span={8}>
                 <Statistic
-                  title="Tổng phương pháp"
+                  title="Tổng dòng"
                   value={previewData.totalTestMethods}
                 />
               </Col>
               <Col span={8}>
                 <Statistic
-                  title="Mới"
+                  title="Thêm mới"
                   value={previewData.newTestMethods}
                   valueStyle={{ color: "#52c41a" }}
                 />
               </Col>
               <Col span={8}>
                 <Statistic
-                  title="Cập nhật"
-                  value={previewData.updateTestMethods}
-                  valueStyle={{ color: "#1890ff" }}
+                  title="Dòng lỗi"
+                  value={groupedErrors.length}
+                  valueStyle={{ color: groupedErrors.length > 0 ? "#ff4d4f" : undefined }}
                 />
               </Col>
             </Row>
@@ -249,16 +260,30 @@ const ImportTestMethodModal: React.FC<ImportTestMethodModalProps> = ({
           <div style={{ maxHeight: 400, overflow: "auto" }}>
             <Table
               size="small"
-              dataSource={previewData.groups.map((g, idx) => ({ ...g, rowNumber: idx + 2 }))}
+              dataSource={previewData.groups}
               columns={columns}
               pagination={false}
-              rowKey="testMethodName"
+              rowKey="rowNumber"
+              rowClassName={(record) => (record.isValid ? "" : "ant-table-row-error")}
             />
           </div>
+
+          {!hasErrors && previewData.newTestMethods === 0 && (
+            <Alert type="info" showIcon message="File không có dòng dữ liệu nào" />
+          )}
 
           <Button onClick={onReset}>Chọn file khác</Button>
         </Space>
       )}
+
+      <style>{`
+        .ant-table-row-error {
+          background-color: #fff2f0 !important;
+        }
+        .ant-table-row-error:hover > td {
+          background-color: #ffebe6 !important;
+        }
+      `}</style>
     </Modal>
   );
 };

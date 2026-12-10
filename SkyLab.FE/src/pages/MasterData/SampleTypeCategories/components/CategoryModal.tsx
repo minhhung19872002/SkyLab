@@ -29,7 +29,7 @@ const CategoryModal: React.FC<CategoryModalProps> = ({
 
   return (
     <Modal
-      title={editingCategory ? "Sửa danh mục loại mẫu" : "Thêm danh mục loại mẫu"}
+      title={editingCategory ? "Sửa danh mục nền mẫu" : "Thêm danh mục nền mẫu"}
       open={open}
       onOk={handleSubmit(onOk)}
       onCancel={onCancel}
@@ -52,7 +52,7 @@ const CategoryModal: React.FC<CategoryModalProps> = ({
             name="name"
             control={control}
             render={({ field }) => (
-              <Input {...field} placeholder="Nhập tên danh mục loại mẫu" maxLength={256} />
+              <Input {...field} placeholder="Nhập tên danh mục nền mẫu" maxLength={256} />
             )}
           />
         </Form.Item>

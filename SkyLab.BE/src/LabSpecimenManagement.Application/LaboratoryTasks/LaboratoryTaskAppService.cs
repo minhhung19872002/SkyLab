@@ -567,7 +567,9 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             string? indicatorGroupName = sampleIndicator.IndicatorGroupName;
             if (string.IsNullOrWhiteSpace(indicatorGroupName) && indicator != null)
             {
-                indicatorGroupName = groupById.GetValueOrDefault(indicator.IndicatorGroupId)?.Name;
+                indicatorGroupName = indicator.IndicatorGroupId is Guid groupId
+                    ? groupById.GetValueOrDefault(groupId)?.Name
+                    : null;
             }
 
             // Get user names from batch-fetched dictionary
@@ -2976,18 +2978,12 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         if (managedLabIds.Count == 0) return;
 
-        var managedGroupIds = (await _indicatorGroupRepository.GetQueryableAsync())
-            .Where(g => g.LaboratoryId.HasValue && managedLabIds.Contains(g.LaboratoryId.Value))
-            .Select(g => g.Id)
-            .ToList();
-
-        if (managedGroupIds.Count == 0) return;
 
         var indicators = (await _indicatorRepository.GetQueryableAsync())
             .Where(i => i.NeedsMethodSetup
                         && i.IsActive
                         && i.ParentIndicatorId == null
-                        && managedGroupIds.Contains(i.IndicatorGroupId))
+                        && managedLabIds.Contains(i.LaboratoryId))
             .Select(i => new { i.Id, i.Code, i.Name, i.CreationTime })
             .ToList();
 

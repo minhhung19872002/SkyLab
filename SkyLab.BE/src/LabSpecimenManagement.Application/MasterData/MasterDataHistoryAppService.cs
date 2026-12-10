@@ -56,7 +56,7 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
         ["LaboratoryId"] = "Khoa phòng",
         ["DepartmentId"] = "Phòng ban",
         ["TechnicalManagerId"] = "Quản lý kỹ thuật",
-        ["SampleTypeCategoryId"] = "Danh mục loại mẫu",
+        ["SampleTypeCategoryId"] = "Danh mục nền mẫu",
         ["DefaultStorageCondition"] = "Điều kiện bảo quản",
         ["MaxStorageDays"] = "Thời gian lưu tối đa (ngày)",
         ["Unit"] = "Đơn vị tính",
@@ -76,9 +76,23 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
         ["Notes"] = "Ghi chú",
         ["ProvinceCode"] = "Tỉnh/thành",
         ["WardCode"] = "Phường/xã",
+        // L2 Dịch vụ & Bảng giá
+        ["ServiceCode"] = "Mã dịch vụ",
+        ["TestMethodId"] = "Phương pháp",
+        ["IndicatorId"] = "Chỉ tiêu",
+        ["SpecimenTypeId"] = "Nền mẫu",
+        ["UnitPrice"] = "Đơn giá",
+        ["TurnaroundDays"] = "Thời gian trả KQ (ngày)",
+        ["IsSubcontract"] = "HĐ phụ",
+        ["EffectiveDate"] = "Ngày hiệu lực",
+        ["Note"] = "Ghi chú",
+        ["TestMethodIndicatorId"] = "Dịch vụ",
     };
 
     private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IRepository<TestMethod, Guid> _testMethodRepository;
+    private readonly IRepository<SpecimenType, Guid> _specimenTypeRepository;
+    private readonly IRepository<TestMethodIndicator, Guid> _testMethodIndicatorRepository;
     private readonly IRepository<IndicatorGroup, Guid> _indicatorGroupRepository;
     private readonly IRepository<Indicator, Guid> _indicatorRepository;
     private readonly IRepository<Department, Guid> _departmentRepository;
@@ -93,9 +107,15 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
         IRepository<Department, Guid> departmentRepository,
         IRepository<Laboratory, Guid> laboratoryRepository,
         IRepository<SampleTypeCategory, Guid> sampleTypeCategoryRepository,
-        IUserNameProvider userNameProvider)
+        IUserNameProvider userNameProvider,
+        IRepository<TestMethod, Guid> testMethodRepository,
+        IRepository<SpecimenType, Guid> specimenTypeRepository,
+        IRepository<TestMethodIndicator, Guid> testMethodIndicatorRepository)
     {
         _auditLogRepository = auditLogRepository;
+        _testMethodRepository = testMethodRepository;
+        _specimenTypeRepository = specimenTypeRepository;
+        _testMethodIndicatorRepository = testMethodIndicatorRepository;
         _indicatorGroupRepository = indicatorGroupRepository;
         _indicatorRepository = indicatorRepository;
         _departmentRepository = departmentRepository;
@@ -261,7 +281,28 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
                     lookup[g.Id] = g.Name;
             }
 
-            var parentIds = Ids("ParentIndicatorId");
+            var methodIds = Ids("TestMethodId");
+            if (methodIds.Count > 0)
+            {
+                foreach (var m in await _testMethodRepository.GetListAsync(x => methodIds.Contains(x.Id)))
+                    lookup[m.Id] = $"{m.Code} - {m.Name}";
+            }
+
+            var specimenTypeIds = Ids("SpecimenTypeId");
+            if (specimenTypeIds.Count > 0)
+            {
+                foreach (var s in await _specimenTypeRepository.GetListAsync(x => specimenTypeIds.Contains(x.Id)))
+                    lookup[s.Id] = s.Name;
+            }
+
+            var serviceIds = Ids("TestMethodIndicatorId");
+            if (serviceIds.Count > 0)
+            {
+                foreach (var s in await _testMethodIndicatorRepository.GetListAsync(x => serviceIds.Contains(x.Id)))
+                    lookup[s.Id] = s.ServiceCode ?? s.Id.ToString();
+            }
+
+            var parentIds = Ids("ParentIndicatorId").Concat(Ids("IndicatorId")).Distinct().ToList();
             if (parentIds.Count > 0)
             {
                 foreach (var i in await _indicatorRepository.GetListAsync(x => parentIds.Contains(x.Id)))

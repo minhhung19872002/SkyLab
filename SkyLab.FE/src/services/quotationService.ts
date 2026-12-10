@@ -83,7 +83,7 @@ const offlineEnabledService = createOfflineService<QuotationListDto, CreateUpdat
   toOfflineRecord: (data) => {
     const samples = (data as Partial<CreateUpdateQuotationDto>).samples ?? [];
     return {
-      sampleCount: samples.length,
+      sampleCount: samples.reduce((sum, s) => sum + (s.quantity || 1), 0),
       indicatorCount: samples.reduce((sum, s) => sum + (s.indicators?.length ?? 0), 0),
       totalCost: samples.reduce(
         (sum, s) => sum + (s.indicators ?? []).reduce((t, i) => t + (i.unitPrice || 0), 0) * (s.quantity || 1),

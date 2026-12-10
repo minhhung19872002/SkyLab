@@ -136,7 +136,7 @@ const ImportSampleTypeCategoryModal: React.FC<ImportSampleTypeCategoryModalProps
 
   return (
     <Modal
-      title="Import Danh mục loại mẫu từ Excel"
+      title="Import Danh mục nền mẫu từ Excel"
       open={open}
       onCancel={onCancel}
       width={800}

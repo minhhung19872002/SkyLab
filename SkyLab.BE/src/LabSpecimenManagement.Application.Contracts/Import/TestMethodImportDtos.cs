@@ -8,12 +8,18 @@ namespace LabSpecimenManagement.Import;
 
 /// <summary>
 /// Row data từ Excel import cho TestMethod
-/// Mapping columns: Tên phương pháp, Mô tả
+/// Template BA 02/12 (Template_PhuongPhapThu.xlsx): 1 cột "Tên phương pháp".
+/// Cột "Mô tả" vẫn đọc nếu file cũ còn cột này.
 /// </summary>
 public class TestMethodWithIndicatorImportRow
 {
     /// <summary>
-    /// Tên phương pháp - dùng để group và match (upsert)
+    /// Số dòng trong file Excel (dòng 1 = header)
+    /// </summary>
+    public int RowNumber { get; set; }
+
+    /// <summary>
+    /// Tên phương pháp - import chỉ thêm mới, trùng tên với PP đã có → lỗi
     /// </summary>
     [Required(ErrorMessage = "Tên phương pháp là bắt buộc")]
     [MaxLength(256)]
@@ -42,6 +48,11 @@ public class TestMethodWithIndicatorImportRow
 public class TestMethodImportPreviewGroup
 {
     /// <summary>
+    /// Số dòng trong file Excel
+    /// </summary>
+    public int RowNumber { get; set; }
+
+    /// <summary>
     /// Tên phương pháp (plain text)
     /// </summary>
     public string TestMethodName { get; set; } = string.Empty;
@@ -57,9 +68,19 @@ public class TestMethodImportPreviewGroup
     public string? Description { get; set; }
 
     /// <summary>
-    /// True = Tạo mới, False = Cập nhật
+    /// Import chỉ thêm mới → luôn true với dòng hợp lệ
     /// </summary>
     public bool IsNew { get; set; }
+
+    /// <summary>
+    /// Dòng hợp lệ (không trùng tên)
+    /// </summary>
+    public bool IsValid { get; set; } = true;
+
+    /// <summary>
+    /// Lỗi của dòng (trùng tên với PP đã có / trùng trong file)
+    /// </summary>
+    public List<string> Errors { get; set; } = new();
 
     /// <summary>
     /// ID phương pháp nếu đã tồn tại (IsNew = false)
@@ -106,6 +127,52 @@ public class TestMethodImportPreviewDto
     /// Tên file lỗi
     /// </summary>
     public string? ErrorFileName { get; set; }
+}
+
+#endregion
+
+#region Admin TestMethod Import (A/U/D)
+
+/// <summary>
+/// Một dòng template Admin phương pháp: ID | Tên phương pháp | Action (A/U/D).
+/// Status dùng chung enum AdminIndicatorRowStatus (Add/Update/Delete/Unchanged/Skip/Error).
+/// </summary>
+public class AdminTestMethodPreviewItem
+{
+    public int RowNumber { get; set; }
+    /// <summary>A / U / D (giá trị cột Action)</summary>
+    public string Action { get; set; } = string.Empty;
+    /// <summary>Xem <see cref="AdminIndicatorRowStatus"/> (Add/Update/Delete/Unchanged/Skip/Error)</summary>
+    public string Status { get; set; } = string.Empty;
+    public Guid? TestMethodId { get; set; }
+    public string? Code { get; set; }
+    /// <summary>Tên hiện tại trong hệ thống (U/D)</summary>
+    public string CurrentFormattedName { get; set; } = string.Empty;
+    /// <summary>Tên trong file (A/U)</summary>
+    public string NewFormattedName { get; set; } = string.Empty;
+    /// <summary>Phương pháp đang ngừng sử dụng</summary>
+    public bool IsInactive { get; set; }
+    public string? Note { get; set; }
+    public bool IsChanged { get; set; }
+    public bool IsValid { get; set; }
+    public List<string> Errors { get; set; } = new();
+}
+
+public class AdminTestMethodPreviewDto
+{
+    /// <summary>Tổng số dòng có dữ liệu (kể cả dòng không có Action)</summary>
+    public int TotalRows { get; set; }
+    public int AddRows { get; set; }
+    public int UpdateRows { get; set; }
+    public int DeleteRows { get; set; }
+    /// <summary>= Add + Update + Delete</summary>
+    public int ChangedRows { get; set; }
+    public int UnchangedRows { get; set; }
+    /// <summary>Dòng không có Action</summary>
+    public int SkippedRows { get; set; }
+    public int ErrorRows { get; set; }
+    /// <summary>Chỉ gồm các dòng có Action</summary>
+    public List<AdminTestMethodPreviewItem> Items { get; set; } = new();
 }
 
 #endregion

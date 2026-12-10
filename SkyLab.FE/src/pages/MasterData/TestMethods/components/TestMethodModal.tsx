@@ -29,6 +29,7 @@ const TestMethodModal: React.FC<TestMethodModalProps> = ({
     control,
     handleSubmit,
     setValue,
+    clearErrors,
     formState: { errors },
   } = form;
 
@@ -95,6 +96,8 @@ const TestMethodModal: React.FC<TestMethodModalProps> = ({
                 onChange={(html, plainText) => {
                   field.onChange(html);
                   setValue("name", plainText);
+                  // Lỗi trùng tên từ server: sửa tên là bỏ đỏ, submit lại sẽ check lại
+                  if (errors.name?.type === "server") clearErrors("name");
                 }}
                 placeholder="Nhập tên phương pháp"
               />

@@ -171,7 +171,10 @@ const QuotationView: React.FC = () => {
   };
 
   // Calculate totals
-  const totalSampleCount = quotation?.samples?.length || 0;
+  // Tổng số mẫu = tổng SL các dòng (khớp số mẫu sinh ra ở phiếu yêu cầu và PDF)
+  const sampleRowCount = quotation?.samples?.length || 0;
+  const totalSampleCount =
+    quotation?.samples?.reduce((sum, s) => sum + (s.quantity || 1), 0) || 0;
   const totalIndicatorCount =
     quotation?.samples?.reduce((sum, s) => sum + s.indicators.length, 0) || 0;
 
@@ -439,7 +442,7 @@ const QuotationView: React.FC = () => {
               <Button
                 icon={<MailOutlined />}
                 onClick={() => {
-                  if (totalSampleCount === 0 || totalIndicatorCount === 0) {
+                  if (sampleRowCount === 0 || totalIndicatorCount === 0) {
                     message.warning(
                       "Vui lòng thêm ít nhất một mẫu với chỉ tiêu để gửi email"
                     );

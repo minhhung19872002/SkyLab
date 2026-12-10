@@ -33,7 +33,7 @@ const CategoriesTable: React.FC<CategoriesTableProps> = ({
       >
         <Col xs={24} sm={12} md={8}>
           <Input
-            placeholder="Tìm kiếm theo tên danh mục, loại mẫu..."
+            placeholder="Tìm kiếm theo tên danh mục, nền mẫu..."
             prefix={<SearchOutlined />}
             value={searchText}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -65,7 +65,7 @@ const CategoriesTable: React.FC<CategoriesTableProps> = ({
                   ) : (
                     <Empty
                       image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description="Chưa có loại mẫu nào trong danh mục này"
+                      description="Chưa có nền mẫu nào trong danh mục này"
                     />
                   )}
                 </div>

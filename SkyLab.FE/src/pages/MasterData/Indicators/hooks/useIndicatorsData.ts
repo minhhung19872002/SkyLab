@@ -3,17 +3,16 @@ import { message } from "antd";
 import {
   indicatorGroupService,
   indicatorService,
-  specimenTypeService,
-  testMethodService,
   laboratoryService,
   LaboratoryDto,
-  SpecimenTypeDto,
-  TestMethodDto,
-  IndicatorWithMethodsDto,
 } from "../../../../services/masterDataService";
-import { IndicatorGroupDto, IndicatorDto, GroupedIndicatorData } from "../types";
+import { IndicatorGroupDto, IndicatorDto } from "../types";
+import { UNGROUPED_ID, UNGROUPED_NAME } from "../../../../utils/indicatorGroups";
 
 const DEBOUNCE_MS = 400;
+
+/** Giá trị lọc nhóm: "all" = tất cả, UNGROUPED_ID = chỉ tiêu chưa phân nhóm, còn lại = id nhóm */
+export const ALL_GROUPS = "all";
 
 export const useIndicatorsData = () => {
   const [groups, setGroups] = useState<IndicatorGroupDto[]>([]);
@@ -22,21 +21,11 @@ export const useIndicatorsData = () => {
   const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([]);
+  const [groupFilter, setGroupFilterState] = useState<string>(ALL_GROUPS);
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
   const [batchLoading, setBatchLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-
-  // Filter state (multi-select)
-  const [filterSpecimenTypeIds, setFilterSpecimenTypeIds] = useState<string[]>([]);
-  const [filterTestMethodIds, setFilterTestMethodIds] = useState<string[]>([]);
-  const [specimenTypes, setSpecimenTypes] = useState<SpecimenTypeDto[]>([]);
-  const [allTestMethods, setAllTestMethods] = useState<TestMethodDto[]>([]);
-
-  // Linked IDs (only specimenTypes/testMethods that are linked to indicators)
-  const [linkedSpecimenTypeIds, setLinkedSpecimenTypeIds] = useState<Set<string>>(new Set());
-  const [linkedTestMethodIds, setLinkedTestMethodIds] = useState<Set<string>>(new Set());
+  const [pageSize, setPageSize] = useState(20);
 
   // Ref data (loaded once)
   const refDataLoaded = useRef(false);
@@ -50,7 +39,12 @@ export const useIndicatorsData = () => {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  // Computed options for Select
+  const setGroupFilter = useCallback((value: string) => {
+    setGroupFilterState(value);
+    setCurrentPage(1);
+  }, []);
+
+  // Options cho Select nhóm trong modal thêm/sửa chỉ tiêu (không có nhánh ảo)
   const groupOptions = useMemo(() => {
     return (groups || []).map((group) => ({
       value: group.id,
@@ -58,73 +52,44 @@ export const useIndicatorsData = () => {
     }));
   }, [groups]);
 
+  // Options cho bộ lọc nhóm trên bảng
+  const groupFilterOptions = useMemo(
+    () => [
+      { value: ALL_GROUPS, label: "Tất cả nhóm" },
+      { value: UNGROUPED_ID, label: UNGROUPED_NAME },
+      ...groupOptions,
+    ],
+    [groupOptions],
+  );
+
   const laboratoryOptions = useMemo(() => {
-    return (laboratories || []).map((lab) => ({
-      value: lab.id,
-      label: lab.name + (!lab.isActive ? " (Ngừng)" : ""),
-    }));
+    const VISIBLE_LABS = ["lab vi sinh", "lab hóa"];
+    return (laboratories || [])
+      .filter((lab) => lab.isActive && VISIBLE_LABS.includes(lab.name.toLowerCase()))
+      .map((lab) => ({
+        value: lab.id,
+        label: lab.name,
+      }));
   }, [laboratories]);
 
-  // Filter options: only show specimenTypes/testMethods linked to indicators
-  const specimenTypeFilterOptions = useMemo(() => {
-    return specimenTypes
-      .filter((st) => linkedSpecimenTypeIds.has(st.id))
-      .map((st) => ({
-        value: st.id,
-        label: `${st.code} - ${st.name}`,
-      }));
-  }, [specimenTypes, linkedSpecimenTypeIds]);
-
-  const testMethodFilterOptions = useMemo(() => {
-    return allTestMethods
-      .filter((tm) => linkedTestMethodIds.has(tm.id))
-      .map((tm) => ({
-        value: tm.id,
-        label: `${tm.code} - ${tm.name}`,
-      }));
-  }, [allTestMethods, linkedTestMethodIds]);
-
-  // Fetch reference data (groups, labs, specimenTypes, testMethods, linked IDs) - once
+  // Fetch reference data (groups, labs) - once
   const fetchRefData = useCallback(async () => {
     if (refDataLoaded.current) return;
     try {
-      const [groupsData, laboratoriesData, stResult, tmResult, methodsData] = await Promise.all([
+      const [groupsData, laboratoriesData] = await Promise.all([
         indicatorGroupService.getWithCount(),
         laboratoryService.getActive(),
-        specimenTypeService.getActive(),
-        testMethodService.getActive(),
-        indicatorService.getWithMethods(),
       ]);
       setGroups(groupsData || []);
       setLaboratories(laboratoriesData || []);
-      setSpecimenTypes(stResult.items || []);
-      setAllTestMethods(tmResult.items || []);
-
-      // Build linked sets for filter options
-      const stIds = new Set<string>();
-      const tmIds = new Set<string>();
-      (methodsData || []).forEach((ind: IndicatorWithMethodsDto) => {
-        ind.methods.forEach((m) => {
-          if (m.specimenTypeId) stIds.add(m.specimenTypeId);
-          tmIds.add(m.testMethodId);
-        });
-      });
-      setLinkedSpecimenTypeIds(stIds);
-      setLinkedTestMethodIds(tmIds);
-
       refDataLoaded.current = true;
-      setExpandedRowKeys((groupsData || []).map((g: IndicatorGroupDto) => g.id));
     } catch (error) {
       console.error("Failed to fetch ref data:", error);
     }
   }, []);
 
-  // Fetch all matching indicators in batches (pagination is at group level)
-  const fetchIndicators = useCallback(async (
-    search: string,
-    specimenTypeIds: string[],
-    testMethodIds: string[],
-  ) => {
+  // Fetch all matching indicators in batches (lọc nhóm + phân trang ở client)
+  const fetchIndicators = useCallback(async (search: string) => {
     setLoading(true);
     try {
       const batchSize = 1000;
@@ -137,8 +102,6 @@ export const useIndicatorsData = () => {
           skipCount: skip,
           maxResultCount: batchSize,
           search: search || undefined,
-          specimenTypeIds: specimenTypeIds.length ? specimenTypeIds : undefined,
-          testMethodIds: testMethodIds.length ? testMethodIds : undefined,
         });
         allItems.push(...(result.items || []));
         skip += batchSize;
@@ -159,57 +122,38 @@ export const useIndicatorsData = () => {
   const fetchData = useCallback(async () => {
     refDataLoaded.current = false;
     await fetchRefData();
-    await fetchIndicators(debouncedSearch, filterSpecimenTypeIds, filterTestMethodIds);
-  }, [fetchRefData, fetchIndicators, debouncedSearch, filterSpecimenTypeIds, filterTestMethodIds]);
+    await fetchIndicators(debouncedSearch);
+  }, [fetchRefData, fetchIndicators, debouncedSearch]);
 
   // Initial load
   useEffect(() => {
     fetchRefData();
   }, [fetchRefData]);
 
-  // Fetch indicators when filters change (uses debounced search)
+  // Fetch indicators when search changes (debounced)
   useEffect(() => {
-    fetchIndicators(debouncedSearch, filterSpecimenTypeIds, filterTestMethodIds);
-  }, [fetchIndicators, debouncedSearch, filterSpecimenTypeIds, filterTestMethodIds]);
-
-  // Filter change handlers (reset to page 1)
-  const handleFilterSpecimenTypeChange = useCallback((values: string[]) => {
-    setFilterSpecimenTypeIds(values);
-    setCurrentPage(1);
-  }, []);
-
-  const handleFilterTestMethodChange = useCallback((values: string[]) => {
-    setFilterTestMethodIds(values);
-    setCurrentPage(1);
-  }, []);
+    fetchIndicators(debouncedSearch);
+  }, [fetchIndicators, debouncedSearch]);
 
   const handlePageChange = useCallback((page: number, size: number) => {
     setCurrentPage(page);
     setPageSize(size);
   }, []);
 
-  // Group indicators by group, then paginate at group level
-  const allGroupedData: GroupedIndicatorData[] = useMemo(() => {
-    return (groups || [])
-      .map((group) => {
-        const parentIndicators = (indicators || []).filter(
-          (ind) => ind.indicatorGroupId === group.id && !ind.parentIndicatorId
-        );
-        return {
-          ...group,
-          key: group.id,
-          indicators: parentIndicators,
-        };
-      })
-      .filter((group) => group.indicators.length > 0);
-  }, [groups, indicators]);
+  // Danh sách phẳng chỉ tiêu cha (chỉ tiêu phụ hiển thị qua số đếm / modal sửa)
+  const filteredIndicators: IndicatorDto[] = useMemo(() => {
+    return (indicators || []).filter((ind) => {
+      if (ind.parentIndicatorId) return false;
+      if (groupFilter === ALL_GROUPS) return true;
+      if (groupFilter === UNGROUPED_ID) return !ind.indicatorGroupId;
+      return ind.indicatorGroupId === groupFilter;
+    });
+  }, [indicators, groupFilter]);
 
-  const groupTotalCount = allGroupedData.length;
-
-  const groupedData: GroupedIndicatorData[] = useMemo(() => {
+  const pagedIndicators: IndicatorDto[] = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return allGroupedData.slice(start, start + pageSize);
-  }, [allGroupedData, currentPage, pageSize]);
+    return filteredIndicators.slice(start, start + pageSize);
+  }, [filteredIndicators, currentPage, pageSize]);
 
   return {
     groups,
@@ -217,29 +161,24 @@ export const useIndicatorsData = () => {
     laboratories,
     loading,
     searchText,
-    expandedRowKeys,
+    groupFilter,
     selectedRowKeys,
     batchLoading,
     groupOptions,
+    groupFilterOptions,
     laboratoryOptions,
-    groupedData,
-    totalCount: groupTotalCount,
+    pagedIndicators,
+    totalCount: filteredIndicators.length,
     currentPage,
     pageSize,
-    filterSpecimenTypeIds,
-    filterTestMethodIds,
-    specimenTypeFilterOptions,
-    testMethodFilterOptions,
     setGroups,
     setIndicators,
     setLaboratories,
     setLoading,
     setSearchText,
-    setExpandedRowKeys,
+    setGroupFilter,
     setSelectedRowKeys,
     setBatchLoading,
-    setFilterSpecimenTypeIds: handleFilterSpecimenTypeChange,
-    setFilterTestMethodIds: handleFilterTestMethodChange,
     handlePageChange,
     fetchData,
   };

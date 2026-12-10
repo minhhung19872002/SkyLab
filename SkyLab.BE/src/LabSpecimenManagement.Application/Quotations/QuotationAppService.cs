@@ -64,7 +64,7 @@ public class QuotationAppService : ApplicationService, IQuotationAppService
         // Filter
         if (!string.IsNullOrWhiteSpace(input.Filter))
         {
-            var filter = input.Filter.ToLower();
+            var filter = input.Filter.Trim().ToLower();
             query = query.Where(x =>
                 x.QuotationNumber.ToLower().Contains(filter) ||
                 (x.CustomerName != null && x.CustomerName.ToLower().Contains(filter)));
@@ -137,7 +137,8 @@ public class QuotationAppService : ApplicationService, IQuotationAppService
                 Phone = x.Phone,
                 TotalCost = x.TotalCost,
                 Status = x.Status,
-                SampleCount = quotationSamples.Count,
+                // Tổng số mẫu = tổng SL các dòng (khớp PDF và số mẫu sinh ra ở phiếu yêu cầu)
+                SampleCount = quotationSamples.Sum(s => s.Quantity),
                 IndicatorCount = quotationSamples.Sum(s => s.Indicators.Count),
                 CreationTime = x.CreationTime,
                 CreatorUserName = x.CreatorId.HasValue && creatorDict.ContainsKey(x.CreatorId.Value)

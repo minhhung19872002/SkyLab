@@ -32,6 +32,7 @@ import {
   SpecimenTypeWithIndicatorsDto,
   SpecimenTypeDto,
   SampleTypeCategoryDto,
+  LaboratoryDto,
 } from "../../../../services/masterDataService";
 import type {
   QuickCreateIndicatorsFromTestRequestResult,
@@ -131,6 +132,8 @@ const TruncateTooltip: React.FC<TruncateTooltipProps> = ({
 
 interface IndicatorSelectionModalProps {
   visible: boolean;
+  /** Khoa phòng — chọn khoa thực hiện khi tạo nhanh chỉ tiêu */
+  laboratories?: LaboratoryDto[];
   onOk: () => void;
   onCancel: () => void;
   currentSampleKey: string | null;
@@ -217,6 +220,7 @@ interface IndicatorSelectionModalProps {
 
 const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   visible,
+  laboratories = [],
   onOk,
   onCancel,
   currentSampleKey,
@@ -2333,6 +2337,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
         open={quickCreateVisible}
         onCancel={() => setQuickCreateVisible(false)}
         indicatorGroups={indicatorGroups}
+        laboratories={laboratories}
         specimenTypes={specimenTypes}
         indicators={indicators}
         indicatorToSpecimenTypesMap={indicatorToSpecimenTypesMap}

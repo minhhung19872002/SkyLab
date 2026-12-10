@@ -58,6 +58,7 @@ public class TestRequestDto : FullAuditedEntityDto<Guid>
     public string? OtherRequirements { get; set; }
     public string? SubContract { get; set; }
     public SamplingRequirement SamplingRequirement { get; set; }
+    public SamplingMethod SamplingMethod { get; set; }
     public bool DeliveryDirectPickup { get; set; }
     public bool DeliveryPostal { get; set; }
     public bool ReturnStoredSample { get; set; }

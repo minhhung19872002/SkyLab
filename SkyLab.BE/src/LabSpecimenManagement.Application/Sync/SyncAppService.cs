@@ -371,6 +371,7 @@ public partial class SyncAppService : LabSpecimenManagementAppService, ISyncAppS
             OtherRequirements = createDto.OtherRequirements,
             SubContract = createDto.SubContract,
             SamplingRequirement = createDto.SamplingRequirement,
+            SamplingMethod = createDto.SamplingMethod,
             DeliveryDirectPickup = createDto.DeliveryDirectPickup,
             DeliveryPostal = createDto.DeliveryPostal,
             ReturnStoredSample = createDto.ReturnStoredSample,

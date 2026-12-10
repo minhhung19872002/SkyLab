@@ -628,6 +628,7 @@ public partial class TestRequestAppService :
         entity.OtherRequirements = createInput.OtherRequirements;
         entity.SubContract = createInput.SubContract;
         entity.SamplingRequirement = createInput.SamplingRequirement;
+        entity.SamplingMethod = createInput.SamplingMethod;
         entity.DeliveryDirectPickup = createInput.DeliveryDirectPickup;
         entity.DeliveryPostal = createInput.DeliveryPostal;
         entity.ReturnStoredSample = createInput.ReturnStoredSample;
@@ -1058,6 +1059,7 @@ public partial class TestRequestAppService :
         entity.OtherRequirements = input.OtherRequirements;
         entity.SubContract = input.SubContract;
         entity.SamplingRequirement = input.SamplingRequirement;
+        entity.SamplingMethod = input.SamplingMethod;
         entity.DeliveryDirectPickup = input.DeliveryDirectPickup;
         entity.DeliveryPostal = input.DeliveryPostal;
         entity.ReturnStoredSample = input.ReturnStoredSample;
@@ -2730,6 +2732,9 @@ public partial class TestRequestAppService :
             case SortingFields.SamplingRequirement:
                 entity.SamplingRequirement = string.IsNullOrEmpty(newValue) ? SamplingRequirement.CustomerSampling : (SamplingRequirement)int.Parse(newValue);
                 break;
+            case SortingFields.SamplingMethod:
+                entity.SamplingMethod = string.IsNullOrEmpty(newValue) ? SamplingMethod.DirectReceipt : (SamplingMethod)int.Parse(newValue);
+                break;
             case SortingFields.DeliveryDirectPickup:
                 entity.DeliveryDirectPickup = newValue?.ToLower() == "true";
                 break;
@@ -3535,6 +3540,7 @@ public partial class TestRequestAppService :
 
         // === Yêu cầu về lấy mẫu & giao trả ===
         entity.SamplingRequirement = snapshot.SamplingRequirement;
+        entity.SamplingMethod = snapshot.SamplingMethod;
         entity.DeliveryDirectPickup = snapshot.DeliveryDirectPickup;
         entity.DeliveryPostal = snapshot.DeliveryPostal;
         entity.ReturnStoredSample = snapshot.ReturnStoredSample;

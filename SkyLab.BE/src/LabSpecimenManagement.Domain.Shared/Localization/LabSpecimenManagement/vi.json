@@ -16,6 +16,14 @@
     "Permission:Branches.Edit": "Sửa chi nhánh",
     "Permission:Branches.Delete": "Xóa chi nhánh",
 
+    "Permission:SamplingTickets": "Quản lý lấy mẫu",
+    "Permission:SamplingTickets.Create": "Tạo phiếu lấy mẫu",
+    "Permission:SamplingTickets.Edit": "Sửa phiếu lấy mẫu",
+    "Permission:SamplingTickets.Delete": "Xóa phiếu lấy mẫu",
+    "Permission:SamplingTickets.Approve": "Duyệt / từ chối phiếu lấy mẫu",
+    "Permission:SamplingTickets.Sample": "Nhập lấy mẫu",
+    "Permission:SamplingTickets.Export": "Xuất Excel phiếu lấy mẫu",
+
     "Permission:LabReport": "Thống kê phòng lab",
     "Permission:LabReport.ViewStatistics": "Xem thống kê",
     "Permission:LabReport.Export": "Xuất báo cáo thống kê"

@@ -185,6 +185,11 @@ public class TestRequest : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
     public SamplingRequirement SamplingRequirement { get; set; } = SamplingRequirement.CustomerSampling;
 
     /// <summary>
+    /// Hình thức lấy mẫu (Nhận mẫu trực tiếp / Lấy mẫu tại nhà)
+    /// </summary>
+    public SamplingMethod SamplingMethod { get; set; } = SamplingMethod.DirectReceipt;
+
+    /// <summary>
     /// Hình thức trả kết quả - Khách hàng nhận trực tiếp
     /// </summary>
     public bool DeliveryDirectPickup { get; set; }

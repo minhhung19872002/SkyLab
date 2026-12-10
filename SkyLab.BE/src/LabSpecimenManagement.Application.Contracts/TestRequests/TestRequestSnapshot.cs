@@ -55,6 +55,7 @@ public class TestRequestSnapshot
 
     // === Yêu cầu về lấy mẫu & giao trả ===
     public SamplingRequirement SamplingRequirement { get; set; }
+    public SamplingMethod SamplingMethod { get; set; }
     public bool DeliveryDirectPickup { get; set; }
     public bool DeliveryPostal { get; set; }
     public bool ReturnStoredSample { get; set; }
@@ -119,6 +120,7 @@ public class TestRequestSnapshot
 
             // Yêu cầu về lấy mẫu & giao trả
             SamplingRequirement = entity.SamplingRequirement,
+            SamplingMethod = entity.SamplingMethod,
             DeliveryDirectPickup = entity.DeliveryDirectPickup,
             DeliveryPostal = entity.DeliveryPostal,
             ReturnStoredSample = entity.ReturnStoredSample,

@@ -59,6 +59,14 @@
     "Permission:Branches": "Branches",
     "Permission:Branches.Create": "Create",
     "Permission:Branches.Edit": "Edit",
-    "Permission:Branches.Delete": "Delete"
+    "Permission:Branches.Delete": "Delete",
+
+    "Permission:SamplingTickets": "Sampling tickets",
+    "Permission:SamplingTickets.Create": "Create",
+    "Permission:SamplingTickets.Edit": "Edit",
+    "Permission:SamplingTickets.Delete": "Delete",
+    "Permission:SamplingTickets.Approve": "Approve / reject",
+    "Permission:SamplingTickets.Sample": "Record sampling",
+    "Permission:SamplingTickets.Export": "Export Excel"
   }
 }

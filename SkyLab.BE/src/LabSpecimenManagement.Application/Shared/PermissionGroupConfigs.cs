@@ -55,6 +55,16 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.Receipts.View, "Xem phiếu thu"),
             (LabSpecimenManagementPermissions.Receipts.Confirm, "Xác nhận phiếu thu"),
         }),
+        new PermissionGroupConfig("QuanLyLayMau", "Quản lý lấy mẫu", new[]
+        {
+            (LabSpecimenManagementPermissions.SamplingTickets.Default, "Xem phiếu lấy mẫu"),
+            (LabSpecimenManagementPermissions.SamplingTickets.Create, "Tạo phiếu lấy mẫu"),
+            (LabSpecimenManagementPermissions.SamplingTickets.Edit, "Sửa / gửi lại phiếu lấy mẫu"),
+            (LabSpecimenManagementPermissions.SamplingTickets.Delete, "Xóa phiếu lấy mẫu"),
+            (LabSpecimenManagementPermissions.SamplingTickets.Approve, "Duyệt / từ chối phiếu lấy mẫu"),
+            (LabSpecimenManagementPermissions.SamplingTickets.Sample, "Nhập lấy mẫu"),
+            (LabSpecimenManagementPermissions.SamplingTickets.Export, "Xuất Excel phiếu lấy mẫu"),
+        }),
 
         // ==================== BÁO GIÁ ====================
         new PermissionGroupConfig("BaoGia", "Báo giá", new[]

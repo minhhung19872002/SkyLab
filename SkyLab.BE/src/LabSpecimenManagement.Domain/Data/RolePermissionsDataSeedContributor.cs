@@ -251,6 +251,15 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             LabSpecimenManagementPermissions.Receipts.View,
             LabSpecimenManagementPermissions.Receipts.Confirm,
 
+            // Sampling Tickets (Quản lý lấy mẫu hiện trường)
+            LabSpecimenManagementPermissions.SamplingTickets.Default,
+            LabSpecimenManagementPermissions.SamplingTickets.Create,
+            LabSpecimenManagementPermissions.SamplingTickets.Edit,
+            LabSpecimenManagementPermissions.SamplingTickets.Delete,
+            LabSpecimenManagementPermissions.SamplingTickets.Approve,
+            LabSpecimenManagementPermissions.SamplingTickets.Sample,
+            LabSpecimenManagementPermissions.SamplingTickets.Export,
+
             // Master Data - Unified Permissions (for all master data features)
             LabSpecimenManagementPermissions.MasterData.Default,
             LabSpecimenManagementPermissions.MasterData.View,

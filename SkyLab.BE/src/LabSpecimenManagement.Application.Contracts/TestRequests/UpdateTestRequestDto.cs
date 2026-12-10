@@ -95,6 +95,8 @@ public class UpdateTestRequestDto
 
     public SamplingRequirement SamplingRequirement { get; set; }
 
+    public SamplingMethod SamplingMethod { get; set; }
+
     public bool DeliveryDirectPickup { get; set; }
 
     public bool DeliveryPostal { get; set; }

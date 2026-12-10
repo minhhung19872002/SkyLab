@@ -250,6 +250,15 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         branchPermission.AddChild(LabSpecimenManagementPermissions.Branches.Create, L("Permission:Branches.Create"));
         branchPermission.AddChild(LabSpecimenManagementPermissions.Branches.Edit, L("Permission:Branches.Edit"));
         branchPermission.AddChild(LabSpecimenManagementPermissions.Branches.Delete, L("Permission:Branches.Delete"));
+
+        // Sampling Ticket Permissions (Quản lý lấy mẫu hiện trường)
+        var samplingTicketPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.SamplingTickets.Default, L("Permission:SamplingTickets"));
+        samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Create, L("Permission:SamplingTickets.Create"));
+        samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Edit, L("Permission:SamplingTickets.Edit"));
+        samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Delete, L("Permission:SamplingTickets.Delete"));
+        samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Approve, L("Permission:SamplingTickets.Approve"));
+        samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Sample, L("Permission:SamplingTickets.Sample"));
+        samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Export, L("Permission:SamplingTickets.Export"));
     }
 
     private static LocalizableString L(string name)

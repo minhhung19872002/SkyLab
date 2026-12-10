@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.Reports;
+using LabSpecimenManagement.SamplingTickets;
 using LabSpecimenManagement.TestRequests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ public class OrphanedFileCleanupJob : ITransientDependency
     private readonly IRepository<IndicatorImage, Guid> _indicatorImageRepository;
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;
     private readonly IRepository<Report, Guid> _reportRepository;
+    private readonly IRepository<SamplingTicketItemImage, Guid> _samplingImageRepository;
     private readonly IWebHostEnvironment _environment;
     private readonly ILogger<OrphanedFileCleanupJob> _logger;
 
@@ -46,6 +48,7 @@ public class OrphanedFileCleanupJob : ITransientDependency
         IRepository<IndicatorImage, Guid> indicatorImageRepository,
         IRepository<TestRequest, Guid> testRequestRepository,
         IRepository<Report, Guid> reportRepository,
+        IRepository<SamplingTicketItemImage, Guid> samplingImageRepository,
         IWebHostEnvironment environment,
         ILogger<OrphanedFileCleanupJob> logger)
     {
@@ -54,6 +57,7 @@ public class OrphanedFileCleanupJob : ITransientDependency
         _indicatorImageRepository = indicatorImageRepository;
         _testRequestRepository = testRequestRepository;
         _reportRepository = reportRepository;
+        _samplingImageRepository = samplingImageRepository;
         _environment = environment;
         _logger = logger;
     }
@@ -260,6 +264,14 @@ public class OrphanedFileCleanupJob : ITransientDependency
         var indicatorImages = await _indicatorImageRepository.GetQueryableAsync();
         var indicatorFileIds = indicatorImages.Select(x => x.FileId).ToList();
         foreach (var id in indicatorFileIds.Where(id => !string.IsNullOrEmpty(id)))
+        {
+            fileIds.Add(id);
+        }
+
+        // SamplingTicketItemImages (ảnh lấy mẫu hiện trường)
+        var samplingImages = await _samplingImageRepository.GetQueryableAsync();
+        var samplingFileIds = samplingImages.Select(x => x.FileId).ToList();
+        foreach (var id in samplingFileIds.Where(id => !string.IsNullOrEmpty(id)))
         {
             fileIds.Add(id);
         }

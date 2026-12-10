@@ -29,6 +29,7 @@ using LabSpecimenManagement.Receipts;
 using LabSpecimenManagement.PublishedReports;
 using LabSpecimenManagement.TemporaryAccess;
 using LabSpecimenManagement.SupplementaryTasks;
+using LabSpecimenManagement.SamplingTickets;
 
 namespace LabSpecimenManagement.EntityFrameworkCore;
 
@@ -133,6 +134,12 @@ public partial class LabSpecimenManagementDbContext :
     public DbSet<TemporaryAccessGrant> TemporaryAccessGrants { get; set; }
     public DbSet<SupplementaryTask> SupplementaryTasks { get; set; }
     public DbSet<SupplementaryTaskLog> SupplementaryTaskLogs { get; set; }
+
+    // Phiếu lấy mẫu hiện trường
+    public DbSet<SamplingTicket> SamplingTickets { get; set; }
+    public DbSet<SamplingTicketItem> SamplingTicketItems { get; set; }
+    public DbSet<SamplingTicketItemImage> SamplingTicketItemImages { get; set; }
+    public DbSet<SamplingTicketLog> SamplingTicketLogs { get; set; }
 
     // Chi nhánh + phân công nhân viên theo chi nhánh
     public DbSet<Branch> Branches { get; set; }
@@ -1384,6 +1391,63 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.Note).HasMaxLength(512);
 
             b.HasIndex(x => x.TaskId);
+        });
+
+        builder.Entity<SamplingTicket>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "SamplingTickets", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.TicketNumber).IsRequired().HasMaxLength(SamplingTicketConsts.MaxTicketNumberLength);
+            b.Property(x => x.ApprovedByName).HasMaxLength(SamplingTicketConsts.MaxNameLength);
+            b.Property(x => x.RejectedByName).HasMaxLength(SamplingTicketConsts.MaxNameLength);
+            b.Property(x => x.RejectionReason).HasMaxLength(SamplingTicketConsts.MaxReasonLength);
+            b.Property(x => x.SamplerName).HasMaxLength(SamplingTicketConsts.MaxNameLength);
+
+            b.HasOne(x => x.TestRequest).WithMany().HasForeignKey(x => x.TestRequestId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Items).WithOne(x => x.SamplingTicket).HasForeignKey(x => x.SamplingTicketId).OnDelete(DeleteBehavior.Cascade);
+
+            // Số phiếu duy nhất trong chi nhánh; 1 phiếu thử nghiệm chỉ có 1 phiếu lấy mẫu
+            b.HasIndex(x => new { x.BranchId, x.TicketNumber }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => x.TestRequestId).IsUnique().HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.Status, x.AppointmentDate });
+        });
+
+        builder.Entity<SamplingTicketItem>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "SamplingTicketItems", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.SampleCode).IsRequired().HasMaxLength(SamplingTicketConsts.MaxCodeLength);
+            b.Property(x => x.SampleName).IsRequired().HasMaxLength(SamplingTicketConsts.MaxNameLength * 2);
+            b.Property(x => x.SpecimenTypeName).HasMaxLength(SamplingTicketConsts.MaxNameLength);
+            b.Property(x => x.Quantity).HasMaxLength(SamplingTicketConsts.MaxQuantityLength);
+            b.Property(x => x.Condition).HasMaxLength(SamplingTicketConsts.MaxConditionLength);
+            b.Property(x => x.TakenByName).HasMaxLength(SamplingTicketConsts.MaxNameLength);
+
+            b.HasMany(x => x.Images).WithOne(x => x.Item).HasForeignKey(x => x.SamplingTicketItemId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => x.SamplingTicketId);
+            b.HasIndex(x => x.TestRequestSampleId);
+        });
+
+        builder.Entity<SamplingTicketItemImage>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "SamplingTicketItemImages", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.FileId).IsRequired().HasMaxLength(100);
+            b.Property(x => x.FileName).IsRequired().HasMaxLength(255);
+            b.HasIndex(x => x.SamplingTicketItemId);
+        });
+
+        builder.Entity<SamplingTicketLog>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "SamplingTicketLogs", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.ChangedByName).IsRequired().HasMaxLength(SamplingTicketConsts.MaxNameLength);
+            b.Property(x => x.Note).HasMaxLength(SamplingTicketConsts.MaxNoteLength);
+            b.HasIndex(x => x.SamplingTicketId);
         });
 
         ConfigureBranches(builder);

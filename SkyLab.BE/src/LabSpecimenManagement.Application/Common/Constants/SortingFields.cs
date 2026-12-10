@@ -91,6 +91,7 @@ public static class SortingFields
     public const string SubcontractDesc = "subcontract desc";
     public const string SamplingRequirement = "samplingrequirement";
     public const string SamplingRequirementDesc = "samplingrequirement desc";
+    public const string SamplingMethod = "samplingmethod";
     public const string DeliveryDirectPickup = "deliverydirectpickup";
     public const string DeliveryDirectPickupDesc = "deliverydirectpickup desc";
     public const string DeliveryPostal = "deliverypostal";

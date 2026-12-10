@@ -104,6 +104,8 @@ public class CreateTestRequestDto
 
     public SamplingRequirement SamplingRequirement { get; set; } = SamplingRequirement.CustomerSampling;
 
+    public SamplingMethod SamplingMethod { get; set; } = SamplingMethod.DirectReceipt;
+
     public bool DeliveryDirectPickup { get; set; }
 
     public bool DeliveryPostal { get; set; }

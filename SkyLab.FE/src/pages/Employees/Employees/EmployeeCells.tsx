@@ -27,7 +27,6 @@ export interface EmployeeNameCellProps {
   fullName: string;
   username: string;
   isActive: boolean;
-  isMultiBranch?: boolean;
   /** Tag trạng thái đồng bộ offline (nếu có) */
   syncTag?: React.ReactNode;
 }
@@ -36,22 +35,12 @@ export const EmployeeNameCell: React.FC<EmployeeNameCellProps> = ({
   fullName,
   username,
   isActive,
-  isMultiBranch,
   syncTag,
 }) => (
   <div className="employee-name-cell">
     <Avatar icon={<UserOutlined />} style={{ backgroundColor: isActive ? "#1890ff" : "#d9d9d9", flex: "0 0 auto" }} />
     <div className="employee-name-cell-text">
-      <div className="employee-name-cell-name">
-        <span>{fullName}</span>
-        {isMultiBranch && (
-          <Tooltip title="Được phân công ở nhiều chi nhánh">
-            <Tag color="purple" className="employee-multi-branch-badge">
-              Nhiều chi nhánh
-            </Tag>
-          </Tooltip>
-        )}
-      </div>
+      <div className="employee-name-cell-name">{fullName}</div>
       <div className="employee-name-cell-username">@{username}</div>
       {syncTag}
     </div>
@@ -108,22 +97,29 @@ export interface BranchTagsProps {
 export const BranchTags: React.FC<BranchTagsProps> = ({ branches, max = 2 }) => {
   if (branches.length === 0) return <span style={{ color: "#bfbfbf" }}>-</span>;
   if (branches.some((b) => b.isAll)) {
-    return <Tag color="gold">{ALL_BRANCHES_LABEL}</Tag>;
+    return (
+      <Tag color="gold" className="employee-branch-tag">
+        {ALL_BRANCHES_LABEL}
+      </Tag>
+    );
   }
   const hidden = branches.slice(max);
+  // Tên chi nhánh dài → cắt "…" trong cột, rê chuột xem đủ
   return (
-    <Space size={[0, 4]} wrap>
+    <div className="employee-branch-tags">
       {branches.slice(0, max).map((b) => (
-        <Tag key={b.key} color="blue">
-          {b.label}
-        </Tag>
+        <Tooltip key={b.key} title={b.label}>
+          <Tag color="blue" className="employee-branch-tag">
+            {b.label}
+          </Tag>
+        </Tooltip>
       ))}
       {hidden.length > 0 && (
         <Tooltip title={hidden.map((b) => b.label).join(", ")}>
-          <Tag>+{hidden.length}</Tag>
+          <Tag className="employee-branch-tag">+{hidden.length}</Tag>
         </Tooltip>
       )}
-    </Space>
+    </div>
   );
 };
 

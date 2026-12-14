@@ -44,7 +44,6 @@ const buildColumns = (props: EmployeeBranchGroupsProps): ColumnsType<EmployeeBra
         fullName={member.fullName}
         username={member.username}
         isActive={member.isActive}
-        isMultiBranch={member.isMultiBranch}
       />
     ),
   },

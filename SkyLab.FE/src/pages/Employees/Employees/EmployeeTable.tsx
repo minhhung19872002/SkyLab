@@ -43,7 +43,6 @@ const buildColumns = (props: EmployeeTableProps): ColumnsType<EmployeeRow> => [
         fullName={record.fullName}
         username={record.username}
         isActive={record.isActive}
-        isMultiBranch={record.isMultiBranch}
         syncTag={<SyncStatusTag record={record} />}
       />
     ),

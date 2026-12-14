@@ -55,10 +55,6 @@
 
 .employee-name-cell-name {
   font-weight: 500;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .employee-name-cell-username {
@@ -74,12 +70,21 @@
   margin-inline-end: 4px;
 }
 
-.employee-multi-branch-badge {
-  font-size: 11px;
-  line-height: 18px;
-  padding: 0 6px;
-  border-radius: 8px;
+/* Cột Chi nhánh: tag không tràn sang cột bên cạnh */
+.employee-branch-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.employee-branch-tag {
+  max-width: 100%;
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 /* Theo chi nhánh */

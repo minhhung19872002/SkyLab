@@ -19,6 +19,8 @@ import {
   type ServiceGroupDto,
 } from "../../../services/serviceCatalogService";
 import { getApiErrorMessage } from "../../../utils/errorHandler";
+import { authService } from "../../../services/authService";
+import { PERMISSIONS } from "../../../constants/permissionMapping";
 import { useHeaderHeight, useLeaveConfirm } from "../../../hooks";
 import ServiceDeclareView from "./ServiceDeclare/ServiceDeclareView";
 import type { IndicatorTreeGroupView } from "./ServiceDeclare/IndicatorTreePanel";
@@ -338,6 +340,7 @@ const ServiceDeclarePage = () => {
     let sub = 0;
     let noUnit = 0;
     let priceBlank = 0;
+    let priceChanged = 0;
     const present = new Set<string>();
     for (const r of rows) {
       if (r.state === "taken") {
@@ -362,6 +365,7 @@ const ServiceDeclarePage = () => {
         present.add(r.rowKey);
         if (isOwnChanged(r)) updateCount++;
         if (price == null && originalOwn.get(r.rowKey)?.unitPrice != null) priceBlank++;
+        if (price !== (originalOwn.get(r.rowKey)?.unitPrice ?? null)) priceChanged++;
       }
     }
     const deleteIds = [...originalOwn.entries()].filter(([key]) => !present.has(key)).map(([, s]) => s.id);
@@ -372,7 +376,7 @@ const ServiceDeclarePage = () => {
         return !(picks[pk]?.length) && !initialEmptyCombos.has(pk);
       })
     ).length;
-    return { perBlock, newCount, updateCount, takenCount, pending, sub, noUnit, priceBlank, deleteIds, noPP };
+    return { perBlock, newCount, updateCount, takenCount, pending, sub, noUnit, priceBlank, priceChanged, deleteIds, noPP };
   }, [rows, prices, subcontracts, unitOf, isOwnChanged, originalOwn, selectedIndicators, pickableColumns, picks, initialEmptyCombos]);
 
   /** Số phương pháp (khác nhau) của từng chỉ tiêu — tag trên cây */
@@ -744,6 +748,15 @@ const ServiceDeclarePage = () => {
   if (stats.noPP > 0) problems.push(`${stats.noPP} chỉ tiêu chưa chọn phương pháp`);
   if (stats.noUnit > 0) problems.push(`${stats.noUnit} dòng chưa nhập ĐVT`);
   if (stats.priceBlank > 0) problems.push(`${stats.priceBlank} dòng đã có giá không được để trống`);
+  // Khớp kiểm quyền ở BE (SaveDeclarationAsync): sửa cần Sửa; thêm dòng (kể cả bộ đã có ở dịch vụ khác) cần Tạo;
+  // bỏ dòng cần Xóa; đổi giá dòng cũ cần Đặt giá
+  if (editing && !authService.hasPermission(PERMISSIONS.ServiceCatalog.Edit)) problems.push("Không có quyền sửa dịch vụ");
+  if ((!editing || stats.newCount > 0 || stats.takenCount > 0) && !authService.hasPermission(PERMISSIONS.ServiceCatalog.Create))
+    problems.push("Không có quyền tạo dịch vụ");
+  if (stats.deleteIds.length > 0 && !authService.hasPermission(PERMISSIONS.ServiceCatalog.Delete))
+    problems.push(`Không có quyền xóa — ${stats.deleteIds.length} dòng bị bỏ`);
+  if (stats.priceChanged > 0 && !authService.hasPermission(PERMISSIONS.ServiceCatalog.SetPrice))
+    problems.push(`Không có quyền đặt giá — ${stats.priceChanged} dòng đã có bị đổi giá`);
   // BA 07/12: dòng "đã có" cũng là thay đổi — thêm tên dịch vụ này cho bộ
   const hasChanges = editing
     ? nameChanged || stats.newCount > 0 || stats.takenCount > 0 || stats.updateCount > 0 || stats.deleteIds.length > 0

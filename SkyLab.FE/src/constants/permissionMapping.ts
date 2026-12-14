@@ -167,6 +167,16 @@ export const PERMISSIONS = {
     Import: `${P}.MasterData.Import`,
   },
 
+  // Master Data - Dịch vụ & Bảng giá (tách khỏi quyền chung MasterData)
+  ServiceCatalog: {
+    Default: `${P}.ServiceCatalog`,
+    Create: `${P}.ServiceCatalog.Create`,
+    Edit: `${P}.ServiceCatalog.Edit`,
+    Delete: `${P}.ServiceCatalog.Delete`,
+    SetPrice: `${P}.ServiceCatalog.SetPrice`,
+    Import: `${P}.ServiceCatalog.Import`,
+  },
+
   // Master Data - Individual (DEPRECATED - use MasterData instead)
   Departments: {
     Default: `${P}.Departments`,
@@ -357,6 +367,8 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
 
   // Master Data
   '/master-data': [PERMISSIONS.MasterData.Default],
+  // Phiếu khai báo dịch vụ: cần quyền Tạo hoặc Sửa dịch vụ (khớp đúng route, ưu tiên hơn prefix /master-data)
+  '/master-data/services/declare': [PERMISSIONS.ServiceCatalog.Create, PERMISSIONS.ServiceCatalog.Edit],
 
   // Organizations
   '/organizations': [PERMISSIONS.Organizations.Default],

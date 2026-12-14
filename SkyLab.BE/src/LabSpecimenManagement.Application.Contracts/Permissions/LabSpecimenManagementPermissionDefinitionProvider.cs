@@ -100,6 +100,14 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         masterDataPermission.AddChild(LabSpecimenManagementPermissions.MasterData.Delete, L("Permission:MasterData.Delete"));
         masterDataPermission.AddChild(LabSpecimenManagementPermissions.MasterData.Import, L("Permission:MasterData.Import"));
 
+        // Master Data - Dịch vụ & Bảng giá
+        var serviceCatalogPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.ServiceCatalog.Default, L("Permission:ServiceCatalog"));
+        serviceCatalogPermission.AddChild(LabSpecimenManagementPermissions.ServiceCatalog.Create, L("Permission:ServiceCatalog.Create"));
+        serviceCatalogPermission.AddChild(LabSpecimenManagementPermissions.ServiceCatalog.Edit, L("Permission:ServiceCatalog.Edit"));
+        serviceCatalogPermission.AddChild(LabSpecimenManagementPermissions.ServiceCatalog.Delete, L("Permission:ServiceCatalog.Delete"));
+        serviceCatalogPermission.AddChild(LabSpecimenManagementPermissions.ServiceCatalog.SetPrice, L("Permission:ServiceCatalog.SetPrice"));
+        serviceCatalogPermission.AddChild(LabSpecimenManagementPermissions.ServiceCatalog.Import, L("Permission:ServiceCatalog.Import"));
+
         // Master Data - Department Permissions (DEPRECATED - keeping for backward compatibility)
         var departmentPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.Departments.Default, L("Permission:Departments"));
         departmentPermission.AddChild(LabSpecimenManagementPermissions.Departments.Create, L("Permission:Departments.Create"));

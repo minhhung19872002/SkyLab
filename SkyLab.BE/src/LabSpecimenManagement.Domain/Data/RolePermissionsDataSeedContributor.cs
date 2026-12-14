@@ -268,6 +268,14 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             LabSpecimenManagementPermissions.MasterData.Delete,
             LabSpecimenManagementPermissions.MasterData.Import,
 
+            // Master Data - Dịch vụ & Bảng giá (chỉ admin mặc định; role khác admin tự cấp)
+            LabSpecimenManagementPermissions.ServiceCatalog.Default,
+            LabSpecimenManagementPermissions.ServiceCatalog.Create,
+            LabSpecimenManagementPermissions.ServiceCatalog.Edit,
+            LabSpecimenManagementPermissions.ServiceCatalog.Delete,
+            LabSpecimenManagementPermissions.ServiceCatalog.SetPrice,
+            LabSpecimenManagementPermissions.ServiceCatalog.Import,
+
             // Master Data - Departments (DEPRECATED - use MasterData instead)
             LabSpecimenManagementPermissions.Departments.Default,
             LabSpecimenManagementPermissions.Departments.Create,

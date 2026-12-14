@@ -14,7 +14,7 @@ namespace LabSpecimenManagement.Controllers.MasterData;
 /// <summary>L2 — Dịch vụ & Bảng giá</summary>
 [RemoteService(Name = "Default")]
 [Route("api/v1/service-catalog")]
-[Authorize(LabSpecimenManagementPermissions.MasterData.Default)]
+[Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Default)]
 public class ServiceCatalogController : LabSpecimenManagementController
 {
     private readonly IServiceCatalogAppService _appService;
@@ -29,7 +29,7 @@ public class ServiceCatalogController : LabSpecimenManagementController
         => _appService.GetListAsync(input);
 
     [HttpPost("bulk-create")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Create)]
     public virtual Task<BulkCreateServicesResultDto> BulkCreateAsync([FromBody] BulkCreateServicesInput input)
         => _appService.BulkCreateAsync(input);
 
@@ -43,27 +43,27 @@ public class ServiceCatalogController : LabSpecimenManagementController
         => _appService.GetServiceGroupsAsync();
 
     [HttpPost("service-groups")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Create)]
     public virtual Task<ServiceGroupDto> CreateServiceGroupAsync([FromBody] CreateServiceGroupInput input)
         => _appService.CreateServiceGroupAsync(input);
 
     [HttpPut("service-groups/{id}")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Edit)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Edit)]
     public virtual Task<ServiceGroupDto> UpdateServiceGroupAsync(Guid id, [FromBody] CreateServiceGroupInput input)
         => _appService.UpdateServiceGroupAsync(id, input);
 
     [HttpDelete("service-groups/{id}")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Delete)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Delete)]
     public virtual Task<int> DeleteServiceGroupAsync(Guid id)
         => _appService.DeleteServiceGroupAsync(id);
 
     [HttpPost("assign")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Edit)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Edit)]
     public virtual Task<int> AssignServicesAsync([FromBody] AssignServicesInput input)
         => _appService.AssignServicesAsync(input);
 
     [HttpPut("{id}")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Edit)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Edit)]
     public virtual Task<ServiceCatalogItemDto> UpdateAsync(Guid id, [FromBody] UpdateServiceInput input)
         => _appService.UpdateAsync(id, input);
 
@@ -72,28 +72,28 @@ public class ServiceCatalogController : LabSpecimenManagementController
         => _appService.GetPriceVersionsAsync(id);
 
     [HttpPost("{id}/prices")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Edit)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.SetPrice)]
     public virtual Task<ServiceCatalogItemDto> SetPriceAsync(Guid id, [FromBody] SetServicePriceInput input)
         => _appService.SetPriceAsync(id, input);
 
     [HttpDelete("price-versions/{versionId}")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Edit)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.SetPrice)]
     public virtual Task DeletePriceVersionAsync(Guid versionId)
         => _appService.DeletePriceVersionAsync(versionId);
 
     [HttpPost("bulk-price")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Edit)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.SetPrice)]
     public virtual Task<BulkUpdatePriceResultDto> BulkUpdatePriceAsync([FromBody] BulkUpdatePriceInput input)
         => _appService.BulkUpdatePriceAsync(input);
 
     [HttpPost("import-prices")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Import)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Import)]
     public virtual Task<ImportServicePricesResultDto> ImportPricesAsync([FromBody] ImportServicePricesInput input)
         => _appService.ImportPricesAsync(input);
 
     /// <summary>Template_BangGiaDichVu (mẫu BA) — điền sẵn dịch vụ đang có, cột Thao tác A / U / D</summary>
     [HttpGet("import-template")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Import)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Import)]
     public virtual async Task<IActionResult> GetImportTemplateAsync()
     {
         var bytes = await _appService.GetImportTemplateAsync();
@@ -110,28 +110,28 @@ public class ServiceCatalogController : LabSpecimenManagementController
 
     /// <summary>Kiểm tra file khai báo dịch vụ (không ghi)</summary>
     [HttpPost("import/preview")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Import)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Import)]
     public virtual Task<ServiceImportPreviewDto> PreviewImportAsync([FromBody] ImportServicesInput input)
         => _appService.PreviewImportAsync(input);
 
     /// <summary>Thêm / cập nhật / xóa dịch vụ theo cột Thao tác (all-or-nothing)</summary>
     [HttpPost("import")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Import)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Import)]
     public virtual Task<ServiceImportResultDto> ImportAsync([FromBody] ImportServicesInput input)
         => _appService.ImportAsync(input);
 
     [HttpPost("{id}/toggle-active")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Edit)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Edit)]
     public virtual Task ToggleActiveAsync(Guid id)
         => _appService.ToggleActiveAsync(id);
 
     [HttpDelete("{id}")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Delete)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Delete)]
     public virtual Task DeleteAsync(Guid id, [FromQuery] Guid? serviceGroupId = null)
         => _appService.DeleteAsync(id, serviceGroupId);
 
     [HttpPost("delete-many")]
-    [Authorize(LabSpecimenManagementPermissions.MasterData.Delete)]
+    [Authorize(LabSpecimenManagementPermissions.ServiceCatalog.Delete)]
     public virtual Task<int> DeleteManyAsync([FromBody] List<Guid> ids)
         => _appService.DeleteManyAsync(ids);
 }

@@ -15,6 +15,8 @@ export interface ServiceRowProps {
   editedPrice?: number;
   isEditing: boolean;
   canEdit: boolean;
+  /** Quyền Đặt giá: bấm ô giá để sửa */
+  canSetPrice: boolean;
   canDelete: boolean;
   onStartEdit: (serviceId: string) => void;
   onEditCommit: (service: ServiceCatalogItemDto, value: number | null) => void;
@@ -131,6 +133,7 @@ const ServiceRow = React.memo<ServiceRowProps>(function ServiceRow({
   editedPrice,
   isEditing,
   canEdit,
+  canSetPrice,
   canDelete,
   onStartEdit,
   onEditCommit,
@@ -143,7 +146,7 @@ const ServiceRow = React.memo<ServiceRowProps>(function ServiceRow({
   const edited = editedPrice !== undefined;
   const price = edited ? editedPrice : service.priceAtDate;
   const pending = service.isActive && price == null;
-  const editable = canEdit && service.isActive;
+  const editable = canSetPrice && service.isActive;
   const priceLabel = `Đơn giá ${service.indicatorName} – ${specimenName}`;
 
   const rowClass = `svc-grid svc-row${edited ? " is-edited" : ""}${service.isActive ? "" : " is-inactive"}${

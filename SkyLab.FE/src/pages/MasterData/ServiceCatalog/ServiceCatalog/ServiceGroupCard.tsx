@@ -24,6 +24,7 @@ export interface ServiceGroupCardProps {
   editingId: string | null;
   canCreate: boolean;
   canEdit: boolean;
+  canSetPrice: boolean;
   canDelete: boolean;
   onToggle: (foldKey: string, open: boolean) => void;
   /** Mở phiếu khai báo: thẻ có dịch vụ → chế độ chỉnh sửa dịch vụ; null (thẻ "Chưa thuộc dịch vụ") → phiếu mới */
@@ -55,6 +56,7 @@ const ServiceGroupCard: React.FC<ServiceGroupCardProps> = ({
   editingId,
   canCreate,
   canEdit,
+  canSetPrice,
   canDelete,
   onToggle,
   onAdd,
@@ -136,6 +138,7 @@ const ServiceGroupCard: React.FC<ServiceGroupCardProps> = ({
               edits={edits}
               editingId={editingId}
               canEdit={canEdit}
+              canSetPrice={canSetPrice}
               canDelete={canDelete}
               selected={selected}
               onToggle={onToggle}

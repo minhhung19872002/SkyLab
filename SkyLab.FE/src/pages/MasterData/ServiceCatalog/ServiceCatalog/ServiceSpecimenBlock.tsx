@@ -16,6 +16,7 @@ export interface ServiceSpecimenBlockProps {
   edits: PriceEdits;
   editingId: string | null;
   canEdit: boolean;
+  canSetPrice: boolean;
   canDelete: boolean;
   /** Các dòng đang tích chọn để áp giá */
   selected: ReadonlySet<string>;
@@ -34,6 +35,7 @@ const ServiceSpecimenBlock: React.FC<ServiceSpecimenBlockProps> = ({
   edits,
   editingId,
   canEdit,
+  canSetPrice,
   canDelete,
   selected,
   onToggle,
@@ -43,7 +45,7 @@ const ServiceSpecimenBlock: React.FC<ServiceSpecimenBlockProps> = ({
   onToggleSelect,
   onRowAction,
 }) => {
-  const selectableIds = canEdit ? block.services.filter(isSelectableService).map((s) => s.id) : [];
+  const selectableIds = canSetPrice ? block.services.filter(isSelectableService).map((s) => s.id) : [];
   const blockSelection = selectionStateOf(selectableIds, selected);
   return (
     <>
@@ -81,11 +83,12 @@ const ServiceSpecimenBlock: React.FC<ServiceSpecimenBlockProps> = ({
             editedPrice={edits.get(s.id)}
             isEditing={s.id === editingId}
             canEdit={canEdit}
+            canSetPrice={canSetPrice}
             canDelete={canDelete}
             onStartEdit={onStartEdit}
             onEditCommit={onEditCommit}
             onEditCancel={onEditCancel}
-            selectable={canEdit && isSelectableService(s)}
+            selectable={canSetPrice && isSelectableService(s)}
             checked={selected.has(s.id)}
             onToggleSelect={onToggleSelect}
             onRowAction={onRowAction}

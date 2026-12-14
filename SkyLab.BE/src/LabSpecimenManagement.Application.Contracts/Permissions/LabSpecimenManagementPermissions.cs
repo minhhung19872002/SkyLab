@@ -135,6 +135,17 @@ public static class LabSpecimenManagementPermissions
         public const string Import = Default + ".Import"; // For Indicators & IndicatorGroups
     }
 
+    // Master Data - Dịch vụ & Bảng giá (tách khỏi quyền chung MasterData)
+    public static class ServiceCatalog
+    {
+        public const string Default = GroupName + ".ServiceCatalog";
+        public const string Create = Default + ".Create";
+        public const string Edit = Default + ".Edit";
+        public const string Delete = Default + ".Delete";
+        public const string SetPrice = Default + ".SetPrice";
+        public const string Import = Default + ".Import";
+    }
+
     // Master Data - Department Permissions (DEPRECATED - use MasterData instead)
     public static class Departments
     {

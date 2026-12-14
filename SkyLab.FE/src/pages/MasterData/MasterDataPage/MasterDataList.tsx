@@ -580,18 +580,20 @@ const MasterDataList: React.FC = () => {
               {activeCategory === "services" && (
                 <>
                   <ExportExcelButton onExport={exportServices} />
-                  {authService.hasPermission(PERMISSIONS.MasterData.Import) && (
+                  {authService.hasPermission(PERMISSIONS.ServiceCatalog.Import) && (
                     <Button icon={<UploadOutlined />} onClick={() => servicesRef.current?.openImport()}>
                       Nhập Excel
                     </Button>
                   )}
-                  <Button
-                    type="primary"
-                    icon={<PlusOutlined />}
-                    onClick={() => servicesRef.current?.openBuilder()}
-                  >
-                    Tạo dịch vụ
-                  </Button>
+                  {authService.hasPermission(PERMISSIONS.ServiceCatalog.Create) && (
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={() => servicesRef.current?.openBuilder()}
+                    >
+                      Tạo dịch vụ
+                    </Button>
+                  )}
                 </>
               )}
 

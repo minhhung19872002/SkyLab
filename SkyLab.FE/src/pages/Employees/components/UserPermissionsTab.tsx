@@ -28,6 +28,9 @@ interface UserPermissionsTabProps {
   onSave: (permissions: string[]) => Promise<boolean>;
 }
 
+// Card riêng nhưng thuộc mảng Dữ liệu chủ → hiện ngay dưới card "Dữ liệu chủ"
+const afterMasterDataGroupNames = ["DichVuBangGia"];
+
 const UserPermissionsTab: React.FC<UserPermissionsTabProps> = ({
   permissionGroups,
   loading,
@@ -299,9 +302,11 @@ const UserPermissionsTab: React.FC<UserPermissionsTabProps> = ({
     const items = [];
 
     // Add regular groups first
-    otherGroups.forEach((group) => {
-      items.push(renderGroupItem(group));
-    });
+    otherGroups
+      .filter((group) => !afterMasterDataGroupNames.includes(group.name))
+      .forEach((group) => {
+        items.push(renderGroupItem(group));
+      });
 
     // Add Master Data parent group if there are any master data groups
     if (masterDataGroups.length > 0) {
@@ -424,6 +429,12 @@ const UserPermissionsTab: React.FC<UserPermissionsTabProps> = ({
         ),
       });
     }
+
+    otherGroups
+      .filter((group) => afterMasterDataGroupNames.includes(group.name))
+      .forEach((group) => {
+        items.push(renderGroupItem(group));
+      });
 
     return items;
   }, [otherGroups, masterDataGroups, selectedPermissions, canEdit]);

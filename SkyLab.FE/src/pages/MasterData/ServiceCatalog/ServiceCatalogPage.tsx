@@ -136,9 +136,10 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
   });
 
   const navigate = useNavigate();
-  const canCreate = authService.hasPermission(PERMISSIONS.MasterData.Create);
-  const canEdit = authService.hasPermission(PERMISSIONS.MasterData.Edit);
-  const canDelete = authService.hasPermission(PERMISSIONS.MasterData.Delete);
+  const canCreate = authService.hasPermission(PERMISSIONS.ServiceCatalog.Create);
+  const canEdit = authService.hasPermission(PERMISSIONS.ServiceCatalog.Edit);
+  const canDelete = authService.hasPermission(PERMISSIONS.ServiceCatalog.Delete);
+  const canSetPrice = authService.hasPermission(PERMISSIONS.ServiceCatalog.SetPrice);
 
   const loadServices = useCallback(async () => {
     setLoading(true);
@@ -301,8 +302,8 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
 
   // "Chọn tất cả" = mọi dòng đang dùng khớp bộ lọc, kể cả dòng trong nhóm đang gập
   const selectableServices = useMemo(
-    () => (canEdit ? visibleServices.filter(isSelectableService) : []),
-    [canEdit, visibleServices]
+    () => (canSetPrice ? visibleServices.filter(isSelectableService) : []),
+    [canSetPrice, visibleServices]
   );
   // Chỉ tính dòng còn khớp bộ lọc: đổi bộ lọc thì dòng đã tích bị ẩn không bị áp giá
   const selectedVisible = useMemo(() => {
@@ -677,6 +678,7 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
         serviceById={serviceById}
         canCreate={canCreate}
         canEdit={canEdit}
+        canSetPrice={canSetPrice}
         canDelete={canDelete}
         onToggleFold={handleToggleFold}
         onAddToGroup={openBuilder}
@@ -710,7 +712,7 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
       />
       <PriceHistoryModal
         service={historyService}
-        canEdit={canEdit}
+        canEdit={canSetPrice}
         onChanged={(updated) => {
           replaceService(updated);
           setHistoryService(updated);

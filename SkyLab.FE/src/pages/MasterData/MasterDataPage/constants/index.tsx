@@ -25,7 +25,7 @@ export const categoryPermissionMap: Record<string, string> = {
   formTemplates: PERMISSIONS.FormTemplates.Default,
   testResultValues: PERMISSIONS.TestResultValues.Default,
   notes: PERMISSIONS.Notes.Default,
-  services: PERMISSIONS.MasterData.Default,
+  services: PERMISSIONS.ServiceCatalog.Default,
 };
 
 export const categoryLabels: Record<string, string> = {

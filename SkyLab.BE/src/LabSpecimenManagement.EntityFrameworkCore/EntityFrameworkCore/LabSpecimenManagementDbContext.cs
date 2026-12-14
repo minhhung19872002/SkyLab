@@ -241,7 +241,12 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.LastPrintedIndicatorHash).HasMaxLength(64);
 
             b.HasIndex(x => x.RequestNumber);
-            b.HasIndex(x => x.ContractNumber);
+            // Số HĐ không trùng trong 1 chi nhánh; chi nhánh khác được dùng lại (mỗi lab có sổ riêng).
+            b.HasIndex(x => new { x.BranchId, x.ContractNumber })
+                .IsUnique()
+                .HasFilter("\"ContractNumber\" IS NOT NULL AND \"IsDeleted\" = false");
+            // Index riêng cho filter chi nhánh: index trên chỉ là partial nên không thay được.
+            b.HasIndex(x => x.BranchId);
             b.HasIndex(x => x.RequestDate);
             b.HasIndex(x => x.Status);
         });

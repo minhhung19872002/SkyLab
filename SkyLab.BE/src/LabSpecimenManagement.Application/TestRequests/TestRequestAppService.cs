@@ -43,8 +43,6 @@ public partial class TestRequestAppService :
         UpdateTestRequestDto>,
     ITestRequestAppService
 {
-    private const int ContractNumberSeed = 26338;
-
     // Số HĐ tạm khi mở form lúc mất mạng - khớp với FE useTestRequestFormData: OFFLINE-YYYYMMDD-XXXX
     internal const string OfflineContractNumberPrefix = "OFFLINE-";
 
@@ -1500,50 +1498,19 @@ public partial class TestRequestAppService :
     }
 
     /// <summary>
-    /// Generate next contract number in a global sequential series.
-    /// Starts from 26170 and increments by 1 based on persisted database data.
+    /// Cấp Số HĐ tiếp theo dạng YYMM-xxxx (xem <see cref="ContractNumberSequence"/>).
+    /// Đếm riêng từng chi nhánh nhờ global filter chi nhánh của query. Phiếu cũ dạng số thuần (26338...) giữ nguyên.
     /// </summary>
     public async Task<string> GenerateContractNumberAsync()
     {
+        var prefix = ContractNumberSequence.GetPrefix(DateTimeOffset.UtcNow);
+
         var query = await Repository.GetQueryableAsync();
         var existingNumbers = await AsyncExecuter.ToListAsync(
-            query.Where(x => x.ContractNumber != null)
+            query.Where(x => x.ContractNumber != null && x.ContractNumber.StartsWith(prefix))
                  .Select(x => x.ContractNumber));
 
-        var maxNumber = ContractNumberSeed - 1;
-        foreach (var contractNumber in existingNumbers)
-        {
-            if (TryParseSequentialContractNumber(contractNumber, out var parsedNumber) && parsedNumber > maxNumber)
-            {
-                maxNumber = parsedNumber;
-            }
-        }
-
-        var nextNumber = maxNumber + 1;
-        return nextNumber.ToString();
-    }
-
-    private static bool TryParseSequentialContractNumber(string? contractNumber, out int parsedNumber)
-    {
-        parsedNumber = 0;
-
-        if (string.IsNullOrWhiteSpace(contractNumber))
-        {
-            return false;
-        }
-
-        if (!int.TryParse(contractNumber.Trim(), out var value))
-        {
-            return false;
-        }
-
-        if (value < ContractNumberSeed)
-        {
-            return false;
-        }
-
-        parsedNumber = value;
-        return true;
+        return ContractNumberSequence.Next(prefix, existingNumbers);
     }
 
     private static bool IsDuplicateKeyException(Exception ex)

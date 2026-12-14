@@ -315,6 +315,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                            && lti.ApprovalStatus != IndicatorApprovalStatus.Rejected
                        select new
                        {
+                           TrId = tr.Id,
                            TrsiUnitPrice = trsi.UnitPrice,
                            TrsSampleId = trs.Id,
                            TrsSampleCode = trs.SampleCode,
@@ -325,6 +326,8 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                        };
 
         var labData = await AsyncExecuter.ToListAsync(labQuery);
+
+        // Gộp theo Id phiếu (TrId): Số HĐ/mã mẫu chỉ duy nhất trong 1 chi nhánh, xem "Tất cả chi nhánh" có thể trùng.
 
         // Sheet 1: Doanh thu theo ngày (lab-filtered)
         var dailyStats = labData
@@ -342,6 +345,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
         var contractIndicators = labData
             .GroupBy(x => new
             {
+                x.TrId,
                 x.TrRequestNumber,
                 x.TrContractNumber,
                 x.TrContractDate,
@@ -361,7 +365,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
 
         // Sheet 3: Danh sách hợp đồng — sort by raw DateTime before projecting to string
         var contracts = labData
-            .GroupBy(x => new { x.TrRequestNumber, x.TrContractNumber, x.TrContractDate })
+            .GroupBy(x => new { x.TrId, x.TrRequestNumber, x.TrContractNumber, x.TrContractDate })
             .OrderBy(g => g.Key.TrContractDate).ThenBy(g => g.Key.TrRequestNumber)
             .Select(g => new
             {
@@ -375,7 +379,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
 
         // Sheet 4: Chi tiết đơn giá từng mẫu
         var sampleDetails = labData
-            .GroupBy(x => new { x.TrRequestNumber, x.TrContractNumber, x.TrsSampleCode })
+            .GroupBy(x => new { x.TrId, x.TrRequestNumber, x.TrContractNumber, x.TrsSampleCode })
             .Select(g => new
             {
                 Số_HĐ = g.Key.TrContractNumber ?? g.Key.TrRequestNumber,

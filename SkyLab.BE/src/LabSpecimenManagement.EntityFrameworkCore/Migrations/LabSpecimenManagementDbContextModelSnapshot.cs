@@ -5210,13 +5210,15 @@ namespace LabSpecimenManagement.Migrations
 
                     b.HasIndex("BranchId");
 
-                    b.HasIndex("ContractNumber");
-
                     b.HasIndex("RequestDate");
 
                     b.HasIndex("RequestNumber");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("BranchId", "ContractNumber")
+                        .IsUnique()
+                        .HasFilter("\"ContractNumber\" IS NOT NULL AND \"IsDeleted\" = false");
 
                     b.ToTable("AppTestRequests", (string)null);
                 });

@@ -365,10 +365,6 @@ const QualityManagementDetail: React.FC = () => {
     setPrintModalVisible(true);
   };
 
-  const handlePrintMixed = () => {
-    setPrintMixedModalVisible(true);
-  };
-
   // Computed
   const qualityIndicators = task?.indicators || [];
   const displayIndicators =
@@ -524,15 +520,9 @@ const QualityManagementDetail: React.FC = () => {
               onClick={handlePrintSingle}
               disabled={!canPrint}
             >
-              In KQ
+              In kết quả
             </Button>
-            <Button
-              icon={<PrinterOutlined />}
-              onClick={handlePrintMixed}
-              disabled={!canPrint}
-            >
-              In KQ Hỗn hợp
-            </Button>
+            {/* "In KQ Hỗn hợp" đã ẩn — in gộp nhiều mẫu dùng template QT.10-BM02 */}
           </Space>
         }
       >

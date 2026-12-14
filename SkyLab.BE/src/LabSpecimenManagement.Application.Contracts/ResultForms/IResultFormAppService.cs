@@ -41,6 +41,11 @@ public interface IResultFormAppService : IApplicationService
     Task<GenerateResultFormOutput> GenerateMixedIndicatorResultFormAsync(GenerateMixedIndicatorInput input);
 
     /// <summary>
+    /// Generate result form theo template QT.10 (BM01: 1 mẫu / file, BM02: nhiều mẫu / 1 file)
+    /// </summary>
+    Task<GenerateResultFormOutput> GenerateQT10ResultFormAsync(GenerateMixedIndicatorInput input);
+
+    /// <summary>
     /// Generate mixed samples result form (In KQ Hỗn hợp cho nhiều mẫu)
     /// Used from TestRequestDetail page - combines indicators from multiple samples
     /// </summary>

@@ -6099,7 +6099,8 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
         var templatesDir = Path.Combine(_environment.WebRootPath ?? "", "templates");
         var templates = new List<TemplateDto>();
 
-        foreach (var templateFileName in TemplateConstants.StandardBasedTemplates)
+        // Modal "In kết quả" chỉ còn 2 template QT.10 (BM01 theo từng mẫu, BM02 gộp nhiều mẫu)
+        foreach (var templateFileName in TemplateConstants.QT10Templates)
         {
             var filePath = Path.Combine(templatesDir, templateFileName);
             if (File.Exists(filePath))
@@ -6111,23 +6112,6 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
                     DisplayName = displayName,
                     FileName = templateFileName,
                     HasLogo = true
-                });
-            }
-        }
-
-        foreach (var templateFileName in TemplateConstants.NoLogoTemplates)
-        {
-            var filePath = Path.Combine(templatesDir, templateFileName);
-            if (File.Exists(filePath))
-            {
-                var noLogoDisplayName = TemplateConstants.GetDisplayName(templateFileName)
-                    .Replace(".no_logo", "");
-                templates.Add(new TemplateDto
-                {
-                    Name = TemplateConstants.GetDisplayName(templateFileName),
-                    DisplayName = noLogoDisplayName,
-                    FileName = templateFileName,
-                    HasLogo = false
                 });
             }
         }

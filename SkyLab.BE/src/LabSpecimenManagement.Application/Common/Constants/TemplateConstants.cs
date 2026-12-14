@@ -84,6 +84,48 @@ public static class TemplateConstants
 
     #endregion
 
+    #region QT.10 Result Templates (Phiếu kết quả thử nghiệm 2026)
+
+    /// <summary>
+    /// QT.10-BM01 - Phiếu kết quả thử nghiệm theo từng mẫu (mỗi mẫu 1 file)
+    /// </summary>
+    public const string TemplateQT10_BM01 = "QT.10-BM01 PHIẾU KẾT QUẢ THỬ NGHIỆM 12.11.2026.template.docx";
+
+    /// <summary>
+    /// QT.10-BM02 - Phiếu kết quả thử nghiệm gộp nhiều mẫu (1 file, bảng kết quả lặp theo từng mẫu)
+    /// </summary>
+    public const string TemplateQT10_BM02 = "QT.10-BM02 PHIẾU KẾT QUẢ THỬ NGHIỆM 12.11.2026.template.docx";
+
+    /// <summary>
+    /// Các template hiển thị ở modal "In kết quả" (chỉ chọn 1)
+    /// </summary>
+    public static readonly string[] QT10Templates = new[]
+    {
+        TemplateQT10_BM01,
+        TemplateQT10_BM02
+    };
+
+    /// <summary>
+    /// templateName (có/không đuôi .template.docx) có phải template QT.10 không
+    /// </summary>
+    public static bool IsQT10Template(string? templateName) =>
+        IsTemplate(templateName, TemplateQT10_BM01) || IsTemplate(templateName, TemplateQT10_BM02);
+
+    /// <summary>
+    /// templateName có phải QT.10-BM02 (gộp nhiều mẫu vào 1 file) không
+    /// </summary>
+    public static bool IsQT10CombinedTemplate(string? templateName) => IsTemplate(templateName, TemplateQT10_BM02);
+
+    private static bool IsTemplate(string? templateName, string templateFileName)
+    {
+        if (string.IsNullOrWhiteSpace(templateName)) return false;
+        var name = templateName.Trim();
+        return string.Equals(name, templateFileName, System.StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, GetDisplayName(templateFileName), System.StringComparison.OrdinalIgnoreCase);
+    }
+
+    #endregion
+
     #region Template Display Names
 
     /// <summary>

@@ -461,7 +461,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
 
     // === 3. IN KẾT QUẢ (ưu tiên thấp hơn) ===
 
-    // In KQ và In KQ hỗn hợp - hiển thị từ trạng thái PendingApproval trở đi
+    // In kết quả - hiển thị từ trạng thái PendingApproval trở đi
     if (
       data.status === TestRequestStatus.PendingApproval ||
       data.status === TestRequestStatus.Approved ||
@@ -475,7 +475,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
           onClick={onPrintSingle}
           disabled={!canPrint || !isOnline}
         >
-          In KQ
+          In kết quả
         </Button>
       );
       buttons.push(
@@ -491,25 +491,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
         ),
       );
 
-      const printMixedButton = (
-        <Button
-          key="print-mixed"
-          icon={<PrinterOutlined />}
-          onClick={onPrintMixed}
-          disabled={!canPrint || !isOnline}
-        >
-          In KQ Hỗn hợp
-        </Button>
-      );
-      buttons.push(
-        !isOnline ? (
-          <Tooltip key="print-mixed-tooltip" title="Không khả dụng khi offline">
-            {printMixedButton}
-          </Tooltip>
-        ) : (
-          printMixedButton
-        ),
-      );
+      // "In KQ Hỗn hợp" đã ẩn — in gộp nhiều mẫu dùng template QT.10-BM02
     }
 
     // === 4. HỦY YÊU CẦU (danger - cuối cùng) ===

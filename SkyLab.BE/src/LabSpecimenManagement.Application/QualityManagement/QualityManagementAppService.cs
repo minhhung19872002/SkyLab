@@ -1357,8 +1357,10 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
             foreach (var templateName in input.TemplateNames)
             {
-                // Generate PDF for this lab + sample + template
-                var result = await _resultFormAppService.GenerateMixedIndicatorResultFormAsync(new GenerateMixedIndicatorInput
+                // QT.10-BM02 gộp tất cả mẫu vào 1 file → xử lý riêng bên dưới
+                if (TemplateConstants.IsQT10CombinedTemplate(templateName)) continue;
+
+                var generateInput = new GenerateMixedIndicatorInput
                 {
                     TaskId = taskId,
                     IndicatorIds = labSampleIndicatorIds,
@@ -1366,7 +1368,12 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     TemplateName = templateName,
                     VicePresidentId = input.VicePresidentId,
                     PrintDate = labPrintDate
-                });
+                };
+
+                // Generate PDF for this lab + sample + template
+                var result = TemplateConstants.IsQT10Template(templateName)
+                    ? await _resultFormAppService.GenerateQT10ResultFormAsync(generateInput)
+                    : await _resultFormAppService.GenerateMixedIndicatorResultFormAsync(generateInput);
 
                 results.Add(new PrintResultItemDto
                 {
@@ -1391,6 +1398,34 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 );
                 await _publishedReportRepository.InsertAsync(publishedReport);
             }
+        }
+
+        // QT.10-BM02: 1 file cho tất cả mẫu đã chọn (bảng kết quả lặp lại theo từng mẫu)
+        foreach (var templateName in input.TemplateNames.Where(TemplateConstants.IsQT10CombinedTemplate))
+        {
+            var allIndicatorIds = indicatorsToPrint.Select(ind => ind.Id).ToList();
+            var result = await _resultFormAppService.GenerateQT10ResultFormAsync(new GenerateMixedIndicatorInput
+            {
+                TaskId = taskId,
+                IndicatorIds = allIndicatorIds,
+                Note = input.Note,
+                TemplateName = templateName,
+                VicePresidentId = input.VicePresidentId,
+                PrintDate = printDate
+            });
+
+            results.Add(QT10PrintHelper.BuildCombinedPrintResultItem(result, templateName, indicatorMapping.Values
+                .Select(m => (m.LabId, m.LabName, m.SampleId, m.SampleName))));
+
+            await _publishedReportRepository.InsertAsync(new PublishedReport(
+                GuidGenerator.Create(),
+                task.TestRequestId,
+                task.Id,
+                result.FileName,
+                "Single",
+                input.Note,
+                JsonSerializer.Serialize(allIndicatorIds)
+            ));
         }
 
         // Chỉ set PrintedDate lần đầu, per-lab

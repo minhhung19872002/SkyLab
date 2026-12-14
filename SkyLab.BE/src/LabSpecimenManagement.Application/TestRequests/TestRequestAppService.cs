@@ -4481,6 +4481,26 @@ public partial class TestRequestAppService :
         // Generate ((lab-sample combinations) × templates) PDFs
         foreach (var templateName in input.TemplateNames)
         {
+            // QT.10-BM02: 1 file cho tất cả mẫu đã chọn (bảng kết quả lặp lại theo từng mẫu)
+            if (TemplateConstants.IsQT10CombinedTemplate(templateName))
+            {
+                var combinedIndicators = qualityIndicators.Where(qi => indicatorToLabSample.ContainsKey(qi.Id)).ToList();
+                var combinedResult = await _resultFormAppService.GenerateQT10ResultFormAsync(new GenerateMixedIndicatorInput
+                {
+                    TaskId = qualityTask.Id,
+                    IndicatorIds = combinedIndicators.Select(qi => qi.Id).ToList(),
+                    Note = input.Note,
+                    TemplateName = templateName,
+                    VicePresidentId = input.VicePresidentId,
+                    PrintDate = printDate
+                });
+
+                results.Add(QT10PrintHelper.BuildCombinedPrintResultItem(combinedResult, templateName, combinedIndicators
+                    .Select(qi => indicatorToLabSample[qi.Id])
+                    .Select(m => (m.LabId, labDict.GetValueOrDefault(m.LabId, ""), m.SampleId, m.SampleName))));
+                continue;
+            }
+
             foreach (var labSampleGroup in indicatorsByLabSample)
             {
                 var (labId, sampleId) = labSampleGroup.Key;
@@ -4495,7 +4515,20 @@ public partial class TestRequestAppService :
                 var labPrintDate = perLabDates.TryGetValue(labId, out var ld) ? ld : printDate;
                 GenerateResultFormOutput result;
 
-                if (labSampleIndicators.Count == 1)
+                if (TemplateConstants.IsQT10Template(templateName))
+                {
+                    // QT.10-BM01: 1 file / mẫu
+                    result = await _resultFormAppService.GenerateQT10ResultFormAsync(new GenerateMixedIndicatorInput
+                    {
+                        TaskId = qualityTask.Id,
+                        IndicatorIds = labSampleIndicators.Select(qi => qi.Id).ToList(),
+                        Note = input.Note,
+                        TemplateName = templateName,
+                        VicePresidentId = input.VicePresidentId,
+                        PrintDate = labPrintDate
+                    });
+                }
+                else if (labSampleIndicators.Count == 1)
                 {
                     // Single indicator - use single form
                     result = await _resultFormAppService.GenerateSingleIndicatorResultFormAsync(new GenerateSingleIndicatorInput

@@ -8,6 +8,7 @@ import {
   message,
   Spin,
   Checkbox,
+  Radio,
   List,
   Select,
   Row,
@@ -840,72 +841,21 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
           <Col span={8}>
             <div style={{ marginBottom: 24 }}>
               <Text strong style={{ display: "block", marginBottom: 12 }}>
-                Chọn biểu mẫu báo cáo:
+                Template in kết quả
               </Text>
-              <Checkbox.Group
-                value={selectedTemplates}
-                onChange={(values) =>
-                  setSelectedTemplates(values as string[])
-                }
+              <Radio.Group
+                value={selectedTemplates[0]}
+                onChange={(e) => setSelectedTemplates([e.target.value])}
                 style={{ width: "100%" }}
               >
-                <Collapse
-                  accordion
-                  defaultActiveKey={["with-logo"]}
-                  size="small"
-                  style={{
-                    width: "100%",
-                    border: "1px solid #d9d9d9",
-                    borderRadius: 6,
-                  }}
-                  items={[
-                    {
-                      key: "with-logo",
-                      label: <Text strong>Template có Logo</Text>,
-                      style: { padding: 0 },
-                      children: (
-                        <Space
-                          direction="vertical"
-                          style={{ paddingLeft: 8 }}
-                        >
-                          {templates
-                            .filter((t) => t.hasLogo)
-                            .map((template) => (
-                              <Checkbox
-                                key={template.name}
-                                value={template.name}
-                              >
-                                {template.displayName}
-                              </Checkbox>
-                            ))}
-                        </Space>
-                      ),
-                    },
-                    {
-                      key: "without-logo",
-                      label: <Text strong>Template không có Logo</Text>,
-                      style: { padding: 0 },
-                      children: (
-                        <Space
-                          direction="vertical"
-                          style={{ paddingLeft: 8 }}
-                        >
-                          {templates
-                            .filter((t) => !t.hasLogo)
-                            .map((template) => (
-                              <Checkbox
-                                key={template.name}
-                                value={template.name}
-                              >
-                                {template.displayName}
-                              </Checkbox>
-                            ))}
-                        </Space>
-                      ),
-                    },
-                  ]}
-                />
-              </Checkbox.Group>
+                <Space direction="vertical">
+                  {templates.map((template) => (
+                    <Radio key={template.name} value={template.name}>
+                      {template.displayName}
+                    </Radio>
+                  ))}
+                </Space>
+              </Radio.Group>
             </div>
 
             {/* Vice President selection */}

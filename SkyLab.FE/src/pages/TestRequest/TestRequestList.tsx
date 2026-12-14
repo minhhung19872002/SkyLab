@@ -123,7 +123,7 @@ const TestRequestList: React.FC = () => {
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} md={8}>
           <Input.Search
-            placeholder="Tìm kiếm theo số YC, tên CS/DN, người liên hệ, SĐT..."
+            placeholder="Tìm kiếm theo số YC, tên khách hàng, người liên hệ, SĐT..."
             value={searchInput}
             onChange={(e) => handleSearchInputChange(e.target.value)}
             onSearch={handleSearch}

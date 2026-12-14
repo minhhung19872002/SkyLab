@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -23,15 +25,25 @@ public class WopiController : ControllerBase
     private readonly IWebHostEnvironment _environment;
     private readonly IConfiguration _configuration;
     private readonly ILogger<WopiController> _logger;
+    private readonly IHttpClientFactory _httpClientFactory;
+
+    // Hash phiên bản Collabora (/browser/{hash}/cool.html) đọc từ /hosting/discovery.
+    // Image collabora/code:latest đổi hash mỗi lần cập nhật → không được ghim cứng trong config.
+    private static readonly Regex BrowserVersionRegex = new(@"/browser/([^/""]+)/", RegexOptions.Compiled);
+    private static readonly TimeSpan BrowserVersionCacheDuration = TimeSpan.FromMinutes(10);
+    private static string? _cachedBrowserVersion;
+    private static DateTime _cachedBrowserVersionExpiresUtc = DateTime.MinValue;
 
     public WopiController(
         IWebHostEnvironment environment,
         IConfiguration configuration,
-        ILogger<WopiController> logger)
+        ILogger<WopiController> logger,
+        IHttpClientFactory httpClientFactory)
     {
         _environment = environment;
         _configuration = configuration;
         _logger = logger;
+        _httpClientFactory = httpClientFactory;
     }
 
     /// <summary>
@@ -206,7 +218,7 @@ public class WopiController : ControllerBase
     /// </summary>
     [HttpGet("editor-url/{fileName}")]
     [Authorize]
-    public IActionResult GetEditorUrl(string fileName)
+    public async Task<IActionResult> GetEditorUrl(string fileName)
     {
         _logger.LogInformation("[WOPI GetEditorUrl] fileName: {FileName}", fileName);
 
@@ -227,7 +239,7 @@ public class WopiController : ControllerBase
 
         var collaboraServerUrl = _configuration["Collabora:ServerUrl"] ?? "http://localhost:9980";
         var wopiBaseUrl = _configuration["Collabora:WopiBaseUrl"] ?? _configuration["App:SelfUrl"] ?? "http://localhost:44301";
-        var browserVersion = _configuration["Collabora:BrowserVersion"] ?? "04343c2";
+        var browserVersion = await GetBrowserVersionAsync();
 
         // Get discovery.xml to find the correct editor URL
         var extension = Path.GetExtension(fileName).ToLowerInvariant().TrimStart('.');
@@ -253,6 +265,47 @@ public class WopiController : ControllerBase
         };
 
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Lấy hash phiên bản Collabora từ discovery (cache 10 phút).
+    /// Lỗi thì dùng bản cache cũ, rồi tới Collabora:BrowserVersion trong config.
+    /// </summary>
+    private async Task<string> GetBrowserVersionAsync()
+    {
+        if (_cachedBrowserVersion != null && DateTime.UtcNow < _cachedBrowserVersionExpiresUtc)
+        {
+            return _cachedBrowserVersion;
+        }
+
+        var fallback = _cachedBrowserVersion ?? _configuration["Collabora:BrowserVersion"] ?? "04343c2";
+        var collaboraUrl = (_configuration["Collabora:Url"] ?? _configuration["Collabora:ServerUrl"] ?? "").TrimEnd('/');
+        if (string.IsNullOrEmpty(collaboraUrl))
+        {
+            return fallback;
+        }
+
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(5);
+            var xml = await client.GetStringAsync($"{collaboraUrl}/hosting/discovery");
+            var match = BrowserVersionRegex.Match(xml);
+            if (match.Success)
+            {
+                _cachedBrowserVersion = match.Groups[1].Value;
+                _cachedBrowserVersionExpiresUtc = DateTime.UtcNow.Add(BrowserVersionCacheDuration);
+                return _cachedBrowserVersion;
+            }
+
+            _logger.LogWarning("[WOPI] Không tìm thấy browser version trong discovery của {Url}", collaboraUrl);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[WOPI] Không đọc được discovery từ {Url}, dùng version {Fallback}", collaboraUrl, fallback);
+        }
+
+        return fallback;
     }
 
     /// <summary>

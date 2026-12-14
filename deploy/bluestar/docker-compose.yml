@@ -79,7 +79,8 @@ services:
       DONT_GEN_SSL_CERT: "true"
       extra_params: >-
         --o:ssl.enable=false --o:ssl.termination=true --o:logging.level=warning
-        --o:storage.wopi[@allow]=true --o:storage.wopi.host[0]=skylab-backend
+        --o:storage.wopi[@allow]=true
+        --o:storage.wopi.host[@allow]=true --o:storage.wopi.host[0]=skylab-backend
         --o:storage.ssl.as_scheme=false --o:storage.ssl.enable=false
         --o:net.frame_ancestors=https://skylab.bluestar.com.vn
         --o:num_prespawn_children=1 --o:memproportion=25

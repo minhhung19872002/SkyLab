@@ -17,9 +17,12 @@ using Volo.Abp.PermissionManagement;
 namespace LabSpecimenManagement.Data;
 
 /// <summary>
-/// Seed data cho Users và Roles phục vụ hệ thống quản lý phòng thí nghiệm
+/// Seed data cho Users và Roles phục vụ hệ thống quản lý phòng thí nghiệm.
+/// Không phải <see cref="IDataSeedContributor"/>: chỉ chạy một lần khi DB mới (gọi từ
+/// <see cref="LabSampleDataSeedContributor"/> lúc chưa có phòng thí nghiệm nào). Nếu chạy mỗi lần migrate
+/// thì nhóm quyền / tài khoản mẫu mà admin đã xoá sẽ tự tạo lại, và quyền đã bỏ khỏi nhóm sẽ bị cấp lại.
 /// </summary>
-public class LabUsersDataSeedContributor : IDataSeedContributor, ITransientDependency
+public class LabUsersDataSeedContributor : ITransientDependency
 {
     private readonly IGuidGenerator _guidGenerator;
     private readonly IIdentityRoleRepository _roleRepository;

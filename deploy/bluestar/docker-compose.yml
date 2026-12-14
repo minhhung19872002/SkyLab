@@ -69,7 +69,8 @@ services:
     restart: unless-stopped
 
   # Served to browsers on the same domain under /browser, /hosting, /cool (Caddy).
-  # Calls WOPI on the backend directly over the docker network.
+  # Calls WOPI through the public domain (Caddy /wopi/* -> backend), like StarLab UAT:
+  # this collabora/code build fails CheckFileInfo against http://skylab-backend:5002.
   skylab-collabora:
     image: collabora/code:latest
     container_name: skylab-collabora
@@ -80,7 +81,7 @@ services:
       extra_params: >-
         --o:ssl.enable=false --o:ssl.termination=true --o:logging.level=warning
         --o:storage.wopi[@allow]=true
-        --o:storage.wopi.host[@allow]=true --o:storage.wopi.host[0]=skylab-backend
+        --o:storage.wopi.host[@allow]=true --o:storage.wopi.host[0]=skylab\.bluestar\.com\.vn
         --o:storage.ssl.as_scheme=false --o:storage.ssl.enable=false
         --o:net.frame_ancestors=https://skylab.bluestar.com.vn
         --o:num_prespawn_children=1 --o:memproportion=25
@@ -120,7 +121,7 @@ services:
       Gotenberg__Url: http://skylab-gotenberg:3000
       Collabora__Url: http://skylab-collabora:9980
       Collabora__ServerUrl: ${PUBLIC_URL}
-      Collabora__WopiBaseUrl: http://skylab-backend:5002
+      Collabora__WopiBaseUrl: ${PUBLIC_URL}
     volumes:
       - backend_logs:/app/Logs
       - uploaded_images:/app/wwwroot/images

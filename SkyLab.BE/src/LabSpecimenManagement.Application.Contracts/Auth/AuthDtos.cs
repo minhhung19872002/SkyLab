@@ -19,6 +19,13 @@ public class LoginDto
     public string Password { get; set; } = string.Empty;
 
     public bool RememberMe { get; set; }
+
+    /// <summary>
+    /// Chi nhánh user dùng lần trước trên máy này (guid hoặc "all"). Tuỳ chọn: chỉ được dùng khi user
+    /// vẫn còn được vào và có nhóm quyền ở đó; ngược lại BE chọn chi nhánh mặc định.
+    /// </summary>
+    [StringLength(64)]
+    public string? BranchId { get; set; }
 }
 
 /// <summary>

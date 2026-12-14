@@ -5,6 +5,9 @@ export const STORAGE_KEYS = {
   USER_INFO: "user_info",
   // Chi nhánh đang chọn: guid hoặc "all" (gửi lên BE qua header X-Branch-Id)
   CURRENT_BRANCH_ID: "current_branch_id",
+  // Chi nhánh dùng lần trước của từng tài khoản trên máy này: JSON { [username/email viết thường]: guid | "all" }.
+  // Giữ lại khi đăng xuất để lần đăng nhập sau vào lại đúng chi nhánh.
+  LAST_BRANCH_BY_USER: "last_branch_by_user",
   // Tín hiệu đổi chi nhánh xong → các tab khác reload (giá trị = timestamp)
   BRANCH_SWITCH_SIGNAL: "branch_switch_signal",
   // Work reminder popup state keys

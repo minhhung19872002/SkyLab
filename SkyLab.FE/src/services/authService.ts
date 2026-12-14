@@ -6,6 +6,7 @@ import {
   BRANCH_HEADER,
   BranchSummary,
   clearStoredBranch,
+  getLastBranchFor,
   notifyUserInfoUpdated,
   syncStoredBranchFromUser,
 } from './branchContext';
@@ -202,6 +203,8 @@ export interface LoginRequest {
   userNameOrEmail: string;
   password: string;
   rememberMe?: boolean;
+  /** Chi nhánh dùng lần trước (guid hoặc "all"); BE bỏ qua nếu không còn hợp lệ */
+  branchId?: string;
 }
 
 export interface LoginResponse {
@@ -258,7 +261,11 @@ export const authService = {
   login: async (credentials: LoginRequest): Promise<LoginResponse> => {
     // Bỏ chi nhánh của phiên cũ (có thể của user khác) trước khi đăng nhập
     clearStoredBranch();
-    const response = await api.post<LoginResponse>(`${AUTH_URL}/login`, credentials);
+    const lastBranch = getLastBranchFor(credentials.userNameOrEmail);
+    const response = await api.post<LoginResponse>(`${AUTH_URL}/login`, {
+      ...credentials,
+      ...(lastBranch ? { branchId: lastBranch } : {}),
+    });
 
     // response.data is already unwrapped by axios interceptor
     const data = response.data;
@@ -285,7 +292,7 @@ export const authService = {
       );
     }
 
-    // Chi nhánh BE chọn lúc đăng nhập (mặc định của user)
+    // Chi nhánh BE chọn lúc đăng nhập (lần trước nếu còn hợp lệ, không thì mặc định của user)
     if (data.success && accessToken && data.user) {
       syncStoredBranchFromUser(data.user);
     }

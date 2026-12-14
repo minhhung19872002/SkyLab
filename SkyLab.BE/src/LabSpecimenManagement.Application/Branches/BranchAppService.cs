@@ -111,6 +111,12 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
 
         var branch = new Branch(GuidGenerator.Create(), code, input.Name.Trim());
         MapToEntity(input, branch);
+        if (input.SortOrder <= 0)
+        {
+            // Form không cho nhập thứ tự → chi nhánh mới xếp sau cùng. Để 0 thì chi nhánh mới chen lên trước
+            // chi nhánh có sẵn, làm đổi chi nhánh mặc định lúc đăng nhập của nhân viên được phân công nhiều chi nhánh.
+            branch.SortOrder = await GetNextSortOrderAsync();
+        }
         await _branchRepository.InsertAsync(branch, autoSave: true);
 
         await AssignDirectorAsync(branch, input, existingDirector);
@@ -262,6 +268,17 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
         branch.Description = NullIfEmpty(input.Description);
         branch.IsActive = input.IsActive;
         branch.SortOrder = input.SortOrder;
+    }
+
+    /// <summary>Thứ tự kế tiếp = lớn nhất trong các chi nhánh (kể cả đã xoá, để thứ tự không bị trùng khi khôi phục) + 1.</summary>
+    private async Task<int> GetNextSortOrderAsync()
+    {
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var query = await _branchRepository.GetQueryableAsync();
+            var max = await AsyncExecuter.MaxAsync(query.Select(b => (int?)b.SortOrder));
+            return (max ?? 0) + 1;
+        }
     }
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

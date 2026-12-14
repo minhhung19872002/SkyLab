@@ -23,6 +23,9 @@ export interface UserBranchContext {
   isSystemAdmin?: boolean;
   currentBranchId?: string | null;
   isAllBranches?: boolean;
+  /** Dùng làm khoá nhớ chi nhánh dùng lần trước trên máy này */
+  userName?: string;
+  email?: string;
 }
 
 const isValidSelection = (value: string | null): value is string =>
@@ -53,9 +56,61 @@ export const branchSelectionFromUser = (user: UserBranchContext | null | undefin
   return user.currentBranchId ?? null;
 };
 
-/** Đồng bộ chi nhánh lưu trên máy theo kết quả BE trả về */
+/** Số tài khoản tối đa được nhớ chi nhánh trên một máy */
+const MAX_REMEMBERED_ACCOUNTS = 20;
+
+const normalizeLogin = (login: string | null | undefined): string => (login ?? '').trim().toLowerCase();
+
+/** Dùng Map (không dùng object) để tên đăng nhập như "constructor" / "__proto__" không đụng prototype */
+const readLastBranchMap = (): Map<string, string> => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.LAST_BRANCH_BY_USER);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return new Map();
+    return new Map(
+      Object.entries(parsed as Record<string, unknown>).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string' && isValidSelection(entry[1])
+      )
+    );
+  } catch {
+    return new Map();
+  }
+};
+
+/**
+ * Chi nhánh tài khoản này dùng lần trước trên máy này (theo tên đăng nhập hoặc email).
+ * Gửi kèm khi đăng nhập; BE chỉ dùng nếu tài khoản vẫn còn quyền ở chi nhánh đó.
+ */
+export const getLastBranchFor = (login: string | null | undefined): string | null => {
+  const key = normalizeLogin(login);
+  if (!key) return null;
+  return readLastBranchMap().get(key) ?? null;
+};
+
+/** Nhớ chi nhánh đang dùng của tài khoản (giữ lại cả khi đăng xuất) */
+export const rememberLastBranch = (user: UserBranchContext | null | undefined): void => {
+  const selection = branchSelectionFromUser(user);
+  const keys = [normalizeLogin(user?.userName), normalizeLogin(user?.email)].filter(Boolean);
+  if (!selection || keys.length === 0) return;
+
+  const map = readLastBranchMap();
+  // Tài khoản vừa dùng đứng cuối → khi vượt giới hạn thì bỏ các tài khoản cũ nhất ở đầu
+  keys.forEach((key) => {
+    map.delete(key);
+    map.set(key, selection);
+  });
+  const entries = [...map.entries()].slice(-MAX_REMEMBERED_ACCOUNTS * 2);
+  try {
+    localStorage.setItem(STORAGE_KEYS.LAST_BRANCH_BY_USER, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // localStorage đầy / bị chặn: chỉ mất tính năng nhớ chi nhánh
+  }
+};
+
+/** Đồng bộ chi nhánh lưu trên máy theo kết quả BE trả về, đồng thời nhớ cho lần đăng nhập sau */
 export const syncStoredBranchFromUser = (user: UserBranchContext | null | undefined): void => {
   setStoredBranch(branchSelectionFromUser(user));
+  rememberLastBranch(user);
 };
 
 /** Header chi nhánh cho các lời gọi fetch thô (không đi qua axios) */

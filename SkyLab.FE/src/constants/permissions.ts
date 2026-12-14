@@ -297,19 +297,32 @@ const DEFAULT_ROUTE_PRIORITY = [
   PATH_ROUTES.qualityManagement.index,
   PATH_ROUTES.specimens.index,
   PATH_ROUTES.receipts.index,
+  PATH_ROUTES.samplingTickets.index,
   PATH_ROUTES.quotations.index,
   PATH_ROUTES.reports,
   PATH_ROUTES.ncr,
   PATH_ROUTES.specimenHistories.index,
   PATH_ROUTES.statistics,
+  PATH_ROUTES.labReport,
   PATH_ROUTES.subcontractors,
   PATH_ROUTES.masterData,
   PATH_ROUTES.organizations.index,
   PATH_ROUTES.employees.index,
   PATH_ROUTES.roleManagement.index,
+  PATH_ROUTES.branches,
   PATH_ROUTES.auditLog,
   PATH_ROUTES.settings,
+  // Ai đăng nhập cũng vào được → để cuối, chỉ dùng khi user có quyền ở chi nhánh (xem hasAnyAccessAtCurrentBranch)
+  PATH_ROUTES.supplementaryTasks,
 ];
+
+/**
+ * User có ít nhất một nhóm quyền / quyền ở chi nhánh đang chọn không.
+ * Quyền tính theo chi nhánh: được phân công vào chi nhánh mà chưa gán nhóm quyền nào → false.
+ */
+export const hasAnyAccessAtCurrentBranch = (userRoles?: string[], permissions?: string[]): boolean =>
+  (userRoles ?? authService.getUserRoles()).length > 0 ||
+  (permissions ?? authService.getUserPermissions()).length > 0;
 
 // Get default route for user based on their permissions
 // Updated: Check actual permissions instead of just roles
@@ -317,6 +330,11 @@ export const getDefaultRouteForUser = (userRoles: string[]): string | null => {
   // Admin has access to dashboard (check both role and permission)
   if (userRoles?.includes(ROLES.ADMIN) || authService.getUserPermissions().includes('Role:admin')) {
     return PATH_ROUTES.dashboard;
+  }
+
+  // Không có quyền nào ở chi nhánh này → không có trang mặc định (kể cả trang ai cũng vào được)
+  if (!hasAnyAccessAtCurrentBranch(userRoles)) {
+    return null;
   }
 
   // First try the role-based default route and verify permission

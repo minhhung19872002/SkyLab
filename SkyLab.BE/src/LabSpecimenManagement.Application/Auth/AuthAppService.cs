@@ -160,7 +160,7 @@ public class AuthAppService : ApplicationService, IAuthAppService
             return tokenResult;
         }
 
-        tokenResult.User = await BuildCurrentUserDtoAsync(user);
+        tokenResult.User = await BuildCurrentUserDtoAsync(user, forLogin: true, preferredBranch: input.BranchId);
         return tokenResult;
     }
 
@@ -510,7 +510,10 @@ public class AuthAppService : ApplicationService, IAuthAppService
         return message;
     }
 
-    private async Task<CurrentUserDto> BuildCurrentUserDtoAsync(Volo.Abp.Identity.IdentityUser user)
+    /// <param name="forLogin">Đang đăng nhập: bỏ qua ngữ cảnh chi nhánh của request (có thể còn token cũ gửi kèm).</param>
+    /// <param name="preferredBranch">Chỉ dùng lúc đăng nhập: chi nhánh dùng lần trước (xem <see cref="UserBranchAccess.ResolveDefault"/>).</param>
+    private async Task<CurrentUserDto> BuildCurrentUserDtoAsync(
+        Volo.Abp.Identity.IdentityUser user, bool forLogin = false, string? preferredBranch = null)
     {
         var dto = new CurrentUserDto
         {
@@ -528,11 +531,11 @@ public class AuthAppService : ApplicationService, IAuthAppService
         };
 
         // Chi nhánh: request đã qua CurrentBranchMiddleware thì dùng chi nhánh đang chọn,
-        // còn lúc đăng nhập (chưa có ngữ cảnh) thì dùng chi nhánh mặc định của user.
+        // còn lúc đăng nhập (chưa có ngữ cảnh) thì dùng chi nhánh dùng lần trước nếu còn hợp lệ, không thì chi nhánh mặc định.
         var branchAccess = await BranchAccessProvider.GetAsync(user.Id);
-        var (branchId, isAllBranches) = CurrentBranch.IsResolved && CurrentUser.Id == user.Id
+        var (branchId, isAllBranches) = !forLogin && CurrentBranch.IsResolved && CurrentUser.Id == user.Id
             ? (CurrentBranch.Id, CurrentBranch.IsAllBranches)
-            : branchAccess.ResolveDefault();
+            : branchAccess.ResolveDefault(preferredBranch);
 
         dto.Branches = branchAccess.AccessibleBranches
             .Select(b => new BranchLookupDto { Id = b.Id, Code = b.Code, Name = b.Name })

@@ -72,5 +72,91 @@ public class UserBranchAccessTests
         access.AccessibleBranches.ShouldBeEmpty();
         access.CanViewAllBranches.ShouldBeFalse();
         access.GetRoleNames(Hcm.Id, false).ShouldBeEmpty();
+        access.ResolveDefault().ShouldBe(((Guid?)null, false));
+        access.ResolveDefault(Hcm.Id.ToString()).ShouldBe(((Guid?)null, false));
+        access.ResolveDefault(BranchConsts.AllBranchesValue).ShouldBe(((Guid?)null, false));
+    }
+
+    // Bug 403: GĐ chi nhánh mới có dòng trống (không nhóm quyền) ở chi nhánh xếp trước,
+    // nhóm quyền nằm ở chi nhánh xếp sau → mặc định phải là chi nhánh có nhóm quyền.
+    [Fact]
+    public void Default_Skips_Branches_Without_Roles()
+    {
+        var access = new UserBranchAccess(new[] { Row(Hcm.Id), Row(Dlk.Id, "QA") }, ActiveBranches);
+
+        access.AccessibleBranches.ShouldBe(new[] { Hcm, Dlk });
+        access.ResolveDefault().ShouldBe((Dlk.Id, false));
+    }
+
+    [Fact]
+    public void Default_Falls_Back_To_First_Branch_When_No_Branch_Has_Roles()
+    {
+        var access = new UserBranchAccess(new[] { Row(Dlk.Id), Row(Hn.Id) }, ActiveBranches);
+
+        access.ResolveDefault().ShouldBe((Dlk.Id, false));
+    }
+
+    [Fact]
+    public void Preferred_Branch_Is_Used_When_Still_Valid()
+    {
+        var access = new UserBranchAccess(new[] { Row(Hcm.Id, "KTV"), Row(Dlk.Id, "QA") }, ActiveBranches);
+
+        access.ResolveDefault(Dlk.Id.ToString()).ShouldBe((Dlk.Id, false));
+        access.ResolveDefault($"  {Dlk.Id.ToString().ToUpperInvariant()} ").ShouldBe((Dlk.Id, false));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("khong-phai-guid")]
+    [InlineData("all")] // nhân viên thường không được xem tất cả
+    [InlineData("ALL")]
+    public void Invalid_Preferred_Falls_Back_To_Default(string preferred)
+    {
+        var access = new UserBranchAccess(new[] { Row(Hcm.Id, "KTV"), Row(Dlk.Id, "QA") }, ActiveBranches);
+
+        access.ResolveDefault(preferred).ShouldBe((Hcm.Id, false));
+    }
+
+    [Fact]
+    public void Preferred_Branch_Is_Ignored_When_Not_Assigned_Inactive_Or_Without_Roles()
+    {
+        var inactive = new BranchInfo { Id = Guid.NewGuid(), Code = "OFF", Name = "Ngừng hoạt động", SortOrder = 0 };
+        var access = new UserBranchAccess(
+            new[] { Row(Hcm.Id), Row(Dlk.Id, "QA"), Row(inactive.Id, "QA") },
+            ActiveBranches);
+
+        access.ResolveDefault(Hn.Id.ToString()).ShouldBe((Dlk.Id, false));        // không được phân công
+        access.ResolveDefault(inactive.Id.ToString()).ShouldBe((Dlk.Id, false));  // chi nhánh ngừng hoạt động / đã xoá
+        access.ResolveDefault(Hcm.Id.ToString()).ShouldBe((Dlk.Id, false));       // có dòng nhưng không có nhóm quyền
+    }
+
+    [Fact]
+    public void Preferred_Branch_Without_Roles_Is_Not_Used_Even_When_No_Branch_Has_Roles()
+    {
+        var access = new UserBranchAccess(new[] { Row(Hcm.Id), Row(Dlk.Id) }, ActiveBranches);
+
+        // Không chi nhánh nào có nhóm quyền → về chi nhánh đầu như cũ
+        access.ResolveDefault(Dlk.Id.ToString()).ShouldBe((Hcm.Id, false));
+    }
+
+    [Fact]
+    public void All_Branches_User_Can_Prefer_Specific_Branch_Or_All()
+    {
+        var access = new UserBranchAccess(new[] { Row(null, "Viewer"), Row(Dlk.Id, "QA") }, ActiveBranches);
+
+        access.ResolveDefault(Hn.Id.ToString()).ShouldBe((Hn.Id, false)); // nhóm quyền dòng "Tất cả" áp dụng ở mọi chi nhánh
+        access.ResolveDefault("all").ShouldBe(((Guid?)null, true));
+        access.ResolveDefault(Guid.NewGuid().ToString()).ShouldBe(((Guid?)null, true)); // chi nhánh không tồn tại
+    }
+
+    [Fact]
+    public void Admin_At_Branch_Without_Roles_Falls_Back_To_All()
+    {
+        // admin nằm ở dòng HCM → ở HN không có nhóm quyền nào → không dùng HN, về "Tất cả chi nhánh"
+        var access = new UserBranchAccess(new[] { Row(Hcm.Id, "admin") }, ActiveBranches);
+
+        access.ResolveDefault(Hn.Id.ToString()).ShouldBe(((Guid?)null, true));
+        access.ResolveDefault(Hcm.Id.ToString()).ShouldBe((Hcm.Id, false));
     }
 }

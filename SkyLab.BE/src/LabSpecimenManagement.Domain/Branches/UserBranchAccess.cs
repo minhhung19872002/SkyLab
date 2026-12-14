@@ -64,17 +64,40 @@ public class UserBranchAccess
     public bool CanAccess(Guid branchId) => AccessibleBranches.Any(b => b.Id == branchId);
 
     /// <summary>
-    /// Chi nhánh mặc định khi request không gửi header:
-    /// được xem tất cả → "Tất cả chi nhánh"; ngược lại → chi nhánh đầu tiên được phân công.
+    /// Chi nhánh mặc định khi request không gửi header (vd. lúc đăng nhập):
+    /// <list type="number">
+    /// <item><paramref name="preferred"/> (chi nhánh dùng lần trước, guid hoặc "all") nếu còn hợp lệ:
+    /// "all" cần quyền xem tất cả; chi nhánh cụ thể cần được vào và có nhóm quyền ở đó.</item>
+    /// <item>Được xem tất cả → "Tất cả chi nhánh".</item>
+    /// <item>Chi nhánh đầu tiên (theo thứ tự hiển thị) mà user có nhóm quyền — tránh rơi vào chi nhánh
+    /// chỉ có dòng phân công trống (vd. dòng tự tạo khi gán giám đốc) rồi không vào được trang nào.</item>
+    /// <item>Không chi nhánh nào có nhóm quyền → chi nhánh đầu tiên được phân công.</item>
+    /// </list>
     /// </summary>
-    public (Guid? BranchId, bool IsAllBranches) ResolveDefault()
+    public (Guid? BranchId, bool IsAllBranches) ResolveDefault(string? preferred = null)
     {
+        var value = preferred?.Trim();
+        if (string.Equals(value, BranchConsts.AllBranchesValue, StringComparison.OrdinalIgnoreCase))
+        {
+            if (CanViewAllBranches)
+            {
+                return (null, true);
+            }
+        }
+        else if (Guid.TryParse(value, out var preferredId)
+                 && CanAccess(preferredId)
+                 && GetRoleNames(preferredId, false).Count > 0)
+        {
+            return (preferredId, false);
+        }
+
         if (CanViewAllBranches)
         {
             return (null, true);
         }
 
-        var first = AccessibleBranches.FirstOrDefault();
+        var withRoles = AccessibleBranches.FirstOrDefault(b => GetRoleNames(b.Id, false).Count > 0);
+        var first = withRoles ?? AccessibleBranches.FirstOrDefault();
         return first == null ? (null, false) : (first.Id, false);
     }
 

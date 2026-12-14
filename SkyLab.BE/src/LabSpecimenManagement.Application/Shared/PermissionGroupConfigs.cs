@@ -164,17 +164,7 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.FormTemplates.Default, "Form mẫu"),
             (LabSpecimenManagementPermissions.TestResultValues.Default, "Quản lý kết quả"),
             (LabSpecimenManagementPermissions.Notes.Default, "Quản lý ghi chú"),
-        }),
-
-        // ==================== DỊCH VỤ & BẢNG GIÁ ====================
-        new PermissionGroupConfig("DichVuBangGia", "Quản lý dịch vụ và bảng giá", new[]
-        {
-            (LabSpecimenManagementPermissions.ServiceCatalog.Default, "Xem dịch vụ & bảng giá"),
-            (LabSpecimenManagementPermissions.ServiceCatalog.Create, "Tạo dịch vụ"),
-            (LabSpecimenManagementPermissions.ServiceCatalog.Edit, "Sửa dịch vụ"),
-            (LabSpecimenManagementPermissions.ServiceCatalog.Delete, "Xóa dịch vụ"),
-            (LabSpecimenManagementPermissions.ServiceCatalog.SetPrice, "Đặt / sửa giá"),
-            (LabSpecimenManagementPermissions.ServiceCatalog.Import, "Import dịch vụ & bảng giá"),
+            (LabSpecimenManagementPermissions.ServiceCatalog.Default, "Dịch vụ & bảng giá"),
         }),
 
         // ==================== CẤP QUYỀN TẠM THỜI ====================

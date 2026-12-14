@@ -23,8 +23,6 @@ export interface ServiceCatalogViewProps {
   serviceById: ReadonlyMap<string, ServiceCatalogItemDto>;
   canCreate: boolean;
   canEdit: boolean;
-  /** Quyền Đặt giá: sửa giá tại ô, áp giá hàng loạt */
-  canSetPrice: boolean;
   canDelete: boolean;
   onToggleFold: (foldKey: string, open: boolean) => void;
   onAddToGroup: (serviceGroupId: string | null) => void;
@@ -36,7 +34,7 @@ export interface ServiceCatalogViewProps {
   onCellAction: (action: ServiceCellAction, service: ServiceCatalogItemDto) => Promise<void>;
   onCancelEdits: () => void;
   onSaveEdits: () => Promise<void>;
-  /** Thanh chọn nhiều dòng → áp cùng giá (chỉ hiện khi có quyền đặt giá) */
+  /** Thanh chọn nhiều dòng → áp cùng giá (chỉ hiện khi có quyền sửa) */
   bulkBar: BulkPriceBarProps;
   selected: ReadonlySet<string>;
   onToggleSelect: (serviceIds: readonly string[], checked: boolean) => void;
@@ -56,7 +54,6 @@ const ServiceCatalogView: React.FC<ServiceCatalogViewProps> = ({
   serviceById,
   canCreate,
   canEdit,
-  canSetPrice,
   canDelete,
   onToggleFold,
   onAddToGroup,
@@ -74,7 +71,7 @@ const ServiceCatalogView: React.FC<ServiceCatalogViewProps> = ({
   <div>
     <ServiceCatalogToolbar {...toolbar} />
     <ServiceViewBar {...viewBar} />
-    {canSetPrice && <BulkPriceBar {...bulkBar} />}
+    {canEdit && <BulkPriceBar {...bulkBar} />}
     <Spin spinning={loading}>
       <ServiceCellContextMenu serviceById={serviceById} canEdit={canEdit} canDelete={canDelete} onCellAction={onCellAction}>
         <div className="svc-scroll">
@@ -92,7 +89,6 @@ const ServiceCatalogView: React.FC<ServiceCatalogViewProps> = ({
                   editingId={editingId}
                   canCreate={canCreate}
                   canEdit={canEdit}
-                  canSetPrice={canSetPrice}
                   canDelete={canDelete}
                   onToggle={onToggleFold}
                   onAdd={onAddToGroup}

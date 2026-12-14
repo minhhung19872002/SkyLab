@@ -29,9 +29,6 @@ interface PermissionsTabProps {
   isStatic?: boolean;
 }
 
-// Card riêng nhưng thuộc mảng Dữ liệu chủ → hiện ngay dưới card "Dữ liệu chủ"
-const afterMasterDataGroupNames = ["DichVuBangGia"];
-
 const PermissionsTab: React.FC<PermissionsTabProps> = ({
   permissionGroups,
   loading,
@@ -306,11 +303,9 @@ const PermissionsTab: React.FC<PermissionsTabProps> = ({
     const items = [];
 
     // Add regular groups first
-    otherGroups
-      .filter((group) => !afterMasterDataGroupNames.includes(group.name))
-      .forEach((group) => {
-        items.push(renderGroupItem(group));
-      });
+    otherGroups.forEach((group) => {
+      items.push(renderGroupItem(group));
+    });
 
     // Add Master Data parent group if there are any master data groups
     if (masterDataGroups.length > 0) {
@@ -433,12 +428,6 @@ const PermissionsTab: React.FC<PermissionsTabProps> = ({
         ),
       });
     }
-
-    otherGroups
-      .filter((group) => afterMasterDataGroupNames.includes(group.name))
-      .forEach((group) => {
-        items.push(renderGroupItem(group));
-      });
 
     return items;
   }, [otherGroups, masterDataGroups, selectedPermissions, isStatic, canEdit]);

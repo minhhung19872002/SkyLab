@@ -24,8 +24,8 @@ public partial class ServiceCatalogAppService
     {
         var isEdit = input.ServiceGroupId.HasValue;
         await CheckPolicyAsync(isEdit
-            ? LabSpecimenManagementPermissions.ServiceCatalog.Edit
-            : LabSpecimenManagementPermissions.ServiceCatalog.Create);
+            ? LabSpecimenManagementPermissions.MasterData.Edit
+            : LabSpecimenManagementPermissions.MasterData.Create);
 
         var items = input.Items ?? new List<SaveServiceDeclarationItemInput>();
         var deleteIds = (input.DeleteIds ?? new List<Guid>()).Distinct().ToList();
@@ -38,11 +38,11 @@ public partial class ServiceCatalogAppService
             // Sửa dịch vụ mà thêm dòng → cần cả quyền Tạo; bỏ dòng → cần cả quyền Xóa
             if (items.Any(i => !i.Id.HasValue))
             {
-                await CheckPolicyAsync(LabSpecimenManagementPermissions.ServiceCatalog.Create);
+                await CheckPolicyAsync(LabSpecimenManagementPermissions.MasterData.Create);
             }
             if (deleteIds.Count > 0)
             {
-                await CheckPolicyAsync(LabSpecimenManagementPermissions.ServiceCatalog.Delete);
+                await CheckPolicyAsync(LabSpecimenManagementPermissions.MasterData.Delete);
             }
         }
         if (items.Where(i => i.Id.HasValue).GroupBy(i => i.Id).Any(g => g.Count() > 1))
@@ -364,8 +364,6 @@ public partial class ServiceCatalogAppService
                                                         + (indicators.GetValueOrDefault(item.IndicatorId)?.Name ?? "")
                                                         + " · phương pháp " + method.Name);
                     }
-                    // Đổi giá dòng đã có cần thêm quyền Đặt giá (UoW rollback nếu thiếu quyền)
-                    await CheckPolicyAsync(LabSpecimenManagementPermissions.ServiceCatalog.SetPrice);
                     var versions = versionsByService.GetValueOrDefault(service.Id) ?? new List<ServicePriceVersion>();
                     var turnaroundDays = ServicePriceManager.ResolveAt(versions, today)?.TurnaroundDays ?? service.TurnaroundDays;
                     await _priceManager.SetPriceAsync(service, item.UnitPrice.Value, turnaroundDays, today, DeclareEditNote, versions);

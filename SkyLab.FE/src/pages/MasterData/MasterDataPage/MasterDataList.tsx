@@ -44,6 +44,7 @@ import {
   getColumns,
   getStatCount,
 } from "./constants";
+import { compareBySidebarOrder } from "./constants/categoryGroups";
 import { MasterDataItem } from "./types";
 import { authService } from "../../../services/authService";
 import { PERMISSIONS } from "../../../constants/permissionMapping";
@@ -54,14 +55,17 @@ import "../MasterData.css";
 const SELF_MANAGED_TABS = ["services"];
 
 const MasterDataList: React.FC = () => {
+  // Xếp theo thứ tự sidebar → mục mặc định khi vào trang = mục đầu tiên trên sidebar
   const visibleCategories = useMemo(
     () =>
-      Object.entries(categoryLabels).filter(([key]) => {
-        const requiredPermission = categoryPermissionMap[key];
-        return requiredPermission
-          ? authService.hasPermission(requiredPermission)
-          : false;
-      }),
+      Object.entries(categoryLabels)
+        .filter(([key]) => {
+          const requiredPermission = categoryPermissionMap[key];
+          return requiredPermission
+            ? authService.hasPermission(requiredPermission)
+            : false;
+        })
+        .sort(([a], [b]) => compareBySidebarOrder(a, b)),
     [],
   );
 

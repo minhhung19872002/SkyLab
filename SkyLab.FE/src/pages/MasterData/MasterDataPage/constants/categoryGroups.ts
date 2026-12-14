@@ -76,3 +76,12 @@ export const ALL_CATEGORY_GROUP_IDS = [...CATEGORY_GROUPS.map((g) => g.id), OTHE
 
 export const getCategoryGroupId = (key: string): string =>
   CATEGORY_GROUPS.find((g) => g.keys.includes(key))?.id ?? OTHER_CATEGORY_GROUP.id;
+
+const SIDEBAR_ORDER = CATEGORY_GROUPS.flatMap((g) => g.keys);
+
+/** Thứ tự danh mục đúng như sidebar hiển thị (nhóm "Khác" xếp cuối) */
+export const compareBySidebarOrder = (a: string, b: string): number => {
+  const ia = SIDEBAR_ORDER.indexOf(a);
+  const ib = SIDEBAR_ORDER.indexOf(b);
+  return (ia === -1 ? SIDEBAR_ORDER.length : ia) - (ib === -1 ? SIDEBAR_ORDER.length : ib);
+};

@@ -1,8 +1,8 @@
 import { useMemo, useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useSampleConditionData, useSampleConditionActions } from "./hooks";
-import { StatusTable, StatusModal } from "./components";
+import { useSampleConditionData, useSampleConditionActions, useSampleConditionImport } from "./hooks";
+import { StatusTable, StatusModal, ImportSampleConditionModal } from "./components";
 import { getConditionColumns } from "./constants";
 import { SampleConditionTabProps, SampleConditionActions } from "./types";
 import { sampleConditionSchema, SampleConditionFormData } from "./schemas";
@@ -46,6 +46,19 @@ const SampleConditionList = forwardRef<SampleConditionActions, SampleConditionTa
     onDataChange,
   });
 
+  const {
+    importModalOpen,
+    previewData,
+    fileList,
+    setFileList,
+    handleDownloadTemplate,
+    handleImport,
+    handlePreviewImport,
+    handleConfirmImport,
+    handleImportCancel,
+    handleImportReset,
+  } = useSampleConditionImport({ fetchData, onDataChange });
+
   const form = useForm<SampleConditionFormData>({
     resolver: yupResolver(sampleConditionSchema) as any,
     defaultValues: { name: "", description: "", isActive: true },
@@ -65,6 +78,8 @@ const SampleConditionList = forwardRef<SampleConditionActions, SampleConditionTa
   // Expose actions to parent
   useImperativeHandle(ref, () => ({
     handleCreate: () => handleCreate(form),
+    handleDownloadTemplate,
+    handleImport,
   }));
 
   return (
@@ -87,6 +102,18 @@ const SampleConditionList = forwardRef<SampleConditionActions, SampleConditionTa
         form={form}
         onOk={(data) => handleModalOk(data, form)}
         onCancel={() => handleModalCancel(form)}
+      />
+
+      {/* Import Excel */}
+      <ImportSampleConditionModal
+        open={importModalOpen}
+        fileList={fileList}
+        previewData={previewData}
+        onFileListChange={setFileList}
+        onPreview={handlePreviewImport}
+        onConfirm={handleConfirmImport}
+        onCancel={handleImportCancel}
+        onReset={handleImportReset}
       />
     </>
   );

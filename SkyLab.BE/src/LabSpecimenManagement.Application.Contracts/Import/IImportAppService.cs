@@ -269,6 +269,27 @@ public interface IImportAppService : IApplicationService
 
     #endregion
 
+    #region SampleCondition Import
+
+    /// <summary>
+    /// Template import Tình trạng mẫu: 2 cột Tình trạng mẫu | Mô tả, đổ sẵn tình trạng mẫu đang có
+    /// </summary>
+    Task<byte[]> GetSampleConditionTemplateAsync();
+
+    /// <summary>
+    /// Xem trước import Tình trạng mẫu (không ghi). Chỉ thêm mới: trùng tình trạng đã có / trùng trong file → lỗi
+    /// </summary>
+    [DisableValidation]
+    Task<SampleConditionImportPreviewDto> PreviewSampleConditionsAsync(byte[] fileBytes);
+
+    /// <summary>
+    /// Import Tình trạng mẫu từ Excel. Có dòng lỗi thì không ghi gì
+    /// </summary>
+    [DisableValidation]
+    Task<ImportResultDto> ImportSampleConditionsAsync(byte[] fileBytes);
+
+    #endregion
+
     #region Note Import
 
     /// <summary>

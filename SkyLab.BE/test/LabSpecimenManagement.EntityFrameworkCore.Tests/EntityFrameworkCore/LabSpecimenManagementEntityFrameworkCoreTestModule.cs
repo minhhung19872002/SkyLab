@@ -1,6 +1,7 @@
 ﻿using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Volo.Abp;
@@ -70,6 +71,7 @@ public class LabSpecimenManagementEntityFrameworkCoreTestModule : AbpModule
 
         var options = new DbContextOptionsBuilder<LabSpecimenManagementDbContext>()
             .UseSqlite(connection)
+            .ReplaceService<IMigrationsSqlGenerator, SqliteNoSequenceMigrationsSqlGenerator>()
             .Options;
 
         using (var context = new LabSpecimenManagementDbContext(options))

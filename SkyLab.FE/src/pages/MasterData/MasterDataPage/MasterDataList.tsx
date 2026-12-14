@@ -298,13 +298,29 @@ const MasterDataList: React.FC = () => {
             <Space>
               {/* Sample Conditions Tab */}
               {activeCategory === "sampleConditions" && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => sampleConditionsRef.current?.handleCreate()}
-                >
-                  Thêm tình trạng mẫu
-                </Button>
+                <>
+                  <Button
+                    icon={<DownloadOutlined />}
+                    onClick={() =>
+                      sampleConditionsRef.current?.handleDownloadTemplate()
+                    }
+                  >
+                    Tải template
+                  </Button>
+                  <Button
+                    icon={<UploadOutlined />}
+                    onClick={() => sampleConditionsRef.current?.handleImport()}
+                  >
+                    Nhập danh sách
+                  </Button>
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => sampleConditionsRef.current?.handleCreate()}
+                  >
+                    Thêm tình trạng mẫu
+                  </Button>
+                </>
               )}
 
               {/* Sample Type Categories Tab */}

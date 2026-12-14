@@ -553,6 +553,49 @@ public class ImportController : LabSpecimenManagementController
 
     #endregion
 
+    #region SampleCondition Import
+
+    /// <summary>
+    /// Template import Tình trạng mẫu: 2 cột Tình trạng mẫu | Mô tả, đổ sẵn tình trạng mẫu đang có
+    /// </summary>
+    [HttpGet("sample-conditions/template")]
+    [Authorize(LabSpecimenManagementPermissions.MasterData.Default)]
+    public virtual async Task<IActionResult> GetSampleConditionTemplateAsync()
+    {
+        var bytes = await _importAppService.GetSampleConditionTemplateAsync();
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Tinh_Trang_Mau.xlsx");
+    }
+
+    /// <summary>
+    /// Xem trước import Tình trạng mẫu (không ghi). Chỉ thêm mới: trùng tình trạng đã có / trùng trong file → lỗi
+    /// </summary>
+    [HttpPost("sample-conditions/preview")]
+    [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
+    [DisableValidation]
+    public virtual async Task<SampleConditionImportPreviewDto> PreviewSampleConditionsAsync(IFormFile file)
+    {
+        ValidateFile(file);
+        using var memoryStream = new System.IO.MemoryStream();
+        await file.CopyToAsync(memoryStream);
+        return await _importAppService.PreviewSampleConditionsAsync(memoryStream.ToArray());
+    }
+
+    /// <summary>
+    /// Import Tình trạng mẫu từ Excel. Có dòng lỗi thì không ghi gì
+    /// </summary>
+    [HttpPost("sample-conditions")]
+    [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
+    [DisableValidation]
+    public virtual async Task<ImportResultDto> ImportSampleConditionsAsync(IFormFile file)
+    {
+        ValidateFile(file);
+        using var memoryStream = new System.IO.MemoryStream();
+        await file.CopyToAsync(memoryStream);
+        return await _importAppService.ImportSampleConditionsAsync(memoryStream.ToArray());
+    }
+
+    #endregion
+
     #region Note Import
 
     /// <summary>

@@ -8,6 +8,20 @@ import {
   syncStoredBranchFromUser,
 } from './branchContext';
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /**
+     * Lời gọi chạy ngầm (popup nhắc việc, chuông thông báo, lấy lại user...): bị 403 thì chỉ trả lỗi
+     * cho nơi gọi, không chuyển cả app sang trang /403 khi người dùng không hề mở trang bị cấm.
+     * Lỗi 403 do chi nhánh không hợp lệ (BranchForbidden) vẫn được xử lý như bình thường.
+     */
+    skipForbiddenRedirect?: boolean;
+  }
+}
+
+/** Cấu hình cho lời gọi chạy ngầm, xem {@link AxiosRequestConfig.skipForbiddenRedirect} */
+export const BACKGROUND_REQUEST: AxiosRequestConfig = { skipForbiddenRedirect: true };
+
 // API Base URL from environment variable
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:44381';
 
@@ -311,7 +325,9 @@ apiClient.interceptors.response.use(
 
     // Handle 403 Forbidden - redirect to forbidden page (not logout)
     if (error.response?.status === HTTP_STATUS.FORBIDDEN) {
-      handleForbidden();
+      if (!originalRequest?.skipForbiddenRedirect) {
+        handleForbidden();
+      }
       return Promise.reject(error);
     }
 

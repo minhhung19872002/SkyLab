@@ -3,8 +3,8 @@ import { Form, Input, Button, Card, Checkbox, message, Alert } from "antd";
 import { UserOutlined, LockOutlined, WifiOutlined } from "../../components/common/Icon";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation } from "react-router-dom";
-import { authService, UserInfo } from "../../services/authService";
-import { STORAGE_KEYS, getDefaultRouteForUser } from "../../constants";
+import { authService } from "../../services/authService";
+import { STORAGE_KEYS, hasRoutePermission } from "../../constants";
 import { OFFLINE_ENABLED } from "../../config/features";
 import "./Login.css";
 
@@ -25,8 +25,9 @@ const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
-  // Get the return URL from location state
-  const from = (location.state as any)?.from?.pathname || "/dashboard";
+  // Trang đang mở trước khi bị đưa về đăng nhập (PrivateRoute gửi kèm), giữ cả query string
+  const fromLocation = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
+  const fromPathname = fromLocation?.pathname;
 
   // Track online/offline status
   useEffect(() => {
@@ -58,26 +59,12 @@ const Login: React.FC = () => {
     }
   }, [form]);
 
-  // Redirect if already logged in
+  // Đã đăng nhập mà vào /login → về "/" (DefaultRouteRedirect chọn trang theo quyền, không có trang nào thì 403)
   useEffect(() => {
     if (authService.isAuthenticated()) {
-      // Get user info from localStorage to determine correct redirect
-      const storedUser = localStorage.getItem(STORAGE_KEYS.USER_INFO);
-      if (storedUser) {
-        try {
-          const userInfo: UserInfo = JSON.parse(storedUser);
-          const defaultRoute = getDefaultRouteForUser(userInfo.roles);
-          if (defaultRoute) {
-            navigate(defaultRoute, { replace: true });
-            return;
-          }
-        } catch {
-          // Ignore parsing errors
-        }
-      }
-      navigate(from, { replace: true });
+      navigate("/", { replace: true });
     }
-  }, [navigate, from]);
+  }, [navigate]);
 
   const onFinish = async (values: LoginFormValues) => {
     setLoading(true);
@@ -132,14 +119,17 @@ const Login: React.FC = () => {
           );
         }
 
-        // Determine redirect path based on user permissions
-        let redirectPath = from;
-        // If coming from login directly (not redirected), use permission-based route
-        if (from === "/dashboard" || from === "/") {
-          redirectPath = getDefaultRouteForUser(response.user?.roles || []) || "/";
-        }
+        // Quay lại trang đang mở trước đó nếu tài khoản này được vào (có thể là tài khoản khác với phiên cũ);
+        // còn lại về "/" để DefaultRouteRedirect chọn trang theo quyền. Chưa biết có phải người hỗ trợ không
+        // (cờ đó lấy sau khi vào app) nên xét chặt, tránh vừa đăng nhập đã gặp 403.
+        const canReturnToFrom =
+          !!fromPathname &&
+          fromPathname !== "/" &&
+          hasRoutePermission(fromPathname, response.user?.roles || [], false);
+        const redirectPath = canReturnToFrom
+          ? `${fromPathname}${fromLocation?.search ?? ""}${fromLocation?.hash ?? ""}`
+          : "/";
 
-        // Navigate to the appropriate page based on role
         navigate(redirectPath, { replace: true });
       } else if (response.errorMessage) {
         setError(response.errorMessage);

@@ -1,4 +1,4 @@
-import api from './api';
+import api, { BACKGROUND_REQUEST } from './api';
 import {
   TestRequestDto,
   CreateTestRequestDto,
@@ -399,7 +399,7 @@ export const testRequestService = {
    * Lấy danh sách công việc cần làm cho SampleReceiver (dùng cho popup reminder)
    */
   getSampleReceiverPendingTasks: async (): Promise<SampleReceiverPendingTaskDto[]> => {
-    const response = await api.get<SampleReceiverPendingTaskDto[]>(`${BASE_URL}/sample-receiver-pending-tasks`);
+    const response = await api.get<SampleReceiverPendingTaskDto[]>(`${BASE_URL}/sample-receiver-pending-tasks`, BACKGROUND_REQUEST);
     return response.data;
   },
 

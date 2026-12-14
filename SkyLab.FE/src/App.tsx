@@ -12,16 +12,16 @@ import { prefetchMasterData } from "./services/offline/prefetchService";
 import AppUpdateNotification from "./components/common/AppUpdateNotification";
 import "./App.css";
 
-// Helper component to redirect to user's default route based on their role
+// "/" → trang đầu tiên user được vào ở chi nhánh hiện tại; không có trang nào thì sang 403
+// (trang 403 tự giải thích lý do: chưa được phân công chi nhánh / chưa có quyền ở chi nhánh này).
 const DefaultRouteRedirect = () => {
   const storedUser = localStorage.getItem(STORAGE_KEYS.USER_INFO);
-  let defaultRoute = PATH_ROUTES.dashboard;
+  let defaultRoute: string = PATH_ROUTES.forbidden;
 
   if (storedUser) {
     try {
       const userInfo: UserInfo = JSON.parse(storedUser);
-      defaultRoute =
-        getDefaultRouteForUser(userInfo.roles) || PATH_ROUTES.dashboard;
+      defaultRoute = getDefaultRouteForUser(userInfo.roles || []) || PATH_ROUTES.forbidden;
     } catch {
       // Ignore parsing errors
     }

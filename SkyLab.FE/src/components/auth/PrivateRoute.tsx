@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { authService, UserInfo } from '../../services/authService';
+import { USER_INFO_UPDATED_EVENT } from '../../services/branchContext';
 import { hasRoutePermission, PATH_ROUTES, STORAGE_KEYS, SUPPORTER_ALLOWED_ROUTES } from '../../constants';
 import { useSupporterStatus } from '../../hooks/useSupporterStatus';
 
@@ -19,9 +20,23 @@ const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
   const isAuthenticated = authService.isAuthenticated();
   const { isSupporter, loading: supporterLoading } = useSupporterStatus();
 
+  // Quyền đọc từ localStorage lúc render → khi user được lấy lại (gán/gỡ nhóm quyền) thì kiểm tra lại trang đang mở
+  const [, setUserVersion] = useState(0);
+  useEffect(() => {
+    const handleUpdated = () => setUserVersion((v) => v + 1);
+    window.addEventListener(USER_INFO_UPDATED_EVENT, handleUpdated);
+    return () => window.removeEventListener(USER_INFO_UPDATED_EVENT, handleUpdated);
+  }, []);
+
   if (!isAuthenticated) {
     // Redirect to login page with return URL
     return <Navigate to={PATH_ROUTES.login} state={{ from: location }} replace />;
+  }
+
+  // "/" không phải một trang: DefaultRouteRedirect (route index) tự chọn trang đầu tiên user được vào,
+  // không có trang nào thì sang 403. Chặn ở đây thì mọi lần về "/" (đăng nhập, đổi chi nhánh...) đều thành 403.
+  if (location.pathname === '/') {
+    return children ? <>{children}</> : <Outlet />;
   }
 
   // Get user roles for permission check

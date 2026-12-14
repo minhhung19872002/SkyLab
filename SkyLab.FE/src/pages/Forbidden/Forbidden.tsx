@@ -4,6 +4,7 @@ import { getDefaultRouteForUser, hasAnyAccessAtCurrentBranch } from '../../const
 import { authService, type UserInfo } from '../../services/authService';
 import { branchSelectionFromUser, getBranchLabel } from '../../services/branchContext';
 import { useBranchSwitch } from '../../hooks/useBranchSwitch';
+import { useUserInfoRefresh } from '../../hooks/useUserInfoRefresh';
 import ForbiddenView from './Forbidden/ForbiddenView';
 import { buildBranchOptions, getForbiddenMessage, resolveForbiddenReason } from './Forbidden/utils';
 
@@ -15,6 +16,8 @@ const Forbidden: React.FC = () => {
   const navigate = useNavigate();
   const [userInfo, setUserInfo] = useState<UserInfo | null>(() => authService.getUserInfo());
   const { switching, selectBranch } = useBranchSwitch({ userInfo, onUserRefreshed: setUserInfo });
+  // Đang ở 403 mà admin vừa gán quyền → F5 / quay lại tab là có nút về trang chủ, không phải đăng nhập lại
+  useUserInfoRefresh();
 
   const isLoggedIn = authService.isAuthenticated() && !!userInfo;
   const currentSelection = branchSelectionFromUser(userInfo);

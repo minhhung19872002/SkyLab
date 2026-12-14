@@ -44,6 +44,7 @@ import {
   clearSupporterCache,
 } from "../../hooks/useSupporterStatus";
 import { useBranchSwitch } from "../../hooks/useBranchSwitch";
+import { useUserInfoRefresh } from "../../hooks/useUserInfoRefresh";
 import {
   branchSelectionFromUser,
   getBranchLabel,
@@ -127,6 +128,9 @@ const MainLayout: React.FC = () => {
     userInfo,
     onUserRefreshed: setUserInfo,
   });
+
+  // Lấy lại quyền khi mở app / quay lại tab → menu theo kịp việc admin gán/gỡ nhóm quyền
+  useUserInfoRefresh();
 
   // Dynamic page title
   const pageTitle = usePageTitle();

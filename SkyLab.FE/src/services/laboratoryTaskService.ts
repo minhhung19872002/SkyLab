@@ -1,4 +1,4 @@
-import api from './api';
+import api, { BACKGROUND_REQUEST } from './api';
 import {
   LaboratoryTaskDto,
   LaboratoryTaskStatus,
@@ -298,7 +298,7 @@ export const laboratoryTaskService = {
    * Used for sidebar visibility - "Quản lý công việc" and "Quản lý thử nghiệm"
    */
   isCurrentUserSupporter: async (): Promise<boolean> => {
-    const response = await api.get<boolean>(`${BASE_URL}/is-supporter`);
+    const response = await api.get<boolean>(`${BASE_URL}/is-supporter`, BACKGROUND_REQUEST);
     return response.data;
   },
 
@@ -385,7 +385,8 @@ export const laboratoryTaskService = {
    */
   getLabTechManagerPendingTasks: async (): Promise<LabTechManagerPendingTaskDto[]> => {
     const response = await api.get<LabTechManagerPendingTaskDto[]>(
-      `${BASE_URL}/lab-tech-manager-pending-tasks`
+      `${BASE_URL}/lab-tech-manager-pending-tasks`,
+      BACKGROUND_REQUEST
     );
     return response.data;
   },
@@ -395,7 +396,8 @@ export const laboratoryTaskService = {
    */
   getLabTechnicianPendingTasks: async (): Promise<LabTechnicianPendingTaskDto[]> => {
     const response = await api.get<LabTechnicianPendingTaskDto[]>(
-      `${BASE_URL}/lab-technician-pending-tasks`
+      `${BASE_URL}/lab-technician-pending-tasks`,
+      BACKGROUND_REQUEST
     );
     return response.data;
   },

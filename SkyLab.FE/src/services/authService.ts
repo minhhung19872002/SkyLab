@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, BACKGROUND_REQUEST } from './api';
 import { STORAGE_KEYS } from '../constants';
 import { OFFLINE_ENABLED } from '../config/features';
 import { VIRTUAL_PERMISSIONS } from '../constants/permissionMapping';
@@ -7,11 +7,20 @@ import {
   BranchSummary,
   clearStoredBranch,
   getLastBranchFor,
+  getStoredBranch,
   notifyUserInfoUpdated,
   syncStoredBranchFromUser,
 } from './branchContext';
 
 const AUTH_URL = '/api/v1/auth';
+
+/** Cache cờ "là người hỗ trợ" (useSupporterStatus) — thuộc phiên đăng nhập, không được dùng lại cho user khác */
+const SUPPORTER_CACHE_KEY = 'user_is_supporter';
+
+/** Lần cuối tab này nhận user (roles/permissions) mới từ BE — để không gọi lại current-user dồn dập */
+let lastUserSyncAt = 0;
+/** Lời gọi lấy lại user đang chạy (gộp các lời gọi trùng nhau) */
+let userRefreshInFlight: Promise<UserInfo | null> | null = null;
 
 /**
  * Cached credentials structure for offline login
@@ -259,8 +268,9 @@ export interface ChangePasswordRequest {
 export const authService = {
   // Login
   login: async (credentials: LoginRequest): Promise<LoginResponse> => {
-    // Bỏ chi nhánh của phiên cũ (có thể của user khác) trước khi đăng nhập
+    // Bỏ chi nhánh + cờ người hỗ trợ của phiên cũ (có thể của user khác) trước khi đăng nhập
     clearStoredBranch();
+    localStorage.removeItem(SUPPORTER_CACHE_KEY);
     const lastBranch = getLastBranchFor(credentials.userNameOrEmail);
     const response = await api.post<LoginResponse>(`${AUTH_URL}/login`, {
       ...credentials,
@@ -295,6 +305,7 @@ export const authService = {
     // Chi nhánh BE chọn lúc đăng nhập (lần trước nếu còn hợp lệ, không thì mặc định của user)
     if (data.success && accessToken && data.user) {
       syncStoredBranchFromUser(data.user);
+      lastUserSyncAt = Date.now(); // user vừa lấy lúc đăng nhập → không cần lấy lại ngay khi vào trang
     }
 
     return data;
@@ -384,9 +395,9 @@ export const authService = {
     return response.data;
   },
 
-  // Get current user info
+  // Get current user info (chạy ngầm: 403 không đẩy cả app sang /403)
   getCurrentUser: async (): Promise<UserInfo> => {
-    const response = await api.get<UserInfo>(`${AUTH_URL}/current-user`);
+    const response = await api.get<UserInfo>(`${AUTH_URL}/current-user`, BACKGROUND_REQUEST);
     return response.data;
   },
 
@@ -403,6 +414,7 @@ export const authService = {
 
   /** Lưu user mới (roles/permissions theo chi nhánh) + chi nhánh BE áp dụng, kể cả bản lưu cho đăng nhập offline */
   storeUserInfo: (user: UserInfo): void => {
+    lastUserSyncAt = Date.now();
     localStorage.setItem(STORAGE_KEYS.USER_INFO, JSON.stringify(user));
     syncStoredBranchFromUser(user);
     const cached = getOfflineCredentials();
@@ -415,16 +427,48 @@ export const authService = {
     notifyUserInfoUpdated();
   },
 
-  /** Lấy lại user từ BE (theo chi nhánh đang chọn) và lưu; lỗi thì giữ nguyên bản cũ */
+  /**
+   * Lấy lại user từ BE (theo chi nhánh đang chọn) và lưu; lỗi thì giữ nguyên bản cũ.
+   * Bỏ kết quả nếu trong lúc chờ đã đổi chi nhánh / đăng xuất / đổi tài khoản, để không ghi đè user mới hơn.
+   */
   refreshUserInfo: async (): Promise<UserInfo | null> => {
+    const branchAtStart = getStoredBranch();
+    const userIdAtStart = authService.getUserInfo()?.id;
     try {
       const user = await authService.getCurrentUser();
+      const changedMeanwhile =
+        !authService.isAuthenticated() ||
+        getStoredBranch() !== branchAtStart ||
+        authService.getUserInfo()?.id !== userIdAtStart ||
+        (userIdAtStart !== undefined && user?.id !== userIdAtStart);
+      if (changedMeanwhile || !user) return null;
+      if (JSON.stringify(user) === localStorage.getItem(STORAGE_KEYS.USER_INFO)) {
+        // Không có gì đổi → khỏi phát sự kiện (tránh vẽ lại cả layout mỗi lần quay lại tab)
+        lastUserSyncAt = Date.now();
+        return user;
+      }
       authService.storeUserInfo(user);
       return user;
     } catch (error) {
       console.warn('[auth] Không lấy lại được thông tin người dùng', error);
       return null;
     }
+  },
+
+  /**
+   * Lấy lại user nếu bản trên máy đã cũ hơn maxAgeMs (vào app / quay lại tab), để menu & quyền
+   * theo kịp thay đổi phân quyền mà không phải đăng nhập lại. Offline / chưa đăng nhập thì bỏ qua;
+   * đang có lời gọi chạy thì dùng chung, không gọi thêm.
+   */
+  refreshUserInfoIfStale: (maxAgeMs: number): Promise<UserInfo | null> => {
+    if (userRefreshInFlight) return userRefreshInFlight;
+    if (!authService.isAuthenticated() || !navigator.onLine) return Promise.resolve(null);
+    if (Date.now() - lastUserSyncAt < maxAgeMs) return Promise.resolve(null);
+
+    userRefreshInFlight = authService.refreshUserInfo().finally(() => {
+      userRefreshInFlight = null;
+    });
+    return userRefreshInFlight;
   },
 
   // Change password

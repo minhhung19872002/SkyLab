@@ -1,4 +1,4 @@
-import api from './api';
+import api, { BACKGROUND_REQUEST } from './api';
 
 const BASE_URL = '/api/v1/notifications';
 
@@ -289,7 +289,7 @@ export const notificationService = {
     if (params.isRead !== undefined) apiParams.IsRead = params.isRead;
     if (params.type !== undefined) apiParams.Type = params.type;
 
-    const response = await api.get<PagedResultDto<NotificationDto>>(BASE_URL, { params: apiParams });
+    const response = await api.get<PagedResultDto<NotificationDto>>(BASE_URL, { ...BACKGROUND_REQUEST, params: apiParams });
     return response.data;
   },
 
@@ -297,7 +297,7 @@ export const notificationService = {
    * Lấy số thông báo chưa đọc
    */
   getUnreadCount: async (): Promise<number> => {
-    const response = await api.get<number>(`${BASE_URL}/unread-count`);
+    const response = await api.get<number>(`${BASE_URL}/unread-count`, BACKGROUND_REQUEST);
     return response.data;
   },
 

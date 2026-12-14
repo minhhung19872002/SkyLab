@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, BACKGROUND_REQUEST } from './api';
 import {
   QualityManagementTaskDto,
   QualityManagementIndicatorDto,
@@ -274,7 +274,8 @@ export const qualityManagementService = {
   // Work Reminder
   getQualityManagerPendingTasks: async (): Promise<QualityManagerPendingTaskDto[]> => {
     const response = await api.get<QualityManagerPendingTaskDto[]>(
-      `${BASE_URL}/quality-manager-pending-tasks`
+      `${BASE_URL}/quality-manager-pending-tasks`,
+      BACKGROUND_REQUEST
     );
     return response.data;
   },

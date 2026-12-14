@@ -46,6 +46,8 @@ public partial class LabSpecimenManagementDbContext :
     // Lab Specimen Management Entities
     public DbSet<TestRequest> TestRequests { get; set; }
     public DbSet<TestRequestAttachment> TestRequestAttachments { get; set; }
+    public DbSet<TestRequestOtherService> TestRequestOtherServices { get; set; }
+    public DbSet<TestRequestComparisonStandard> TestRequestComparisonStandards { get; set; }
     public DbSet<TestRequestSample> TestRequestSamples { get; set; }
     public DbSet<TestRequestSampleAttachment> TestRequestSampleAttachments { get; set; }
     public DbSet<TestRequestSampleIndicator> TestRequestSampleIndicators { get; set; }
@@ -236,6 +238,19 @@ public partial class LabSpecimenManagementDbContext :
             // Legacy fields
             b.Property(x => x.RequestNumber).IsRequired().HasMaxLength(128);
             b.Property(x => x.Subcontractor).HasMaxLength(256);
+
+            // Đơn vị nhận báo cáo KQ / Thông tin xuất hóa đơn
+            b.Property(x => x.ReportRecipientName).HasMaxLength(256);
+            b.Property(x => x.ReportRecipientAddress).HasMaxLength(500);
+            b.Property(x => x.ReportRecipientContactPerson).HasMaxLength(256);
+            b.Property(x => x.ReportRecipientPhone).HasMaxLength(50);
+            b.Property(x => x.ReportRecipientEmail).HasMaxLength(256);
+            b.Property(x => x.InvoiceCompanyName).HasMaxLength(256);
+            b.Property(x => x.InvoiceTaxCode).HasMaxLength(50);
+            b.Property(x => x.InvoiceContactPerson).HasMaxLength(256);
+            b.Property(x => x.InvoicePhone).HasMaxLength(50);
+            b.Property(x => x.InvoiceEmail).HasMaxLength(256);
+            b.Property(x => x.OtherServiceCost).HasPrecision(18, 2);
 
             // Form print tracking
             b.Property(x => x.LastPrintedIndicatorHash).HasMaxLength(64);
@@ -1351,6 +1366,41 @@ public partial class LabSpecimenManagementDbContext :
             b.HasOne(x => x.QualityManagementTask)
                 .WithMany()
                 .HasForeignKey(x => x.QualityManagementTaskId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ============ DỊCH VỤ KHÁC / TIÊU CHUẨN SO SÁNH CỦA PHIẾU ============
+
+        builder.Entity<TestRequestOtherService>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "TestRequestOtherServices", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Name).IsRequired().HasMaxLength(256);
+            b.Property(x => x.Price).HasPrecision(18, 2);
+
+            b.HasIndex(x => x.TestRequestId);
+
+            b.HasOne<TestRequest>()
+                .WithMany()
+                .HasForeignKey(x => x.TestRequestId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TestRequestComparisonStandard>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "TestRequestComparisonStandards", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Name).IsRequired().HasMaxLength(500);
+
+            b.HasIndex(x => x.TestRequestId);
+
+            b.HasOne<TestRequest>()
+                .WithMany()
+                .HasForeignKey(x => x.TestRequestId)
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Cascade);
         });

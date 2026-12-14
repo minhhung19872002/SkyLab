@@ -438,8 +438,48 @@ export interface UpdateTestRequestSampleDto {
   attachments?: AttachmentInputDto[];
 }
 
+// Yêu cầu của khách hàng (form phiếu mới): đơn vị nhận báo cáo, xuất hóa đơn,
+// cách trả KQ, QR, lưu mẫu, tiêu chuẩn so sánh, dịch vụ khác
+export interface TestRequestOtherServiceDto {
+  name: string;
+  price: number;
+}
+
+export interface TestRequestComparisonStandardDto {
+  standardId?: string | null;
+  name: string;
+}
+
+export interface ComparisonStandardOptionDto {
+  id: string;
+  code?: string;
+  name: string;
+}
+
+export interface TestRequestCustomerRequirementFields {
+  reportRecipientIsOther?: boolean;
+  reportRecipientName?: string;
+  reportRecipientAddress?: string;
+  reportRecipientContactPerson?: string;
+  reportRecipientPhone?: string;
+  reportRecipientEmail?: string;
+  invoiceIsOther?: boolean;
+  invoiceCompanyName?: string;
+  invoiceTaxCode?: string;
+  invoiceContactPerson?: string;
+  invoicePhone?: string;
+  invoiceEmail?: string;
+  deliveryEmail?: boolean;
+  deliveryFax?: boolean;
+  publicResultViaQr?: boolean;
+  sampleStorageDays?: number | null;
+  /** Create/Update: null/undefined = giữ nguyên danh sách cũ (chỉ Update) */
+  otherServices?: TestRequestOtherServiceDto[] | null;
+  comparisonStandards?: TestRequestComparisonStandardDto[] | null;
+}
+
 // Main TestRequest DTOs
-export interface TestRequestDto {
+export interface TestRequestDto extends TestRequestCustomerRequirementFields {
   id: string;
 
   // Contract Info
@@ -489,6 +529,8 @@ export interface TestRequestDto {
   resultDeliveryDate?: string;
   sampleStorage: SampleStorageOption;
   totalCost: number;
+  /** Tổng tiền dịch vụ khác (đã gồm trong totalCost) */
+  otherServiceCost?: number;
   totalCostInWords?: string;
   receiptNumber?: string;
 
@@ -534,7 +576,7 @@ export interface TestRequestDto {
 
 export type TestRequestSyncStatus = 'pending' | 'syncing' | 'failed';
 
-export interface CreateTestRequestDto {
+export interface CreateTestRequestDto extends TestRequestCustomerRequirementFields {
   // Contract Info
   contractNumber?: string;
   contractDate?: string;
@@ -604,7 +646,7 @@ export interface CreateTestRequestDto {
   quotationId?: string;
 }
 
-export interface UpdateTestRequestDto {
+export interface UpdateTestRequestDto extends TestRequestCustomerRequirementFields {
   // Contract Info
   contractNumber?: string;
   contractDate?: string;

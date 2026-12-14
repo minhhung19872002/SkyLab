@@ -1,9 +1,8 @@
 import React, { useState, useRef } from "react";
-import { Upload, Button, Image, Space, Tooltip, message } from "antd";
+import { Upload, Tooltip, message } from "antd";
 import {
   PlusOutlined,
-  EyeOutlined,
-  DeleteOutlined,
+  CloseOutlined,
   LoadingOutlined,
   CloudOutlined,
 } from "../../../../components/common/Icon";
@@ -19,14 +18,22 @@ interface SampleImageUploadProps {
   attachments: AttachmentInfo[];
   onChange: (attachments: AttachmentInfo[]) => void;
   disabled?: boolean;
-  maxThumbnails?: number; // Số thumbnail tối đa hiển thị (mặc định 2)
+  /** Tiêu đề phía trên (VD: "Hình ảnh mẫu 4") */
+  title?: React.ReactNode;
 }
 
+/** Giới hạn khớp với fileService.getValidationError */
+const FILE_HINT = "JPG, PNG, GIF, BMP, WEBP, tối đa 10 MB/ảnh";
+
+/**
+ * Ô ảnh mẫu (mock 1920): tiêu đề + gợi ý định dạng, các ảnh dạng ô vuông lớn,
+ * ô "Thêm ảnh" viền đứt, dòng gợi ý bên dưới. Bấm ảnh để xem, X để xoá.
+ */
 const SampleImageUpload: React.FC<SampleImageUploadProps> = ({
   attachments = [],
   onChange,
   disabled = false,
-  maxThumbnails = 2,
+  title = "Hình ảnh",
 }) => {
   const [uploading, setUploading] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -116,10 +123,6 @@ const SampleImageUpload: React.FC<SampleImageUploadProps> = ({
     onChange(newAttachments);
   };
 
-  // Get visible thumbnails and remaining count
-  const visibleThumbnails = attachments.slice(0, maxThumbnails);
-  const remainingCount = attachments.length - maxThumbnails;
-
   const uploadProps: UploadProps = {
     beforeUpload: handleBeforeUpload,
     showUploadList: false,
@@ -128,161 +131,62 @@ const SampleImageUpload: React.FC<SampleImageUploadProps> = ({
     multiple: true,
   };
 
+  const hasImages = attachments.length > 0;
+
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-      {/* Thumbnails */}
-      <Image.PreviewGroup>
-        <Space size={4}>
-          {visibleThumbnails.map((attachment) => (
-            <Tooltip
-              key={attachment.fileId}
-              title={attachment.isOffline ? "Chờ đồng bộ khi có mạng" : undefined}
+    <div className="trf-img">
+      <div className="trf-img-title">
+        {title} · {FILE_HINT}
+      </div>
+
+      <div className="trf-img-list">
+        {attachments.map((attachment) => (
+          <Tooltip
+            key={attachment.fileId}
+            title={attachment.isOffline ? "Chờ đồng bộ khi có mạng" : attachment.fileName}
+          >
+            <div
+              className={`trf-img-thumb${attachment.isOffline ? " is-offline" : ""}`}
+              onClick={() => setPreviewVisible(true)}
             >
-              <div
-                style={{
-                  position: "relative",
-                  width: 32,
-                  height: 32,
-                  borderRadius: 4,
-                  overflow: "hidden",
-                  border: attachment.isOffline
-                    ? "1px solid #faad14"
-                    : "1px solid #d9d9d9",
-                }}
-              >
-                <Image
-                  src={attachment.url}
-                  alt={attachment.fileName}
-                  width={32}
-                  height={32}
-                  style={{ objectFit: "cover" }}
-                  preview={false}
+              <img src={attachment.url} alt={attachment.fileName} />
+              {attachment.isOffline && (
+                <span className="trf-img-offline">
+                  <CloudOutlined />
+                </span>
+              )}
+              {!disabled && (
+                <button
+                  type="button"
+                  className="trf-img-remove"
+                  aria-label="Xoá ảnh"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setPreviewVisible(true);
+                    handleRemove(attachment.fileId);
                   }}
-                />
-                {/* Offline indicator */}
-                {attachment.isOffline && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      right: 0,
-                      background: "#faad14",
-                      borderBottomLeftRadius: 4,
-                      padding: "1px 2px",
-                      lineHeight: 1,
-                    }}
-                  >
-                    <CloudOutlined style={{ color: "#fff", fontSize: 8 }} />
-                  </div>
-                )}
-                {!disabled && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      right: 0,
-                      bottom: 0,
-                      left: 0,
-                      background: "rgba(0,0,0,0.3)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      opacity: 0,
-                      transition: "opacity 0.2s",
-                      cursor: "pointer",
-                    }}
-                    className="thumbnail-overlay"
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.opacity = "1";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.opacity = "0";
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleRemove(attachment.fileId);
-                    }}
-                  >
-                    <DeleteOutlined style={{ color: "#fff", fontSize: 12 }} />
-                  </div>
-                )}
-              </div>
-            </Tooltip>
-          ))}
-
-          {/* Badge for remaining count */}
-          {remainingCount > 0 && (
-            <Tooltip title={`Xem tất cả ${attachments.length} hình`}>
-              <div
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 4,
-                  border: "1px solid #d9d9d9",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: "#f5f5f5",
-                  cursor: "pointer",
-                  fontSize: 11,
-                  fontWeight: 500,
-                  color: "#666",
-                }}
-                onClick={() => setPreviewVisible(true)}
-              >
-                +{remainingCount}
-              </div>
-            </Tooltip>
-          )}
-        </Space>
-      </Image.PreviewGroup>
-
-      {/* Upload button */}
-      {!disabled && (
-        <Upload {...uploadProps}>
-          <Tooltip title="Thêm hình ảnh">
-            <Button
-              type="text"
-              size="small"
-              icon={
-                uploading ? (
-                  <LoadingOutlined spin />
-                ) : (
-                  <PlusOutlined style={{ fontSize: 14 }} />
-                )
-              }
-              style={{
-                width: 28,
-                height: 28,
-                padding: 0,
-                border: "1px dashed #d9d9d9",
-                borderRadius: 4,
-              }}
-              disabled={uploading}
-            />
+                >
+                  <CloseOutlined />
+                </button>
+              )}
+            </div>
           </Tooltip>
-        </Upload>
-      )}
+        ))}
 
-      {/* View all button */}
-      {attachments.length > 0 && (
-        <Tooltip title="Xem tất cả hình ảnh">
-          <Button
-            type="text"
-            size="small"
-            icon={<EyeOutlined style={{ fontSize: 14 }} />}
-            style={{
-              width: 28,
-              height: 28,
-              padding: 0,
-            }}
-            onClick={() => setPreviewVisible(true)}
-          />
-        </Tooltip>
-      )}
+        {!disabled && (
+          <Upload {...uploadProps}>
+            <button type="button" className="trf-img-add" disabled={uploading}>
+              {uploading ? <LoadingOutlined spin /> : <PlusOutlined />}
+              <span>{uploading ? "Đang tải..." : "Thêm ảnh"}</span>
+            </button>
+          </Upload>
+        )}
+      </div>
+
+      <div className="trf-img-hint">
+        {hasImages
+          ? `${attachments.length} ảnh · bấm vào ảnh để xem lớn`
+          : "Chưa có ảnh. Có thể chọn nhiều ảnh cùng lúc (ảnh nhãn mẫu, bao bì, tình trạng mẫu)."}
+      </div>
 
       {/* Preview Modal */}
       <SampleImagePreviewModal

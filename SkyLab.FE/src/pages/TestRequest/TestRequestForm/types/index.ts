@@ -70,6 +70,12 @@ export const parseIndicatorMethodKey = (key: IndicatorMethodKey): {
   return { indicatorId, testMethodId, specimenTypeId: specimenTypeId === 'null' ? null : specimenTypeId };
 };
 
+/** Chi phí 1 mẫu trên form: tổng + giá đã tính (sau miễn combo) theo indicatorMethodKey */
+export interface SampleCostInfo {
+  total: number;
+  prices: Record<string, { price: number; isComboFree: boolean }>;
+}
+
 export interface SampleFormData {
   key: string;
   id?: string;

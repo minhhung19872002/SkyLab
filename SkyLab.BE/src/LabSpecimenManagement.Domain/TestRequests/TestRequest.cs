@@ -281,6 +281,75 @@ public class TestRequest : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
 
     #endregion
 
+    #region Đơn vị nhận báo cáo kết quả / Thông tin xuất hóa đơn / Yêu cầu KH (form 2026)
+
+    /// <summary>
+    /// Đơn vị nhận báo cáo KQ: false = "Như trên" (dùng thông tin khách hàng), true = "Khác" (nhập riêng bên dưới)
+    /// </summary>
+    public bool ReportRecipientIsOther { get; set; }
+
+    /// <summary>Tên đơn vị nhận báo cáo (khi chọn "Khác")</summary>
+    public string? ReportRecipientName { get; set; }
+
+    /// <summary>Địa chỉ đơn vị nhận báo cáo (khi chọn "Khác")</summary>
+    public string? ReportRecipientAddress { get; set; }
+
+    /// <summary>Người liên hệ của đơn vị nhận báo cáo</summary>
+    public string? ReportRecipientContactPerson { get; set; }
+
+    /// <summary>Số di động của đơn vị nhận báo cáo</summary>
+    public string? ReportRecipientPhone { get; set; }
+
+    /// <summary>E-mail của đơn vị nhận báo cáo</summary>
+    public string? ReportRecipientEmail { get; set; }
+
+    /// <summary>
+    /// Thông tin xuất hóa đơn: false = "Như trên" (dùng thông tin khách hàng), true = "Khác" (nhập riêng bên dưới)
+    /// </summary>
+    public bool InvoiceIsOther { get; set; }
+
+    /// <summary>Đơn vị thanh toán (khi chọn "Khác")</summary>
+    public string? InvoiceCompanyName { get; set; }
+
+    /// <summary>Mã số thuế xuất hóa đơn (khi chọn "Khác")</summary>
+    public string? InvoiceTaxCode { get; set; }
+
+    /// <summary>Người liên hệ xuất hóa đơn</summary>
+    public string? InvoiceContactPerson { get; set; }
+
+    /// <summary>Số di động liên hệ xuất hóa đơn</summary>
+    public string? InvoicePhone { get; set; }
+
+    /// <summary>E-mail nhận hóa đơn</summary>
+    public string? InvoiceEmail { get; set; }
+
+    /// <summary>
+    /// Hình thức trả kết quả - Email
+    /// </summary>
+    public bool DeliveryEmail { get; set; }
+
+    /// <summary>
+    /// Hình thức trả kết quả - Fax
+    /// </summary>
+    public bool DeliveryFax { get; set; }
+
+    /// <summary>
+    /// Đồng ý công khai phiếu kết quả thông qua mã QR code trên phiếu kết quả
+    /// </summary>
+    public bool PublicResultViaQr { get; set; }
+
+    /// <summary>
+    /// Thời gian lưu mẫu (số ngày) - chỉ có ý nghĩa khi <see cref="SampleStorage"/> = Có
+    /// </summary>
+    public int? SampleStorageDays { get; set; }
+
+    /// <summary>
+    /// Tổng tiền dịch vụ khác (= tổng giá <see cref="TestRequestOtherService"/>), đã cộng vào <see cref="TotalCost"/>
+    /// </summary>
+    public decimal OtherServiceCost { get; set; }
+
+    #endregion
+
     #region Các fields cũ giữ lại để tương thích
 
     /// <summary>

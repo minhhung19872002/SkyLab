@@ -484,7 +484,9 @@ public partial class TestRequestAppService :
         }
 
         // Set total cost from calculated value
-        dto.TotalCost = calculatedTotalCost;
+        dto.TotalCost = calculatedTotalCost + entity.OtherServiceCost;
+
+        await LoadCustomerRequirementChildrenAsync(dto);
 
         // Load user names (batch fetch)
         var userNames = await _userNameProvider.GetUserNamesAsync(new[] { dto.SupervisorId, dto.DirectorId });
@@ -649,6 +651,10 @@ public partial class TestRequestAppService :
         entity.ExpectedCompletionDate = createInput.ExpectedCompletionDate;
         entity.Subcontractor = createInput.Subcontractor;
 
+        // Đơn vị nhận báo cáo / xuất hóa đơn / yêu cầu KH / tổng dịch vụ khác
+        NormalizeAndValidateCustomerRequirements(createInput);
+        ApplyCustomerRequirementFields(entity, createInput);
+
         return entity;
     }
 
@@ -738,6 +744,7 @@ public partial class TestRequestAppService :
     public override async Task<TestRequestDto> CreateAsync(CreateTestRequestDto input)
     {
         NormalizeAndValidateSampleType(input);
+        NormalizeAndValidateCustomerRequirements(input);
 
         // Form mở lúc mất mạng nhưng bấm lưu khi đã có mạng → số tạm OFFLINE-... đi thẳng vào đây (không qua sync)
         // → cấp số thật theo dãy tuần tự, không lưu số tạm
@@ -789,12 +796,16 @@ public partial class TestRequestAppService :
             throw new TestRequestValidationException("contractNumber", "Số hợp đồng đã tồn tại trong hệ thống");
         }
 
+        await ReplaceCustomerRequirementChildrenAsync(entity, input);
+
         var canSetIndicatorName = await GetIndicatorNameGuardAsync(input.QuotationId);
+
+        // Tổng tiền = tổng chỉ tiêu + dịch vụ khác (BE tính lại, không tin số FE gửi)
+        decimal totalCost = 0;
 
         // Create samples
         if (input.Samples != null && input.Samples.Any())
         {
-            decimal totalCost = 0;
             foreach (var sampleDto in input.Samples)
             {
                 var sample = new TestRequestSample(
@@ -880,12 +891,13 @@ public partial class TestRequestAppService :
                 }
             }
 
-            // Update entity total cost if not set
-            if (entity.TotalCost == 0)
-            {
-                entity.TotalCost = totalCost;
-                await Repository.UpdateAsync(entity, autoSave: true);
-            }
+        }
+
+        var expectedTotalCost = totalCost + entity.OtherServiceCost;
+        if (entity.TotalCost != expectedTotalCost)
+        {
+            entity.TotalCost = expectedTotalCost;
+            await Repository.UpdateAsync(entity, autoSave: true);
         }
 
         // LaboratoryTasks are now created when user clicks "Gửi mẫu" (SendSampleAsync)
@@ -968,6 +980,7 @@ public partial class TestRequestAppService :
     {
         var entity = await Repository.GetAsync(id);
         NormalizeAndValidateSampleType(input, entity);
+        NormalizeAndValidateCustomerRequirements(input);
 
         // [TEMPORARY] Tạm tắt approval flow
         // var previousStatus = entity.Status;
@@ -1082,6 +1095,9 @@ public partial class TestRequestAppService :
         entity.ExpectedCompletionDate = input.ExpectedCompletionDate;
         entity.Subcontractor = input.Subcontractor;
 
+        // Đơn vị nhận báo cáo / xuất hóa đơn / yêu cầu KH / tổng dịch vụ khác
+        ApplyCustomerRequirementFields(entity, input);
+
         // Note: When not requiring approval (New/Pending status), keep current status
         // Status transitions are handled by dedicated methods like PrintTestRequestAsync, SendSampleAsync, etc.
 
@@ -1096,6 +1112,8 @@ public partial class TestRequestAppService :
 
         // Sync ContractNumber to related LaboratoryTasks and QualityManagementTasks
         await SyncContractNumberToRelatedTasksAsync(id, entity.ContractNumber);
+
+        await ReplaceCustomerRequirementChildrenAsync(entity, input);
 
         // Update samples
         if (input.Samples != null)
@@ -1378,7 +1396,8 @@ public partial class TestRequestAppService :
                 }
             }
 
-            // Update total cost if changed
+            // Update total cost if changed (tổng chỉ tiêu + dịch vụ khác)
+            totalCost += entity.OtherServiceCost;
             if (entity.TotalCost != totalCost)
             {
                 entity.TotalCost = totalCost;
@@ -2761,6 +2780,63 @@ public partial class TestRequestAppService :
             case SortingFields.Subcontractor:
                 entity.Subcontractor = newValue;
                 break;
+            case "email":
+                entity.Email = newValue;
+                break;
+            case "fax":
+                entity.Fax = newValue;
+                break;
+            // Yêu cầu của khách hàng (mock 1920)
+            case "reportrecipientisother":
+                entity.ReportRecipientIsOther = newValue?.ToLower() == "true";
+                break;
+            case "reportrecipientname":
+                entity.ReportRecipientName = newValue;
+                break;
+            case "reportrecipientaddress":
+                entity.ReportRecipientAddress = newValue;
+                break;
+            case "reportrecipientcontactperson":
+                entity.ReportRecipientContactPerson = newValue;
+                break;
+            case "reportrecipientphone":
+                entity.ReportRecipientPhone = newValue;
+                break;
+            case "reportrecipientemail":
+                entity.ReportRecipientEmail = newValue;
+                break;
+            case "invoiceisother":
+                entity.InvoiceIsOther = newValue?.ToLower() == "true";
+                break;
+            case "invoicecompanyname":
+                entity.InvoiceCompanyName = newValue;
+                break;
+            case "invoicetaxcode":
+                entity.InvoiceTaxCode = newValue;
+                break;
+            case "invoicecontactperson":
+                entity.InvoiceContactPerson = newValue;
+                break;
+            case "invoicephone":
+                entity.InvoicePhone = newValue;
+                break;
+            case "invoiceemail":
+                entity.InvoiceEmail = newValue;
+                break;
+            case "deliveryemail":
+                entity.DeliveryEmail = newValue?.ToLower() == "true";
+                break;
+            case "deliveryfax":
+                entity.DeliveryFax = newValue?.ToLower() == "true";
+                break;
+            case "publicresultviaqr":
+                entity.PublicResultViaQr = newValue?.ToLower() == "true";
+                break;
+            case "samplestoragedays":
+                entity.SampleStorageDays = int.TryParse(newValue, out var days) && days > 0 ? days : null;
+                break;
+            // OtherServices / ComparisonStandards: lịch sử chỉ lưu chuỗi hiển thị (để QLCL xem),
+            // không áp ngược được — luồng duyệt đang tắt nên danh sách được cập nhật trực tiếp khi lưu.
         }
     }
 
@@ -3048,7 +3124,7 @@ public partial class TestRequestAppService :
 
         // Update entity total cost
         var testRequest = await Repository.GetAsync(testRequestId);
-        testRequest.TotalCost = totalCost;
+        testRequest.TotalCost = totalCost + testRequest.OtherServiceCost;
         testRequest.TotalSampleCount = newSamples.Count;
         await Repository.UpdateAsync(testRequest, autoSave: true);
 
@@ -3514,6 +3590,24 @@ public partial class TestRequestAppService :
         entity.ReturnStoredSample = snapshot.ReturnStoredSample;
         entity.SampleStorage = snapshot.SampleStorage;
         entity.ResultDeliveryDate = snapshot.ResultDeliveryDate;
+        entity.DeliveryEmail = snapshot.DeliveryEmail;
+        entity.DeliveryFax = snapshot.DeliveryFax;
+        entity.PublicResultViaQr = snapshot.PublicResultViaQr;
+        entity.SampleStorageDays = snapshot.SampleStorageDays;
+
+        // === Đơn vị nhận báo cáo KQ / Thông tin xuất hóa đơn ===
+        entity.ReportRecipientIsOther = snapshot.ReportRecipientIsOther;
+        entity.ReportRecipientName = snapshot.ReportRecipientName;
+        entity.ReportRecipientAddress = snapshot.ReportRecipientAddress;
+        entity.ReportRecipientContactPerson = snapshot.ReportRecipientContactPerson;
+        entity.ReportRecipientPhone = snapshot.ReportRecipientPhone;
+        entity.ReportRecipientEmail = snapshot.ReportRecipientEmail;
+        entity.InvoiceIsOther = snapshot.InvoiceIsOther;
+        entity.InvoiceCompanyName = snapshot.InvoiceCompanyName;
+        entity.InvoiceTaxCode = snapshot.InvoiceTaxCode;
+        entity.InvoiceContactPerson = snapshot.InvoiceContactPerson;
+        entity.InvoicePhone = snapshot.InvoicePhone;
+        entity.InvoiceEmail = snapshot.InvoiceEmail;
 
         // === Thông tin khác ===
         entity.Notes = snapshot.Notes;

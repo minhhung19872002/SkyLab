@@ -2612,7 +2612,7 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             .ToHashSet();
         var recalculatedTotalCost = allSampleIndicators
             .Where(si => !costExcludedIndicatorIds.Contains(si.Id))
-            .Sum(si => si.UnitPrice);
+            .Sum(si => si.UnitPrice) + testRequest.OtherServiceCost;
         if (testRequest.TotalCost != recalculatedTotalCost)
         {
             testRequest.TotalCost = recalculatedTotalCost;

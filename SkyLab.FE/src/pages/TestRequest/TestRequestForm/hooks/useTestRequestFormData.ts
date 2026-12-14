@@ -39,6 +39,7 @@ import {
   canEditTestRequest,
   canEditFullInfo,
   canEditWithApproval,
+  type ComparisonStandardOptionDto,
 } from "../../../../types/testRequest";
 import { IndicatorApprovalStatus } from "../../../../types/laboratoryTask";
 import {
@@ -47,9 +48,11 @@ import {
   Province,
   Ward,
 } from "../../../../utils/vietnamLocations";
+import { toCustomerRequirementFormValues } from "./customerRequirementFormValues";
 import { LOCKED_FIELDS, isHeavyMetalComboMet, isHgIndicator, isEcoliColiformComboMet, isEcoliIndicator } from "../constants";
 import {
   SampleFormData,
+  SampleCostInfo,
   IndicatorDateInfo,
   LaboratoryAssignment,
   IndicatorMethodInfo,
@@ -104,7 +107,6 @@ export const useTestRequestFormData = () => {
   const sampleTypeTask = Array.isArray(sampleType)
     ? sampleType.includes("task")
     : sampleType === "task";
-  const methodRequirement = Form.useWatch("methodRequirement", form);
 
   // Contract number for sample codes
   const [sampleCodePrefix, setSampleCodePrefix] = useState<string>("");
@@ -185,6 +187,22 @@ export const useTestRequestFormData = () => {
   const [indicatorGroups, setIndicatorGroups] = useState<IndicatorGroupDto[]>([]);
   const [indicators, setIndicators] = useState<IndicatorDto[]>([]);
   const [storageLocations, setStorageLocations] = useState<StorageLocationDto[]>([]);
+  // Danh mục tiêu chuẩn so sánh (master Standard) — offline/lỗi thì để rỗng, vẫn gõ tay được
+  const [comparisonStandardOptions, setComparisonStandardOptions] = useState<ComparisonStandardOptionDto[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    testRequestService
+      .getComparisonStandardOptions()
+      .then((items) => {
+        if (!cancelled) setComparisonStandardOptions(Array.isArray(items) ? items : []);
+      })
+      .catch(() => {
+        if (!cancelled) setComparisonStandardOptions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [indicatorTreeData, setIndicatorTreeData] = useState<any[]>([]);
   const [users, setUsers] = useState<UserLookupDto[]>([]);
   const [organizations, setOrganizations] = useState<OrganizationDto[]>([]);
@@ -656,6 +674,7 @@ export const useTestRequestFormData = () => {
         samplingDate: data.samplingDate ? dayjs(data.samplingDate) : null,
         samplingTime: data.samplingTime ? dayjs(data.samplingTime, "HH:mm") : null,
         sampleStorageEndDate: data.sampleStorageEndDate ? dayjs(data.sampleStorageEndDate) : null,
+        ...toCustomerRequirementFormValues(data),
       });
 
       if (data.contractNumber) {
@@ -1066,13 +1085,10 @@ export const useTestRequestFormData = () => {
         resultCopyCount: data.resultCopyCount,
         separatePassedResults: data.separatePassedResults,
         conformityDeclaration: data.conformityDeclaration,
-        otherRequirements: data.otherRequirements,
         samplingRequirement: data.samplingRequirement,
         samplingMethod: data.samplingMethod ?? 0,
-        deliveryDirectPickup: data.deliveryDirectPickup,
-        deliveryPostal: data.deliveryPostal,
-        returnStoredSample: data.returnStoredSample,
-        sampleStorageOption: data.sampleStorage,
+        // Yêu cầu KH, đơn vị nhận báo cáo, xuất hoá đơn, dịch vụ khác, tiêu chuẩn so sánh
+        ...toCustomerRequirementFormValues(data),
       });
 
       // Clone mẫu + chỉ tiêu (bỏ mẫu đã hủy / mẫu không còn chỉ tiêu, bỏ chỉ tiêu KH hủy — giống màn sửa)
@@ -1248,10 +1264,13 @@ export const useTestRequestFormData = () => {
     [indicatorMethodsMap, savedMethodSnapshots],
   );
 
-  // Calculate total cost - now based on indicatorMethods with prices from TestMethodIndicator
-  const calculateTotalCost = useCallback(() => {
-    let total = 0;
+  // Chi phí theo từng mẫu: giá từng chỉ tiêu (giá tuỳ chỉnh > giá danh mục/snapshot), chỉ tiêu được miễn
+  // theo combo (Hg trong combo kim loại nặng, E.coli trong combo coliform) tính 0.
+  // Dùng cho cột "Thành tiền" + giá từng chỉ tiêu ở bảng mẫu và tổng "Tổng chỉ tiêu thử nghiệm".
+  const sampleCostMap = useMemo(() => {
+    const map: Record<string, SampleCostInfo> = {};
     samples.forEach((sample) => {
+      const info: SampleCostInfo = { total: 0, prices: {} };
       // Group indicator names by specimenTypeId để check combo riêng từng loại mẫu
       const groupedBySpecimenType: Record<string, (string | undefined)[]> = {};
       for (const mk of (sample.indicatorMethods || [])) {
@@ -1281,29 +1300,40 @@ export const useTestRequestFormData = () => {
           if (customPrices[customPriceKey] !== undefined || method) {
             const ind = resolveIndicator(indicatorId);
             const stComboKey = specimenTypeId || '_none';
-            const isComboFree = (comboMetBySpecimenType[stComboKey] && isHgIndicator(ind?.name)) ||
-              (ecoliComboMetBySpecimenType[stComboKey] && isEcoliIndicator(ind?.name));
-            total += isComboFree ? 0 : price;
+            const isComboFree = !!((comboMetBySpecimenType[stComboKey] && isHgIndicator(ind?.name)) ||
+              (ecoliComboMetBySpecimenType[stComboKey] && isEcoliIndicator(ind?.name)));
+            const charged = isComboFree ? 0 : price;
+            info.prices[key] = { price: charged, isComboFree };
+            info.total += charged;
           }
         });
       } else {
         // Fallback to old logic for backward compatibility
-        sample.indicatorIds.forEach((indId) => {
+        (sample.indicatorIds || []).forEach((indId) => {
           const methods = indicatorMethodsMap[indId] || [];
           if (methods.length > 0) {
             const ind = resolveIndicator(indId);
             const isComboFree = (comboMetBySpecimenType['_none'] && isHgIndicator(ind?.name)) ||
               (ecoliComboMetBySpecimenType['_none'] && isEcoliIndicator(ind?.name));
-            total += isComboFree ? 0 : methods[0].unitPrice;
+            info.total += isComboFree ? 0 : methods[0].unitPrice;
           }
         });
       }
+      map[sample.key] = info;
+    });
+    return map;
+  }, [samples, resolveIndicator, resolveIndicatorMethod, specimenTypeById, indicatorMethodsMap, customPrices]);
+
+  const calculateTotalCost = useCallback(() => {
+    let total = 0;
+    Object.values(sampleCostMap).forEach((info) => {
+      total += info.total;
     });
     if (totalSampleCostRef.current !== total) {
       totalSampleCostRef.current = total;
       setTotalSampleCost(total);
     }
-  }, [samples, resolveIndicator, resolveIndicatorMethod, specimenTypeById, indicatorMethodsMap, customPrices]);
+  }, [sampleCostMap]);
 
   // Get indicator info by id
   // useCallback để reference ổn định — không invalidate oan các useMemo phụ thuộc ở component con
@@ -1795,7 +1825,7 @@ export const useTestRequestFormData = () => {
 
     // Form watches
     sampleTypeTask,
-    methodRequirement,
+    comparisonStandardOptions,
 
     // Sample code prefix
     sampleCodePrefix,
@@ -1849,6 +1879,7 @@ export const useTestRequestFormData = () => {
 
     // Costs
     totalSampleCost,
+    sampleCostMap,
 
     // Indicator modal
     indicatorModalVisible,

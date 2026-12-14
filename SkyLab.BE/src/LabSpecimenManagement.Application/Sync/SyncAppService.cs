@@ -394,6 +394,25 @@ public partial class SyncAppService : LabSpecimenManagementAppService, ISyncAppS
             Notes = createDto.Notes,
             ExpectedCompletionDate = createDto.ExpectedCompletionDate,
             Subcontractor = createDto.Subcontractor,
+            ReportRecipientIsOther = createDto.ReportRecipientIsOther,
+            ReportRecipientName = createDto.ReportRecipientName,
+            ReportRecipientAddress = createDto.ReportRecipientAddress,
+            ReportRecipientContactPerson = createDto.ReportRecipientContactPerson,
+            ReportRecipientPhone = createDto.ReportRecipientPhone,
+            ReportRecipientEmail = createDto.ReportRecipientEmail,
+            InvoiceIsOther = createDto.InvoiceIsOther,
+            InvoiceCompanyName = createDto.InvoiceCompanyName,
+            InvoiceTaxCode = createDto.InvoiceTaxCode,
+            InvoiceContactPerson = createDto.InvoiceContactPerson,
+            InvoicePhone = createDto.InvoicePhone,
+            InvoiceEmail = createDto.InvoiceEmail,
+            DeliveryEmail = createDto.DeliveryEmail,
+            DeliveryFax = createDto.DeliveryFax,
+            PublicResultViaQr = createDto.PublicResultViaQr,
+            SampleStorageDays = createDto.SampleStorageDays,
+            // null (nháp offline cũ không có field này) = giữ nguyên danh sách đang lưu
+            OtherServices = createDto.OtherServices,
+            ComparisonStandards = createDto.ComparisonStandards,
             Samples = createDto.Samples.Select(s => new UpdateTestRequestSampleDto
             {
                 Id = null, // New samples don't have server IDs yet

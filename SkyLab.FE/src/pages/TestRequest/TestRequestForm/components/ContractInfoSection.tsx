@@ -1,9 +1,19 @@
 // @ts-nocheck
 import React from "react";
-import { Form, Input, DatePicker, Checkbox, Typography, Row, Col, Radio } from "antd";
+import { Form, Input, DatePicker, Checkbox, Typography, Radio } from "antd";
 import { TestRequestStatus, SamplingMethod } from "../../../../types/testRequest";
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
+
+/**
+ * Loại hình đã bỏ khỏi form mới (BA chốt) — chỉ còn Dịch vụ / Hợp đồng / Mẫu nhiệm vụ.
+ * Phiếu cũ đang tick các loại này thì vẫn hiện checkbox để GIỮ NGUYÊN giá trị khi sửa
+ * (Checkbox.Group tự loại bỏ value không có checkbox tương ứng khi user bấm checkbox khác).
+ */
+const LEGACY_SAMPLE_TYPES = [
+  { value: "subContract", label: "Hợp đồng phụ" },
+  { value: "surveillance", label: "Mẫu giám sát/ nghiên cứu" },
+];
 
 interface ContractInfoSectionProps {
   isEditMode: boolean;
@@ -21,10 +31,23 @@ const ContractInfoSection: React.FC<ContractInfoSectionProps> = ({
   currentStatus,
 }) => {
   const form = Form.useFormInstance();
-  const selectedSampleTypes = Form.useWatch("sampleType", form) || [];
-  const isSubContractSelected = Array.isArray(selectedSampleTypes)
-    ? selectedSampleTypes.includes("subContract")
-    : selectedSampleTypes === "subContract";
+  const watchedSampleTypes = Form.useWatch("sampleType", form);
+  const selectedSampleTypes: string[] = Array.isArray(watchedSampleTypes)
+    ? watchedSampleTypes
+    : watchedSampleTypes
+      ? [watchedSampleTypes]
+      : [];
+  const isSubContractSelected = selectedSampleTypes.includes("subContract");
+
+  // Loại hình cũ đã từng xuất hiện trên phiếu (nạp từ phiếu cũ / nháp) → giữ checkbox
+  // hiển thị kể cả khi user bỏ tick, để có thể tick lại
+  const legacySeenRef = React.useRef<Set<string>>(new Set());
+  LEGACY_SAMPLE_TYPES.forEach(({ value }) => {
+    if (selectedSampleTypes.includes(value)) legacySeenRef.current.add(value);
+  });
+  const visibleLegacyTypes = LEGACY_SAMPLE_TYPES.filter(({ value }) =>
+    legacySeenRef.current.has(value),
+  );
 
   React.useEffect(() => {
     if (!isSubContractSelected) {
@@ -34,143 +57,120 @@ const ContractInfoSection: React.FC<ContractInfoSectionProps> = ({
 
   const showSentToAccounting = currentStatus === TestRequestStatus.ResultSent;
   return (
-    <div className="form-section">
+    <div className="form-section trf-contract-card">
       <Title level={5} className="section-title">
-        Thông tin hợp đồng
+        Thông tin phiếu
       </Title>
-      {/* Hàng 1: Số HĐ | Ngày HĐ */}
-      <Row gutter={16}>
-        <Col xs={24} sm={12}>
+      <div className="section-body trf-stack">
+        <Form.Item
+          name="contractNumber"
+          label="Số phiếu"
+          rules={[{ required: true, message: "Vui lòng nhập số phiếu" }]}
+        >
+          <Input
+            placeholder="Nhập số phiếu"
+            disabled={isFieldLocked("contractNumber")}
+            onChange={(e) => {
+              validateContractNumberDebounced(e.target.value || "");
+            }}
+            onBlur={(e) => {
+              const normalizedContractNumber = e.target.value?.trim() || "";
+              const currentContractNumber = form.getFieldValue("contractNumber") || "";
+              if (currentContractNumber !== normalizedContractNumber) {
+                form.setFieldValue("contractNumber", normalizedContractNumber);
+              }
+              updateSampleCodesPrefix(normalizedContractNumber);
+              validateContractNumberDebounced(normalizedContractNumber);
+            }}
+          />
+        </Form.Item>
+        <Form.Item
+          name="contractDate"
+          label="Ngày HĐ"
+          rules={[{ required: true, message: "Vui lòng chọn ngày HĐ" }]}
+        >
+          <DatePicker
+            style={{ width: "100%" }}
+            format="DD/MM/YYYY HH:mm"
+            showTime={{ format: "HH:mm" }}
+            disabled={isFieldLocked("contractDate")}
+          />
+        </Form.Item>
+        <Form.Item name="expectedCompletionDate" label="Ngày hẹn trả kết quả">
+          <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} />
+        </Form.Item>
+        <Form.Item
+          name="sampleType"
+          label="Loại hình mẫu"
+          rules={[
+            {
+              validator: (_, value) => {
+                if (Array.isArray(value) && value.length > 0) {
+                  return Promise.resolve();
+                }
+                return Promise.reject(
+                  new Error("Vui lòng chọn ít nhất một loại hình mẫu"),
+                );
+              },
+            },
+          ]}
+        >
+          <Checkbox.Group disabled={isFieldLocked("sampleType")} style={{ width: "100%" }}>
+            <div className="trf-checkgrid">
+              <Checkbox value="service">Dịch vụ</Checkbox>
+              <Checkbox value="contract">Hợp đồng</Checkbox>
+              <Checkbox value="task">Mẫu nhiệm vụ</Checkbox>
+              {visibleLegacyTypes.map(({ value, label }) => (
+                <Checkbox value={value} key={value}>
+                  {label}
+                </Checkbox>
+              ))}
+            </div>
+          </Checkbox.Group>
+        </Form.Item>
+        {/* Hợp đồng phụ: chỉ còn cho phiếu cũ đang tick "Hợp đồng phụ" */}
+        {isSubContractSelected && (
           <Form.Item
-            name="contractNumber"
-            label="Số HĐ"
-            rules={[{ required: true, message: "Vui lòng nhập số HĐ" }]}
+            name="subContract"
+            label="Hợp đồng phụ"
+            dependencies={["sampleType"]}
+            rules={[
+              ({ getFieldValue }) => ({
+                validator: (_, value) => {
+                  const selectedTypes = getFieldValue("sampleType");
+                  const selected = Array.isArray(selectedTypes)
+                    ? selectedTypes.includes("subContract")
+                    : selectedTypes === "subContract";
+                  if (!selected || (value && String(value).trim())) {
+                    return Promise.resolve();
+                  }
+                  return Promise.reject(new Error("Vui lòng nhập hợp đồng phụ"));
+                },
+              }),
+            ]}
           >
             <Input
-              placeholder="Số hợp đồng"
-              disabled={isFieldLocked("contractNumber")}
-              onChange={(e) => {
-                validateContractNumberDebounced(e.target.value || "");
-              }}
-              onBlur={(e) => {
-                const normalizedContractNumber = e.target.value?.trim() || "";
-                const currentContractNumber = form.getFieldValue("contractNumber") || "";
-                if (currentContractNumber !== normalizedContractNumber) {
-                  form.setFieldValue("contractNumber", normalizedContractNumber);
-                }
-                updateSampleCodesPrefix(normalizedContractNumber);
-                validateContractNumberDebounced(normalizedContractNumber);
-              }}
+              placeholder="Nhập hợp đồng phụ"
+              disabled={isFieldLocked("subContract")}
             />
           </Form.Item>
-        </Col>
-        <Col xs={24} sm={12}>
-          <Form.Item
-            name="contractDate"
-            label="Ngày HĐ"
-            rules={[{ required: true, message: "Vui lòng chọn ngày HĐ" }]}
-          >
-            <DatePicker
-              style={{ width: "100%" }}
-              format="DD/MM/YYYY HH:mm"
-              showTime={{ format: "HH:mm" }}
-              disabled={isFieldLocked("contractDate")}
-            />
-          </Form.Item>
-        </Col>
-      </Row>
-      {/* Loại hình mẫu */}
-      <Text strong style={{ display: "block", marginBottom: 8 }}>
-        Loại hình mẫu
-      </Text>
-      <Form.Item
-        name="sampleType"
-        style={{ marginBottom: 12 }}
-        rules={[
-          {
-            validator: (_, value) => {
-              if (Array.isArray(value) && value.length > 0) {
-                return Promise.resolve();
-              }
-              return Promise.reject(
-                new Error("Vui lòng chọn ít nhất một loại hình mẫu"),
-              );
-            },
-          },
-        ]}
-      >
-        <Checkbox.Group disabled={isFieldLocked("sampleType")}>
-          <Row gutter={[16, 8]}>
-            <Col xs={24} sm={12}>
-              <Checkbox value="service">Dịch vụ</Checkbox>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Checkbox value="contract">Hợp đồng</Checkbox>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Checkbox value="task">Mẫu nhiệm vụ</Checkbox>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Checkbox value="subContract">Hợp đồng phụ</Checkbox>
-            </Col>
-            <Col xs={24} sm={12}>
-              <Checkbox value="surveillance">Mẫu giám sát/ nghiên cứu</Checkbox>
-            </Col>
-          </Row>
-        </Checkbox.Group>
-      </Form.Item>
-      {/* Hợp đồng phụ input */}
-      <Form.Item
-        name="subContract"
-        label="Hợp đồng phụ"
-        dependencies={["sampleType"]}
-        rules={[
-          ({ getFieldValue }) => ({
-            validator: (_, value) => {
-              const selectedTypes = getFieldValue("sampleType");
-              const selected = Array.isArray(selectedTypes)
-                ? selectedTypes.includes("subContract")
-                : selectedTypes === "subContract";
-
-              if (!selected) {
-                return Promise.resolve();
-              }
-
-              if (value && String(value).trim()) {
-                return Promise.resolve();
-              }
-
-              return Promise.reject(new Error("Vui lòng nhập hợp đồng phụ"));
-            },
-          }),
-        ]}
-        style={{ marginBottom: 0 }}
-      >
-        <Input
-          placeholder="Nhập hợp đồng phụ"
-          disabled={!isSubContractSelected || isFieldLocked("subContract")}
-        />
-      </Form.Item>
-      <Form.Item
-        name="samplingMethod"
-        label="Hình thức lấy mẫu"
-        rules={[{ required: true, message: "Vui lòng chọn hình thức lấy mẫu" }]}
-        style={{ marginBottom: 0, marginTop: 12 }}
-      >
-        <Radio.Group disabled={isFieldLocked("samplingMethod")}>
-          <Radio value={SamplingMethod.DirectReceipt}>Nhận mẫu trực tiếp</Radio>
-          <Radio value={SamplingMethod.OnSite}>Lấy mẫu tại nhà</Radio>
-        </Radio.Group>
-      </Form.Item>
-      {isEditMode && showSentToAccounting && (
+        )}
         <Form.Item
-          name="sentToAccounting"
-          valuePropName="checked"
-          style={{ marginBottom: 0, marginTop: 12 }}
+          name="samplingMethod"
+          label="Hình thức lấy mẫu"
+          rules={[{ required: true, message: "Vui lòng chọn hình thức lấy mẫu" }]}
         >
-          <Checkbox>Gửi kế toán</Checkbox>
+          <Radio.Group disabled={isFieldLocked("samplingMethod")}>
+            <Radio value={SamplingMethod.DirectReceipt}>Nhận mẫu trực tiếp</Radio>
+            <Radio value={SamplingMethod.OnSite}>Lấy mẫu tại nhà</Radio>
+          </Radio.Group>
         </Form.Item>
-      )}
+        {isEditMode && showSentToAccounting && (
+          <Form.Item name="sentToAccounting" valuePropName="checked">
+            <Checkbox>Gửi kế toán</Checkbox>
+          </Form.Item>
+        )}
+      </div>
     </div>
   );
 };

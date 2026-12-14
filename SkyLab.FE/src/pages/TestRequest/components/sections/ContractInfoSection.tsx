@@ -14,11 +14,11 @@ const ContractInfoSection: React.FC<ContractInfoSectionProps> = ({ data }) => {
   return (
     <div className="detail-section">
       <Title level={5} style={{ marginBottom: 12 }}>
-        Thông tin hợp đồng
+        Thông tin phiếu
       </Title>
       <div className="detail-column-list">
         <div className="detail-item">
-          <Text type="secondary">Số HĐ:</Text>
+          <Text type="secondary">Số phiếu:</Text>
           <Text strong>{data.contractNumber || "-"}</Text>
         </div>
         <div className="detail-item">

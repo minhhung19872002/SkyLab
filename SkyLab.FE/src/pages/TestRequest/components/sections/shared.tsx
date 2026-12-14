@@ -1,5 +1,5 @@
 import React from "react";
-import { Space, Typography } from "antd";
+import { Space, Tag, Typography } from "antd";
 import { CheckCircleOutlined, CloseCircleOutlined } from "../../../../components/common/Icon";
 import {
   TestRequestStatus,
@@ -89,3 +89,28 @@ export const getSampleStorageText = (opt: SampleStorageOption) => {
   };
   return optMap[opt] || "Không";
 };
+
+/** Lưu mẫu kèm số ngày (phiếu mới); phiếu cũ không có số ngày giữ câu chữ cũ */
+export const getSampleStorageWithDaysText = (opt: SampleStorageOption, days?: number | null) =>
+  opt === SampleStorageOption.Yes && days ? `Có — ${days} ngày` : getSampleStorageText(opt);
+
+/** Tag Có/Không dạng pill (dùng chung các section chi tiết phiếu) */
+export const BoolTag: React.FC<{ value?: boolean; label: string }> = ({ value, label }) => (
+  <Tag
+    icon={value ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
+    style={{
+      backgroundColor: value ? "#F6FFED" : "#FFFFFF",
+      color: value ? "#52C41A" : "#8C8C8C",
+      border: value ? "1px solid #B7EB8F" : "1px solid #D9D9D9",
+      borderRadius: 18,
+      padding: "4px 12px",
+      margin: 0,
+      width: "fit-content",
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 4,
+    }}
+  >
+    {label}
+  </Tag>
+);

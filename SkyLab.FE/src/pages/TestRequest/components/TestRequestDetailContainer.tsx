@@ -41,9 +41,9 @@ import {
   ContractInfoSection,
   CustomerInfoSection,
   SampleTypeSection,
-  ResultRequirementsSection,
-  SamplingDeliverySection,
   MethodRequirementsSection,
+  CustomerRequirementsSection,
+  RecipientInvoiceSection,
   CostInfoSection,
   PostalImagesSection,
   getWorkflowStatusTag,
@@ -547,6 +547,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
   const sampleColumns: ColumnsType<TestRequestSampleDto> = getSampleColumns({
     onViewImages: onViewSampleImages,
     isTestRequestCancelled: isCancelledRequest(data.status),
+    showSamplingAddress: (data.samples || []).some((s) => s.samplingAddress?.trim()),
   });
 
   return (
@@ -747,9 +748,12 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
         {/* Layout: Yêu cầu bên trái, Chi phí bên phải */}
         <div className="detail-bottom-row">
           <div className="detail-bottom-left">
-            <MethodRequirementsSection data={data} />
-            <ResultRequirementsSection data={data} />
-            <SamplingDeliverySection data={data} />
+            <CustomerRequirementsSection data={data} />
+            <RecipientInvoiceSection data={data} />
+            {/* Yêu cầu phương pháp đã bỏ khỏi form mới — chỉ hiện ở phiếu cũ có chọn PP theo KH */}
+            {(data.methodCustomer || data.methodCustomerDetail?.trim()) && (
+              <MethodRequirementsSection data={data} />
+            )}
           </div>
           <div className="detail-bottom-right">
             <CostInfoSection

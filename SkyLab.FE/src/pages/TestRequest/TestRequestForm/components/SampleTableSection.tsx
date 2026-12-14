@@ -1,17 +1,14 @@
 // @ts-nocheck
-import React, { useState, useCallback, useRef, useEffect } from "react";
+import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import {
   Button,
   Input,
-  Table,
-  Space,
   Popconfirm,
   Typography,
   Tooltip,
-  Popover,
   AutoComplete,
   Checkbox,
-  Card,
+  Form,
   Tag,
 } from "antd";
 import {
@@ -22,14 +19,16 @@ import {
   DownloadOutlined,
   UploadOutlined,
   DatabaseOutlined,
+  DownOutlined,
+  RightOutlined,
+  CloseOutlined,
 } from "../../../../components/common/Icon";
-import { Icon } from "@iconify/react";
 import {
   SampleFormData,
   LaboratoryAssignment,
   IndicatorMethodKey,
   IndicatorMethodInfo,
-  AttachmentInfo,
+  SampleCostInfo,
   isIndicatorLocked,
 } from "../types";
 import {
@@ -42,24 +41,32 @@ import { IndicatorName } from "../../../../components/common";
 import type { CustomIndicatorName } from "../../../../utils/indicatorName";
 import ImportSpecimenModal from "./ImportSpecimenModal";
 import ExistingSampleSelectionModal from "./ExistingSampleSelectionModal";
-import "./IndicatorSelectionModal.css"; // For tree-line styles
 import {
   importService,
   downloadBlobAsFile,
 } from "../../../../services/importService";
+import { formatVnd } from "./costUtils";
 
 const { Text } = Typography;
 
-// Ô nhập Mã mẫu: state cục bộ khi đang gõ, chỉ commit khi blur/Enter để
+/** Số dòng chỉ tiêu hiện sẵn trong vùng mở rộng, phần còn lại bấm "Xem thêm" */
+const INDICATOR_PREVIEW_COUNT = 5;
+/** Lần đầu có dữ liệu: ≤ ngần này mẫu thì mở rộng hết */
+const AUTO_EXPAND_INITIAL_MAX = 3;
+/** Sau đó: thêm mới ≤ ngần này mẫu cùng lúc thì tự mở rộng (nhập Excel nhiều mẫu thì giữ thu gọn) */
+const AUTO_EXPAND_ADDED_MAX = 2;
+
+// Ô nhập Số mẫu: state cục bộ khi đang gõ, chỉ commit khi blur/Enter để
 // cascade các dòng sau không chạy theo từng phím. Nếu commit bị từ chối
 // (khác số hợp đồng / phiếu khóa) thì revert về giá trị trong data.
-// PHẢI ở module scope, cùng lý do với ResizableTitle bên dưới.
 const SampleCodeInput = ({
   value,
   onCommit,
+  className,
 }: {
   value: string;
   onCommit: (newCode: string) => boolean;
+  className?: string;
 }) => {
   const [draft, setDraft] = useState(value);
 
@@ -84,75 +91,487 @@ const SampleCodeInput = ({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
       onPressEnter={(e) => (e.target as HTMLInputElement).blur()}
-      placeholder="Mã mẫu"
-      size="small"
+      placeholder="Số mẫu"
+      className={className}
     />
   );
 };
 
-// Resizable header cell — PHẢI ở module scope: nếu định nghĩa trong component body,
-// mỗi render tạo function identity mới khiến antd Table unmount/remount toàn bộ <th>
-// (nguyên nhân chính gây khựng khi gõ trong bảng mẫu trên máy yếu)
-const ResizableTitle = ({
-  onResizeStart,
-  width,
-  columnKey,
-  children,
-  ...restProps
-}: any) => {
-  if (!width || columnKey === "actions") {
-    return <th {...restProps}>{children}</th>;
-  }
+interface OrganizedIndicator {
+  key: IndicatorMethodKey;
+  isSubIndicator: boolean;
+  lab?: LaboratoryAssignment;
+}
 
-  return (
-    <th {...restProps} style={{ ...restProps.style, position: "relative" }}>
-      {children}
-      <div
-        style={{
-          position: "absolute",
-          right: 0,
-          top: 0,
-          bottom: 0,
-          width: 8,
-          cursor: "col-resize",
-          zIndex: 1,
-        }}
-        onMouseDown={(e) => onResizeStart?.(e, columnKey)}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div
-          style={{
-            position: "absolute",
-            right: 3,
-            top: "30%",
-            bottom: "30%",
-            width: 2,
-            background: "#d9d9d9",
-            borderRadius: 1,
-          }}
-        />
-      </div>
-    </th>
+/**
+ * Sắp xếp chỉ tiêu của 1 mẫu: chỉ tiêu cha rồi tới chỉ tiêu con của nó; chỉ tiêu chưa gửi
+ * lên trước, chỉ tiêu đã gửi khoa phòng xếp sau theo từng phòng.
+ */
+const organizeIndicators = (
+  sampleKey: string,
+  methodKeys: IndicatorMethodKey[],
+  indicatorLaboratoryMap: Record<string, LaboratoryAssignment>,
+  getIndicatorMethodInfo: SampleTableSectionProps["getIndicatorMethodInfo"],
+): OrganizedIndicator[] => {
+  const organize = (keys: IndicatorMethodKey[]) => {
+    const infos = keys.map((key) => ({ key, ...getIndicatorMethodInfo(key) }));
+    const parents = infos.filter((m) => !m.indicator?.parentIndicatorId);
+    const subs = infos.filter((m) => m.indicator?.parentIndicatorId);
+    const result: { key: IndicatorMethodKey; isSubIndicator: boolean }[] = [];
+    const handled = new Set<string>();
+    parents.forEach((parent) => {
+      result.push({ key: parent.key, isSubIndicator: false });
+      subs
+        .filter((s) => s.indicator?.parentIndicatorId === parent.indicator?.id)
+        .forEach((s) => {
+          handled.add(s.key);
+          result.push({ key: s.key, isSubIndicator: true });
+        });
+    });
+    subs
+      .filter((s) => !handled.has(s.key))
+      .forEach((s) => result.push({ key: s.key, isSubIndicator: true }));
+    return result;
+  };
+
+  const labOf = (key: IndicatorMethodKey) => indicatorLaboratoryMap[`${sampleKey}_${key}`];
+  const unsent = methodKeys.filter((key) => !labOf(key));
+  const byLab: Record<string, IndicatorMethodKey[]> = {};
+  methodKeys
+    .filter((key) => labOf(key))
+    .forEach((key) => {
+      const labId = labOf(key).laboratoryId || "_";
+      (byLab[labId] = byLab[labId] || []).push(key);
+    });
+
+  return [
+    ...organize(unsent),
+    ...Object.values(byLab).flatMap((keys) =>
+      organize(keys).map((item) => ({ ...item, lab: labOf(item.key) })),
+    ),
+  ];
+};
+
+const isSameCost = (a?: SampleCostInfo, b?: SampleCostInfo) => {
+  if (a === b) return true;
+  if (!a || !b || a.total !== b.total) return false;
+  const aKeys = Object.keys(a.prices);
+  if (aKeys.length !== Object.keys(b.prices).length) return false;
+  return aKeys.every(
+    (k) =>
+      b.prices[k] &&
+      a.prices[k].price === b.prices[k].price &&
+      a.prices[k].isComboFree === b.prices[k].isComboFree,
   );
 };
 
-// Default column widths
-const DEFAULT_COLUMN_WIDTHS: Record<string, number> = {
-  sortOrder: 60,
-  sampleCode: 130,
-  sampleName: 180,
-  specimenTypeName: 180,
-  attachments: 140,
-  samplingAddress: 200,
-  sampleQuantity: 90,
-  statusText: 140,
-  indicatorMethods: 200,
-  notes: 150,
-  isSharedSample: 90,
-  actions: 100,
+interface SampleRowProps {
+  sample: SampleFormData;
+  index: number;
+  expanded: boolean;
+  active: boolean;
+  locked: boolean;
+  sampleTypeTask: boolean;
+  /** sampleCostMap tạo object mới mỗi lần đổi mẫu → so sánh theo giá trị trong comparator */
+  cost?: SampleCostInfo;
+  specimenTypeOptions: { value: string; label: string }[];
+  sampleConditionOptions: { value: string; label: string }[];
+  indicatorLaboratoryMap: Record<string, LaboratoryAssignment>;
+  customIndicatorNames: Record<string, CustomIndicatorName>;
+  getIndicatorMethodInfo: SampleTableSectionProps["getIndicatorMethodInfo"];
+  onToggleExpand: (key: string) => void;
+  onActivate: (key: string) => void;
+  onOpenBarcode: (sample: SampleFormData) => void;
+  updateSample: SampleTableSectionProps["updateSample"];
+  commitSampleCode: SampleTableSectionProps["commitSampleCode"];
+  duplicateSample: SampleTableSectionProps["duplicateSample"];
+  removeSample: SampleTableSectionProps["removeSample"];
+  openIndicatorModal: SampleTableSectionProps["openIndicatorModal"];
+  removeIndicator: SampleTableSectionProps["removeIndicator"];
+  handleSpecimenTypeSearch: SampleTableSectionProps["handleSpecimenTypeSearch"];
+  handleSpecimenTypeSelect: SampleTableSectionProps["handleSpecimenTypeSelect"];
+}
+
+const areSampleRowPropsEqual = (prev: SampleRowProps, next: SampleRowProps) => {
+  for (const k of Object.keys(next)) {
+    if (k === "cost") continue;
+    if (prev[k] !== next[k]) return false;
+  }
+  return isSameCost(prev.cost, next.cost);
 };
 
-interface SampleTableSectionProps {
+/**
+ * 1 mẫu = 1 hàng + vùng mở rộng (thông tin thêm + bảng chỉ tiêu).
+ * React.memo + comparator riêng: gõ ở 1 mẫu chỉ render lại đúng hàng đó.
+ */
+const SampleRow = React.memo(function SampleRow({
+  sample,
+  index,
+  expanded,
+  active,
+  locked,
+  sampleTypeTask,
+  cost,
+  specimenTypeOptions,
+  sampleConditionOptions,
+  indicatorLaboratoryMap,
+  customIndicatorNames,
+  getIndicatorMethodInfo,
+  onToggleExpand,
+  onActivate,
+  onOpenBarcode,
+  updateSample,
+  commitSampleCode,
+  duplicateSample,
+  removeSample,
+  openIndicatorModal,
+  removeIndicator,
+  handleSpecimenTypeSearch,
+  handleSpecimenTypeSelect,
+}: SampleRowProps) {
+  const [showAllIndicators, setShowAllIndicators] = useState(false);
+  const methods = sample.indicatorMethods || [];
+  const indicatorCount = methods.length || (sample.indicatorIds || []).length;
+  const no = index + 1;
+
+  const hasSentIndicator = methods.some((methodKey) =>
+    isIndicatorLocked(indicatorLaboratoryMap[`${sample.key}_${methodKey}`]),
+  );
+
+  const organized = useMemo(
+    () =>
+      expanded
+        ? organizeIndicators(sample.key, methods, indicatorLaboratoryMap, getIndicatorMethodInfo)
+        : [],
+    [expanded, sample.key, methods, indicatorLaboratoryMap, getIndicatorMethodInfo],
+  );
+  const visible = showAllIndicators ? organized : organized.slice(0, INDICATOR_PREVIEW_COUNT);
+  const hiddenCount = organized.length - visible.length;
+
+  const renderPrice = (key: IndicatorMethodKey) => {
+    if (sampleTypeTask) return <span className="trf-muted">—</span>;
+    const p = cost?.prices?.[key];
+    if (!p) return <span className="trf-muted">—</span>;
+    if (p.isComboFree) {
+      return (
+        <Tooltip title="Được miễn phí khi làm cùng combo">
+          <span className="trf-tag tg">Miễn (combo)</span>
+        </Tooltip>
+      );
+    }
+    return formatVnd(p.price);
+  };
+
+  const renderIndicatorRow = ({ key, isSubIndicator, lab }: OrganizedIndicator, i: number) => {
+    const { indicator, method } = getIndicatorMethodInfo(key);
+    const custom = customIndicatorNames[`${sample.key}_${key}`];
+    const indicatorLocked = isIndicatorLocked(lab);
+    const childCount = isSubIndicator
+      ? 0
+      : organized.filter(
+          (o) =>
+            o.isSubIndicator &&
+            indicator?.id &&
+            getIndicatorMethodInfo(o.key).indicator?.parentIndicatorId === indicator.id,
+        ).length;
+    const deleteDisabled = locked || indicatorLocked;
+    const className = [
+      "trf-tr",
+      "trf-prow",
+      isSubIndicator ? "is-sub" : "",
+      method?.isSubcontract ? "is-subcontract" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    return (
+      <div key={key} className={className}>
+        <span className="trf-muted c-idx">{i + 1}</span>
+        <span className="c-name" style={{ minWidth: 0, paddingLeft: isSubIndicator ? 16 : 0 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            {isSubIndicator && <span className="trf-muted">└</span>}
+            {indicator ? (
+              <IndicatorName
+                name={custom?.name ?? indicator.name}
+                formattedName={custom?.formattedName ?? indicator.formattedName}
+              />
+            ) : (
+              <span className="trf-muted">Chỉ tiêu không còn trong danh mục</span>
+            )}
+            {method?.isSubcontract && <span className="trf-tag tw">HĐ phụ</span>}
+            {lab && <span className="trf-tag tp">{lab.laboratoryName}</span>}
+          </span>
+          {method?.specimenTypeName && (
+            <span className="trf-muted" style={{ display: "block" }}>
+              Nền mẫu: {method.specimenTypeName}
+            </span>
+          )}
+        </span>
+        <span className="c-meth" style={{ color: "#096dd9", minWidth: 0 }}>
+          {method?.testMethodName || "—"}
+        </span>
+        <span className="trf-num c-price">{renderPrice(key)}</span>
+        <span className="c-del">
+        {deleteDisabled ? (
+          <Tooltip
+            title={
+              locked
+                ? "Phiếu đang thực hiện, không thể xóa chỉ tiêu"
+                : "Chỉ tiêu đã gửi tới khoa phòng, không thể xóa"
+            }
+          >
+            <Button type="text" size="small" icon={<CloseOutlined />} disabled />
+          </Tooltip>
+        ) : (
+          <Popconfirm
+            title={
+              childCount > 0
+                ? `Xóa chỉ tiêu này và ${childCount} chỉ tiêu con?`
+                : "Xóa chỉ tiêu này?"
+            }
+            okText="Xóa"
+            cancelText="Hủy"
+            onConfirm={() => removeIndicator(sample.key, key)}
+          >
+            <Button type="text" size="small" danger icon={<CloseOutlined />} />
+          </Popconfirm>
+        )}
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <div onFocusCapture={() => onActivate(sample.key)} onClick={() => onActivate(sample.key)}>
+      <div
+        className={[
+          "trf-tr",
+          "trf-srow",
+          active ? "is-active" : "",
+          expanded ? "is-expanded" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <Tooltip title={expanded ? "Thu gọn" : "Mở rộng"}>
+          <Button
+            type="text"
+            className="trf-ib c-tog"
+            icon={expanded ? <DownOutlined /> : <RightOutlined />}
+            onClick={() => onToggleExpand(sample.key)}
+          />
+        </Tooltip>
+        <SampleCodeInput
+          value={sample.sampleCode || ""}
+          onCommit={(newCode) => commitSampleCode(sample.key, newCode)}
+          className="c-code"
+        />
+        <Input
+          className="c-name"
+          value={sample.sampleName}
+          onChange={(e) => updateSample(sample.key, "sampleName", e.target.value)}
+          placeholder="Tên mẫu"
+        />
+        <AutoComplete
+          value={sample.specimenTypeName || ""}
+          options={specimenTypeOptions}
+          onSearch={handleSpecimenTypeSearch}
+          onSelect={(val) => handleSpecimenTypeSelect(sample.key, val)}
+          onChange={(val) => updateSample(sample.key, "specimenTypeName", val || "")}
+          placeholder="Loại mẫu"
+          className="c-type"
+          style={{ width: "100%" }}
+          filterOption={false}
+          allowClear
+        />
+        <div className="c-cnt">
+          <button
+            type="button"
+            className="trf-tag-btn"
+            onClick={() => onToggleExpand(sample.key)}
+          >
+            {indicatorCount > 0 ? (
+              <span className="trf-tag">{indicatorCount} chỉ tiêu</span>
+            ) : (
+              <span className="trf-tag tw">Chưa có chỉ tiêu</span>
+            )}
+          </button>
+        </div>
+        <div className="trf-num c-total" style={{ fontWeight: 600 }}>
+          {sampleTypeTask ? (
+            <Tooltip title="Mẫu nhiệm vụ không tính phí">
+              <span>{formatVnd(0)}</span>
+            </Tooltip>
+          ) : (
+            formatVnd(cost?.total ?? 0)
+          )}
+        </div>
+        <div className="c-act">
+          <Tooltip title="Nhân đôi">
+            <Button
+              type="text"
+              className="trf-ib"
+              icon={<CopyOutlined />}
+              onClick={() => duplicateSample(sample.key)}
+            />
+          </Tooltip>
+          <Tooltip title="In mã mẫu">
+            <Button
+              type="text"
+              className="trf-ib"
+              icon={<BarcodeOutlined />}
+              onClick={() => onOpenBarcode(sample)}
+            />
+          </Tooltip>
+          {hasSentIndicator ? (
+            <Tooltip title="Không thể xóa mẫu có chỉ tiêu đã gửi tới khoa phòng">
+              <Button type="text" className="trf-ib" icon={<DeleteOutlined />} disabled />
+            </Tooltip>
+          ) : (
+            <Popconfirm
+              title="Xóa mẫu này?"
+              onConfirm={() => removeSample(sample.key)}
+              okText="Xóa"
+              cancelText="Hủy"
+            >
+              <Button
+                type="text"
+                className="trf-ib trf-ib-danger"
+                icon={<DeleteOutlined />}
+              />
+            </Popconfirm>
+          )}
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="trf-sample-expand">
+          <div className="trf-sample-extra">
+            <div className="trf-block-title" style={{ marginBottom: 12 }}>
+              Thông tin thêm của mẫu {no}
+            </div>
+            <div className="trf-grid2">
+              <Form.Item label="Lượng mẫu">
+                <Input
+                  value={sample.sampleQuantity}
+                  onChange={(e) => updateSample(sample.key, "sampleQuantity", e.target.value)}
+                  placeholder="VD: 500 ml"
+                />
+              </Form.Item>
+              <Form.Item label="Tình trạng mẫu">
+                <AutoComplete
+                  value={sample.statusText || ""}
+                  options={sampleConditionOptions}
+                  onChange={(val) => updateSample(sample.key, "statusText", val || "")}
+                  placeholder="Tình trạng mẫu"
+                  style={{ width: "100%" }}
+                  filterOption={(inputValue, option) =>
+                    (option?.label as string)?.toLowerCase().includes(inputValue.toLowerCase())
+                  }
+                  allowClear
+                />
+              </Form.Item>
+              <Form.Item label="Ghi chú" className="s2">
+                <Input
+                  value={sample.notes}
+                  onChange={(e) => updateSample(sample.key, "notes", e.target.value)}
+                  placeholder="Ghi chú cho mẫu"
+                />
+              </Form.Item>
+              <div className="s2">
+                <Tooltip title="Mẫu có chỉ tiêu ở cả Lab Vi Sinh và Lab Hóa">
+                  <Checkbox
+                    checked={sample.isSharedSample || false}
+                    onChange={(e) => updateSample(sample.key, "isSharedSample", e.target.checked)}
+                  >
+                    Mẫu chung
+                  </Checkbox>
+                </Tooltip>
+              </div>
+              <div className="s2">
+                <SampleImageUpload
+                  title={`Hình ảnh mẫu ${no}`}
+                  attachments={sample.attachments || []}
+                  onChange={(attachments) => updateSample(sample.key, "attachments", attachments)}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="trf-sample-indicators">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 8,
+                marginBottom: 12,
+              }}
+            >
+              <span className="trf-block-title">
+                Chỉ tiêu thử nghiệm <span className="trf-req">*</span>{" "}
+                <span className="trf-muted">· mẫu {no}</span>
+              </span>
+              <Button
+                size="middle"
+                icon={<PlusOutlined />}
+                style={{ color: "#096dd9", borderColor: "#096dd9" }}
+                onClick={() => {
+                  onActivate(sample.key);
+                  openIndicatorModal(sample.key);
+                }}
+              >
+                Thêm chỉ tiêu
+              </Button>
+            </div>
+
+            <div className="trf-sample-indicators-box">
+              {organized.length === 0 ? (
+                <div className="trf-empty-indicators">
+                  {indicatorCount > 0
+                    ? `${indicatorCount} chỉ tiêu (dữ liệu cũ) — nhấn “Thêm chỉ tiêu” để chọn lại phương pháp.`
+                    : "Chưa có chỉ tiêu. Nhấn “Thêm chỉ tiêu” để chọn từ Dịch vụ & Bảng giá."}
+                </div>
+              ) : (
+                <>
+                  <div className="trf-th trf-prow trf-prow-head">
+                    <span>#</span>
+                    <span>Chỉ tiêu</span>
+                    <span>Phương pháp</span>
+                    <span style={{ textAlign: "right" }}>Đơn giá</span>
+                    <span />
+                  </div>
+                  {visible.map(renderIndicatorRow)}
+                  {(hiddenCount > 0 || showAllIndicators) &&
+                    organized.length > INDICATOR_PREVIEW_COUNT && (
+                      <button
+                        type="button"
+                        className="trf-more-row"
+                        onClick={() => setShowAllIndicators((v) => !v)}
+                      >
+                        {showAllIndicators ? "Thu gọn" : `Xem thêm ${hiddenCount} chỉ tiêu`}
+                      </button>
+                    )}
+                  <div className="trf-tfoot trf-prow">
+                    <span className="c-empty" />
+                    <span className="c-label">Tổng tiền mẫu {no}</span>
+                    <span className="trf-num trf-amount c-amt" style={{ fontSize: 16 }}>
+                      {formatVnd(sampleTypeTask ? 0 : cost?.total ?? 0)}
+                    </span>
+                    <span className="c-empty" />
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}, areSampleRowPropsEqual);
+
+export interface SampleTableSectionProps {
   samples: SampleFormData[];
   sampleCodePrefix: string;
   isSamplesLocked: () => boolean;
@@ -162,6 +581,12 @@ interface SampleTableSectionProps {
   commitSampleCode: (key: string, newCode: string) => boolean;
   duplicateSample: (key: string) => void;
   openIndicatorModal: (sampleKey: string) => void;
+  /** Xóa 1 chỉ tiêu khỏi mẫu (xóa chỉ tiêu cha thì xóa luôn chỉ tiêu con) */
+  removeIndicator: (sampleKey: string, methodKey: IndicatorMethodKey) => void;
+  /** Thành tiền + đơn giá từng chỉ tiêu theo mẫu */
+  sampleCostMap: Record<string, SampleCostInfo>;
+  /** Phiếu có loại hình "Mẫu nhiệm vụ" → không tính phí */
+  sampleTypeTask: boolean;
   getIndicatorInfo: (indicatorId: string) => any;
   getIndicatorMethodInfo: (key: IndicatorMethodKey) => {
     indicator: IndicatorDto | undefined;
@@ -185,6 +610,8 @@ interface SampleTableSectionProps {
   onAddExistingSample?: (sample: any, indicators: any[]) => void;
 }
 
+const EMPTY_CUSTOM_NAMES: Record<string, CustomIndicatorName> = {};
+
 const SampleTableSection: React.FC<SampleTableSectionProps> = ({
   samples,
   sampleCodePrefix,
@@ -195,22 +622,61 @@ const SampleTableSection: React.FC<SampleTableSectionProps> = ({
   commitSampleCode,
   duplicateSample,
   openIndicatorModal,
-  getIndicatorInfo,
+  removeIndicator,
+  sampleCostMap,
+  sampleTypeTask,
   getIndicatorMethodInfo,
   indicatorLaboratoryMap,
-  customIndicatorNames = {},
+  customIndicatorNames = EMPTY_CUSTOM_NAMES,
   specimenTypes,
   specimenTypeOptions,
   handleSpecimenTypeSearch,
   handleSpecimenTypeSelect,
   sampleConditionOptions,
-  indicators = [],
-  indicatorMethodsMap = {},
   onImportSamples,
   onAddExistingSample,
 }) => {
+  const locked = isSamplesLocked();
+
   // Active sample row highlight
   const [activeSampleKey, setActiveSampleKey] = useState<string | undefined>(undefined);
+
+  // Mẫu đang mở rộng
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
+  const seenKeysRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const keys = samples.map((s) => s.key);
+    if (seenKeysRef.current === null) {
+      if (keys.length === 0) return; // chờ lần đầu có dữ liệu (sửa phiếu tải mẫu bất đồng bộ)
+      seenKeysRef.current = new Set(keys);
+      if (keys.length <= AUTO_EXPAND_INITIAL_MAX) setExpandedKeys(new Set(keys));
+      return;
+    }
+    const seen = seenKeysRef.current;
+    const added = keys.filter((k) => !seen.has(k));
+    if (added.length === 0) return;
+    added.forEach((k) => seen.add(k));
+    if (added.length <= AUTO_EXPAND_ADDED_MAX) {
+      setExpandedKeys((prev) => {
+        const next = new Set(prev);
+        added.forEach((k) => next.add(k));
+        return next;
+      });
+    }
+  }, [samples]);
+
+  const toggleExpand = useCallback((key: string) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const allExpanded = samples.length > 0 && samples.every((s) => expandedKeys.has(s.key));
+  const toggleExpandAll = () =>
+    setExpandedKeys(allExpanded ? new Set() : new Set(samples.map((s) => s.key)));
 
   // Barcode/QR Modal state
   const [barcodeModalVisible, setBarcodeModalVisible] = useState(false);
@@ -223,782 +689,80 @@ const SampleTableSection: React.FC<SampleTableSectionProps> = ({
   // Existing Sample Selection Modal state
   const [existingSampleModalVisible, setExistingSampleModalVisible] = useState(false);
 
-  // Download template handler
   const handleDownloadTemplate = async () => {
     try {
-      const blob =
-        await importService.downloadSpecimensForTestRequestTemplate();
+      const blob = await importService.downloadSpecimensForTestRequestTemplate();
       downloadBlobAsFile(blob, "Template_PhieuThuNghiem.xlsx");
     } catch (error) {
       console.error("Failed to download template:", error);
     }
   };
 
-  // Import confirm handler
   const handleImportConfirm = (newSamples: SampleFormData[]) => {
     if (onImportSamples) {
       onImportSamples(newSamples);
     }
   };
 
-  // Column widths state for resizing
-  const [columnWidths, setColumnWidths] = useState<Record<string, number>>(
-    DEFAULT_COLUMN_WIDTHS,
-  );
-  const resizingRef = useRef<{
-    column: string;
-    startX: number;
-    startWidth: number;
-  } | null>(null);
-
-  // Handle column resize
-  const handleResize = useCallback(
-    (column: string) =>
-      (e: React.SyntheticEvent, { size }: { size: { width: number } }) => {
-        setColumnWidths((prev) => ({
-          ...prev,
-          [column]: size.width,
-        }));
-      },
-    [],
-  );
-
-  // Handle resize start
-  const handleResizeStart = useCallback(
-    (e: React.MouseEvent, column: string) => {
-      e.preventDefault();
-      e.stopPropagation();
-      resizingRef.current = {
-        column,
-        startX: e.clientX,
-        startWidth: columnWidths[column] || 100,
-      };
-
-      const handleMouseMove = (moveEvent: MouseEvent) => {
-        if (!resizingRef.current) return;
-        const { column: col, startX, startWidth } = resizingRef.current;
-        const diff = moveEvent.clientX - startX;
-        const newWidth = Math.max(50, startWidth + diff);
-        setColumnWidths((prev) => ({
-          ...prev,
-          [col]: newWidth,
-        }));
-      };
-
-      const handleMouseUp = () => {
-        resizingRef.current = null;
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
-
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "col-resize";
-      document.body.style.userSelect = "none";
-    },
-    [columnWidths],
-  );
-
-  // Ref-indirection để tableComponents ổn định vĩnh viễn (tạo đúng 1 lần)
-  // mà resize vẫn luôn dùng handler mới nhất — không đổi hành vi resize
-  const handleResizeStartRef = useRef(handleResizeStart);
-  handleResizeStartRef.current = handleResizeStart;
-
-  const tableComponents = React.useMemo(
-    () => ({
-      header: {
-        cell: (props: any) => (
-          <ResizableTitle
-            {...props}
-            onResizeStart={(e: React.MouseEvent, key: string) =>
-              handleResizeStartRef.current(e, key)
-            }
-          />
-        ),
-      },
-    }),
-    [],
-  );
-
-  const openBarcodeModal = (sampleInfo: SampleCodeInfo) => {
-    setSelectedSampleForBarcode(sampleInfo);
+  const openBarcodeModal = useCallback((sample: SampleFormData) => {
+    setSelectedSampleForBarcode({
+      sampleCode: sample.sampleCode || "--",
+      sampleName: sample.sampleName,
+      samplingAddress: sample.samplingAddress,
+      sampleQuantity: sample.sampleQuantity,
+      storageLocation: sample.storageLocation,
+    });
     setBarcodeModalVisible(true);
-  };
+  }, []);
 
   const closeBarcodeModal = () => {
     setBarcodeModalVisible(false);
     setSelectedSampleForBarcode(null);
   };
 
-  // Generate columns with dynamic widths and onHeaderCell
-  const getColumnWidth = (key: string) =>
-    columnWidths[key] || DEFAULT_COLUMN_WIDTHS[key] || 100;
-
-  // shouldCellUpdate: skip re-render cho cell thuộc row không đổi.
-  // updateSample dùng .map() nên row không edit giữ nguyên reference →
-  // record !== prevRecord = false → antd Table skip render cell đó.
-  const scuByRef = (record: SampleFormData, prev: SampleFormData) => record !== prev;
-
-  const sampleColumns = [
-    {
-      title: "STT",
-      dataIndex: "sortOrder",
-      key: "sortOrder",
-      width: getColumnWidth("sortOrder"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "sortOrder",
-      }),
-      render: (_: any, __: any, index: number) => index + 1,
-    },
-    {
-      title: "Mã mẫu",
-      dataIndex: "sampleCode",
-      key: "sampleCode",
-      width: getColumnWidth("sampleCode"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "sampleCode",
-      }),
-      render: (value: string, record: SampleFormData) => {
-        // Hiển thị sampleCode đã lưu trong data (không tính lại từ index).
-        // Cho phép sửa tay; validate + cascade thực hiện trong commitSampleCode
-        // (khi phiếu khóa, commitSampleCode từ chối và ô tự revert).
-        return (
-          <SampleCodeInput
-            value={value || ""}
-            onCommit={(newCode) => commitSampleCode(record.key, newCode)}
-          />
-        );
-      },
-    },
-    {
-      title: (
-        <span>
-          Tên mẫu <span style={{ color: "#ff4d4f" }}>*</span>
-        </span>
-      ),
-      dataIndex: "sampleName",
-      key: "sampleName",
-      width: getColumnWidth("sampleName"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "sampleName",
-      }),
-      render: (value: string, record: SampleFormData) => {
-        return (
-          <Input
-            value={value}
-            onChange={(e) =>
-              updateSample(record.key, "sampleName", e.target.value)
-            }
-            placeholder="Tên mẫu"
-            size="small"
-          />
-        );
-      },
-    },
-    {
-      title: "Loại mẫu",
-      dataIndex: "specimenTypeName",
-      key: "specimenTypeName",
-      width: getColumnWidth("specimenTypeName"),
-      // KHÔNG dùng shouldCellUpdate: AutoComplete cần re-render khi specimenTypeOptions
-      // thay đổi (debounced search), mà prop đó nằm ngoài record
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "specimenTypeName",
-      }),
-      render: (value: string, record: SampleFormData) => {
-        return (
-          <AutoComplete
-            value={value || ""}
-            options={specimenTypeOptions}
-            onSearch={handleSpecimenTypeSearch}
-            onSelect={(val) => handleSpecimenTypeSelect(record.key, val)}
-            onChange={(val) =>
-              updateSample(record.key, "specimenTypeName", val || "")
-            }
-            placeholder="Nhập loại mẫu..."
-            style={{ width: "100%" }}
-            size="small"
-            filterOption={false}
-            allowClear
-          />
-        );
-      },
-    },
-    {
-      title: "Hình ảnh",
-      dataIndex: "attachments",
-      key: "attachments",
-      width: getColumnWidth("attachments"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "attachments",
-      }),
-      render: (_: AttachmentInfo[], record: SampleFormData) => {
-        return (
-          <SampleImageUpload
-            attachments={record.attachments || []}
-            onChange={(attachments) =>
-              updateSample(record.key, "attachments", attachments)
-            }
-          />
-        );
-      },
-    },
-    {
-      title: (
-        <Tooltip title="Mẫu có chỉ tiêu ở cả Lab Vi Sinh và Lab Hóa">
-          <span style={{ whiteSpace: "nowrap" }}>Mẫu chung</span>
-        </Tooltip>
-      ),
-      dataIndex: "isSharedSample",
-      key: "isSharedSample",
-      width: getColumnWidth("isSharedSample"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "isSharedSample",
-      }),
-      render: (value: boolean, record: SampleFormData) => {
-        return (
-          <div style={{ display: "flex", justifyContent: "center" }}>
-            <Checkbox
-              checked={value || false}
-              onChange={(e) =>
-                updateSample(record.key, "isSharedSample", e.target.checked)
-              }
-            />
-          </div>
-        );
-      },
-    },
-    {
-      title: "Địa chỉ lấy mẫu",
-      dataIndex: "samplingAddress",
-      key: "samplingAddress",
-      width: getColumnWidth("samplingAddress"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "samplingAddress",
-      }),
-      render: (value: string, record: SampleFormData) => {
-        return (
-          <Input
-            value={value}
-            onChange={(e) =>
-              updateSample(record.key, "samplingAddress", e.target.value)
-            }
-            placeholder="Địa chỉ"
-            size="small"
-          />
-        );
-      },
-    },
-    {
-      title: <span style={{ whiteSpace: "nowrap" }}>Lượng mẫu</span>,
-      dataIndex: "sampleQuantity",
-      key: "sampleQuantity",
-      width: getColumnWidth("sampleQuantity"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "sampleQuantity",
-      }),
-      render: (value: string, record: SampleFormData) => {
-        return (
-          <Input
-            value={value}
-            onChange={(e) =>
-              updateSample(record.key, "sampleQuantity", e.target.value)
-            }
-            placeholder="Số lượng"
-            size="small"
-          />
-        );
-      },
-    },
-    {
-      title: "Tình trạng mẫu",
-      dataIndex: "statusText",
-      key: "statusText",
-      width: getColumnWidth("statusText"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "statusText",
-      }),
-      render: (value: string, record: SampleFormData) => {
-        return (
-          <AutoComplete
-            value={value || ""}
-            options={sampleConditionOptions}
-            onChange={(val) => updateSample(record.key, "statusText", val || "")}
-            placeholder="Tình trạng mẫu..."
-            style={{ width: "100%" }}
-            size="small"
-            filterOption={(inputValue, option) =>
-              (option?.label as string)
-                ?.toLowerCase()
-                .includes(inputValue.toLowerCase())
-            }
-            allowClear
-          />
-        );
-      },
-    },
-    {
-      title: (
-        <span style={{ whiteSpace: "nowrap" }}>
-          Chỉ tiêu thử nghiệm <span style={{ color: "#ff4d4f" }}>*</span>
-        </span>
-      ),
-      dataIndex: "indicatorMethods",
-      key: "indicatorMethods",
-      width: getColumnWidth("indicatorMethods"),
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "indicatorMethods",
-      }),
-      render: (_: IndicatorMethodKey[], record: SampleFormData) => {
-        // Use indicatorMethods if available, fallback to indicatorIds for backward compat
-        const methods = record.indicatorMethods || [];
-        const hasData = methods.length > 0;
-
-        const unsentMethods = methods.filter(
-          (key) => !indicatorLaboratoryMap[`${record.key}_${key}`],
-        );
-        const sentMethods = methods.filter(
-          (key) => indicatorLaboratoryMap[`${record.key}_${key}`],
-        );
-        const groupedByLab: Record<
-          string,
-          { labName: string; methods: IndicatorMethodKey[] }
-        > = {};
-        sentMethods.forEach((key) => {
-          const labInfo = indicatorLaboratoryMap[`${record.key}_${key}`];
-          if (!groupedByLab[labInfo.laboratoryId]) {
-            groupedByLab[labInfo.laboratoryId] = {
-              labName: labInfo.laboratoryName,
-              methods: [],
-            };
-          }
-          groupedByLab[labInfo.laboratoryId].methods.push(key);
-        });
-
-        // Helper to organize methods with sub-indicators grouped after their parent
-        const organizeMethodsWithSubIndicators = (
-          methodKeys: IndicatorMethodKey[],
-        ) => {
-          const result: {
-            key: IndicatorMethodKey;
-            isSubIndicator: boolean;
-            isFirstSub: boolean;
-            isLastSub: boolean;
-          }[] = [];
-
-          // Get all method info and separate parents from subs
-          const methodInfos = methodKeys.map((key) => ({
-            key,
-            ...getIndicatorMethodInfo(key),
-          }));
-
-          const parents = methodInfos.filter(
-            (m) => m.indicator && !m.indicator.parentIndicatorId,
-          );
-          const subs = methodInfos.filter(
-            (m) => m.indicator && m.indicator.parentIndicatorId,
-          );
-
-          // For each parent, add it then its sub-indicators
-          parents.forEach((parent) => {
-            result.push({
-              key: parent.key,
-              isSubIndicator: false,
-              isFirstSub: false,
-              isLastSub: false,
-            });
-
-            // Find sub-indicators for this parent
-            const parentSubs = subs.filter(
-              (s) => s.indicator?.parentIndicatorId === parent.indicator?.id,
-            );
-
-            parentSubs.forEach((sub, index) => {
-              result.push({
-                key: sub.key,
-                isSubIndicator: true,
-                isFirstSub: index === 0,
-                isLastSub: index === parentSubs.length - 1,
-              });
-            });
-          });
-
-          // Add orphan sub-indicators (whose parent is not in the list)
-          const handledSubKeys = new Set(
-            result.filter((r) => r.isSubIndicator).map((r) => r.key),
-          );
-          const orphanSubs = subs.filter((s) => !handledSubKeys.has(s.key));
-          orphanSubs.forEach((sub, index) => {
-            result.push({
-              key: sub.key,
-              isSubIndicator: true,
-              isFirstSub: index === 0,
-              isLastSub: index === orphanSubs.length - 1,
-            });
-          });
-
-          return result;
-        };
-
-        const organizedUnsent = organizeMethodsWithSubIndicators(unsentMethods);
-
-        const popoverContent = (
-          <div
-            style={{
-              maxHeight: 300,
-              overflowY: "auto",
-              minWidth: getColumnWidth("indicatorMethods") || 320,
-            }}
-          >
-            {!hasData ? (
-              <Text type="secondary">Chưa chọn chỉ tiêu nào</Text>
-            ) : (
-              <>
-                {organizedUnsent.map(
-                  ({ key, isSubIndicator, isFirstSub, isLastSub }) => {
-                    const { indicator, method } = getIndicatorMethodInfo(key);
-                    const classNames = ["indicator-table-row"];
-                    if (isSubIndicator) {
-                      classNames.push("is-sub-indicator");
-                      if (isFirstSub) classNames.push("is-first-sub");
-                      if (isLastSub) classNames.push("is-last-sub");
-                    }
-                    return indicator && method ? (
-                      <div
-                        key={key}
-                        className={classNames.join(" ")}
-                        style={{
-                          padding: "4px 8px",
-                          paddingLeft: isSubIndicator ? 38 : 8,
-                          borderBottom: "1px solid #f0f0f0",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          gap: 8,
-                          background: method.isSubcontract ? "#e6f4ff" : undefined,
-                        }}
-                      >
-                        <span
-                          style={{
-                            flex: 1,
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 4,
-                          }}
-                        >
-                          {!isSubIndicator && "- "}
-                          <IndicatorName
-                            name={customIndicatorNames[`${record.key}_${key}`]?.name ?? indicator.name}
-                            formattedName={customIndicatorNames[`${record.key}_${key}`]?.formattedName ?? indicator.formattedName}
-                          />
-                          {method.isSubcontract && (
-                            <Tag color="orange" style={{ fontSize: 10, lineHeight: "16px", padding: "0 4px", margin: 0 }}>
-                              HĐ phụ
-                            </Tag>
-                          )}
-                        </span>
-                        {!isSubIndicator && (
-                          <span style={{ color: "#1890ff", fontSize: 12 }}>
-                            {method.testMethodName}
-                          </span>
-                        )}
-                      </div>
-                    ) : null;
-                  },
-                )}
-                {Object.entries(groupedByLab).map(
-                  ([labId, { labName, methods: labMethods }]) => {
-                    const organizedLabMethods =
-                      organizeMethodsWithSubIndicators(labMethods);
-                    return (
-                      <div key={labId}>
-                        <div
-                          style={{
-                            padding: "6px 0 4px 0",
-                            fontWeight: 600,
-                            fontSize: 13,
-                            color: "#000",
-                            borderBottom: "1px solid #f0f0f0",
-                            marginTop: unsentMethods.length > 0 ? 8 : 0,
-                          }}
-                        >
-                          {labName} ({labMethods.length})
-                        </div>
-                        {organizedLabMethods.map(
-                          ({ key, isSubIndicator, isFirstSub, isLastSub }) => {
-                            const { indicator, method } =
-                              getIndicatorMethodInfo(key);
-                            const classNames = ["indicator-table-row"];
-                            if (isSubIndicator) {
-                              classNames.push("is-sub-indicator");
-                              if (isFirstSub) classNames.push("is-first-sub");
-                              if (isLastSub) classNames.push("is-last-sub");
-                            }
-                            return indicator && method ? (
-                              <div
-                                key={key}
-                                className={classNames.join(" ")}
-                                style={{
-                                  padding: "4px 8px 4px 12px",
-                                  paddingLeft: isSubIndicator ? 38 : 12,
-                                  borderBottom: "1px solid #f0f0f0",
-                                  display: "flex",
-                                  justifyContent: "space-between",
-                                  alignItems: "center",
-                                  gap: 8,
-                                  background: method.isSubcontract ? "#e6f4ff" : undefined,
-                                }}
-                              >
-                                <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                                  {!isSubIndicator && "- "}
-                                  <IndicatorName
-                                    name={customIndicatorNames[`${record.key}_${key}`]?.name ?? indicator.name}
-                                    formattedName={customIndicatorNames[`${record.key}_${key}`]?.formattedName ?? indicator.formattedName}
-                                  />
-                                  {method.isSubcontract && (
-                                    <Tag color="orange" style={{ fontSize: 10, lineHeight: "16px", padding: "0 4px", margin: 0 }}>
-                                      HĐ phụ
-                                    </Tag>
-                                  )}
-                                </span>
-                                {!isSubIndicator && (
-                                  <span
-                                    style={{ color: "#1890ff", fontSize: 12 }}
-                                  >
-                                    {method.testMethodName}
-                                  </span>
-                                )}
-                              </div>
-                            ) : null;
-                          },
-                        )}
-                      </div>
-                    );
-                  },
-                )}
-              </>
-            )}
-          </div>
-        );
-
-        return (
-          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            {hasData ? (
-              <Popover
-                content={popoverContent}
-                title={`Chỉ tiêu thử nghiệm (${methods.length})`}
-                trigger="click"
-                placement="bottomLeft"
-              >
-                <Button
-                  type="text"
-                  icon={<Icon icon="mdi:clipboard-check-outline" width={20} />}
-                  style={{
-                    color: "#000",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: "100%",
-                    height: "100%",
-                    padding: 0,
-                  }}
-                />
-              </Popover>
-            ) : (
-              <Text
-                type="secondary"
-                style={{ fontSize: 12, width: "100%", textAlign: "center" }}
-              >
-                Chưa chọn
-              </Text>
-            )}
-            <Tooltip title="Thêm chỉ tiêu">
-              <Button
-                type="primary"
-                size="small"
-                icon={<PlusOutlined />}
-                onClick={() => { setActiveSampleKey(record.key); openIndicatorModal(record.key); }}
-                style={{ flexShrink: 0 }}
-              />
-            </Tooltip>
-          </div>
-        );
-      },
-    },
-    {
-      title: "Ghi chú",
-      dataIndex: "notes",
-      key: "notes",
-      width: getColumnWidth("notes"),
-      shouldCellUpdate: scuByRef,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "notes",
-      }),
-      render: (value: string, record: SampleFormData) => {
-        return (
-          <Input
-            value={value}
-            onChange={(e) => updateSample(record.key, "notes", e.target.value)}
-            placeholder="Ghi chú"
-            size="small"
-          />
-        );
-      },
-    },
-    {
-      title: "",
-      key: "actions",
-      width: getColumnWidth("actions"),
-      fixed: "right" as const,
-      onHeaderCell: (column: any) => ({
-        width: column.width,
-        columnKey: "actions",
-      }),
-      render: (_: any, record: SampleFormData) => {
-        // Sử dụng sampleCode từ record (đã được lưu cố định)
-        const sampleCode = record.sampleCode || "--";
-
-        // Kiểm tra mẫu có chỉ tiêu đã gửi tới khoa phòng không
-        const hasSentIndicator = (record.indicatorMethods || []).some((methodKey) => {
-          const labMapKey = `${record.key}_${methodKey}`;
-          const labInfo = indicatorLaboratoryMap[labMapKey];
-          return isIndicatorLocked(labInfo);
-        });
-
-        return (
-          <Space size={0}>
-            <Tooltip title="Nhân đôi">
-              <Button
-                type="link"
-                icon={<CopyOutlined />}
-                size="small"
-                onClick={() => duplicateSample(record.key)}
-              />
-            </Tooltip>
-            <Tooltip title="In mã mẫu">
-              <Button
-                type="link"
-                icon={<BarcodeOutlined />}
-                size="small"
-                onClick={() =>
-                  openBarcodeModal({
-                    sampleCode,
-                    sampleName: record.sampleName,
-                    samplingAddress: record.samplingAddress,
-                    sampleQuantity: record.sampleQuantity,
-                    storageLocation: record.storageLocation,
-                  })
-                }
-              />
-            </Tooltip>
-            {hasSentIndicator ? (
-              <Tooltip title="Không thể xóa mẫu có chỉ tiêu đã gửi tới khoa phòng">
-                <Button
-                  type="link"
-                  icon={<DeleteOutlined />}
-                  size="small"
-                  disabled
-                  style={{ color: "#ccc" }}
-                />
-              </Tooltip>
-            ) : (
-              <Popconfirm
-                title="Xóa mẫu này?"
-                onConfirm={() => removeSample(record.key)}
-                okText="Xóa"
-                cancelText="Hủy"
-              >
-                <Button
-                  type="link"
-                  danger
-                  icon={<DeleteOutlined />}
-                  size="small"
-                />
-              </Popconfirm>
-            )}
-          </Space>
-        );
-      },
-    },
-  ];
-
   return (
-    <Card
-      className="list-card"
-      title={`Thông tin mẫu (${samples.length} mẫu)`}
-      extra={
-        <Space>
+    <div className="form-section trf-sample-card">
+      <div className="section-head">
+        <span>Thông tin mẫu ({samples.length} mẫu) &amp; chỉ tiêu thử nghiệm</span>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button
+            className="trf-wbtn"
             icon={<DownloadOutlined />}
             onClick={handleDownloadTemplate}
-            disabled={isSamplesLocked()}
-            size="small"
+            disabled={locked}
           >
             Tải template
           </Button>
           <Button
+            className="trf-wbtn"
             icon={<UploadOutlined />}
             onClick={() => setImportModalVisible(true)}
-            disabled={isSamplesLocked() || !onImportSamples}
-            size="small"
+            disabled={locked || !onImportSamples}
           >
             Nhập danh sách
           </Button>
           <Button
+            className="trf-wbtn"
             icon={<DatabaseOutlined />}
             onClick={() => setExistingSampleModalVisible(true)}
-            disabled={isSamplesLocked()}
-            size="small"
+            disabled={locked}
           >
             Thêm mẫu có sẵn
           </Button>
           <Button
-            type="primary"
-            size="small"
+            className="trf-wbtn"
             icon={<PlusOutlined />}
             onClick={addSample}
-            disabled={isSamplesLocked()}
-            title={
-              isSamplesLocked() ? "Không thể thêm mẫu khi đang thực hiện" : ""
-            }
+            disabled={locked}
+            title={locked ? "Không thể thêm mẫu khi đang thực hiện" : ""}
           >
             Thêm mẫu
           </Button>
-        </Space>
-      }
-      styles={{ body: { padding: 0 } }}
-    >
-      {isSamplesLocked() && (
-        <div
-          style={{
-            margin: 12,
-            padding: "8px 16px",
-            background: "#fff7e6",
-            borderRadius: 4,
-            border: "1px solid #ffd591",
-          }}
-        >
+        </div>
+      </div>
+
+      {locked && (
+        <div className="trf-lock-banner">
           <Text type="warning">
             Không thể thêm/sửa/xóa mẫu khi phiếu đang thực hiện. Chỉ có thể sửa
             các thông tin khác.
@@ -1006,37 +770,75 @@ const SampleTableSection: React.FC<SampleTableSectionProps> = ({
         </div>
       )}
 
-      <Table
-        dataSource={samples}
-        columns={sampleColumns}
-        components={tableComponents}
-        pagination={false}
-        scroll={{ x: "max-content", y: 220 }}
-        size="small"
-        bordered
-        className="sample-table-fixed-height"
-        rowClassName={(record) => record.key === activeSampleKey ? "sample-row-active" : ""}
-        onRow={(record) => ({
-          onFocusCapture: () => setActiveSampleKey(record.key),
-          onClick: () => setActiveSampleKey(record.key),
-        })}
-        locale={{
-          emptyText: (
-            <div style={{ padding: "60px 0" }}>
+      <div className="trf-sample-scroll">
+        <div className="trf-sample-grid">
+          <div className="trf-th trf-srow">
+            <Tooltip title={allExpanded ? "Thu gọn tất cả" : "Mở rộng tất cả"}>
+              <Button
+                type="text"
+                size="small"
+                icon={allExpanded ? <DownOutlined /> : <RightOutlined />}
+                onClick={toggleExpandAll}
+                disabled={samples.length === 0}
+              />
+            </Tooltip>
+            <span>
+              Số mẫu <span className="trf-req">*</span>
+            </span>
+            <span>
+              Tên mẫu <span className="trf-req">*</span>
+            </span>
+            <span>Loại mẫu</span>
+            <span style={{ textAlign: "center" }}>
+              Chỉ tiêu <span className="trf-req">*</span>
+            </span>
+            <span style={{ textAlign: "right" }}>Thành tiền</span>
+            <span />
+          </div>
+
+          {samples.length === 0 ? (
+            <div className="trf-sample-empty">
               Chưa có mẫu nào. Nhấn "Thêm mẫu" để thêm.
             </div>
-          ),
-        }}
-      />
+          ) : (
+            samples.map((sample, index) => (
+              <SampleRow
+                key={sample.key}
+                sample={sample}
+                index={index}
+                expanded={expandedKeys.has(sample.key)}
+                active={sample.key === activeSampleKey}
+                locked={locked}
+                sampleTypeTask={sampleTypeTask}
+                cost={sampleCostMap?.[sample.key]}
+                specimenTypeOptions={specimenTypeOptions}
+                sampleConditionOptions={sampleConditionOptions}
+                indicatorLaboratoryMap={indicatorLaboratoryMap}
+                customIndicatorNames={customIndicatorNames}
+                getIndicatorMethodInfo={getIndicatorMethodInfo}
+                onToggleExpand={toggleExpand}
+                onActivate={setActiveSampleKey}
+                onOpenBarcode={openBarcodeModal}
+                updateSample={updateSample}
+                commitSampleCode={commitSampleCode}
+                duplicateSample={duplicateSample}
+                removeSample={removeSample}
+                openIndicatorModal={openIndicatorModal}
+                removeIndicator={removeIndicator}
+                handleSpecimenTypeSearch={handleSpecimenTypeSearch}
+                handleSpecimenTypeSelect={handleSpecimenTypeSelect}
+              />
+            ))
+          )}
+        </div>
+      </div>
 
-      {/* Barcode/QR Code Modal */}
       <BarcodeQRModal
         visible={barcodeModalVisible}
         onClose={closeBarcodeModal}
         sampleInfo={selectedSampleForBarcode}
       />
 
-      {/* Import Specimen Modal */}
       <ImportSpecimenModal
         open={importModalVisible}
         onCancel={() => setImportModalVisible(false)}
@@ -1046,7 +848,6 @@ const SampleTableSection: React.FC<SampleTableSectionProps> = ({
         specimenTypes={specimenTypes}
       />
 
-      {/* Existing Sample Selection Modal */}
       <ExistingSampleSelectionModal
         visible={existingSampleModalVisible}
         onCancel={() => setExistingSampleModalVisible(false)}
@@ -1057,9 +858,9 @@ const SampleTableSection: React.FC<SampleTableSectionProps> = ({
           }
         }}
       />
-    </Card>
+    </div>
   );
 };
 
-// memo: chan re-render khi go o cac field Hop dong/Khach hang (handlers da on dinh qua ref-indirection)
+// memo: chặn re-render khi gõ ở các field Hợp đồng/Khách hàng (handlers đã ổn định qua ref-indirection)
 export default React.memo(SampleTableSection);

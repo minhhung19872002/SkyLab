@@ -227,6 +227,11 @@ public interface ITestRequestAppService :
     /// Lấy danh sách tất cả mẫu từ tất cả phiếu yêu cầu (dùng để chọn mẫu có sẵn)
     /// Sắp xếp giảm dần theo số hợp đồng
     /// </summary>
+
+    /// <summary>
+    /// Danh sách tiêu chuẩn đang hoạt động để chọn làm "Tiêu chuẩn so sánh" trên form phiếu
+    /// </summary>
+    Task<List<ComparisonStandardOptionDto>> GetComparisonStandardOptionsAsync();
     Task<PagedResultDto<ExistingSampleDto>> GetAllSamplesAsync(GetAllSamplesInput input);
 
     #endregion

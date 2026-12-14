@@ -1,82 +1,75 @@
 // @ts-nocheck
 import React from "react";
-import { Form, Input, Row, Col, Typography } from "antd";
+import { Form, Input, Typography } from "antd";
 import { numberToVietnameseWords } from "../../../../utils/numberToWords";
+import { formatVnd, sumOtherServices } from "./costUtils";
 
 const { Title, Text } = Typography;
 
-interface CostInfoSectionProps {
+export interface CostInfoSectionProps {
+  /** Tổng tiền chỉ tiêu thử nghiệm (tất cả mẫu) */
   totalSampleCost: number;
   sampleTypeTask: boolean;
   isEditMode: boolean;
 }
 
+/**
+ * Thông tin chi phí: Tổng chỉ tiêu + Dịch vụ khác = Tổng tiền (không VAT).
+ * Mẫu nhiệm vụ: không tính phí → hiển thị 0.
+ */
 const CostInfoSection: React.FC<CostInfoSectionProps> = ({
   totalSampleCost,
   sampleTypeTask,
   isEditMode,
 }) => {
+  const form = Form.useFormInstance();
+  const otherServices = Form.useWatch("otherServices", form);
+  const indicatorTotal = sampleTypeTask ? 0 : totalSampleCost;
+  const otherServiceTotal = sampleTypeTask ? 0 : sumOtherServices(otherServices);
+  const grandTotal = indicatorTotal + otherServiceTotal;
+
   return (
     <div className="form-section">
       <Title level={5} className="section-title">
         Thông tin chi phí
       </Title>
-      <Row gutter={[16, 12]}>
-        <Col xs={24}>
-          <div
-            style={{
-              background: "#e6f7ff",
-              padding: "16px",
-              borderRadius: 8,
-              border: "1px solid #91d5ff",
-              textAlign: "center",
-            }}
-          >
-            <Text
-              type="secondary"
-              style={{ display: "block", marginBottom: 4 }}
-            >
-              Tổng chi phí:
+      <div className="section-body" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div className="trf-cost-row">
+          <span>Tổng chỉ tiêu thử nghiệm</span>
+          <span className="trf-num">{formatVnd(indicatorTotal)}</span>
+        </div>
+        <div className="trf-cost-row">
+          <span>Dịch vụ khác</span>
+          <span className="trf-num">{formatVnd(otherServiceTotal)}</span>
+        </div>
+        <div className="trf-cost-total">
+          <div style={{ color: "#595959" }}>Tổng tiền</div>
+          <div className="trf-cost-total-value">{formatVnd(grandTotal)}</div>
+          {sampleTypeTask && (
+            <Text type="secondary" style={{ display: "block", fontSize: 13 }}>
+              Mẫu nhiệm vụ không tính phí
             </Text>
-            <Text strong style={{ fontSize: 24, color: "#1890ff" }}>
-              {sampleTypeTask ? "0" : totalSampleCost.toLocaleString("vi-VN")} đ
-            </Text>
+          )}
+        </div>
+        <div>
+          <span style={{ display: "block", fontSize: 14, lineHeight: "22px", color: "#595959" }}>
+            Bằng chữ
+          </span>
+          <div style={{ fontSize: 16, lineHeight: "24px", fontWeight: 500, color: "#262626", marginTop: 2 }}>
+            {grandTotal > 0 ? numberToVietnameseWords(grandTotal) : "—"}
           </div>
-        </Col>
-        <Col xs={24}>
-          <Row align="middle">
-            <Col xs={6}>
-              <Text>Bằng chữ:</Text>
-            </Col>
-            <Col xs={18}>
-              <Input
-                size="small"
-                value={
-                  sampleTypeTask || totalSampleCost === 0
-                    ? ""
-                    : numberToVietnameseWords(totalSampleCost)
-                }
-                disabled
-              />
-            </Col>
-          </Row>
-        </Col>
-        {/* Chỉ hiển thị "Số phiếu thu" khi đang chỉnh sửa (không hiển thị khi tạo mới) */}
+        </div>
+        {/* "Số phiếu thu" chỉ khi đang chỉnh sửa (không hiển thị khi tạo mới) */}
         {isEditMode && (
-          <Col xs={24}>
-            <Row align="middle">
-              <Col xs={6}>
-                <Text>Số phiếu thu:</Text>
-              </Col>
-              <Col xs={18}>
-                <Form.Item name="receiptNumber" style={{ marginBottom: 0 }}>
-                  <Input size="small" placeholder="Số phiếu thu TTDV..." />
-                </Form.Item>
-              </Col>
-            </Row>
-          </Col>
+          <Form.Item
+            name="receiptNumber"
+            label="Số phiếu thu"
+            style={{ marginBottom: 0, marginTop: 4 }}
+          >
+            <Input placeholder="Số phiếu thu TTDV..." maxLength={100} />
+          </Form.Item>
         )}
-      </Row>
+      </div>
     </div>
   );
 };

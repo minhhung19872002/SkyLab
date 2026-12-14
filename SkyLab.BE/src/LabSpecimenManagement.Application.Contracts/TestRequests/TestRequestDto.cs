@@ -82,6 +82,36 @@ public class TestRequestDto : FullAuditedEntityDto<Guid>
 
     #endregion
 
+    #region Đơn vị nhận báo cáo KQ / Thông tin xuất hóa đơn / Yêu cầu KH
+
+    public bool ReportRecipientIsOther { get; set; }
+    public string? ReportRecipientName { get; set; }
+    public string? ReportRecipientAddress { get; set; }
+    public string? ReportRecipientContactPerson { get; set; }
+    public string? ReportRecipientPhone { get; set; }
+    public string? ReportRecipientEmail { get; set; }
+    public bool InvoiceIsOther { get; set; }
+    public string? InvoiceCompanyName { get; set; }
+    public string? InvoiceTaxCode { get; set; }
+    public string? InvoiceContactPerson { get; set; }
+    public string? InvoicePhone { get; set; }
+    public string? InvoiceEmail { get; set; }
+    public bool DeliveryEmail { get; set; }
+    public bool DeliveryFax { get; set; }
+    public bool PublicResultViaQr { get; set; }
+    public int? SampleStorageDays { get; set; }
+
+    /// <summary>Tổng tiền dịch vụ khác (đã gồm trong TotalCost)</summary>
+    public decimal OtherServiceCost { get; set; }
+
+    /// <summary>Chỉ nạp ở API chi tiết (GetAsync)</summary>
+    public List<TestRequestOtherServiceDto> OtherServices { get; set; } = new();
+
+    /// <summary>Chỉ nạp ở API chi tiết (GetAsync)</summary>
+    public List<TestRequestComparisonStandardDto> ComparisonStandards { get; set; } = new();
+
+    #endregion
+
     #region Legacy fields
 
     public string RequestNumber { get; set; } = string.Empty;

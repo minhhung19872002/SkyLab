@@ -370,7 +370,8 @@ public partial class TestRequestAppService
         if (!testRequest.SampleTypeTask)
         {
             var oldTotalCost = testRequest.TotalCost;
-            var newTotalCost = await RecalculateTotalCostExcludingCancelledAsync(testRequest.Id);
+            var newTotalCost = await RecalculateTotalCostExcludingCancelledAsync(testRequest.Id)
+                + testRequest.OtherServiceCost; // dịch vụ khác không bị trừ khi hủy chỉ tiêu
 
             if (oldTotalCost != newTotalCost)
             {

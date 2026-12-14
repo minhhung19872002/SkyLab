@@ -62,6 +62,24 @@ public class TestRequestSnapshot
     public bool ReturnStoredSample { get; set; }
     public SampleStorageOption SampleStorage { get; set; }
     public DateTime? ResultDeliveryDate { get; set; }
+    public bool DeliveryEmail { get; set; }
+    public bool DeliveryFax { get; set; }
+    public bool PublicResultViaQr { get; set; }
+    public int? SampleStorageDays { get; set; }
+
+    // === Đơn vị nhận báo cáo KQ / Thông tin xuất hóa đơn ===
+    public bool ReportRecipientIsOther { get; set; }
+    public string? ReportRecipientName { get; set; }
+    public string? ReportRecipientAddress { get; set; }
+    public string? ReportRecipientContactPerson { get; set; }
+    public string? ReportRecipientPhone { get; set; }
+    public string? ReportRecipientEmail { get; set; }
+    public bool InvoiceIsOther { get; set; }
+    public string? InvoiceCompanyName { get; set; }
+    public string? InvoiceTaxCode { get; set; }
+    public string? InvoiceContactPerson { get; set; }
+    public string? InvoicePhone { get; set; }
+    public string? InvoiceEmail { get; set; }
 
     // === Thông tin khác ===
     public string? Notes { get; set; }
@@ -128,6 +146,24 @@ public class TestRequestSnapshot
             ReturnStoredSample = entity.ReturnStoredSample,
             SampleStorage = entity.SampleStorage,
             ResultDeliveryDate = entity.ResultDeliveryDate,
+            DeliveryEmail = entity.DeliveryEmail,
+            DeliveryFax = entity.DeliveryFax,
+            PublicResultViaQr = entity.PublicResultViaQr,
+            SampleStorageDays = entity.SampleStorageDays,
+
+            // Đơn vị nhận báo cáo KQ / Thông tin xuất hóa đơn
+            ReportRecipientIsOther = entity.ReportRecipientIsOther,
+            ReportRecipientName = entity.ReportRecipientName,
+            ReportRecipientAddress = entity.ReportRecipientAddress,
+            ReportRecipientContactPerson = entity.ReportRecipientContactPerson,
+            ReportRecipientPhone = entity.ReportRecipientPhone,
+            ReportRecipientEmail = entity.ReportRecipientEmail,
+            InvoiceIsOther = entity.InvoiceIsOther,
+            InvoiceCompanyName = entity.InvoiceCompanyName,
+            InvoiceTaxCode = entity.InvoiceTaxCode,
+            InvoiceContactPerson = entity.InvoiceContactPerson,
+            InvoicePhone = entity.InvoicePhone,
+            InvoiceEmail = entity.InvoiceEmail,
 
             // Thông tin khác
             Notes = entity.Notes,

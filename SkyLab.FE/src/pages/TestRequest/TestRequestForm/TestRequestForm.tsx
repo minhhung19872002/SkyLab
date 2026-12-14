@@ -5,13 +5,7 @@ import {
   Input,
   DatePicker,
   Button,
-  Card,
   Select,
-  Row,
-  Col,
-  Divider,
-  Space,
-  Alert,
   message,
   Spin,
 } from "antd";
@@ -28,11 +22,10 @@ import {
   ContractInfoSection,
   CustomerInfoSection,
   SampleTableSection,
-  MethodRequirementSection,
-  ResultRequirementSection,
-  SamplingDeliverySection,
+  CustomerRequirementSection,
+  OtherServicesSection,
+  HiddenLegacyFields,
   CostInfoSection,
-  OtherInfoSection,
   GroupSelectorModal,
   IndicatorSelectionModal,
   LaboratorySelectionModal,
@@ -41,7 +34,6 @@ import {
 import { authService } from "../../../services/authService";
 import type { CustomIndicatorName } from "../../../utils/indicatorName";
 import "../TestRequestForm.css";
-import "../../../styles/ListCard.css";
 import { PATH_ROUTES } from "../../../constants";
 import { usePageTitleOverride } from "../../../hooks/usePageTitle";
 import { useHeaderHeight } from "../../../hooks/useHeaderHeight";
@@ -56,7 +48,7 @@ const TestRequestForm: React.FC = () => {
     loadingData,
     id,
     sampleTypeTask,
-    methodRequirement,
+    comparisonStandardOptions,
     sampleCodePrefix,
     setSampleCodePrefix,
     updateSampleCodesPrefix,
@@ -87,6 +79,7 @@ const TestRequestForm: React.FC = () => {
     sampleConditionOptions,
     sampleTypeCategories,
     totalSampleCost,
+    sampleCostMap,
     indicatorModalVisible,
     setIndicatorModalVisible,
     currentSampleKey,
@@ -172,6 +165,7 @@ const TestRequestForm: React.FC = () => {
     openIndicatorModal,
     handleIndicatorModalOk,
     handleIndicatorModalCancel,
+    removeIndicatorFromSample,
     toggleIndicator,
     toggleIndicatorMethod,
     handleIndicatorDateChange,
@@ -261,6 +255,7 @@ const TestRequestForm: React.FC = () => {
     commitSampleCode,
     duplicateSample,
     openIndicatorModal,
+    removeIndicatorFromSample,
     handleSpecimenTypeSearch,
     handleSpecimenTypeSelect,
     addExistingSample,
@@ -280,6 +275,8 @@ const TestRequestForm: React.FC = () => {
       duplicateSample: (key) => sampleHandlersRef.current.duplicateSample(key),
       openIndicatorModal: (key) =>
         sampleHandlersRef.current.openIndicatorModal(key),
+      removeIndicator: (sampleKey, methodKey) =>
+        sampleHandlersRef.current.removeIndicatorFromSample(sampleKey, methodKey),
       handleSpecimenTypeSearch: (text) =>
         sampleHandlersRef.current.handleSpecimenTypeSearch(text),
       handleSpecimenTypeSelect: (key, value) =>
@@ -303,15 +300,12 @@ const TestRequestForm: React.FC = () => {
   // Watch specific form values for sticky summary bar
   const watchedCustomerName = Form.useWatch("customerName", form);
   const watchedContactPerson = Form.useWatch("contactPerson", form);
-  const watchedTaxCode = Form.useWatch("taxCode", form);
   const watchedPhone = Form.useWatch("phone", form);
-  const watchedAddress = Form.useWatch("address", form);
-  const watchedWard = Form.useWatch("ward", form);
-  const watchedProvince = Form.useWatch("province", form);
   const watchedContractNumber = Form.useWatch("contractNumber", form);
-  const watchedContractDate = Form.useWatch("contractDate", form);
-  const watchedSampleType = Form.useWatch("sampleType", form);
-  const watchedSubContract = Form.useWatch("subContract", form);
+  const watchedExpectedCompletionDate = Form.useWatch(
+    "expectedCompletionDate",
+    form,
+  );
 
   usePageTitleOverride(
     isEditMode && watchedContractNumber?.trim()
@@ -367,29 +361,16 @@ const TestRequestForm: React.FC = () => {
       {showSummaryBar && (
         <div className="fixed-summary-bar-wrapper" style={summaryBarStyle}>
           <StickySummaryBar
+            contractNumber={watchedContractNumber}
+            expectedCompletionDate={watchedExpectedCompletionDate}
             customerName={watchedCustomerName}
             contactPerson={watchedContactPerson}
-            taxCode={watchedTaxCode}
             phone={watchedPhone}
-            address={watchedAddress}
-            ward={watchedWard}
-            province={watchedProvince}
-            contractNumber={watchedContractNumber}
-            contractDate={watchedContractDate}
-            sampleType={watchedSampleType}
-            subContract={watchedSubContract}
           />
         </div>
       )}
 
-      <Card
-        className="test-request-form list-card"
-        title={
-          isEditMode
-            ? "Chỉnh sửa yêu cầu thử nghiệm"
-            : "Tạo yêu cầu thử nghiệm mới"
-        }
-      >
+      <div className="test-request-form">
         <Spin spinning={loadingData}>
           {/* [TEMPORARY] Tạm tắt alert cảnh báo cần phê duyệt - KH cho phép edit trực tiếp */}
           {/* [OLD LOGIC]
@@ -407,6 +388,12 @@ const TestRequestForm: React.FC = () => {
           <Form
             form={form}
             layout="vertical"
+            requiredMark={(label, { required }) => (
+              <>
+                {label}
+                {required && <span className="trf-req">*</span>}
+              </>
+            )}
             onFinish={onFinish}
             onFinishFailed={(errorInfo) => {
               const firstError = errorInfo.errorFields[0];
@@ -439,15 +426,22 @@ const TestRequestForm: React.FC = () => {
               sampleStorageOption: SampleStorageOption.No,
               sampleType: ["service"],
               separatePassedResults: true,
+              methodRequirement: "westHighlandInstitute",
+              deliveryDirectPickup: true,
+              deliveryPostal: false,
+              deliveryEmail: false,
+              deliveryFax: false,
+              publicResultViaQr: false,
+              returnStoredSample: false,
+              reportRecipientIsOther: false,
+              invoiceIsOther: false,
+              otherServices: [],
+              comparisonStandards: [],
             }}
           >
             {/* Top sections row: Hợp đồng (bao gồm Loại hình mẫu), Khách hàng */}
-            <div
-              ref={formSectionsRef}
-              className="form-top-row form-top-row-2cols"
-            >
-              <div className="form-top-col-left">
-                <ContractInfoSection
+            <div ref={formSectionsRef} className="trf-row">
+              <ContractInfoSection
                   isEditMode={isEditMode}
                   isFieldLocked={isFieldLocked}
                   updateSampleCodesPrefix={updateSampleCodesPrefix}
@@ -456,8 +450,6 @@ const TestRequestForm: React.FC = () => {
                   }
                   currentStatus={currentStatus}
                 />
-              </div>
-              <div className="form-top-col-right">
                 <CustomerInfoSection
                   form={form}
                   isFieldLocked={isFieldLocked}
@@ -475,7 +467,6 @@ const TestRequestForm: React.FC = () => {
                   handlePhoneBlur={handlePhoneBlur}
                   handlePhoneEnter={handlePhoneEnter}
                 />
-              </div>
             </div>
 
             {/* Bảng thông tin mẫu */}
@@ -489,6 +480,9 @@ const TestRequestForm: React.FC = () => {
               commitSampleCode={stableSampleHandlers.commitSampleCode}
               duplicateSample={stableSampleHandlers.duplicateSample}
               openIndicatorModal={stableSampleHandlers.openIndicatorModal}
+              removeIndicator={stableSampleHandlers.removeIndicator}
+              sampleCostMap={sampleCostMap}
+              sampleTypeTask={sampleTypeTask}
               getIndicatorInfo={getIndicatorInfo}
               getIndicatorMethodInfo={getIndicatorMethodInfo}
               indicatorLaboratoryMap={indicatorLaboratoryMap}
@@ -504,34 +498,30 @@ const TestRequestForm: React.FC = () => {
               onAddExistingSample={stableSampleHandlers.onAddExistingSample}
             />
 
-            <Row gutter={[16, 0]}>
-              {/* CỘT TRÁI */}
-              <Col xs={24} lg={12}>
-                {/* Yêu cầu về phương pháp */}
-                <MethodRequirementSection
-                  methodRequirement={methodRequirement}
+            <div className="trf-row">
+              {/* CỘT TRÁI: Yêu cầu của khách hàng */}
+              <div className="trf-col">
+                <CustomerRequirementSection
+                  isFieldLocked={isFieldLocked}
+                  comparisonStandardOptions={comparisonStandardOptions}
                 />
+              </div>
 
-                {/* Yêu cầu về kết quả */}
-                <ResultRequirementSection />
-
-                {/* Yêu cầu về lấy mẫu & giao trả */}
-                <SamplingDeliverySection />
-              </Col>
-
-              {/* CỘT PHẢI */}
-              <Col xs={24} lg={12}>
-                {/* Thông tin chi phí */}
+              {/* CỘT PHẢI: Dịch vụ khác + Chi phí */}
+              <div className="trf-col">
+                <OtherServicesSection
+                  disabled={isFieldLocked("otherServices")}
+                />
                 <CostInfoSection
                   totalSampleCost={totalSampleCost}
                   sampleTypeTask={sampleTypeTask}
                   isEditMode={isEditMode}
                 />
+              </div>
+            </div>
 
-                {/* Thông tin khác */}
-                <OtherInfoSection />
-              </Col>
-            </Row>
+            {/* Các trường đã bỏ khỏi form nhưng vẫn giữ giá trị (phiếu cũ, nhân bản, nháp) */}
+            <HiddenLegacyFields />
 
             {/* Hidden fields for legacy support */}
             <Form.Item name="requestDate" hidden>
@@ -638,34 +628,27 @@ const TestRequestForm: React.FC = () => {
             currentSampleKey={currentSampleKey}
           />
         </Spin>
-      </Card>
-      <Card
-        style={{
-          marginTop: 16,
-          textAlign: "right",
-          boxShadow: "0px 2px 8px 0px rgba(0, 0, 0, 0.08)",
-        }}
-      >
-        <Space>
-          <Button onClick={() => navigate(PATH_ROUTES.testRequests.index)}>
+
+        <div className="form-section trf-footer">
+          <Button
+            size="large"
+            onClick={() => navigate(PATH_ROUTES.testRequests.index)}
+          >
             Hủy
           </Button>
-          <Button onClick={handlePreviewForm} loading={loading}>
+          <Button size="large" onClick={handlePreviewForm} loading={loading}>
             Xem phiếu
           </Button>
           <Button
+            size="large"
             type="primary"
             onClick={() => form.submit()}
             loading={loading}
-            style={{
-              background: "linear-gradient(135deg, #1890ff 0%, #096dd9 100%)",
-              borderColor: "transparent",
-            }}
           >
             {isEditMode ? "Cập nhật" : "Tạo yêu cầu"}
           </Button>
-        </Space>
-      </Card>
+        </div>
+      </div>
     </>
   );
 };

@@ -115,7 +115,7 @@ interface SampleChange {
 // Field labels mapping (support both camelCase and PascalCase)
 const FIELD_LABELS: Record<string, string> = {
   // camelCase
-  contractNumber: 'Số hợp đồng',
+  contractNumber: 'Số phiếu',
   contractDate: 'Ngày hợp đồng',
   customerName: 'Tên khách hàng',
   address: 'Địa chỉ',
@@ -165,7 +165,7 @@ const FIELD_LABELS: Record<string, string> = {
   receiptNumber: 'Số biên lai',
   changeRequest: 'Yêu cầu thay đổi',
   // PascalCase (from C# backend)
-  ContractNumber: 'Số hợp đồng',
+  ContractNumber: 'Số phiếu',
   ContractDate: 'Ngày hợp đồng',
   CustomerName: 'Tên khách hàng',
   Address: 'Địa chỉ',
@@ -211,6 +211,26 @@ const FIELD_LABELS: Record<string, string> = {
   AgreeTerms: 'Đồng ý điều khoản',
   ReceiptNumber: 'Số biên lai',
   ChangeRequest: 'Yêu cầu thay đổi',
+  // Phiếu mới (mock 1920)
+  Subcontractor: 'Nhà thầu phụ',
+  ReportRecipientIsOther: 'Đơn vị nhận báo cáo KQ khác KH',
+  ReportRecipientName: 'Đơn vị nhận báo cáo KQ',
+  ReportRecipientAddress: 'Địa chỉ nhận báo cáo KQ',
+  ReportRecipientContactPerson: 'Người liên hệ (nhận báo cáo KQ)',
+  ReportRecipientPhone: 'SĐT (nhận báo cáo KQ)',
+  ReportRecipientEmail: 'Email (nhận báo cáo KQ)',
+  InvoiceIsOther: 'Thông tin xuất HĐ khác KH',
+  InvoiceCompanyName: 'Tên công ty xuất HĐ',
+  InvoiceTaxCode: 'MST xuất HĐ',
+  InvoiceContactPerson: 'Người liên hệ (xuất HĐ)',
+  InvoicePhone: 'SĐT (xuất HĐ)',
+  InvoiceEmail: 'Email (xuất HĐ)',
+  DeliveryEmail: 'Trả KQ qua Email',
+  DeliveryFax: 'Trả KQ qua Fax',
+  PublicResultViaQr: 'Công khai KQ qua QR',
+  SampleStorageDays: 'Số ngày lưu mẫu',
+  OtherServices: 'Dịch vụ khác',
+  ComparisonStandards: 'Tiêu chuẩn so sánh',
 };
 
 // Checkbox fields (both cases)
@@ -231,6 +251,11 @@ const CHECKBOX_FIELDS = [
   'sentToDepartment', 'SentToDepartment',
   'resultReturned', 'ResultReturned',
   'agreeTerms', 'AgreeTerms',
+  'reportRecipientIsOther', 'ReportRecipientIsOther',
+  'invoiceIsOther', 'InvoiceIsOther',
+  'deliveryEmail', 'DeliveryEmail',
+  'deliveryFax', 'DeliveryFax',
+  'publicResultViaQr', 'PublicResultViaQr',
 ];
 
 // Date fields (both cases)

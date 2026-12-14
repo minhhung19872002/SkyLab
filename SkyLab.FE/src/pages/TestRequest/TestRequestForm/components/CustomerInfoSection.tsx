@@ -1,11 +1,37 @@
 // @ts-nocheck
 import React from "react";
-import { Form, Input, AutoComplete, Row, Col, Typography } from "antd";
+import { Form, Input, AutoComplete, Typography } from "antd";
 import {
   getWardsByProvince,
   Province,
   Ward,
 } from "../../../../utils/vietnamLocations";
+import AlternatePartyBlock, { AlternatePartyField } from "./AlternatePartyBlock";
+
+// Độ dài khớp cột DB (LabSpecimenManagementDbContext)
+const REPORT_RECIPIENT_FIELDS: AlternatePartyField[] = [
+  { name: "reportRecipientName", label: "Tên đơn vị nhận", placeholder: "Tên đơn vị nhận báo cáo", required: true, requiredMessage: "Vui lòng nhập tên đơn vị nhận báo cáo", maxLength: 256, full: true },
+  { name: "reportRecipientAddress", label: "Địa chỉ", placeholder: "Nhập địa chỉ", required: true, requiredMessage: "Vui lòng nhập địa chỉ đơn vị nhận báo cáo", maxLength: 500, full: true },
+  { name: "reportRecipientContactPerson", label: "Người liên hệ", placeholder: "Họ tên người liên hệ", maxLength: 256, full: true },
+  { name: "reportRecipientPhone", label: "Số di động", placeholder: "Nhập số di động", maxLength: 50 },
+  { name: "reportRecipientEmail", label: "E-mail", placeholder: "Nhập email", maxLength: 256, type: "email" },
+];
+
+const INVOICE_FIELDS: AlternatePartyField[] = [
+  { name: "invoiceCompanyName", label: "Đơn vị thanh toán", placeholder: "Tên đơn vị thanh toán", required: true, requiredMessage: "Vui lòng nhập đơn vị thanh toán", maxLength: 256, full: true },
+  { name: "invoiceTaxCode", label: "Mã số thuế", placeholder: "Nhập mã số thuế", required: true, requiredMessage: "Vui lòng nhập mã số thuế xuất hóa đơn", maxLength: 50, full: true },
+  { name: "invoiceContactPerson", label: "Người liên hệ", placeholder: "Họ tên người liên hệ", maxLength: 256, full: true },
+  { name: "invoicePhone", label: "Số di động", placeholder: "Nhập số di động", maxLength: 50 },
+  { name: "invoiceEmail", label: "E-mail", placeholder: "Nhập email", maxLength: 256, type: "email" },
+];
+
+/** Nhãn có badge số thứ tự như mock */
+const NumberedLabel: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => (
+  <>
+    <span className="trf-nb">{n}</span>
+    {children}
+  </>
+);
 
 const { Title } = Typography;
 
@@ -45,180 +71,199 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
   handlePhoneEnter,
 }) => {
   return (
-    <div className="form-section">
+    <div className="form-section trf-customer-card">
       <Title level={5} className="section-title">
         Thông tin khách hàng
       </Title>
-      {/* Row 1: Tên khách hàng | Tỉnh thành | Phường xã */}
-      <Row gutter={[16, 0]}>
-        <Col xs={24} sm={8}>
-          <Form.Item
-            name="customerName"
-            label="Tên khách hàng"
-            normalize={(value) => value?.toUpperCase()}
-            rules={[
-              { required: true, message: "Vui lòng nhập tên khách hàng" },
-            ]}
-          >
-            <AutoComplete
-              options={organizationOptions}
-              onSearch={handleOrganizationSearch}
-              onSelect={handleOrganizationSelect}
-              placeholder="Nhập tên khách hàng"
-              filterOption={false}
-              disabled={isFieldLocked("customerName")}
-              notFoundContent={
-                organizationSearching ? (
-                  <span style={{ color: "#999" }}>Đang tìm kiếm...</span>
-                ) : organizationOptions.length === 0 ? null : (
-                  <span style={{ color: "#999" }}>Không tìm thấy kết quả</span>
-                )
-              }
-            />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Form.Item
-            name="province"
-            label="Tỉnh thành"
-            rules={[{ required: true, message: "Vui lòng chọn tỉnh thành" }]}
-          >
-            <AutoComplete
-              placeholder="Chọn"
-              allowClear
-              disabled={isFieldLocked("province")}
-              options={provinces.map((p) => ({
-                value: p.name,
-                label: p.name,
-                code: p.code,
-              }))}
-              onSelect={async (value, option) => {
-                form.setFieldsValue({
-                  province: value,
-                  ward: undefined,
-                });
-                setSelectedProvinceCode(option.code);
-                setSelectedWardCode(undefined);
-                const loadedWards = await getWardsByProvince(option.code);
-                setWards(loadedWards);
-              }}
-              onChange={(value) => {
-                if (!value) {
-                  setSelectedProvinceCode(undefined);
-                  setSelectedWardCode(undefined);
-                  setWards([]);
-                  form.setFieldsValue({ ward: undefined });
-                }
-              }}
-              filterOption={(input, option) =>
-                (option?.label as string)
-                  ?.toLowerCase()
-                  .includes(input.toLowerCase())
-              }
-            />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Form.Item
-            name="ward"
-            label="Phường xã"
-            rules={[{ required: true, message: "Vui lòng chọn phường xã" }]}
-          >
-            <AutoComplete
-              placeholder="Chọn"
-              allowClear
-              disabled={isFieldLocked("ward")}
-              options={wards.map((w) => ({
-                value: w.name,
-                label: w.name,
-                code: w.code,
-              }))}
-              onSelect={(value, option) => {
-                form.setFieldsValue({ ward: value });
-                setSelectedWardCode(option.code);
-              }}
-              filterOption={(input, option) =>
-                (option?.label as string)
-                  ?.toLowerCase()
-                  .includes(input.toLowerCase())
-              }
-            />
-          </Form.Item>
-        </Col>
-      </Row>
-      {/* Row 2: Địa chỉ | Email */}
-      <Row gutter={[16, 0]}>
-        <Col xs={24} sm={16}>
-          <Form.Item
-            name="address"
-            label="Địa chỉ"
-            rules={[{ required: true, message: "Vui lòng nhập địa chỉ" }]}
-          >
-            <Input placeholder="Nhập địa chỉ" disabled={isFieldLocked("address")} />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Form.Item name="email" label="Email">
-            <Input placeholder="Nhập email" maxLength={256} />
-          </Form.Item>
-        </Col>
-      </Row>
-      {/* Row 3: Mã số thuế | Người liên hệ | Điện thoại */}
-      <Row gutter={[16, 0]}>
-        <Col xs={24} sm={8}>
-          <Form.Item
-            name="taxCode"
-            label="Mã số thuế"
-          >
-            <Input
-              placeholder="Nhập mã số thuế"
-              disabled={isFieldLocked("taxCode")}
-            />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Form.Item
-            name="contactPerson"
-            label="Người liên hệ"
-            rules={[{ required: true, message: "Vui lòng nhập người liên hệ" }]}
-          >
-            <AutoComplete
-              placeholder="Chọn"
-              allowClear
-              disabled={isFieldLocked("contactPerson")}
-              options={[]}
-            />
-          </Form.Item>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Form.Item
-            name="phone"
-            label="Điện thoại"
-            rules={[
-              { required: true, message: "Vui lòng nhập số điện thoại" },
-              {
-                pattern: /^(0|\+84)[0-9]{9,10}$/,
-                message: "Số điện thoại không hợp lệ",
-              },
-            ]}
-          >
-            <Input
-              placeholder="Nhập điện thoại"
-              disabled={isFieldLocked("phone")}
-              onBlur={handlePhoneBlur}
-              onPressEnter={handlePhoneEnter}
-            />
-          </Form.Item>
-        </Col>
-      </Row>
-      {/* Row 4: Số Fax (không bắt buộc, nhập tự do) */}
-      <Row gutter={[16, 0]}>
-        <Col xs={24} sm={8}>
-          <Form.Item name="fax" label="Số Fax" style={{ marginBottom: 0 }}>
-            <Input placeholder="Nhập số fax" maxLength={50} />
-          </Form.Item>
-        </Col>
-      </Row>
+      <div className="section-body">
+        <div className="trf-customer-split">
+          {/* Khách hàng */}
+          <div className="trf-customer-main">
+            <div className="trf-subhead trf-subhead-blue">Khách hàng</div>
+            <div className="trf-grid2">
+              <Form.Item
+                className="s2"
+                name="customerName"
+                label={<NumberedLabel n={1}>Tên khách hàng</NumberedLabel>}
+                normalize={(value) => value?.toUpperCase()}
+                rules={[
+                  { required: true, message: "Vui lòng nhập tên khách hàng" },
+                ]}
+              >
+                <AutoComplete
+                  options={organizationOptions}
+                  onSearch={handleOrganizationSearch}
+                  onSelect={handleOrganizationSelect}
+                  placeholder="Nhập tên khách hàng"
+                  filterOption={false}
+                  disabled={isFieldLocked("customerName")}
+                  notFoundContent={
+                    organizationSearching ? (
+                      <span style={{ color: "#999" }}>Đang tìm kiếm...</span>
+                    ) : organizationOptions.length === 0 ? null : (
+                      <span style={{ color: "#999" }}>Không tìm thấy kết quả</span>
+                    )
+                  }
+                />
+              </Form.Item>
+              <Form.Item
+                name="province"
+                label={<NumberedLabel n={2}>Tỉnh thành</NumberedLabel>}
+                rules={[{ required: true, message: "Vui lòng chọn tỉnh thành" }]}
+              >
+                <AutoComplete
+                  placeholder="Chọn"
+                  allowClear
+                  disabled={isFieldLocked("province")}
+                  options={provinces.map((p) => ({
+                    value: p.name,
+                    label: p.name,
+                    code: p.code,
+                  }))}
+                  onSelect={async (value, option) => {
+                    form.setFieldsValue({
+                      province: value,
+                      ward: undefined,
+                    });
+                    setSelectedProvinceCode(option.code);
+                    setSelectedWardCode(undefined);
+                    const loadedWards = await getWardsByProvince(option.code);
+                    setWards(loadedWards);
+                  }}
+                  onChange={(value) => {
+                    if (!value) {
+                      setSelectedProvinceCode(undefined);
+                      setSelectedWardCode(undefined);
+                      setWards([]);
+                      form.setFieldsValue({ ward: undefined });
+                    }
+                  }}
+                  filterOption={(input, option) =>
+                    (option?.label as string)
+                      ?.toLowerCase()
+                      .includes(input.toLowerCase())
+                  }
+                />
+              </Form.Item>
+              <Form.Item
+                name="ward"
+                label={<NumberedLabel n={3}>Phường xã</NumberedLabel>}
+                rules={[{ required: true, message: "Vui lòng chọn phường xã" }]}
+              >
+                <AutoComplete
+                  placeholder="Chọn"
+                  allowClear
+                  disabled={isFieldLocked("ward")}
+                  options={wards.map((w) => ({
+                    value: w.name,
+                    label: w.name,
+                    code: w.code,
+                  }))}
+                  onSelect={(value, option) => {
+                    form.setFieldsValue({ ward: value });
+                    setSelectedWardCode(option.code);
+                  }}
+                  filterOption={(input, option) =>
+                    (option?.label as string)
+                      ?.toLowerCase()
+                      .includes(input.toLowerCase())
+                  }
+                />
+              </Form.Item>
+              <Form.Item
+                className="s2"
+                name="address"
+                label={<NumberedLabel n={4}>Địa chỉ</NumberedLabel>}
+                rules={[{ required: true, message: "Vui lòng nhập địa chỉ" }]}
+              >
+                <Input
+                  placeholder="Số nhà, đường, khu phố..."
+                  disabled={isFieldLocked("address")}
+                />
+              </Form.Item>
+              <Form.Item
+                name="email"
+                label={<NumberedLabel n={5}>Email</NumberedLabel>}
+              >
+                <Input placeholder="ten@congty.vn" maxLength={256} />
+              </Form.Item>
+              <Form.Item
+                name="taxCode"
+                label={<NumberedLabel n={6}>Mã số thuế</NumberedLabel>}
+              >
+                <Input
+                  placeholder="Nhập mã số thuế"
+                  disabled={isFieldLocked("taxCode")}
+                />
+              </Form.Item>
+            </div>
+          </div>
+
+          {/* Liên hệ */}
+          <div className="trf-customer-contact">
+            <div className="trf-subhead trf-subhead-blue">Liên hệ</div>
+            <div className="trf-grid2">
+              <Form.Item
+                className="s2"
+                name="fax"
+                label={<NumberedLabel n={7}>Số Fax</NumberedLabel>}
+              >
+                <Input placeholder="Nhập số fax" maxLength={50} />
+              </Form.Item>
+              <Form.Item
+                className="s2"
+                name="contactPerson"
+                label={<NumberedLabel n={8}>Người liên hệ</NumberedLabel>}
+                rules={[{ required: true, message: "Vui lòng nhập người liên hệ" }]}
+              >
+                <AutoComplete
+                  placeholder="Nhập người liên hệ"
+                  allowClear
+                  disabled={isFieldLocked("contactPerson")}
+                  options={[]}
+                />
+              </Form.Item>
+              <Form.Item
+                className="s2"
+                name="phone"
+                label={<NumberedLabel n={9}>Điện thoại người liên hệ</NumberedLabel>}
+                rules={[
+                  { required: true, message: "Vui lòng nhập số điện thoại" },
+                  {
+                    pattern: /^(0|\+84)[0-9]{9,10}$/,
+                    message: "Số điện thoại không hợp lệ",
+                  },
+                ]}
+              >
+                <Input
+                  placeholder="Nhập số điện thoại"
+                  disabled={isFieldLocked("phone")}
+                  onBlur={handlePhoneBlur}
+                  onPressEnter={handlePhoneEnter}
+                />
+              </Form.Item>
+            </div>
+          </div>
+        </div>
+
+        {/* 10. Đơn vị nhận báo cáo kết quả — 11. Thông tin xuất hóa đơn */}
+        <div className="trf-alt-row">
+          <AlternatePartyBlock
+            order={10}
+            title="Đơn vị nhận báo cáo kết quả"
+            flagName="reportRecipientIsOther"
+            fields={REPORT_RECIPIENT_FIELDS}
+            disabled={isFieldLocked("reportRecipientIsOther")}
+          />
+          <AlternatePartyBlock
+            order={11}
+            title="Thông tin xuất hóa đơn"
+            flagName="invoiceIsOther"
+            fields={INVOICE_FIELDS}
+            disabled={isFieldLocked("invoiceIsOther")}
+          />
+        </div>
+      </div>
     </div>
   );
 };

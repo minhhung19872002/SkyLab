@@ -4951,6 +4951,12 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<bool>("DeliveryDirectPickup")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("DeliveryEmail")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("DeliveryFax")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("DeliveryNote")
                         .HasColumnType("text");
 
@@ -4995,6 +5001,29 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<DateTime?>("InProgressDate")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<string>("InvoiceCompanyName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("InvoiceContactPerson")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("InvoiceEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("InvoiceIsOther")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("InvoicePhone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("InvoiceTaxCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -5029,6 +5058,10 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("OtherRequirements")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal>("OtherServiceCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<bool>("PaymentReceived")
                         .HasColumnType("boolean");
@@ -5065,6 +5098,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("ProvinceCode")
                         .HasColumnType("text");
 
+                    b.Property<bool>("PublicResultViaQr")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("QuotationId")
                         .HasColumnType("uuid");
 
@@ -5080,6 +5116,29 @@ namespace LabSpecimenManagement.Migrations
 
                     b.Property<DateTime?>("ReportPublishedDate")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("ReportRecipientAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReportRecipientContactPerson")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ReportRecipientEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("ReportRecipientIsOther")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ReportRecipientName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("ReportRecipientPhone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<DateTime?>("RequestApprovedDate")
                         .HasColumnType("timestamp without time zone");
@@ -5130,6 +5189,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("SampleStorage")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SampleStorageDays")
                         .HasColumnType("integer");
 
                     b.Property<bool>("SampleTypeContract")
@@ -5333,6 +5395,37 @@ namespace LabSpecimenManagement.Migrations
                     b.ToTable("AppTestRequestChangeHistories", (string)null);
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestComparisonStandard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("StandardId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TestRequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("TestRequestId");
+
+                    b.ToTable("AppTestRequestComparisonStandards", (string)null);
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestDeliveryHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5394,6 +5487,38 @@ namespace LabSpecimenManagement.Migrations
                         .IsUnique();
 
                     b.ToTable("AppTestRequestIndicators", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestOtherService", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TestRequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("TestRequestId");
+
+                    b.ToTable("AppTestRequestOtherServices", (string)null);
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestSample", b =>
@@ -7999,7 +8124,25 @@ namespace LabSpecimenManagement.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestComparisonStandard", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.TestRequests.TestRequest", null)
+                        .WithMany()
+                        .HasForeignKey("TestRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestDeliveryHistory", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.TestRequests.TestRequest", null)
+                        .WithMany()
+                        .HasForeignKey("TestRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.TestRequests.TestRequestOtherService", b =>
                 {
                     b.HasOne("LabSpecimenManagement.TestRequests.TestRequest", null)
                         .WithMany()

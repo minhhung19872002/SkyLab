@@ -8,11 +8,14 @@ import IndicatorCollapsibleCell from "../components/IndicatorCollapsibleCell";
 interface SampleColumnsProps {
   onViewImages: (sample: TestRequestSampleDto) => void;
   isTestRequestCancelled?: boolean;
+  /** Cột "Địa chỉ lấy mẫu" đã bỏ khỏi form mới — chỉ hiện khi phiếu cũ có dữ liệu */
+  showSamplingAddress?: boolean;
 }
 
 export const getSampleColumns = ({
   onViewImages,
   isTestRequestCancelled = false,
+  showSamplingAddress = false,
 }: SampleColumnsProps): ColumnsType<TestRequestSampleDto> => [
   {
     title: "STT",
@@ -22,7 +25,7 @@ export const getSampleColumns = ({
     align: "center" as const,
   },
   {
-    title: "Mã mẫu",
+    title: "Số mẫu",
     dataIndex: "sampleCode",
     key: "sampleCode",
     width: 150,
@@ -74,13 +77,17 @@ export const getSampleColumns = ({
       />
     ),
   },
-  {
-    title: "Địa chỉ lấy mẫu",
-    dataIndex: "samplingAddress",
-    key: "samplingAddress",
-    width: 180,
-    render: (value: string) => value || "-",
-  },
+  ...(showSamplingAddress
+    ? [
+        {
+          title: "Địa chỉ lấy mẫu",
+          dataIndex: "samplingAddress",
+          key: "samplingAddress",
+          width: 180,
+          render: (value: string) => value || "-",
+        },
+      ]
+    : []),
   {
     title: "Lượng mẫu",
     dataIndex: "sampleQuantity",

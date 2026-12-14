@@ -26,6 +26,7 @@ import { PATH_ROUTES } from "../../../../constants";
 import { getApiErrorMessage } from "../../../../utils/errorHandler";
 import type { CustomIndicatorName } from "../../../../utils/indicatorName";
 import { isHeavyMetalComboMet, isHgIndicator, isEcoliColiformComboMet, isEcoliIndicator } from "../constants";
+import { computeTotalCost, toCustomerRequirementPayload } from "./customerRequirementFormValues";
 
 interface UseTestRequestFormActionsProps {
   form: any;
@@ -177,8 +178,37 @@ export const useTestRequestFormActions = ({
       'deliveryPostal', 'returnStoredSample', 'sampleTypeService', 'sampleTypeContract', 'sampleTypeTask', 'sampleTypeSubContract', 'sampleTypeSurveillance',
       'sampleStorage', 'totalCost', 'totalCostInWords',
       'receiptNumber', 'notes', 'changeRequest', 'agreeTerms', 'sentToAccounting',
-      'paymentReceived', 'sentToDepartment', 'resultReturned', 'subcontractor'
+      'paymentReceived', 'sentToDepartment', 'resultReturned', 'subcontractor',
+      'reportRecipientIsOther', 'reportRecipientName', 'reportRecipientAddress', 'reportRecipientContactPerson',
+      'reportRecipientPhone', 'reportRecipientEmail',
+      'invoiceIsOther', 'invoiceCompanyName', 'invoiceTaxCode', 'invoiceContactPerson', 'invoicePhone', 'invoiceEmail',
+      'deliveryEmail', 'deliveryFax', 'publicResultViaQr', 'sampleStorageDays',
     ];
+
+    // Danh sách (dịch vụ khác, tiêu chuẩn so sánh): so sánh theo nội dung, lưu dạng chuỗi dễ đọc
+    const listFields: Array<{ field: string; format: (rows: any[]) => string }> = [
+      {
+        field: 'otherServices',
+        format: (rows) => rows.map((r) => `${(r?.name || '').trim()}: ${Number(r?.price) || 0}`).join('; '),
+      },
+      {
+        field: 'comparisonStandards',
+        format: (rows) => rows.map((r) => (r?.name || '').trim()).join('; '),
+      },
+    ];
+    listFields.forEach(({ field, format }) => {
+      // Payload null = giữ nguyên danh sách cũ
+      if (newPayload[field] == null) return;
+      const oldStr = format(Array.isArray(originalData[field]) ? originalData[field] : []);
+      const newStr = format(newPayload[field]);
+      if (oldStr !== newStr) {
+        changes.push({
+          fieldName: field.charAt(0).toUpperCase() + field.slice(1),
+          oldValue: oldStr,
+          newValue: newStr,
+        });
+      }
+    });
 
     // Date fields
     const dateFields = ['contractDate', 'expectedCompletionDate', 'resultDeliveryDate'];
@@ -645,6 +675,40 @@ export const useTestRequestFormActions = ({
     setCheckedIndicators([]); // Reset checked để không bị dính khi lưu form
   };
 
+  // Xoá 1 chỉ tiêu ngay trên dòng mẫu (popover chỉ tiêu), không cần mở modal.
+  // Cùng cách cập nhật như modal OK: chỉ đổi indicatorMethods/indicatorIds của mẫu,
+  // các map phụ (giá tuỳ chỉnh, khoa phòng) giữ nguyên để chọn lại thì không mất dữ liệu.
+  const removeIndicatorFromSample = (sampleKey: string, methodKey: string) => {
+    if (isSamplesLocked()) {
+      message.warning("Không thể thay đổi chỉ tiêu khi phiếu đang thực hiện");
+      return;
+    }
+    // Giống modal: xoá chỉ tiêu cha thì xoá luôn các chỉ tiêu con cùng phương pháp/nền mẫu
+    const { indicatorId, testMethodId, specimenTypeId } = parseIndicatorMethodKey(methodKey);
+    const isSub = isSubIndicatorForMethod(indicatorId, testMethodId, specimenTypeId);
+    const keysToRemove = [
+      methodKey,
+      ...(isSub ? [] : getSubIndicatorKeysForParent(indicatorId, testMethodId, specimenTypeId)),
+    ];
+    const hasLocked = keysToRemove.some((k) =>
+      isIndicatorLocked(indicatorLaboratoryMap[`${sampleKey}_${k}`])
+    );
+    if (hasLocked) {
+      message.warning("Không thể xoá chỉ tiêu đã gửi tới khoa phòng");
+      return;
+    }
+    setSamples((prev) =>
+      prev.map((s) => {
+        if (s.key !== sampleKey) return s;
+        const indicatorMethods = (s.indicatorMethods || []).filter(
+          (k) => !keysToRemove.includes(k)
+        );
+        const indicatorIds = indicatorMethods.map((k) => parseIndicatorMethodKey(k).indicatorId);
+        return { ...s, indicatorMethods, indicatorIds };
+      })
+    );
+  };
+
   // OLD: Toggle indicator (deprecated, kept for backward compat)
   const toggleIndicator = (indicatorId: string) => {
     setTempSelectedIndicators((prev) => {
@@ -965,7 +1029,7 @@ export const useTestRequestFormActions = ({
     // Validate: must have contractNumber for sample code generation
     const contractNumber = values.contractNumber;
     if (!contractNumber) {
-      message.warning("Vui lòng nhập số hợp đồng");
+      message.warning("Vui lòng nhập số phiếu");
       return;
     }
 
@@ -1129,6 +1193,9 @@ export const useTestRequestFormActions = ({
       const provinceCode = provinces.find((p) => p.name === values.province)?.code;
       const wardCode = wards.find((w) => w.name === values.ward)?.code;
 
+      // Tổng phiếu = chỉ tiêu + dịch vụ khác (mẫu nhiệm vụ = 0)
+      const grandTotal = computeTotalCost(totalSampleCost, values.otherServices, sampleTypeTask);
+
       const payload = {
         quotationId: sourceQuotationId || undefined,
         contractNumber: values.contractNumber || undefined,
@@ -1157,7 +1224,7 @@ export const useTestRequestFormActions = ({
         resultCopyCount: values.resultCopyCount || undefined,
         separatePassedResults: values.separatePassedResults || false,
         conformityDeclaration: values.conformityDeclaration || undefined,
-        otherRequirements: values.otherRequirements || undefined,
+        otherRequirements: values.otherRequirements?.trim() || undefined,
         subContract: normalizedSubContract,
         samplingRequirement: values.samplingRequirement ?? SamplingRequirement.CustomerSampling,
         samplingMethod: values.samplingMethod ?? SamplingMethod.DirectReceipt,
@@ -1173,11 +1240,8 @@ export const useTestRequestFormActions = ({
           ? values.expectedCompletionDate.format('YYYY-MM-DD')
           : undefined,
         sampleStorage: values.sampleStorageOption ?? SampleStorageOption.No,
-        totalCost: sampleTypeTask ? 0 : totalSampleCost,
-        totalCostInWords:
-          sampleTypeTask || totalSampleCost === 0
-            ? ""
-            : numberToVietnameseWords(totalSampleCost),
+        totalCost: grandTotal,
+        totalCostInWords: grandTotal === 0 ? "" : numberToVietnameseWords(grandTotal),
         receiptNumber: values.receiptNumber || undefined,
         changeRequest: values.changeRequest || undefined,
         agreeTerms: values.agreeTerms || false,
@@ -1186,7 +1250,9 @@ export const useTestRequestFormActions = ({
         expectedCompletionDate: values.expectedCompletionDate
           ? values.expectedCompletionDate.format('YYYY-MM-DD')
           : undefined,
-        subcontractor: values.subcontractor || undefined,
+        subcontractor: values.subcontractor?.trim() || undefined,
+        // Đơn vị nhận báo cáo, xuất hoá đơn, Email/Fax, QR, số ngày lưu mẫu, dịch vụ khác, tiêu chuẩn so sánh
+        ...toCustomerRequirementPayload(values),
         samples: sampleDtos,
       };
 
@@ -1243,7 +1309,12 @@ export const useTestRequestFormActions = ({
       const errorData = error?.response?.data;
       if (errorData && typeof errorData === "object") {
         const fieldErrors: { name: string; errors: string[] }[] = [];
-        const validFields = ["contractNumber", "customerName", "address", "taxCode", "phone"];
+        const validFields = [
+          "contractNumber", "customerName", "address", "taxCode", "phone",
+          "reportRecipientName", "reportRecipientAddress", "reportRecipientEmail",
+          "invoiceCompanyName", "invoiceTaxCode", "invoiceEmail",
+          "sampleStorageDays", "subcontractor", "otherRequirements",
+        ];
 
         for (const field of validFields) {
           if (errorData[field]) {
@@ -1297,6 +1368,8 @@ export const useTestRequestFormActions = ({
         ? values.subContract?.trim()
         : undefined;
 
+      const grandTotal = computeTotalCost(totalSampleCost, values.otherServices, sampleTypeTask);
+
       // Build preview input from form data
       const previewInput: PreviewTestRequestFormInput = {
         contractNumber: values.contractNumber || "",
@@ -1345,11 +1418,8 @@ export const useTestRequestFormActions = ({
           ? values.resultDeliveryDate.toISOString()
           : undefined,
         sampleStorage: values.sampleStorageOption ?? SampleStorageOption.No,
-        totalCost: sampleTypeTask ? 0 : totalSampleCost,
-        totalCostInWords:
-          sampleTypeTask || totalSampleCost === 0
-            ? ""
-            : numberToVietnameseWords(totalSampleCost),
+        totalCost: grandTotal,
+        totalCostInWords: grandTotal === 0 ? "" : numberToVietnameseWords(grandTotal),
         receiptNumber: values.receiptNumber || undefined,
         agreeTerms: values.agreeTerms || false,
         requestDate: values.requestDate
@@ -1440,6 +1510,7 @@ export const useTestRequestFormActions = ({
     openIndicatorModal,
     handleIndicatorModalOk,
     handleIndicatorModalCancel,
+    removeIndicatorFromSample,
     toggleIndicator,
     toggleIndicatorMethod,
 

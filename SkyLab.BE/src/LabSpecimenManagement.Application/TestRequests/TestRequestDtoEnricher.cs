@@ -67,7 +67,7 @@ public class TestRequestDtoEnricher : ITransientDependency
         dto.Samples = await LoadSamplesWithIndicatorsAsync(entity.Id);
 
         // Calculate total cost
-        dto.TotalCost = dto.Samples.Sum(s => s.TotalIndicatorCost);
+        dto.TotalCost = dto.Samples.Sum(s => s.TotalIndicatorCost) + entity.OtherServiceCost;
 
         // Enrich with user names
         dto.SupervisorName = await _userNameProvider.GetUserNameAsync(dto.SupervisorId);
@@ -192,7 +192,7 @@ public class TestRequestDtoEnricher : ITransientDependency
 
         foreach (var dto in dtos)
         {
-            dto.TotalCost = costsByRequest.GetValueOrDefault(dto.Id, 0);
+            dto.TotalCost = costsByRequest.GetValueOrDefault(dto.Id, 0) + dto.OtherServiceCost;
         }
     }
 

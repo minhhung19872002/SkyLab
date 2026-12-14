@@ -18,7 +18,8 @@ import {
   TestRequestDeliveryHistoryDto,
   PublishedReportDto,
   CostChangeHistoryDto,
-  UpdateIndicatorLaboratoryInput
+  UpdateIndicatorLaboratoryInput,
+  ComparisonStandardOptionDto
 } from '../types/testRequest';
 import { QualityManagementIndicatorDto } from '../types/qualityManagement';
 import { syncManager } from './offline/syncManager';
@@ -211,6 +212,11 @@ export const testRequestService = {
     return response.data;
   },
 
+  /** Danh mục tiêu chuẩn so sánh (master Standard đang dùng) cho form phiếu yêu cầu */
+  getComparisonStandardOptions: async (): Promise<ComparisonStandardOptionDto[]> => {
+    const response = await api.get<ComparisonStandardOptionDto[]>(`${BASE_URL}/comparison-standard-options`);
+    return response.data;
+  },
   get: async (id: string): Promise<TestRequestDto> => {
     const response = await api.get<TestRequestDto>(`${BASE_URL}/${id}`);
     return response.data;
@@ -834,6 +840,27 @@ export const offlineTestRequestService = {
       sampleTypeSubContract: data.sampleTypeSubContract || false,
       sampleTypeSurveillance: data.sampleTypeSurveillance || false,
       agreeTerms: data.agreeTerms || false,
+      // Yêu cầu của khách hàng (form phiếu mới)
+      subcontractor: data.subcontractor,
+      reportRecipientIsOther: data.reportRecipientIsOther || false,
+      reportRecipientName: data.reportRecipientName,
+      reportRecipientAddress: data.reportRecipientAddress,
+      reportRecipientContactPerson: data.reportRecipientContactPerson,
+      reportRecipientPhone: data.reportRecipientPhone,
+      reportRecipientEmail: data.reportRecipientEmail,
+      invoiceIsOther: data.invoiceIsOther || false,
+      invoiceCompanyName: data.invoiceCompanyName,
+      invoiceTaxCode: data.invoiceTaxCode,
+      invoiceContactPerson: data.invoiceContactPerson,
+      invoicePhone: data.invoicePhone,
+      invoiceEmail: data.invoiceEmail,
+      deliveryEmail: data.deliveryEmail || false,
+      deliveryFax: data.deliveryFax || false,
+      publicResultViaQr: data.publicResultViaQr || false,
+      sampleStorageDays: data.sampleStorageDays ?? null,
+      otherServices: data.otherServices || [],
+      comparisonStandards: data.comparisonStandards || [],
+      otherServiceCost: (data.otherServices || []).reduce((sum, s) => sum + (Number(s.price) || 0), 0),
     } as unknown as TestRequestDto;
 
     // Cache the temporary data

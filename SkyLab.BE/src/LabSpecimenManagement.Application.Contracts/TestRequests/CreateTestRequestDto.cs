@@ -5,7 +5,7 @@ using LabSpecimenManagement.Files;
 
 namespace LabSpecimenManagement.TestRequests;
 
-public class CreateTestRequestDto
+public class CreateTestRequestDto : ITestRequestCustomerRequirementInput
 {
     #region Liên kết báo giá
 
@@ -145,6 +145,62 @@ public class CreateTestRequestDto
     public string? ChangeRequest { get; set; }
 
     public bool AgreeTerms { get; set; }
+
+    #endregion
+
+    #region Đơn vị nhận báo cáo KQ / Thông tin xuất hóa đơn / Yêu cầu KH
+
+    /// <summary>false = "Như trên" (dùng thông tin khách hàng), true = "Khác"</summary>
+    public bool ReportRecipientIsOther { get; set; }
+
+    [StringLength(256)]
+    public string? ReportRecipientName { get; set; }
+
+    [StringLength(500)]
+    public string? ReportRecipientAddress { get; set; }
+
+    [StringLength(256)]
+    public string? ReportRecipientContactPerson { get; set; }
+
+    [StringLength(50)]
+    public string? ReportRecipientPhone { get; set; }
+
+    [StringLength(256)]
+    public string? ReportRecipientEmail { get; set; }
+
+    /// <summary>false = "Như trên" (dùng thông tin khách hàng), true = "Khác"</summary>
+    public bool InvoiceIsOther { get; set; }
+
+    [StringLength(256)]
+    public string? InvoiceCompanyName { get; set; }
+
+    [StringLength(50)]
+    public string? InvoiceTaxCode { get; set; }
+
+    [StringLength(256)]
+    public string? InvoiceContactPerson { get; set; }
+
+    [StringLength(50)]
+    public string? InvoicePhone { get; set; }
+
+    [StringLength(256)]
+    public string? InvoiceEmail { get; set; }
+
+    public bool DeliveryEmail { get; set; }
+
+    public bool DeliveryFax { get; set; }
+
+    public bool PublicResultViaQr { get; set; }
+
+    /// <summary>Thời gian lưu mẫu (ngày), chỉ dùng khi Lưu mẫu = Có</summary>
+    [Range(1, 3650)]
+    public int? SampleStorageDays { get; set; }
+
+    /// <summary>Dịch vụ khác (null = không gửi → coi như không có)</summary>
+    public List<TestRequestOtherServiceDto>? OtherServices { get; set; }
+
+    /// <summary>Tiêu chuẩn so sánh (null = không gửi → coi như không có)</summary>
+    public List<TestRequestComparisonStandardDto>? ComparisonStandards { get; set; }
 
     #endregion
 

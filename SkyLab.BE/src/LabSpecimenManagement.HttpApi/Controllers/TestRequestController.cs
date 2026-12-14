@@ -69,6 +69,15 @@ public class TestRequestController : LabSpecimenManagementController
     }
 
     /// <summary>
+    /// Tiêu chuẩn (đang hoạt động) để chọn làm "Tiêu chuẩn so sánh" — chỉ cần quyền xem phiếu
+    /// </summary>
+    [HttpGet("comparison-standard-options")]
+    public virtual Task<List<ComparisonStandardOptionDto>> GetComparisonStandardOptionsAsync()
+    {
+        return _testRequestAppService.GetComparisonStandardOptionsAsync();
+    }
+
+    /// <summary>
     /// Generate next contract number in sequential series (start 26170, +1)
     /// </summary>
     [HttpGet("generate-contract-number")]

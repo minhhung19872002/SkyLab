@@ -1,11 +1,10 @@
 export { default as ContractInfoSection } from './ContractInfoSection';
 export { default as CustomerInfoSection } from './CustomerInfoSection';
 export { default as SampleTableSection } from './SampleTableSection';
-export { default as MethodRequirementSection } from './MethodRequirementSection';
-export { default as ResultRequirementSection } from './ResultRequirementSection';
-export { default as SamplingDeliverySection } from './SamplingDeliverySection';
+export { default as CustomerRequirementSection } from './CustomerRequirementSection';
+export { default as OtherServicesSection } from './OtherServicesSection';
 export { default as CostInfoSection } from './CostInfoSection';
-export { default as OtherInfoSection } from './OtherInfoSection';
+export { default as HiddenLegacyFields } from './HiddenLegacyFields';
 export { default as GroupSelectorModal } from './GroupSelectorModal';
 export { default as IndicatorSelectionModal } from './IndicatorSelectionModal';
 export { default as IndicatorRow } from './IndicatorRow';

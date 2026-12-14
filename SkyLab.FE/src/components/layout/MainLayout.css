@@ -582,18 +582,6 @@
               0px 4px 8px rgba(0, 154, 227, 0.15);
 }
 
-/* Full-width white background strip when header is scrolled */
-.header-scroll-bg {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  /* height set dynamically via inline style in MainLayout.tsx */
-  background: rgba(255, 255, 255, 0.95);
-  z-index: 99; /* Below header (100) */
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
 .header-left {
   display: flex;
   flex-direction: row;

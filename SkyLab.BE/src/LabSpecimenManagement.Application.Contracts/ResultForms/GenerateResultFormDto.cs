@@ -304,6 +304,48 @@ public class PreviewTestRequestFormInput
     [StringLength(256)]
     public string? Email { get; set; }
 
+    [StringLength(50)]
+    public string? Fax { get; set; }
+
+    #endregion
+
+    #region Đơn vị nhận báo cáo / xuất hoá đơn / yêu cầu KH (template QT.06-BM.02)
+
+    public bool ReportRecipientIsOther { get; set; }
+    [StringLength(256)]
+    public string? ReportRecipientName { get; set; }
+    [StringLength(500)]
+    public string? ReportRecipientAddress { get; set; }
+    [StringLength(256)]
+    public string? ReportRecipientContactPerson { get; set; }
+    [StringLength(50)]
+    public string? ReportRecipientPhone { get; set; }
+    [StringLength(256)]
+    public string? ReportRecipientEmail { get; set; }
+
+    public bool InvoiceIsOther { get; set; }
+    [StringLength(256)]
+    public string? InvoiceCompanyName { get; set; }
+    [StringLength(50)]
+    public string? InvoiceTaxCode { get; set; }
+    [StringLength(256)]
+    public string? InvoiceContactPerson { get; set; }
+    [StringLength(50)]
+    public string? InvoicePhone { get; set; }
+    [StringLength(256)]
+    public string? InvoiceEmail { get; set; }
+
+    public bool DeliveryEmail { get; set; }
+    public bool DeliveryFax { get; set; }
+    public bool PublicResultViaQr { get; set; }
+    public int? SampleStorageDays { get; set; }
+
+    [StringLength(256)]
+    public string? Subcontractor { get; set; }
+
+    public List<TestRequests.TestRequestOtherServiceDto>? OtherServices { get; set; }
+    public List<TestRequests.TestRequestComparisonStandardDto>? ComparisonStandards { get; set; }
+
     #endregion
 
     #region Thông tin còn lại

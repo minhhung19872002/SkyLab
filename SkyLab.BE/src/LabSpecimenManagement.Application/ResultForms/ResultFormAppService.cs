@@ -2567,10 +2567,10 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
         var samples = await _sampleRepository.GetListAsync(x => x.TestRequestId == input.TestRequestId);
 
         // 2. Check if template exists
-        var templatePath = Path.Combine(_environment.WebRootPath ?? "", "templates", TemplateConstants.TemplateBM05);
+        var templatePath = Path.Combine(_environment.WebRootPath ?? "", "templates", TemplateConstants.TemplateQT06_BM02);
         if (!File.Exists(templatePath))
         {
-            throw new EntityNotFoundException("Template", TemplateConstants.TemplateBM05);
+            throw new EntityNotFoundException("Template", TemplateConstants.TemplateQT06_BM02);
         }
 
         // 4. Create temp directory if not exists
@@ -2580,10 +2580,9 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             Directory.CreateDirectory(tempDir);
         }
 
-        // 5. Generate unique filename - keep original extension
+        // 5. Generate unique filename
         var safeRequestNumber = testRequest.RequestNumber?.Replace("/", "-") ?? "unknown";
-        var templateExtension = Path.GetExtension(TemplateConstants.TemplateBM05); // .doc or .docx
-        var fileName = $"{Guid.NewGuid():N}_BM05_{safeRequestNumber}{templateExtension}";
+        var fileName = $"{Guid.NewGuid():N}_PhieuYeuCau_{safeRequestNumber}.docx";
         var outputPath = Path.Combine(tempDir, fileName);
 
         // 6. Copy template to temp
@@ -2625,19 +2624,11 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             await _testRequestRepository.UpdateAsync(testRequest);
         }
 
-        // 8. Process document - replace placeholders
-        // Note: OpenXML only supports .docx format
-        // For .doc files, we just copy the template and let user edit in OnlyOffice
-        _logger.LogInformation("Template extension: {Extension}, processing DOCX: {IsDocx}",
-            templateExtension, templateExtension.Equals(".docx", StringComparison.OrdinalIgnoreCase));
-        if (templateExtension.Equals(".docx", StringComparison.OrdinalIgnoreCase))
-        {
-            var placeholders = BuildTestRequestFormPlaceholders(testRequest, samples);
-            var sampleTableData = await BuildSampleTableDataAsync(samples);
-            _logger.LogInformation("Sample table data count: {Count}, first sample indicators: {IndicatorCount}",
-                sampleTableData.Count, sampleTableData.FirstOrDefault()?.IndicatorDetails.Count ?? 0);
-            ProcessTestRequestFormDocumentWithTable(outputPath, placeholders, sampleTableData);
-        }
+        // 8. Process document (template QT.06-BM.02) - replace placeholders
+        var formInfo = await BuildQT06FormInfoAsync(testRequest);
+        var sampleTableData = await BuildSampleTableDataAsync(samples, allSampleIndicators, costExcludedIndicatorIds);
+        var placeholders = BuildQT06Placeholders(formInfo, sampleTableData.Count);
+        ProcessQT06Document(outputPath, placeholders, sampleTableData, formInfo);
 
         // 8. Return DOCX file directly (no PDF conversion) for OnlyOffice editing
         var docxFileName = Path.GetFileName(outputPath);
@@ -2666,10 +2657,10 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
     public async Task<GenerateTestRequestFormOutput> PreviewTestRequestFormAsync(PreviewTestRequestFormInput input)
     {
         // 1. Check if template exists
-        var templatePath = Path.Combine(_environment.WebRootPath ?? "", "templates", TemplateConstants.TemplateBM05);
+        var templatePath = Path.Combine(_environment.WebRootPath ?? "", "templates", TemplateConstants.TemplateQT06_BM02);
         if (!File.Exists(templatePath))
         {
-            throw new EntityNotFoundException("Template", TemplateConstants.TemplateBM05);
+            throw new EntityNotFoundException("Template", TemplateConstants.TemplateQT06_BM02);
         }
 
         // 2. Create temp directory if not exists
@@ -2679,10 +2670,9 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             Directory.CreateDirectory(tempDir);
         }
 
-        // 3. Generate unique filename - keep original extension
+        // 3. Generate unique filename
         var safeContractNumber = input.ContractNumber?.Replace("/", "-") ?? "preview";
-        var templateExtension = Path.GetExtension(TemplateConstants.TemplateBM05);
-        var fileName = $"{Guid.NewGuid():N}_BM05_Preview_{safeContractNumber}{templateExtension}";
+        var fileName = $"{Guid.NewGuid():N}_PhieuYeuCau_Preview_{safeContractNumber}.docx";
         var outputPath = Path.Combine(tempDir, fileName);
 
         // 4. Copy template to temp
@@ -2692,13 +2682,11 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             await sourceStream.CopyToAsync(destStream);
         }
 
-        // 5. Process document - replace placeholders
-        if (templateExtension.Equals(".docx", StringComparison.OrdinalIgnoreCase))
-        {
-            var placeholders = BuildPreviewFormPlaceholders(input);
-            var sampleTableData = await BuildPreviewSampleTableDataAsync(input.Samples);
-            ProcessTestRequestFormDocumentWithTable(outputPath, placeholders, sampleTableData);
-        }
+        // 5. Process document (template QT.06-BM.02) - replace placeholders
+        var formInfo = BuildQT06FormInfo(input);
+        var sampleTableData = await BuildPreviewSampleTableDataAsync(input.Samples);
+        var placeholders = BuildQT06Placeholders(formInfo, sampleTableData.Count);
+        ProcessQT06Document(outputPath, placeholders, sampleTableData, formInfo);
 
         // 6. Return DOCX file directly (no PDF conversion) for OnlyOffice editing
         var docxFileName = Path.GetFileName(outputPath);
@@ -2710,109 +2698,6 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             RequestNumber = "Preview",
             ContractNumber = input.ContractNumber ?? ""
         };
-    }
-
-    /// <summary>
-    /// Build placeholders for preview form (from input DTO, not from DB entity)
-    /// </summary>
-    private Dictionary<string, string> BuildPreviewFormPlaceholders(PreviewTestRequestFormInput input)
-    {
-        var address = input.Address ?? "";
-        var wardText = LowercaseAdministrativePrefix(input.Ward, "Phường", "Xã");
-        var districtText = LowercaseAdministrativePrefix(input.District, "Quận");
-        var provinceText = LowercaseAdministrativePrefix(input.Province, "Tỉnh", "Thành phố");
-        var resultCopies = input.ResultCopyCount ?? "";
-        // Chỉ hiển thị CustomerTestMethod khi MethodCustomer = true
-        var customerTestMethod = input.MethodCustomer ? (input.MethodCustomerDetail ?? "") : "";
-        var compareStandard = input.ConformityDeclaration ?? "";
-        var otherRequirements = input.OtherRequirements ?? "";
-        var subContractInfo = input.SubContract ?? "";
-        var currentDate = DateTime.Now;
-        var contractDate = input.ContractDate?.Date.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "";
-        // Mẫu nhiệm vụ hiển thị 0
-        var actualTotalCost = input.SampleTypeTask ? 0 : input.TotalCost;
-        var totalAmount = actualTotalCost.ToString("N0");
-        var totalByText = input.SampleTypeTask
-            ? "Không đồng"
-            : ConvertNumberToVietnameseWords(actualTotalCost);
-        var receiptNumber = input.ReceiptNumber ?? "";
-        var currentDateText = currentDate.ToString("dd/MM/yyyy");
-
-        var placeholders = new Dictionary<string, string>
-        {
-            { "{{ContractNo}}", input.ContractNumber ?? "" },
-            { "{{Customer}}", input.CustomerName },
-            { "{{Adress}}", address },
-            { "{{Address}}", address },
-            { "{{Ward}}", wardText },
-            { "{{District}}", districtText },
-            { "{{Province}}", provinceText },
-            { "{{TaxNo}}", input.TaxCode ?? "" },
-            { "{{ContactPerson}}", input.ContactPerson ?? "" },
-            { "{{PhoneNumber}}", input.Phone ?? "" },
-            { "{{Email}}", input.Email ?? "" },
-            { "{{SampleTotal}}", input.TotalSampleCount.ToString() },
-            { "{{ResultCopies}}", resultCopies },
-            { "{{CertifiedCopies}}", resultCopies },
-            { "{{CustomerTestMethod}}", customerTestMethod },
-            { "{{CompareStandard}}", compareStandard },
-            { "{{OtherRequirements}}", otherRequirements },
-            { "{{SubContractInfo}}", subContractInfo },
-            { "{{DateReceiving}}", contractDate },
-            { "{{DateOfReceiving}}", contractDate },
-            { "{{TotalAmount}}", totalAmount },
-            { "{{TotalByText}}", totalByText },
-            { "{{ReceiptNumberTTDV}}", receiptNumber },
-            { "{{FormPrintedDate}}", input.FormPrintedDate?.ToString("dd/MM/yyyy") ?? currentDateText },
-            { "{{CurrentDate}}", currentDateText },
-
-            // Checkbox - Test Method
-            { "{{CB_TestMethod_Center}}", input.MethodWestHighlandInstitute ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_TestMethod_Customer}}", input.MethodCustomer ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Report Language
-            { "{{CB_Report_VN}}", input.ResultLanguage == ResultLanguage.Vietnamese ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Report_EN}}", input.ResultLanguage == ResultLanguage.English ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Report_Both}}", input.ResultLanguage == ResultLanguage.VietnameseAndEnglish ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Separate Results
-            { "{{CB_SeparateResult}}", input.SeparatePassedResults ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Sampling Requirement
-            { "{{CB_Sampling_Center}}", input.SamplingRequirement == SamplingRequirement.LabSampling ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Sampling_Customer}}", input.SamplingRequirement == SamplingRequirement.CustomerSampling ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Delivery Method
-            { "{{CB_Delivery_Direct}}", input.DeliveryDirectPickup ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Delivery_Post}}", input.DeliveryPostal ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Return Sample
-            { "{{CB_ReturnSample}}", input.ReturnStoredSample ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Agree Terms
-            { "{{CB_AgreeTerms}}", input.AgreeTerms ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Sample Type
-            { "{{CB_Service}}", input.SampleTypeService ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Contract}}", input.SampleTypeContract ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_QLNN}}", input.SampleTypeTask ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_MGS}}", input.SampleTypeSurveillance ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_SubContract}}", input.SampleTypeSubContract ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Sample Storage
-            { "{{CB_Save_No}}", input.SampleStorage == SampleStorageOption.No ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Save_Yes}}", input.SampleStorage == SampleStorageOption.Yes ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Payment Method (disabled)
-            { "{{CB_Cash}}", TemplateConstants.UncheckedBox },
-            { "{{CB_Credit}}", TemplateConstants.UncheckedBox },
-
-            // Người gửi mẫu và người nhận mẫu
-            { "{{SampleSender}}", input.ContactPerson ?? "" },
-            { "{{SampleReceiver}}", string.IsNullOrWhiteSpace($"{_currentUser.SurName} {_currentUser.Name}".Trim()) ? _currentUser.UserName ?? "" : $"{_currentUser.SurName} {_currentUser.Name}".Trim() }
-        };
-
-        return placeholders;
     }
 
     /// <summary>
@@ -2839,18 +2724,14 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
         var methodDict = await GetTestMethodDictAsync(
             samples.SelectMany(s => s.Indicators.Select(i => i.TestMethodId)));
 
+        // Phiếu chưa lưu: loại mẫu lấy theo loại mẫu của các chỉ tiêu đã chọn
+        var specimenTypeNameDict = await GetSpecimenTypeNameDictAsync(
+            samples.SelectMany(s => s.Indicators.Select(i => i.SpecimenTypeId)));
+
         foreach (var sample in samples.OrderBy(s => s.SampleCode))
         {
             // Build indicator details with parent-child grouping
             var indicatorDetails = BuildPreviewIndicatorSubTableWithGrouping(sample.Indicators, indicatorDict, methodDict);
-
-            var indicatorNames = sample.Indicators
-                .Select(i => i.IndicatorName)
-                .Where(name => !string.IsNullOrEmpty(name))
-                .ToList();
-            var indicatorsText = indicatorNames.Count > 0
-                ? string.Join("\n", indicatorNames.Select(name => $"- {name}"))
-                : "";
 
             tableData.Add(new TestRequestSampleTableRow
             {
@@ -2859,7 +2740,11 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
                 SampleName = sample.SampleName ?? "",
                 Quantity = sample.SampleQuantity ?? "",
                 SampleInfo = sample.StatusText ?? "",
-                Indicators = indicatorsText,
+                SampleType = JoinDistinct(sample.Indicators.Select(i => i.SpecimenTypeId.HasValue
+                    ? specimenTypeNameDict.GetValueOrDefault(i.SpecimenTypeId.Value)
+                    : null)),
+                // Phiếu chưa lưu chưa có trạng thái huỷ / từ chối → cộng toàn bộ đơn giá
+                TotalPrice = sample.Indicators.Sum(i => i.UnitPrice),
                 IndicatorDetails = indicatorDetails
             });
         }
@@ -3014,15 +2899,16 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
     /// Build sample table data for test request form
     /// Supports parent-child indicator grouping: Parent displays with its children
     /// </summary>
-    private async Task<List<TestRequestSampleTableRow>> BuildSampleTableDataAsync(List<TestRequestSample> samples)
+    private async Task<List<TestRequestSampleTableRow>> BuildSampleTableDataAsync(
+        List<TestRequestSample> samples,
+        List<TestRequestSampleIndicator> allSampleIndicators,
+        ISet<Guid> costExcludedIndicatorIds)
     {
         var tableData = new List<TestRequestSampleTableRow>();
         int rowIndex = 1;
 
-        // Get all sample indicator IDs
-        var sampleIds = samples.Select(s => s.Id).ToList();
-        var allSampleIndicators = await _sampleIndicatorRepository.GetListAsync(
-            x => sampleIds.Contains(x.TestRequestSampleId));
+        var orderedSamples = samples.OrderBy(s => s.SampleCode).ToList();
+        var specimenTypeNames = await ResolveSpecimenTypeNamesAsync(orderedSamples);
 
         // Get indicator details
         var indicatorIds = allSampleIndicators.Select(si => si.IndicatorId).Distinct().ToList();
@@ -3033,24 +2919,18 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
 
         var methodDict = await GetTestMethodDictAsync(allSampleIndicators.Select(si => si.TestMethodId));
 
-        foreach (var sample in samples.OrderBy(s => s.SampleCode))
+        for (var i = 0; i < orderedSamples.Count; i++)
         {
+            var sample = orderedSamples[i];
+
             // Get sample indicators for this sample with their prices
             var sampleIndicatorList = allSampleIndicators
                 .Where(si => si.TestRequestSampleId == sample.Id)
                 .ToList();
 
             // Build indicator details for sub-table with parent-child grouping
+            // BA chốt: in đủ mọi chỉ tiêu (kể cả KH huỷ / bị từ chối) kèm đơn giá; chỉ tổng tiền mới loại ra
             var indicatorDetails = BuildIndicatorSubTableWithGrouping(sampleIndicatorList, indicatorDict, methodDict);
-
-            // Format indicators as list with - prefix and newline (for fallback/old template)
-            var indicatorNames = sampleIndicatorList
-                .Select(si => SnapIndicatorName(si, indicatorDict.GetValueOrDefault(si.IndicatorId)))
-                .Where(name => !string.IsNullOrEmpty(name))
-                .ToList();
-            var indicatorsText = indicatorNames.Count > 0
-                ? string.Join("\n", indicatorNames.Select(name => $"- {name}"))
-                : "";
 
             tableData.Add(new TestRequestSampleTableRow
             {
@@ -3059,7 +2939,12 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
                 SampleName = sample.SampleName ?? "",
                 Quantity = sample.SampleQuantity ?? "",
                 SampleInfo = sample.StatusText ?? "",
-                Indicators = indicatorsText,
+                SampleType = !string.IsNullOrWhiteSpace(specimenTypeNames[i])
+                    ? specimenTypeNames[i]!
+                    : JoinDistinct(sampleIndicatorList.Select(si => si.SpecimenTypeName)),
+                TotalPrice = sampleIndicatorList
+                    .Where(si => !costExcludedIndicatorIds.Contains(si.Id))
+                    .Sum(si => si.UnitPrice),
                 IndicatorDetails = indicatorDetails
             });
         }
@@ -3221,26 +3106,6 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             row.TestMethodFormattedName = SnapRequestMethodFormattedName(sampleIndicator, method);
         }
         return row;
-    }
-
-    /// <summary>
-    /// Process test request form document with sample table
-    /// </summary>
-    private void ProcessTestRequestFormDocumentWithTable(string filePath, Dictionary<string, string> placeholders, List<TestRequestSampleTableRow> sampleTableData)
-    {
-        using var document = WordprocessingDocument.Open(filePath, true);
-        var mainPart = document.MainDocumentPart;
-        if (mainPart?.Document?.Body == null) return;
-
-        var body = mainPart.Document.Body;
-
-        // Process sample table first
-        ProcessSampleTable(body, sampleTableData);
-
-        // Replace placeholders in entire document (including textboxes, headers, footers)
-        ReplacePlaceholdersInDocument(mainPart, placeholders);
-
-        mainPart.Document.Save();
     }
 
     /// <summary>
@@ -3634,373 +3499,6 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
         if (!tabs.Elements<TabStop>().Any())
         {
             tabs.Remove();
-        }
-    }
-
-    /// <summary>
-    /// Trim dots from end of string (handles regular dots and Unicode dots)
-    /// </summary>
-    private static string TrimEndDots(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return text;
-        return text.TrimEnd(DotCharacters);
-    }
-
-    /// <summary>
-    /// Trim dots from start of string (handles regular dots and Unicode dots)
-    /// </summary>
-    private static string TrimStartDots(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return text;
-        return text.TrimStart(DotCharacters);
-    }
-
-    /// <summary>
-    /// Count dots at end of string (trailing dots)
-    /// </summary>
-    private static int CountTrailingDots(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return 0;
-        int count = 0;
-        for (int i = text.Length - 1; i >= 0; i--)
-        {
-            if (DotCharacters.Contains(text[i]))
-                count++;
-            else
-                break;
-        }
-        return count;
-    }
-
-    /// <summary>
-    /// Count dots at start of string (leading dots)
-    /// </summary>
-    private static int CountLeadingDots(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return 0;
-        int count = 0;
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (DotCharacters.Contains(text[i]))
-                count++;
-            else
-                break;
-        }
-        return count;
-    }
-
-    /// <summary>
-    /// Process sample table in test request form
-    /// </summary>
-    private void ProcessSampleTable(Body body, List<TestRequestSampleTableRow> tableData)
-    {
-        // Helper to get text from row's direct cells only
-        string GetDirectRowText(TableRow row)
-        {
-            var texts = new List<string>();
-            foreach (var cell in row.Elements<TableCell>())
-            {
-                foreach (var para in cell.Elements<Paragraph>())
-                {
-                    texts.Add(string.Concat(para.Descendants<Text>().Select(t => t.Text ?? "")));
-                }
-            }
-            return string.Join("", texts);
-        }
-
-        // Find the table containing sample row placeholders
-        var allTables = body.Descendants<Table>().ToList();
-        Table? targetTable = null;
-        TableRow? templateRow = null;
-
-        foreach (var table in allTables.AsEnumerable().Reverse())
-        {
-            var directRows = table.Elements<TableRow>().ToList();
-            foreach (var row in directRows)
-            {
-                var rowText = GetDirectRowText(row);
-
-                // Look for sample table markers - allow rows with or without nested tables
-                if (rowText.Contains("{{TestRequestTable}}") || rowText.Contains("{{NameOfSample}}"))
-                {
-                    targetTable = table;
-                    templateRow = row;
-                    _logger.LogInformation("Found template row with text: {RowText}, has nested table: {HasNested}",
-                        rowText.Substring(0, Math.Min(100, rowText.Length)),
-                        row.Descendants<Table>().Any());
-                    break;
-                }
-            }
-            if (targetTable != null) break;
-        }
-
-        if (targetTable == null || templateRow == null) return;
-
-        var allRows = targetTable.Elements<TableRow>().ToList();
-        var templateRowIndex = allRows.IndexOf(templateRow);
-        if (templateRowIndex < 0) return;
-
-        // Clone template row
-        var templateClone = (TableRow)templateRow.CloneNode(true);
-        templateRow.Remove();
-
-        // Re-get rows after removal
-        allRows = targetTable.Elements<TableRow>().ToList();
-
-        // Determine insert position
-        TableRow? insertAfterRow = null;
-        if (templateRowIndex > 0 && allRows.Count > 0)
-        {
-            insertAfterRow = allRows[templateRowIndex - 1];
-        }
-
-        // Create and insert data rows
-        foreach (var data in tableData)
-        {
-            var newRow = CloneAndFillSampleRow(templateClone, data);
-
-            if (insertAfterRow != null)
-            {
-                insertAfterRow.InsertAfterSelf(newRow);
-                insertAfterRow = newRow;
-            }
-            else
-            {
-                var firstRow = targetTable.Elements<TableRow>().FirstOrDefault();
-                if (firstRow != null)
-                {
-                    firstRow.InsertBeforeSelf(newRow);
-                }
-                else
-                {
-                    targetTable.AppendChild(newRow);
-                }
-                insertAfterRow = newRow;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Clone and fill sample row with data
-    /// </summary>
-    private TableRow CloneAndFillSampleRow(TableRow template, TestRequestSampleTableRow data)
-    {
-        data.SampleCode = data.SampleCode?.Trim() ?? "";
-        data.SampleName = data.SampleName?.Trim() ?? "";
-        data.Quantity = data.Quantity?.Trim() ?? "";
-        data.SampleInfo = data.SampleInfo?.Trim() ?? "";
-        data.Indicators = data.Indicators?.Trim() ?? "";
-
-        var newRow = (TableRow)template.CloneNode(true);
-
-        // Remove fixed row height to allow row to auto-expand with content
-        RemoveRowHeightConstraint(newRow);
-
-        // Allow page break inside row for long content
-        AllowPageBreakInRow(newRow);
-
-        // Enable text wrapping in all cells to prevent content overflow
-        EnableTextWrappingInRow(newRow);
-
-        // Note: Don't apply dashed borders for BM05 (phieu yeu cau) - keep original solid borders from template
-
-        // First, merge split placeholders in all paragraphs within the row
-        foreach (var para in newRow.Descendants<Paragraph>())
-        {
-            MergeSplitPlaceholders(para);
-        }
-
-        // Check if there's a nested sub-table for indicators
-        var nestedTable = newRow.Descendants<Table>().FirstOrDefault();
-        _logger.LogInformation("Looking for nested table in row. Found: {Found}, IndicatorDetails count: {Count}",
-            nestedTable != null, data.IndicatorDetails.Count);
-        if (nestedTable != null && data.IndicatorDetails.Count > 0)
-        {
-            _logger.LogInformation("Processing nested sub-table with {Count} indicators", data.IndicatorDetails.Count);
-            ProcessIndicatorSubTable(nestedTable, data.IndicatorDetails);
-        }
-
-        // Then replace placeholders in the main row (excluding nested table which is already processed)
-        foreach (var text in newRow.Descendants<Text>().ToList())
-        {
-            if (string.IsNullOrEmpty(text.Text)) continue;
-
-            // Skip if this text is inside a nested table (already processed)
-            if (text.Ancestors<Table>().Count() > 0 && nestedTable != null)
-            {
-                // Check if this text is inside the nested table
-                var parentTable = text.Ancestors<Table>().FirstOrDefault();
-                if (parentTable == nestedTable) continue;
-            }
-
-            // Handle {{SampleIndicators}} separately - need to insert line breaks (fallback for old template)
-            if (text.Text.Contains("{{SampleIndicators}}"))
-            {
-                ReplaceTextWithLineBreaks(text, "{{SampleIndicators}}", data.Indicators);
-            }
-            else
-            {
-                text.Text = text.Text
-                    .Replace("{{TestRequestTable}}", "")
-                    .Replace("{{No}}", data.No.ToString())
-                    .Replace("{{SampleCode}}", data.SampleCode)
-                    .Replace("{{NameOfSample}}", data.SampleName)
-                    .Replace("{{Quantity}}", data.Quantity)
-                    .Replace("{{SampleInfo}}", data.SampleInfo);
-            }
-        }
-
-        return newRow;
-    }
-
-    /// <summary>
-    /// Process indicator sub-table inside sample row
-    /// Handles {{SubTable}}{{SubNo}}, {{SubIndicator}}, {{SubPrice}} placeholders
-    /// </summary>
-    private void ProcessIndicatorSubTable(Table subTable, List<IndicatorSubTableRow> indicatorDetails)
-    {
-        // First, merge split placeholders in all paragraphs within the sub-table
-        foreach (var para in subTable.Descendants<Paragraph>())
-        {
-            MergeSplitPlaceholders(para);
-        }
-
-        // Find the template row containing {{SubTable}} or {{SubNo}}
-        TableRow? templateRow = null;
-        foreach (var row in subTable.Elements<TableRow>())
-        {
-            var rowText = string.Concat(row.Descendants<Text>().Select(t => t.Text ?? ""));
-            _logger.LogInformation("Sub-table row text: {RowText}", rowText);
-            if (rowText.Contains("{{SubTable}}") || rowText.Contains("{{SubNo}}") || rowText.Contains("{{SubIndicator}}"))
-            {
-                templateRow = row;
-                _logger.LogInformation("Found template row in sub-table");
-                break;
-            }
-        }
-
-        if (templateRow == null)
-        {
-            _logger.LogWarning("No template row found in sub-table. Available rows: {RowCount}", subTable.Elements<TableRow>().Count());
-            return;
-        }
-
-        // Clone template row and remove original
-        var templateClone = (TableRow)templateRow.CloneNode(true);
-        var templateRowParent = templateRow.Parent;
-        var templateRowIndex = templateRowParent?.Elements<TableRow>().ToList().IndexOf(templateRow) ?? 0;
-        templateRow.Remove();
-
-        // Get all rows after removal to determine insert position
-        var allRows = subTable.Elements<TableRow>().ToList();
-        TableRow? insertAfterRow = templateRowIndex > 0 && allRows.Count > 0
-            ? allRows[Math.Min(templateRowIndex - 1, allRows.Count - 1)]
-            : null;
-
-        // Create and insert data rows for each indicator
-        foreach (var indicator in indicatorDetails)
-        {
-            indicator.IndicatorName = indicator.IndicatorName?.Trim() ?? "";
-            indicator.IndicatorFormattedName = indicator.IndicatorFormattedName?.Trim();
-            indicator.UnitPrice = indicator.UnitPrice?.Trim() ?? "";
-
-            var newRow = (TableRow)templateClone.CloneNode(true);
-
-            // Note: Don't apply dashed borders for sub-table - keep original solid borders from template
-
-            // Merge split placeholders
-            foreach (var para in newRow.Descendants<Paragraph>())
-            {
-                MergeSplitPlaceholders(para);
-            }
-
-            // Replace placeholders in the new row
-            foreach (var text in newRow.Descendants<Text>().ToList())
-            {
-                if (string.IsNullOrEmpty(text.Text)) continue;
-
-                // Check if this text contains the SubIndicator placeholder
-                if (text.Text.Contains("{{SubIndicator}}"))
-                {
-                    // Use formatted name if available, otherwise plain name
-                    var indicatorDisplayName = !string.IsNullOrEmpty(indicator.IndicatorFormattedName)
-                        ? indicator.IndicatorFormattedName
-                        : indicator.IndicatorName;
-
-                    // If name contains HTML or newlines, we need special handling
-                    var hasHtml = HtmlToOpenXmlConverter.ContainsHtmlTags(indicatorDisplayName);
-                    var hasNewlines = indicatorDisplayName?.Contains('\n') ?? false;
-
-                    if (hasHtml || hasNewlines)
-                    {
-                        // Replace other placeholders first
-                        text.Text = text.Text
-                            .Replace("{{SubTable}}", "")
-                            .Replace("{{SubNo}}", indicator.No.ToString())
-                            .Replace("{{SubPrice}}", indicator.UnitPrice);
-
-                        // Now handle SubIndicator with HTML/newlines
-                        ReplaceTextWithFormattedRuns(text, "{{SubIndicator}}", indicatorDisplayName);
-                    }
-                    else
-                    {
-                        // No HTML or newlines - simple replacement
-                        text.Text = text.Text
-                            .Replace("{{SubTable}}", "")
-                            .Replace("{{SubNo}}", indicator.No.ToString())
-                            .Replace("{{SubIndicator}}", indicatorDisplayName ?? "")
-                            .Replace("{{SubPrice}}", indicator.UnitPrice);
-                    }
-                }
-                else if (text.Text.Contains("{{TestMethod}}"))
-                {
-                    // Use formatted name if available, otherwise plain name
-                    var testMethodDisplayName = !string.IsNullOrEmpty(indicator.TestMethodFormattedName)
-                        ? indicator.TestMethodFormattedName
-                        : indicator.TestMethodName;
-
-                    text.Text = text.Text
-                        .Replace("{{SubTable}}", "")
-                        .Replace("{{SubNo}}", indicator.No.ToString())
-                        .Replace("{{SubPrice}}", indicator.UnitPrice);
-
-                    if (HtmlToOpenXmlConverter.ContainsHtmlTags(testMethodDisplayName) || testMethodDisplayName.Contains('\n'))
-                    {
-                        ReplaceTextWithFormattedRuns(text, "{{TestMethod}}", testMethodDisplayName);
-                    }
-                    else
-                    {
-                        text.Text = text.Text.Replace("{{TestMethod}}", testMethodDisplayName);
-                    }
-                }
-                else
-                {
-                    text.Text = text.Text
-                        .Replace("{{SubTable}}", "")
-                        .Replace("{{SubNo}}", indicator.No.ToString())
-                        .Replace("{{SubPrice}}", indicator.UnitPrice);
-                }
-            }
-
-            // Insert the new row
-            if (insertAfterRow != null)
-            {
-                insertAfterRow.InsertAfterSelf(newRow);
-                insertAfterRow = newRow;
-            }
-            else
-            {
-                var firstRow = subTable.Elements<TableRow>().FirstOrDefault();
-                if (firstRow != null)
-                {
-                    firstRow.InsertBeforeSelf(newRow);
-                }
-                else
-                {
-                    subTable.AppendChild(newRow);
-                }
-                insertAfterRow = newRow;
-            }
         }
     }
 
@@ -4622,7 +4120,10 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
         public string SampleName { get; set; } = "";
         public string Quantity { get; set; } = "";
         public string SampleInfo { get; set; } = "";
-        public string Indicators { get; set; } = "";
+        /// <summary>Loại mẫu (template QT.06-BM.02)</summary>
+        public string SampleType { get; set; } = "";
+        /// <summary>Tổng tiền chỉ tiêu của mẫu, đã loại chỉ tiêu KH huỷ / từ chối được KH xác nhận</summary>
+        public decimal TotalPrice { get; set; }
         public List<IndicatorSubTableRow> IndicatorDetails { get; set; } = new();
     }
 
@@ -4691,144 +4192,6 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
     }
 
     /// <summary>
-    /// Build placeholder dictionary for test request form (BM05)
-    /// </summary>
-    private Dictionary<string, string> BuildTestRequestFormPlaceholders(TestRequest testRequest, List<TestRequestSample> samples)
-    {
-        // Address = chỉ lấy địa chỉ người dùng nhập, không nối tỉnh/huyện/xã
-        var address = testRequest.Address ?? "";
-
-        // Build address parts - lowercase prefix hành chính (Tỉnh → tỉnh, Quận → quận, Phường/Xã → phường/xã)
-        var wardText = LowercaseAdministrativePrefix(testRequest.Ward, "Phường", "Xã");
-        var districtText = LowercaseAdministrativePrefix(testRequest.District, "Quận");
-        var provinceText = LowercaseAdministrativePrefix(testRequest.Province, "Tỉnh", "Thành phố");
-
-        // Calculate certified copies (KQTN yêu cầu - giấy chứng nhận)
-        var resultCopies = testRequest.ResultCopyCount ?? "";
-
-        // Get customer test method detail - chỉ hiển thị khi MethodCustomer = true
-        var customerTestMethod = testRequest.MethodCustomer ? (testRequest.MethodCustomerDetail ?? "") : "";
-
-        // Compare standard / conformity declaration
-        var compareStandard = testRequest.ConformityDeclaration ?? "";
-
-        // Other requirements
-        var otherRequirements = testRequest.OtherRequirements ?? "";
-
-        // Subcontract info
-        var subContractInfo = testRequest.SubContract ?? "";
-
-        // Format dates
-        // DateReceiving = Ngày trả kết quả (ResultDeliveryDate), không phải RequestDate
-        var dateReceiving = testRequest.ResultDeliveryDate?.ToString("dd/MM/yyyy") ?? "";
-        var contractDate = testRequest.ContractDate?.ToString("dd/MM/yyyy") ?? "";
-        var formPrintedDate = testRequest.FormPrintedDate?.ToString("dd/MM/yyyy") ?? "";
-        var currentDateText = DateTime.Now.ToString("dd/MM/yyyy");
-
-        // Total amount formatting - Mẫu nhiệm vụ hiển thị 0
-        var actualTotalCost = testRequest.SampleTypeTask ? 0 : testRequest.TotalCost;
-        var totalAmount = actualTotalCost.ToString("N0");
-        var totalByText = testRequest.SampleTypeTask
-            ? "Không đồng"
-            : ConvertNumberToVietnameseWords(actualTotalCost);
-
-        // Receipt number
-        var receiptNumber = testRequest.ReceiptNumber ?? "";
-
-        var placeholders = new Dictionary<string, string>
-        {
-            // Text fields
-            { "{{ContractNo}}", testRequest.ContractNumber ?? "" },
-            { "{{Customer}}", testRequest.CustomerName },
-            { "{{Adress}}", address },  // Note: template may have typo
-            { "{{Address}}", address },
-            { "{{Ward}}", wardText },
-            { "{{District}}", districtText },
-            { "{{Province}}", provinceText },
-            { "{{TaxNo}}", testRequest.TaxCode ?? "" },
-            { "{{ContactPerson}}", testRequest.ContactPerson ?? "" },
-            { "{{PhoneNumber}}", testRequest.Phone ?? "" },
-            { "{{Email}}", testRequest.Email ?? "" },
-            { "{{SampleTotal}}", testRequest.TotalSampleCount.ToString() },
-            { "{{ResultCopies}}", resultCopies },
-            { "{{CertifiedCopies}}", resultCopies }, // Same as ResultCopies
-            { "{{CustomerTestMethod}}", customerTestMethod },
-            { "{{CompareStandard}}", compareStandard },
-            { "{{OtherRequirements}}", otherRequirements },
-            { "{{SubContractInfo}}", subContractInfo },
-            { "{{DateReceiving}}", dateReceiving },
-            { "{{DateOfReceiving}}", contractDate },
-            { "{{TotalAmount}}", totalAmount },
-            { "{{TotalByText}}", totalByText },
-            { "{{ReceiptNumberTTDV}}", receiptNumber },
-            { "{{CurrentDate}}", currentDateText },
-            { "{{FormPrintedDate}}", formPrintedDate },
-
-            // Checkbox - Test Method
-            { "{{CB_TestMethod_Center}}", testRequest.MethodWestHighlandInstitute ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_TestMethod_Customer}}", testRequest.MethodCustomer ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Report Language
-            { "{{CB_Report_VN}}", testRequest.ResultLanguage == ResultLanguage.Vietnamese ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Report_EN}}", testRequest.ResultLanguage == ResultLanguage.English ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Report_Both}}", testRequest.ResultLanguage == ResultLanguage.VietnameseAndEnglish ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Separate Results
-            { "{{CB_SeparateResult}}", testRequest.SeparatePassedResults ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Sampling Requirement
-            { "{{CB_Sampling_Center}}", testRequest.SamplingRequirement == SamplingRequirement.LabSampling ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Sampling_Customer}}", testRequest.SamplingRequirement == SamplingRequirement.CustomerSampling ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Delivery Method
-            { "{{CB_Delivery_Direct}}", testRequest.DeliveryDirectPickup ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Delivery_Post}}", testRequest.DeliveryPostal ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Return Sample
-            { "{{CB_ReturnSample}}", testRequest.ReturnStoredSample ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Agree Terms
-            { "{{CB_AgreeTerms}}", testRequest.AgreeTerms ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Sample Type
-            { "{{CB_Service}}", testRequest.SampleTypeService ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Contract}}", testRequest.SampleTypeContract ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_QLNN}}", testRequest.SampleTypeTask ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_MGS}}", testRequest.SampleTypeSurveillance ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_SubContract}}", testRequest.SampleTypeSubContract ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Sample Storage
-            { "{{CB_Save_No}}", testRequest.SampleStorage == SampleStorageOption.No ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-            { "{{CB_Save_Yes}}", testRequest.SampleStorage == SampleStorageOption.Yes ? TemplateConstants.CheckedBox : TemplateConstants.UncheckedBox },
-
-            // Checkbox - Payment Method (disabled - paymentReceived field is not used in form)
-            { "{{CB_Cash}}", TemplateConstants.UncheckedBox },
-            { "{{CB_Credit}}", TemplateConstants.UncheckedBox },
-
-            // Người gửi mẫu và người nhận mẫu
-            { "{{SampleSender}}", testRequest.ContactPerson ?? "" },
-            { "{{SampleReceiver}}", string.IsNullOrWhiteSpace($"{_currentUser.SurName} {_currentUser.Name}".Trim()) ? _currentUser.UserName ?? "" : $"{_currentUser.SurName} {_currentUser.Name}".Trim() }
-        };
-
-        return placeholders;
-    }
-
-    /// <summary>
-    /// Process test request form document and replace placeholders
-    /// </summary>
-    private void ProcessTestRequestFormDocument(string filePath, Dictionary<string, string> placeholders)
-    {
-        using var document = WordprocessingDocument.Open(filePath, true);
-        var body = document.MainDocumentPart?.Document?.Body;
-        if (body == null) return;
-
-        // Replace placeholders in body
-        ReplacePlaceholdersInBody(body, placeholders);
-
-        document.MainDocumentPart?.Document?.Save();
-    }
-
-    /// <summary>
     /// Lowercase prefix hành chính: "Tỉnh Đắk Lắk" → "tỉnh Đắk Lắk", "Quận 1" → "quận 1", etc.
     /// </summary>
     private static string ComputeIndicatorHash(List<Guid> sortedIds)
@@ -4849,82 +4212,6 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             }
         }
         return value;
-    }
-
-    /// <summary>
-    /// Convert number to Vietnamese words (simplified version)
-    /// </summary>
-    private string ConvertNumberToVietnameseWords(decimal number)
-    {
-        if (number == 0) return "Không đồng";
-
-        var intPart = (long)number;
-        if (intPart == 0) return "Không đồng";
-
-        var result = ConvertLongToVietnameseWords(intPart) + " đồng";
-        return char.ToUpper(result[0]) + result.Substring(1);
-    }
-
-    private string ConvertLongToVietnameseWords(long number)
-    {
-        if (number == 0) return "không";
-
-        var units = new[] { "", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín" };
-        var result = "";
-
-        // Billions (tỷ)
-        if (number >= 1_000_000_000)
-        {
-            result += ConvertLongToVietnameseWords(number / 1_000_000_000) + " tỷ ";
-            number %= 1_000_000_000;
-        }
-
-        // Millions (triệu)
-        if (number >= 1_000_000)
-        {
-            result += ConvertLongToVietnameseWords(number / 1_000_000) + " triệu ";
-            number %= 1_000_000;
-        }
-
-        // Thousands (nghìn)
-        if (number >= 1000)
-        {
-            result += ConvertLongToVietnameseWords(number / 1000) + " nghìn ";
-            number %= 1000;
-        }
-
-        // Hundreds (trăm)
-        if (number >= 100)
-        {
-            result += units[number / 100] + " trăm ";
-            number %= 100;
-        }
-
-        // Tens and units
-        if (number >= 10)
-        {
-            if (number >= 20)
-            {
-                result += units[number / 10] + " mươi ";
-                number %= 10;
-                if (number == 1) result += "mốt";
-                else if (number == 5) result += "lăm";
-                else if (number > 0) result += units[number];
-            }
-            else if (number >= 10)
-            {
-                result += "mười ";
-                number %= 10;
-                if (number == 5) result += "lăm";
-                else if (number > 0) result += units[number];
-            }
-        }
-        else if (number > 0)
-        {
-            result += units[number];
-        }
-
-        return result.Trim();
     }
 
     /// <summary>

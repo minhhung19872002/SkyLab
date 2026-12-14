@@ -533,29 +533,35 @@ public partial class ResultFormAppService
 
         foreach (var root in roots.Where(r => r != null))
         {
-            foreach (var para in root!.Descendants<Paragraph>().ToList())
+            ReplaceQT10PlaceholdersIn(root!, values);
+        }
+    }
+
+    /// <summary>Thay placeholder trong 1 vùng (body / bảng / dòng), giữ định dạng từng run</summary>
+    private static void ReplaceQT10PlaceholdersIn(OpenXmlElement root, Dictionary<string, string> values)
+    {
+        foreach (var para in root.Descendants<Paragraph>().ToList())
+        {
+            // Chỉ Text thuộc trực tiếp đoạn này (không lấy Text của đoạn lồng trong textbox)
+            var texts = para.Descendants<Text>()
+                .Where(t => t.Ancestors<Paragraph>().FirstOrDefault() == para)
+                .ToList();
+            if (!texts.Any(t => t.Text?.Contains('{') == true)) continue;
+
+            JoinSplitQT10Placeholders(texts);
+
+            foreach (var text in texts)
             {
-                // Chỉ Text thuộc trực tiếp đoạn này (không lấy Text của đoạn lồng trong textbox)
-                var texts = para.Descendants<Text>()
-                    .Where(t => t.Ancestors<Paragraph>().FirstOrDefault() == para)
-                    .ToList();
-                if (!texts.Any(t => t.Text?.Contains('{') == true)) continue;
-
-                JoinSplitQT10Placeholders(texts);
-
-                foreach (var text in texts)
+                if (string.IsNullOrEmpty(text.Text) || !text.Text.Contains("{{")) continue;
+                var replaced = text.Text;
+                foreach (var (key, value) in values)
                 {
-                    if (string.IsNullOrEmpty(text.Text) || !text.Text.Contains("{{")) continue;
-                    var replaced = text.Text;
-                    foreach (var (key, value) in values)
-                    {
-                        replaced = replaced.Replace(key, value);
-                    }
-                    if (replaced != text.Text)
-                    {
-                        text.Text = replaced;
-                        text.Space = SpaceProcessingModeValues.Preserve;
-                    }
+                    replaced = replaced.Replace(key, value);
+                }
+                if (replaced != text.Text)
+                {
+                    text.Text = replaced;
+                    text.Space = SpaceProcessingModeValues.Preserve;
                 }
             }
         }

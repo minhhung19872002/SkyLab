@@ -118,6 +118,27 @@ export interface PreviewTestRequestFormInput {
   contactPerson?: string;
   phone?: string;
   email?: string;
+  fax?: string;
+  // Template QT.06-BM.02: đơn vị nhận báo cáo / xuất hoá đơn / yêu cầu KH
+  reportRecipientIsOther?: boolean;
+  reportRecipientName?: string;
+  reportRecipientAddress?: string;
+  reportRecipientContactPerson?: string;
+  reportRecipientPhone?: string;
+  reportRecipientEmail?: string;
+  invoiceIsOther?: boolean;
+  invoiceCompanyName?: string;
+  invoiceTaxCode?: string;
+  invoiceContactPerson?: string;
+  invoicePhone?: string;
+  invoiceEmail?: string;
+  deliveryEmail?: boolean;
+  deliveryFax?: boolean;
+  publicResultViaQr?: boolean;
+  sampleStorageDays?: number;
+  subcontractor?: string;
+  otherServices?: { name: string; price: number }[];
+  comparisonStandards?: { standardId?: string | null; name: string }[];
   totalSampleCount: number;
   methodWestHighlandInstitute: boolean;
   methodCustomer: boolean;

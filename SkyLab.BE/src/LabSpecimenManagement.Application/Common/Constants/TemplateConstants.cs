@@ -37,9 +37,9 @@ public static class TemplateConstants
     public const string TemplateBM02_2Lab = "Form trả KQ tổng hợp - BM02-QT13-BCKQ_3.2.template_2lab.docx";
 
     /// <summary>
-    /// BM05 - Phiếu yêu cầu (request form)
+    /// QT.06-BM.02 - Phiếu yêu cầu thử nghiệm 2026 (nút "In phiếu TN" / "Xem trước")
     /// </summary>
-    public const string TemplateBM05 = "BM01-QT07- XXYCĐNHĐ_4.0 phieu yeu cau.template.docx";
+    public const string TemplateQT06_BM02 = "QT.06-BM.02 -Phiếu yêu cầu thử nghiệm 2026.template.docx";
 
     /// <summary>
     /// BM03-QT07 - Sổ quản lý mẫu (phiếu bàn giao KH).

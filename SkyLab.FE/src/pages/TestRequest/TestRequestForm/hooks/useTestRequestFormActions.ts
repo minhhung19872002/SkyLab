@@ -1426,6 +1426,8 @@ export const useTestRequestFormActions = ({
           ? values.requestDate.toISOString()
           : new Date().toISOString(),
         notes: values.notes || undefined,
+        subcontractor: values.subcontractor?.trim() || undefined,
+        ...toCustomerRequirementPayload(values),
         samples: samples.map((sample, index) => {
           // Group by specimenTypeId để check combo riêng từng loại mẫu
           const previewGrouped: Record<string, (string | undefined)[]> = {};

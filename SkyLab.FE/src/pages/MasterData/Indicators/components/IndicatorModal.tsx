@@ -1,4 +1,4 @@
-import { Modal, Form, Select, Tooltip, Button, Divider } from "antd";
+import { Modal, Form, Input, Select, Tooltip, Button, Divider } from "antd";
 import { Controller, UseFormReturn, useFieldArray } from "react-hook-form";
 import Icon, { DeleteOutlined, PlusOutlined } from "../../../../components/common/Icon";
 import { IndicatorDto } from "../types";
@@ -117,7 +117,7 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
         <Form.Item
           label={
             <span>
-              Tên chỉ tiêu{" "}
+              Tên chỉ tiêu (Tiếng Việt){" "}
               <Tooltip
                 title={
                   <div>
@@ -151,6 +151,25 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
                   setValue("name", plainText);
                 }}
                 placeholder="Tên chỉ tiêu"
+              />
+            )}
+          />
+        </Form.Item>
+        <Form.Item
+          label="Tên chỉ tiêu (Tiếng Anh)"
+          validateStatus={errors.englishName ? "error" : ""}
+          help={errors.englishName?.message}
+        >
+          <Controller
+            name="englishName"
+            control={control}
+            render={({ field }) => (
+              <Input
+                {...field}
+                value={field.value ?? ""}
+                placeholder="Tên chỉ tiêu tiếng Anh (không bắt buộc)"
+                maxLength={256}
+                allowClear
               />
             )}
           />

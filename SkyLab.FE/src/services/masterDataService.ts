@@ -340,6 +340,8 @@ export interface IndicatorDto {
   name: string;
   /** Tên có định dạng HTML (bold, italic, underline, sub, sup) */
   formattedName?: string;
+  /** Tên chỉ tiêu tiếng Anh (không bắt buộc) */
+  englishName?: string | null;
   isActive: boolean;
   indicatorGroupId?: string | null;
   indicatorGroupName?: string | null;
@@ -362,6 +364,8 @@ export interface CreateIndicatorDto {
   name: string;
   /** Tên có định dạng HTML */
   formattedName?: string;
+  /** Tên chỉ tiêu tiếng Anh (không bắt buộc) */
+  englishName?: string | null;
   isActive: boolean;
   indicatorGroupId?: string | null;
   laboratoryId: string;
@@ -372,6 +376,8 @@ export interface UpdateIndicatorDto {
   name: string;
   /** Tên có định dạng HTML */
   formattedName?: string;
+  /** Tên chỉ tiêu tiếng Anh (không bắt buộc) */
+  englishName?: string | null;
   isActive: boolean;
   indicatorGroupId?: string | null;
   laboratoryId: string;
@@ -404,6 +410,8 @@ export interface UpsertSubIndicatorDto {
 export interface UpdateIndicatorWithSubsDto {
   name: string;
   formattedName?: string;
+  /** Tên chỉ tiêu tiếng Anh (không bắt buộc) */
+  englishName?: string | null;
   isActive: boolean;
   indicatorGroupId?: string | null;
   laboratoryId: string;

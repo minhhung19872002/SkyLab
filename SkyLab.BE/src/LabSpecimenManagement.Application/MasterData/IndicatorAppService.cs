@@ -147,7 +147,8 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         {
             IsActive = input.IsActive,
             SortOrder = input.SortOrder,
-            FormattedName = SanitizeHtml(input.FormattedName)
+            FormattedName = SanitizeHtml(input.FormattedName),
+            EnglishName = NormalizeEnglishName(input.EnglishName)
         };
 
         await _indicatorRepository.InsertAsync(entity);
@@ -279,6 +280,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
         await EnsureRenameAllowedAsync(entity, newName);
         entity.Name = newName;
         entity.FormattedName = SanitizeHtml(input.FormattedName);
+        entity.EnglishName = NormalizeEnglishName(input.EnglishName);
         entity.IsActive = input.IsActive;
         entity.IndicatorGroupId = input.IndicatorGroupId;
         entity.LaboratoryId = input.LaboratoryId;
@@ -311,6 +313,7 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
             .ToList());
         entity.Name = newName;
         entity.FormattedName = SanitizeHtml(input.FormattedName);
+        entity.EnglishName = NormalizeEnglishName(input.EnglishName);
         entity.IsActive = input.IsActive;
         entity.IndicatorGroupId = input.IndicatorGroupId;
         entity.LaboratoryId = input.LaboratoryId;
@@ -1058,6 +1061,12 @@ public class IndicatorAppService : ApplicationService, IIndicatorAppService
     /// <summary>
     /// Sanitize HTML to only allow safe formatting tags (bold, italic, underline, sub, sup)
     /// </summary>
+    private static string? NormalizeEnglishName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        return StringHelper.NormalizeAndTrim(name);
+    }
+
     private static string? SanitizeHtml(string? html)
     {
         if (string.IsNullOrWhiteSpace(html))

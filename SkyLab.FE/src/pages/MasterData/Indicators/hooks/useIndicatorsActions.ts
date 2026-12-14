@@ -79,6 +79,7 @@ export const useIndicatorsActions = ({
       laboratoryId: indicator.laboratoryId,
       name: indicator.name,
       formattedName: indicator.formattedName || indicator.name,
+      englishName: indicator.englishName ?? "",
       isActive: indicator.isActive,
       subIndicators,
     });
@@ -227,6 +228,7 @@ export const useIndicatorsActions = ({
         const updateData: UpdateIndicatorWithSubsDto = {
           name: data.name,
           formattedName: data.formattedName,
+          englishName: data.englishName?.trim() || null,
           isActive: data.isActive,
           indicatorGroupId: data.indicatorGroupId || null,
           laboratoryId: data.laboratoryId,
@@ -239,7 +241,11 @@ export const useIndicatorsActions = ({
         await indicatorService.updateWithSubs(editingIndicator.id, updateData);
         message.success("Cập nhật chỉ tiêu thành công!");
       } else {
-        await indicatorService.create({ ...data, indicatorGroupId: data.indicatorGroupId || null } as CreateIndicatorDto);
+        await indicatorService.create({
+          ...data,
+          englishName: data.englishName?.trim() || null,
+          indicatorGroupId: data.indicatorGroupId || null,
+        } as CreateIndicatorDto);
         message.success("Thêm chỉ tiêu thành công!");
       }
 

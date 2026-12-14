@@ -11,6 +11,11 @@ export const indicatorSchema = yup.object({
   laboratoryId: yup.string().required("Vui lòng chọn khoa phòng thực hiện"),
   name: yup.string().required("Vui lòng nhập tên chỉ tiêu"),
   formattedName: yup.string().optional(),
+  englishName: yup
+    .string()
+    .nullable()
+    .optional()
+    .max(256, "Tên chỉ tiêu tiếng Anh không được vượt quá 256 ký tự"),
   isActive: yup.boolean().default(true),
   subIndicators: yup.array().of(subIndicatorSchema).default([]),
 });

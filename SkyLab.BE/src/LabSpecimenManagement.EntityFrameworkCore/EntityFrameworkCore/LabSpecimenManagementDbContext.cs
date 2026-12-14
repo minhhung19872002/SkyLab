@@ -682,6 +682,7 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.Code).IsRequired().HasMaxLength(50);
             b.Property(x => x.Name).IsRequired().HasMaxLength(256);
             b.Property(x => x.FormattedName).HasMaxLength(1000);
+            b.Property(x => x.EnglishName).HasMaxLength(256);
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
             b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");

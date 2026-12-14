@@ -17,6 +17,10 @@ public class IndicatorDto : FullAuditedEntityDto<Guid>
     /// Nếu null thì hiển thị Name
     /// </summary>
     public string? FormattedName { get; set; }
+    /// <summary>
+    /// Tên chỉ tiêu tiếng Anh (không bắt buộc)
+    /// </summary>
+    public string? EnglishName { get; set; }
     public bool IsActive { get; set; }
     public Guid? IndicatorGroupId { get; set; }
     public string? IndicatorGroupName { get; set; }
@@ -61,6 +65,12 @@ public class CreateIndicatorDto
     [StringLength(1000, ErrorMessage = "Tên định dạng không được vượt quá 1000 ký tự")]
     public string? FormattedName { get; set; }
 
+    /// <summary>
+    /// Tên chỉ tiêu tiếng Anh (không bắt buộc)
+    /// </summary>
+    [StringLength(256, ErrorMessage = "Tên chỉ tiêu tiếng Anh không được vượt quá 256 ký tự")]
+    public string? EnglishName { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public Guid? IndicatorGroupId { get; set; }
@@ -90,6 +100,12 @@ public class UpdateIndicatorDto
     /// </summary>
     [StringLength(1000, ErrorMessage = "Tên định dạng không được vượt quá 1000 ký tự")]
     public string? FormattedName { get; set; }
+
+    /// <summary>
+    /// Tên chỉ tiêu tiếng Anh (không bắt buộc)
+    /// </summary>
+    [StringLength(256, ErrorMessage = "Tên chỉ tiêu tiếng Anh không được vượt quá 256 ký tự")]
+    public string? EnglishName { get; set; }
 
     public bool IsActive { get; set; }
 
@@ -228,6 +244,12 @@ public class UpdateIndicatorWithSubsDto
 
     [StringLength(1000)]
     public string? FormattedName { get; set; }
+
+    /// <summary>
+    /// Tên chỉ tiêu tiếng Anh (không bắt buộc)
+    /// </summary>
+    [StringLength(256, ErrorMessage = "Tên chỉ tiêu tiếng Anh không được vượt quá 256 ký tự")]
+    public string? EnglishName { get; set; }
 
     public bool IsActive { get; set; }
 

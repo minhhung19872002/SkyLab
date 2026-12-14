@@ -30,6 +30,11 @@ public class Indicator : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranc
     public string? FormattedName { get; set; }
 
     /// <summary>
+    /// Tên chỉ tiêu tiếng Anh (không bắt buộc) — dùng khi in kết quả song ngữ / tiếng Anh
+    /// </summary>
+    public string? EnglishName { get; set; }
+
+    /// <summary>
     /// Trạng thái hoạt động
     /// </summary>
     public bool IsActive { get; set; }

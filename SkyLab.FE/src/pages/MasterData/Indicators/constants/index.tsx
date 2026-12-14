@@ -30,6 +30,14 @@ export const getIndicatorColumns = (
     ),
   },
   {
+    title: "Tên chỉ tiêu (Tiếng Anh)",
+    dataIndex: "englishName",
+    key: "englishName",
+    width: 220,
+    render: (englishName: string | null | undefined) =>
+      englishName || <span style={{ color: "#bfbfbf" }}>-</span>,
+  },
+  {
     title: "Nhóm",
     dataIndex: "indicatorGroupName",
     key: "indicatorGroupName",

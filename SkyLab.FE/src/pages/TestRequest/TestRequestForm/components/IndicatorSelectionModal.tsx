@@ -29,10 +29,10 @@ import dayjs from "dayjs";
 import {
   IndicatorGroupDto,
   IndicatorDto,
+  LaboratoryDto,
   SpecimenTypeWithIndicatorsDto,
   SpecimenTypeDto,
   SampleTypeCategoryDto,
-  LaboratoryDto,
 } from "../../../../services/masterDataService";
 import type {
   QuickCreateIndicatorsFromTestRequestResult,
@@ -58,11 +58,13 @@ import {
   isEcoliIndicator,
 } from "../constants";
 import "./IndicatorSelectionModal.css";
+import { serviceKeysOf, treeServiceGroupsOf } from "../../../../utils/serviceGroupMembership";
 import { IndicatorNameEditModal } from "../../../../components/common";
 import {
   CustomIndicatorName,
   isSameIndicatorName,
 } from "../../../../utils/indicatorName";
+import { UNGROUPED_ID, indicatorGroupKey } from "../../../../utils/indicatorGroups";
 
 const { Text } = Typography;
 
@@ -86,6 +88,40 @@ const sortIndicatorsAlphabetically = (
     return nameA.localeCompare(nameB, "vi", { sensitivity: "base" });
   });
 };
+
+// Cây chọn chỉ tiêu theo "Dịch vụ & Bảng giá" (BA 02/12):
+// Cấp 1 Dịch vụ (ServiceGroup) → Cấp 2 Nền mẫu → Cấp 3 Chỉ tiêu → Cấp 4 Phương pháp
+const NO_SERVICE_KEY = "__no_service__";
+const ANY_SPECIMEN_KEY = "__any_specimen__";
+
+// Phạm vi 1 nhánh cây: tick ở nhánh nào chỉ chọn các dòng bảng giá của đúng nhánh đó
+type MethodScope = { serviceKey: string; specimenKey?: string };
+
+// BA 07/12: 1 bộ thuộc được nhiều tên dịch vụ → nằm ở mọi nhánh dịch vụ của nó (cùng 1 dòng giá)
+const inServiceBranch = (m: IndicatorMethodInfo, serviceKey: string): boolean =>
+  serviceKeysOf(m, NO_SERVICE_KEY).includes(serviceKey);
+const specimenKeyOf = (m: IndicatorMethodInfo): string =>
+  m.specimenTypeId || ANY_SPECIMEN_KEY;
+
+// Dòng bảng giá đã ngừng: dòng giá bị "Ngừng" hoặc dịch vụ cấp 1 ngừng hoạt động.
+// retired = true chỉ còn hiện khi phiếu đang sửa đã chọn sẵn dòng đó (isActive được bật lại cho cây)
+type PickableMethodInfo = IndicatorMethodInfo & { retired?: boolean };
+
+const isRetiredRow = (m: IndicatorMethodInfo): boolean =>
+  !m.isActive || m.serviceGroupIsActive === false;
+
+// 1 dòng bảng giá = chỉ tiêu cha × phương pháp × nền mẫu (chỉ tiêu con đi theo dòng của cha)
+const priceRowIdOf = (indicatorId: string, m: IndicatorMethodInfo): string =>
+  `${m.parentIndicatorId || indicatorId}_${m.testMethodId}_${m.specimenTypeId || "null"}`;
+
+const RetiredTag: React.FC = () => (
+  <Tag style={{ marginInlineEnd: 0, flexShrink: 0 }}>Ngừng</Tag>
+);
+
+const compareByName = (a: { name: string }, b: { name: string }): number =>
+  normalizeForSort(a.name).localeCompare(normalizeForSort(b.name), "vi", {
+    sensitivity: "base",
+  });
 
 // Component hiển thị tooltip chỉ khi text bị cắt (ellipsis)
 interface TruncateTooltipProps {
@@ -132,8 +168,6 @@ const TruncateTooltip: React.FC<TruncateTooltipProps> = ({
 
 interface IndicatorSelectionModalProps {
   visible: boolean;
-  /** Khoa phòng — chọn khoa thực hiện khi tạo nhanh chỉ tiêu */
-  laboratories?: LaboratoryDto[];
   onOk: () => void;
   onCancel: () => void;
   currentSampleKey: string | null;
@@ -208,6 +242,8 @@ interface IndicatorSelectionModalProps {
   isRequestCompleted?: boolean;
   testRequestId?: string;
   contractNumber?: string;
+  /** Khoa phòng — chọn khoa thực hiện khi tạo nhanh chỉ tiêu */
+  laboratories?: LaboratoryDto[];
   onQuickIndicatorCreated: (result: QuickCreateIndicatorResultItem) => void;
   // Tên chỉ tiêu trên phiếu (admin sửa), key "sampleKey_indicatorMethodKey"
   customIndicatorNames: Record<string, CustomIndicatorName>;
@@ -220,20 +256,17 @@ interface IndicatorSelectionModalProps {
 
 const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   visible,
-  laboratories = [],
   onOk,
   onCancel,
   currentSampleKey,
   tempSelectedIndicatorMethods,
   setTempSelectedIndicatorMethods,
-  indicatorMethodsMap,
+  indicatorMethodsMap: rawIndicatorMethodsMap,
   expandedIndicators,
   setExpandedIndicators,
   toggleIndicatorMethod,
   indicatorGroups,
   indicators,
-  expandedGroups,
-  setExpandedGroups,
   selectedGroupFilter,
   setGroupSelectorVisible,
   getFilteredIndicators,
@@ -252,7 +285,6 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   setExpandedLabGroups,
   currentSampleSpecimenTypeId,
   currentSampleSpecimenTypeName,
-  specimenTypeIndicatorIds,
   specimenTypeFilterActive,
   setSpecimenTypeFilterActive,
   specimenTypesWithIndicators,
@@ -266,12 +298,57 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   isRequestCompleted = false,
   testRequestId,
   contractNumber,
+  laboratories = [],
   onQuickIndicatorCreated,
   customIndicatorNames,
   getMasterIndicator,
   canEditIndicatorName,
   onIndicatorNameChange,
 }) => {
+  // Chỉ tiêu đã chọn sẵn lúc mở modal (phiếu cũ). Giữ cố định tới khi đóng modal
+  // để bỏ tick rồi tick lại được dòng đã ngừng.
+  const openedFor = visible ? (currentSampleKey ?? "") : null;
+  const [openSnapshot, setOpenSnapshot] = useState<{
+    openedFor: string | null;
+    keys: IndicatorMethodKey[];
+  }>({ openedFor: null, keys: [] });
+  if (openSnapshot.openedFor !== openedFor) {
+    setOpenSnapshot({
+      openedFor,
+      keys: openedFor === null ? [] : tempSelectedIndicatorMethods,
+    });
+  }
+
+  // Bảng giá dùng cho cây: dòng đã ngừng (dòng giá / dịch vụ) bị ẩn (isActive = false),
+  // trừ dòng phiếu đã chọn sẵn → vẫn hiện, gắn nhãn "Ngừng".
+  // Không bỏ dòng nào khỏi map: bảng "đã chọn" vẫn tra được tên / giá / chỉ tiêu con.
+  const indicatorMethodsMap = useMemo(() => {
+    const keptRowIds = new Set<string>();
+    openSnapshot.keys.forEach((key) => {
+      const { indicatorId, testMethodId, specimenTypeId } =
+        parseIndicatorMethodKey(key);
+      const m = rawIndicatorMethodsMap[indicatorId]?.find(
+        (x) =>
+          x.testMethodId === testMethodId &&
+          (x.specimenTypeId || null) === specimenTypeId,
+      );
+      if (m) keptRowIds.add(priceRowIdOf(indicatorId, m));
+    });
+    const result: Record<string, PickableMethodInfo[]> = {};
+    Object.entries(rawIndicatorMethodsMap).forEach(([indicatorId, methods]) => {
+      result[indicatorId] = methods.map((m) =>
+        isRetiredRow(m)
+          ? {
+              ...m,
+              retired: true,
+              isActive: keptRowIds.has(priceRowIdOf(indicatorId, m)),
+            }
+          : m,
+      );
+    });
+    return result;
+  }, [rawIndicatorMethodsMap, openSnapshot]);
+
   const [quickCreateVisible, setQuickCreateVisible] = useState(false);
   // Dòng chỉ tiêu đang sửa tên (IndicatorMethodKey)
   const [editingNameKey, setEditingNameKey] = useState<IndicatorMethodKey | null>(null);
@@ -778,11 +855,12 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
         !ind.parentIndicatorId &&
         indicatorMethodsMap[ind.id]?.some((m) => m.isActive),
     );
-    // Apply specimen type filter if active
-    // Nếu filter active mà specimenTypeIndicatorIds rỗng -> hiện danh sách rỗng
-    if (specimenTypeFilterActive) {
+    // Filter theo nền mẫu của mẫu: chỉ giữ chỉ tiêu có dòng "Dịch vụ & Bảng giá" thuộc nền mẫu đó
+    if (specimenTypeFilterActive && currentSampleSpecimenTypeId) {
       filtered = filtered.filter((ind) =>
-        specimenTypeIndicatorIds.includes(ind.id),
+        indicatorMethodsMap[ind.id]?.some(
+          (m) => m.isActive && m.specimenTypeId === currentSampleSpecimenTypeId,
+        ),
       );
     }
     return filtered;
@@ -790,7 +868,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     indicators,
     indicatorMethodsMap,
     specimenTypeFilterActive,
-    specimenTypeIndicatorIds,
+    currentSampleSpecimenTypeId,
   ]);
 
   // Level 3 (Chỉ tiêu) - default collapsed, không auto-expand
@@ -834,45 +912,40 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     }
   }, [selectedCategoryIds, filteredSpecimenTypeOptions]);
 
-  // Auto-expand all indicator groups when modal opens
-  useEffect(() => {
-    if (visible && expandedGroups.length === 0) {
-      const activeGroupIds = indicatorGroups.map((g) => g.id);
-      setExpandedGroups(activeGroupIds);
-    }
-  }, [visible, indicatorGroups]);
+  // Cấp 1 (Dịch vụ) mặc định mở hết — chỉ lưu các dịch vụ người dùng đã thu gọn
+  const [collapsedServiceKeys, setCollapsedServiceKeys] = useState<string[]>(
+    [],
+  );
 
-  // Helper: Toggle all methods of an indicator
-  // filterSpecimenTypeId: nếu có, chỉ toggle methods có specimenTypeId matching
+  // Các phương pháp (dòng bảng giá) đang hoạt động của 1 chỉ tiêu, giới hạn trong 1 nhánh cây
+  const methodsInScope = (
+    indicatorId: string,
+    scope?: MethodScope,
+  ): PickableMethodInfo[] => {
+    const methods =
+      indicatorMethodsMap[indicatorId]?.filter((m) => m.isActive) || [];
+    if (!scope) return methods;
+    return methods.filter(
+      (m) =>
+        inServiceBranch(m, scope.serviceKey) &&
+        (scope.specimenKey === undefined ||
+          specimenKeyOf(m) === scope.specimenKey),
+    );
+  };
+
+  // Helper: Toggle all methods of an indicator (trong phạm vi nhánh nếu có)
   const toggleAllMethodsOfIndicator = (
     indicatorId: string,
     select: boolean,
-    filterSpecimenTypeId?: string,
+    scope?: MethodScope,
   ) => {
-    let methods =
-      indicatorMethodsMap[indicatorId]?.filter((m) => m.isActive) || [];
-    // Filter theo specimenTypeId nếu có (loại bỏ methods không có nền mẫu)
-    if (filterSpecimenTypeId) {
-      methods = methods.filter(
-        (m) =>
-          m.specimenTypeId &&
-          m.specimenTypeName &&
-          m.specimenTypeId === filterSpecimenTypeId,
-      );
-    }
-    methods.forEach((method) => {
+    methodsInScope(indicatorId, scope).forEach((method) => {
       const isCurrentlySelected = isMethodSelected(
         indicatorId,
         method.testMethodId,
         method.specimenTypeId,
       );
-      if (select && !isCurrentlySelected) {
-        toggleIndicatorMethod(
-          indicatorId,
-          method.testMethodId,
-          method.specimenTypeId,
-        );
-      } else if (!select && isCurrentlySelected) {
+      if (select !== isCurrentlySelected) {
         toggleIndicatorMethod(
           indicatorId,
           method.testMethodId,
@@ -882,33 +955,23 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     });
   };
 
-  // Helper: Toggle all indicators in a group (within specimen type context)
+  // Helper: Toggle all indicators of a branch
   const toggleAllIndicatorsInGroup = (
     indicatorIds: string[],
     select: boolean,
-    filterSpecimenTypeId?: string,
+    scope?: MethodScope,
   ) => {
     indicatorIds.forEach((indId) => {
-      toggleAllMethodsOfIndicator(indId, select, filterSpecimenTypeId);
+      toggleAllMethodsOfIndicator(indId, select, scope);
     });
   };
 
   // Helper: Check if all methods of an indicator are selected
-  // filterSpecimenTypeId: nếu có, chỉ check methods có specimenTypeId matching (loại bỏ methods không có nền mẫu)
   const areAllMethodsSelected = (
     indicatorId: string,
-    filterSpecimenTypeId?: string,
+    scope?: MethodScope,
   ): boolean => {
-    let methods =
-      indicatorMethodsMap[indicatorId]?.filter((m) => m.isActive) || [];
-    if (filterSpecimenTypeId) {
-      methods = methods.filter(
-        (m) =>
-          m.specimenTypeId &&
-          m.specimenTypeName &&
-          m.specimenTypeId === filterSpecimenTypeId,
-      );
-    }
+    const methods = methodsInScope(indicatorId, scope);
     if (methods.length === 0) return false;
     return methods.every((m) =>
       isMethodSelected(indicatorId, m.testMethodId, m.specimenTypeId),
@@ -916,21 +979,11 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   };
 
   // Helper: Check if some (but not all) methods of an indicator are selected
-  // filterSpecimenTypeId: nếu có, chỉ check methods có specimenTypeId matching (loại bỏ methods không có nền mẫu)
   const areSomeMethodsSelected = (
     indicatorId: string,
-    filterSpecimenTypeId?: string,
+    scope?: MethodScope,
   ): boolean => {
-    let methods =
-      indicatorMethodsMap[indicatorId]?.filter((m) => m.isActive) || [];
-    if (filterSpecimenTypeId) {
-      methods = methods.filter(
-        (m) =>
-          m.specimenTypeId &&
-          m.specimenTypeName &&
-          m.specimenTypeId === filterSpecimenTypeId,
-      );
-    }
+    const methods = methodsInScope(indicatorId, scope);
     if (methods.length === 0) return false;
     const selectedCount = methods.filter((m) =>
       isMethodSelected(indicatorId, m.testMethodId, m.specimenTypeId),
@@ -939,77 +992,42 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   };
 
   // Helper: Check if all indicators in a list are fully selected
-  // filterSpecimenTypeId: nếu có, chỉ check methods có specimenTypeId matching
   const areAllIndicatorsSelected = (
     indicatorIds: string[],
-    filterSpecimenTypeId?: string,
+    scope?: MethodScope,
   ): boolean => {
     if (indicatorIds.length === 0) return false;
-    return indicatorIds.every((indId) =>
-      areAllMethodsSelected(indId, filterSpecimenTypeId),
-    );
+    return indicatorIds.every((indId) => areAllMethodsSelected(indId, scope));
   };
 
   // Helper: Check if some indicators in a list are selected (partial)
-  // filterSpecimenTypeId: nếu có, chỉ check methods có specimenTypeId matching (loại bỏ methods không có nền mẫu)
   const areSomeIndicatorsSelected = (
     indicatorIds: string[],
-    filterSpecimenTypeId?: string,
+    scope?: MethodScope,
   ): boolean => {
     if (indicatorIds.length === 0) return false;
-    let methods: IndicatorMethodInfo[];
-    const hasAnySelected = indicatorIds.some((indId) => {
-      methods = indicatorMethodsMap[indId]?.filter((m) => m.isActive) || [];
-      if (filterSpecimenTypeId) {
-        methods = methods.filter(
-          (m) =>
-            m.specimenTypeId &&
-            m.specimenTypeName &&
-            m.specimenTypeId === filterSpecimenTypeId,
-        );
-      }
-      return methods.some((m) =>
+    const hasAnySelected = indicatorIds.some((indId) =>
+      methodsInScope(indId, scope).some((m) =>
         isMethodSelected(indId, m.testMethodId, m.specimenTypeId),
-      );
-    });
-    return (
-      hasAnySelected &&
-      !areAllIndicatorsSelected(indicatorIds, filterSpecimenTypeId)
+      ),
     );
+    return hasAnySelected && !areAllIndicatorsSelected(indicatorIds, scope);
   };
 
   // Helper: Render indicator with methods (reusable)
-  // filterSpecimenTypeId: khi render trong context của một group nền mẫu cụ thể,
-  // chỉ hiển thị methods có specimenTypeId matching với group đó
+  // scope: nhánh Dịch vụ + Nền mẫu đang render — chỉ hiển thị phương pháp của đúng nhánh đó
   // isLastIndicator: true nếu đây là indicator cuối cùng trong group (để vẽ tree line)
   const renderIndicatorWithMethods = (
     ind: IndicatorDto,
     indentLevel: number = 1,
-    filterSpecimenTypeId?: string,
+    scope?: MethodScope,
     isLastIndicator: boolean = false,
   ) => {
-    // Filter methods
-    const allMethods =
-      indicatorMethodsMap[ind.id]?.filter((m) => m.isActive) || [];
-    let methods = allMethods;
-
-    // 1. Nếu có filterSpecimenTypeId (từ group nền mẫu), chỉ hiển thị methods có specimenTypeId matching
-    // Loại bỏ hoàn toàn các methods không có nền mẫu (check cả specimenTypeName để đảm bảo)
-    if (filterSpecimenTypeId) {
-      methods = allMethods.filter(
-        (m) =>
-          m.specimenTypeId &&
-          m.specimenTypeName &&
-          m.specimenTypeId === filterSpecimenTypeId,
-      );
-    }
-    // 2. Nếu specimenTypeFilterActive và sample có specimenTypeId, filter theo sample
-    else if (specimenTypeFilterActive && currentSampleSpecimenTypeId) {
-      methods = allMethods.filter(
-        (m) =>
-          m.specimenTypeId &&
-          m.specimenTypeName &&
-          m.specimenTypeId === currentSampleSpecimenTypeId,
+    let methods = methodsInScope(ind.id, scope);
+    // Không có nhánh: nếu đang lọc theo nền mẫu của mẫu thì chỉ giữ phương pháp của nền mẫu đó
+    if (!scope && specimenTypeFilterActive && currentSampleSpecimenTypeId) {
+      methods = methods.filter(
+        (m) => m.specimenTypeId === currentSampleSpecimenTypeId,
       );
     }
 
@@ -1026,9 +1044,8 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     // So method needs: paddingLeft + 18 + 8 = paddingLeft + 26
     const methodPaddingLeft =
       indentLevel === 1 ? 26 : indentLevel === 2 ? 62 : 26;
-    // Pass filterSpecimenTypeId to helper functions
-    const isAllSelected = areAllMethodsSelected(ind.id, filterSpecimenTypeId);
-    const isSomeSelected = areSomeMethodsSelected(ind.id, filterSpecimenTypeId);
+    const isAllSelected = areAllMethodsSelected(ind.id, scope);
+    const isSomeSelected = areSomeMethodsSelected(ind.id, scope);
 
     // Tree classes for Level 3 (Indicator)
     const level3ClassName =
@@ -1068,11 +1085,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
             indeterminate={isSomeSelected}
             onClick={(e) => e.stopPropagation()}
             onChange={() =>
-              toggleAllMethodsOfIndicator(
-                ind.id,
-                !isAllSelected,
-                filterSpecimenTypeId,
-              )
+              toggleAllMethodsOfIndicator(ind.id, !isAllSelected, scope)
             }
           />
           <TruncateTooltip
@@ -1184,6 +1197,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                       formattedName={method.testMethodFormattedName}
                     />
                   </TruncateTooltip>
+                  {method.retired && <RetiredTag />}
                   <span
                     style={{
                       fontSize: 14,
@@ -1203,9 +1217,9 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     );
   };
 
-  // Render content grouped by: Nhóm CT → Loại mẫu → Chỉ tiêu → Phương pháp
+  // Render cây theo "Dịch vụ & Bảng giá": Dịch vụ → Nền mẫu → Chỉ tiêu → Phương pháp
   const renderBySpecimenType = () => {
-    // Get all parent indicators with active methods (sub-indicators are auto-selected with parent)
+    // Chỉ tiêu cha có phương pháp hoạt động (chỉ tiêu con tự chọn theo cha)
     let activeIndicators = indicators.filter(
       (ind) =>
         ind.isActive &&
@@ -1213,79 +1227,18 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
         indicatorMethodsMap[ind.id]?.some((m) => m.isActive),
     );
 
-    // Apply specimen type filter if active (from current sample)
-    if (specimenTypeFilterActive) {
-      activeIndicators = activeIndicators.filter((ind) =>
-        specimenTypeIndicatorIds.includes(ind.id),
-      );
-    }
-
     // Apply indicator group filter if selected
     if (selectedGroupFilter !== "all") {
       activeIndicators = activeIndicators.filter(
-        (ind) => ind.indicatorGroupId === selectedGroupFilter,
+        (ind) => indicatorGroupKey(ind.indicatorGroupId) === selectedGroupFilter,
       );
     }
 
-    // Apply search filter (normalize Unicode to handle different compositions of Vietnamese diacritics)
-    if (indicatorSearchText.trim()) {
-      const searchNorm = indicatorSearchText
-        .trim()
-        .normalize("NFC")
-        .toLowerCase();
-      activeIndicators = activeIndicators.filter((ind) => {
-        const nameNorm = ind.name.normalize("NFC").toLowerCase();
-        const codeNorm = ind.code?.normalize("NFC").toLowerCase();
-        if (nameNorm.includes(searchNorm) || codeNorm?.includes(searchNorm)) {
-          return true;
-        }
-        // Search theo tên phương pháp
-        const methods =
-          indicatorMethodsMap[ind.id]?.filter((m) => m.isActive) || [];
-        return methods.some((m) =>
-          m.testMethodName?.normalize("NFC").toLowerCase().includes(searchNorm),
-        );
-      });
-    }
-
-    // Build map: indicatorId -> specimenTypeIds (từ indicatorMethodsMap thay vì specimenTypesWithIndicators)
-    // Điều này đảm bảo chỉ group dựa trên methods thực sự có specimenTypeId
-    const indicatorSpecimenTypesMap = new Map<
-      string,
-      { id: string; name: string }[]
-    >();
-    Object.entries(indicatorMethodsMap).forEach(([indicatorId, methods]) => {
-      const specimenTypesForIndicator: { id: string; name: string }[] = [];
-      const seenIds = new Set<string>();
-
-      methods.forEach((method) => {
-        // Chỉ lấy methods có specimenTypeId và specimenTypeName (có nền mẫu thực sự)
-        if (
-          method.isActive &&
-          method.specimenTypeId &&
-          method.specimenTypeName &&
-          !seenIds.has(method.specimenTypeId)
-        ) {
-          seenIds.add(method.specimenTypeId);
-          specimenTypesForIndicator.push({
-            id: method.specimenTypeId,
-            name: method.specimenTypeName,
-          });
-        }
-      });
-
-      if (specimenTypesForIndicator.length > 0) {
-        indicatorSpecimenTypesMap.set(indicatorId, specimenTypesForIndicator);
-      }
-    });
-
-    // Get specimen type IDs to filter by (from selected categories and/or specimen types)
+    // Nền mẫu được lọc từ ô "Danh mục loại mẫu" / "Loại mẫu"
     let specimenTypeIdsToFilter: string[] = [];
     if (selectedSpecimenTypeIds.length > 0) {
-      // If specific specimen types selected, use them
       specimenTypeIdsToFilter = selectedSpecimenTypeIds;
     } else if (selectedCategoryIds.length > 0) {
-      // If only categories selected, get all specimen types in those categories
       specimenTypeIdsToFilter = specimenTypes
         .filter(
           (st) =>
@@ -1296,94 +1249,115 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
         .map((st) => st.id);
     }
 
-    // Apply specimen type filter from new filter fields
-    if (specimenTypeIdsToFilter.length > 0) {
-      activeIndicators = activeIndicators.filter((ind) => {
-        const indStList = indicatorSpecimenTypesMap.get(ind.id) || [];
-        // Indicator must belong to at least one of the selected specimen types
-        return indStList.some((st) => specimenTypeIdsToFilter.includes(st.id));
-      });
-    }
-
-    // Group structure: Nhóm CT → Loại mẫu → Chỉ tiêu[]
-    type IndicatorGroupData = {
-      id: string;
-      name: string;
-      specimenTypes: Map<
-        string,
-        { id: string; name: string; indicators: IndicatorDto[] }
-      >;
+    // Lọc theo nền mẫu áp ở từng dòng bảng giá (nhánh Nền mẫu)
+    const isMethodVisible = (m: IndicatorMethodInfo): boolean => {
+      if (
+        specimenTypeFilterActive &&
+        currentSampleSpecimenTypeId &&
+        m.specimenTypeId !== currentSampleSpecimenTypeId
+      ) {
+        return false;
+      }
+      if (
+        specimenTypeIdsToFilter.length > 0 &&
+        !(m.specimenTypeId && specimenTypeIdsToFilter.includes(m.specimenTypeId))
+      ) {
+        return false;
+      }
+      return true;
     };
 
-    const groupedData: IndicatorGroupData[] = [];
+    // Search (normalize Unicode để khớp các cách gõ dấu tiếng Việt khác nhau):
+    // khớp tên/mã chỉ tiêu, tên phương pháp, tên dịch vụ hoặc tên nền mẫu
+    const searchNorm = indicatorSearchText.trim().normalize("NFC").toLowerCase();
+    const includesSearch = (text?: string | null): boolean =>
+      !!text && text.normalize("NFC").toLowerCase().includes(searchNorm);
+    // Khớp theo chỉ tiêu / PP / nền mẫu → hiện ở mọi tên dịch vụ; khớp theo tên dịch vụ → chỉ nhánh tên đó
+    const isRowMatchingSearch = (
+      ind: IndicatorDto,
+      m: IndicatorMethodInfo,
+    ): boolean =>
+      !searchNorm ||
+      includesSearch(ind.name) ||
+      includesSearch(ind.code) ||
+      includesSearch(m.testMethodName) ||
+      includesSearch(m.specimenTypeName);
 
-    // Process each indicator group
-    indicatorGroups.forEach((group) => {
-      const groupIndicators = activeIndicators.filter(
-        (ind) => ind.indicatorGroupId === group.id,
-      );
-      if (groupIndicators.length === 0) return;
+    type SpecimenNode = {
+      key: string;
+      name: string;
+      indicators: Map<string, IndicatorDto>;
+    };
+    type ServiceNode = {
+      key: string;
+      code?: string;
+      retired: boolean;
+      name: string;
+      specimens: Map<string, SpecimenNode>;
+    };
 
-      // Group indicators by specimen type within this indicator group
-      const specimenTypesMap = new Map<
-        string,
-        { id: string; name: string; indicators: IndicatorDto[] }
-      >();
-
-      groupIndicators.forEach((ind) => {
-        const stList = indicatorSpecimenTypesMap.get(ind.id) || [];
-        if (stList.length === 0) {
-          // Indicator không có method nào với nền mẫu -> nhóm "Khác"
-          // Chỉ hiển thị group "Khác" khi không có filter loại mẫu
-          if (specimenTypeIdsToFilter.length === 0) {
-            if (!specimenTypesMap.has("others")) {
-              specimenTypesMap.set("others", {
-                id: "others",
-                name: "Khác",
-                indicators: [],
-              });
-            }
-            specimenTypesMap.get("others")!.indicators.push(ind);
-          }
-        } else {
-          // Indicator có methods với nền mẫu - group theo từng nền mẫu
-          // Chỉ group vào các specimen type đang được filter (nếu có filter)
-          stList.forEach((st) => {
-            // Nếu có filter và specimen type này không nằm trong filter -> bỏ qua
-            if (
-              specimenTypeIdsToFilter.length > 0 &&
-              !specimenTypeIdsToFilter.includes(st.id)
-            ) {
-              return;
-            }
-            if (!specimenTypesMap.has(st.id)) {
-              specimenTypesMap.set(st.id, {
-                id: st.id,
-                name: st.name,
-                indicators: [],
-              });
-            }
-            specimenTypesMap.get(st.id)!.indicators.push(ind);
-          });
+    const serviceMap = new Map<string, ServiceNode>();
+    activeIndicators.forEach((ind) => {
+      (indicatorMethodsMap[ind.id] || []).forEach((m) => {
+        if (!m.isActive || !isMethodVisible(m)) {
+          return;
         }
-      });
-
-      groupedData.push({
-        id: group.id,
-        name: group.name,
-        specimenTypes: specimenTypesMap,
+        const rowMatched = isRowMatchingSearch(ind, m);
+        const memberGroups = treeServiceGroupsOf(m);
+        const branches =
+          memberGroups.length > 0
+            ? memberGroups.map((g) => ({
+                key: g.id,
+                code: g.code || undefined,
+                retired: !g.isActive,
+                name: g.name || g.code || "Dịch vụ",
+              }))
+            : [{ key: NO_SERVICE_KEY, code: undefined, retired: false, name: "Chưa thuộc dịch vụ" }];
+        branches.forEach((branch) => {
+          if (!rowMatched && !(branch.key !== NO_SERVICE_KEY && includesSearch(branch.name))) {
+            return;
+          }
+          let serviceNode = serviceMap.get(branch.key);
+          if (!serviceNode) {
+            serviceNode = {
+              key: branch.key,
+              code: branch.code,
+              retired: branch.retired,
+              name: branch.name,
+              specimens: new Map(),
+            };
+            serviceMap.set(branch.key, serviceNode);
+          }
+          const specimenKey = specimenKeyOf(m);
+          let specimenNode = serviceNode.specimens.get(specimenKey);
+          if (!specimenNode) {
+            specimenNode = {
+              key: specimenKey,
+              name:
+                specimenKey === ANY_SPECIMEN_KEY
+                  ? "Mọi nền mẫu"
+                  : m.specimenTypeName || "Nền mẫu",
+              indicators: new Map(),
+            };
+            serviceNode.specimens.set(specimenKey, specimenNode);
+          }
+          specimenNode.indicators.set(ind.id, ind);
+        });
       });
     });
 
-    // Debug: If no grouped data, show detailed message
-    if (groupedData.length === 0) {
-      const totalIndicators = indicators.length;
-      const activeCount = indicators.filter((i) => i.isActive).length;
-      const methodMapKeys = Object.keys(indicatorMethodsMap).length;
-      const withMethods = indicators.filter(
-        (i) => i.isActive && indicatorMethodsMap[i.id]?.some((m) => m.isActive),
-      ).length;
+    // Dịch vụ: theo mã NDV rồi theo tên, "Chưa thuộc dịch vụ" cuối cùng
+    const serviceNodes = Array.from(serviceMap.values()).sort((a, b) => {
+      if (a.key === NO_SERVICE_KEY) return 1;
+      if (b.key === NO_SERVICE_KEY) return -1;
+      const byCode = (a.code || "").localeCompare(b.code || "", "vi", {
+        numeric: true,
+        sensitivity: "base",
+      });
+      return byCode !== 0 ? byCode : compareByName(a, b);
+    });
 
+    if (serviceNodes.length === 0) {
       return (
         <div style={{ padding: 24, textAlign: "center", color: "#999" }}>
           <Text type="secondary">Không có chỉ tiêu nào phù hợp với bộ lọc</Text>
@@ -1393,35 +1367,47 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
 
     return (
       <>
-        {groupedData.map((groupData, groupIndex) => {
-          const isGroupExpanded = expandedGroups.includes(groupData.id);
-          const isLastGroup = groupIndex === groupedData.length - 1;
-          // Get all indicator IDs in this group
-          const allIndicatorIdsInGroup: string[] = [];
-          groupData.specimenTypes.forEach((stData) => {
-            stData.indicators.forEach((ind) => {
-              if (!allIndicatorIdsInGroup.includes(ind.id)) {
-                allIndicatorIdsInGroup.push(ind.id);
-              }
-            });
-          });
-          const isAllGroupSelected = areAllIndicatorsSelected(
-            allIndicatorIdsInGroup,
+        {serviceNodes.map((serviceNode, serviceIndex) => {
+          const isServiceExpanded = !collapsedServiceKeys.includes(
+            serviceNode.key,
           );
-          const isSomeGroupSelected = areSomeIndicatorsSelected(
-            allIndicatorIdsInGroup,
+          const isLastService = serviceIndex === serviceNodes.length - 1;
+          const serviceScope: MethodScope = { serviceKey: serviceNode.key };
+          const serviceIndicatorIds = Array.from(
+            new Set(
+              Array.from(serviceNode.specimens.values()).flatMap((sp) =>
+                Array.from(sp.indicators.keys()),
+              ),
+            ),
+          );
+          const isAllServiceSelected = areAllIndicatorsSelected(
+            serviceIndicatorIds,
+            serviceScope,
+          );
+          const isSomeServiceSelected = areSomeIndicatorsSelected(
+            serviceIndicatorIds,
+            serviceScope,
+          );
+
+          // Nền mẫu: theo tên, "Mọi nền mẫu" cuối cùng
+          const specimenNodes = Array.from(serviceNode.specimens.values()).sort(
+            (a, b) => {
+              if (a.key === ANY_SPECIMEN_KEY) return 1;
+              if (b.key === ANY_SPECIMEN_KEY) return -1;
+              return compareByName(a, b);
+            },
           );
 
           return (
             <div
-              key={groupData.id}
+              key={serviceNode.key}
               style={{
-                borderBottom: isLastGroup ? "none" : "1px solid #e8e8e8",
-                paddingBottom: isLastGroup ? 0 : 8,
-                marginBottom: isLastGroup ? 0 : 8,
+                borderBottom: isLastService ? "none" : "1px solid #e8e8e8",
+                paddingBottom: isLastService ? 0 : 8,
+                marginBottom: isLastService ? 0 : 8,
               }}
             >
-              {/* Nhóm CT header (Level 1) */}
+              {/* Dịch vụ header (Level 1) */}
               <div
                 style={{
                   padding: "8px 0",
@@ -1437,33 +1423,34 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
               >
                 <Icon
                   icon={
-                    isGroupExpanded ? "mdi:chevron-down" : "mdi:chevron-right"
+                    isServiceExpanded ? "mdi:chevron-down" : "mdi:chevron-right"
                   }
                   width={18}
                   style={{ color: "#595959", flexShrink: 0, cursor: "pointer" }}
                   onClick={() => {
-                    setExpandedGroups((prev) =>
-                      prev.includes(groupData.id)
-                        ? prev.filter((id) => id !== groupData.id)
-                        : [...prev, groupData.id],
+                    setCollapsedServiceKeys((prev) =>
+                      prev.includes(serviceNode.key)
+                        ? prev.filter((key) => key !== serviceNode.key)
+                        : [...prev, serviceNode.key],
                     );
                   }}
                 />
                 <Checkbox
-                  checked={isAllGroupSelected}
-                  indeterminate={isSomeGroupSelected}
+                  checked={isAllServiceSelected}
+                  indeterminate={isSomeServiceSelected}
                   onClick={(e) => e.stopPropagation()}
                   onChange={() =>
                     toggleAllIndicatorsInGroup(
-                      allIndicatorIdsInGroup,
-                      !isAllGroupSelected,
+                      serviceIndicatorIds,
+                      !isAllServiceSelected,
+                      serviceScope,
                     )
                   }
                 />
                 <span
                   style={{
                     flex: 1,
-                    ...(isGroupExpanded && {
+                    ...(isServiceExpanded && {
                       background:
                         "linear-gradient(135deg, rgb(24, 144, 255) 0%, rgb(9, 109, 217) 100%)",
                       WebkitBackgroundClip: "text",
@@ -1472,136 +1459,120 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                     }),
                   }}
                 >
-                  {groupData.name}
+                  {serviceNode.name}
+                  {serviceNode.retired && " (Ngừng)"}
                 </span>
               </div>
 
-              {/* Loại mẫu within Nhóm CT (Level 2) - sorted alphabetically */}
-              {isGroupExpanded &&
-                (() => {
-                  const specimenTypesArray = Array.from(
-                    groupData.specimenTypes.values(),
-                  ).sort((a, b) => {
-                    // "Khác" (others) always goes last
-                    if (a.id === "others") return 1;
-                    if (b.id === "others") return -1;
-                    // Sort alphabetically by name
-                    return normalizeForSort(a.name).localeCompare(
-                      normalizeForSort(b.name),
-                      "vi",
-                      { sensitivity: "base" },
-                    );
-                  });
-                  return specimenTypesArray.map((stData, stIndex) => {
-                    const isSpecimenTypeExpanded =
-                      expandedSpecimenTypes.includes(
-                        `${groupData.id}_${stData.id}`,
-                      );
-                    const stIndicatorIds = stData.indicators.map(
-                      (ind) => ind.id,
-                    );
-                    // Filter theo specimenTypeId của group (trừ group "others")
-                    const filterStId =
-                      stData.id === "others" ? undefined : stData.id;
-                    const isAllStSelected = areAllIndicatorsSelected(
-                      stIndicatorIds,
-                      filterStId,
-                    );
-                    const isSomeStSelected = areSomeIndicatorsSelected(
-                      stIndicatorIds,
-                      filterStId,
-                    );
-                    const isLastLevel2 =
-                      stIndex === specimenTypesArray.length - 1;
+              {/* Nền mẫu trong Dịch vụ (Level 2) */}
+              {isServiceExpanded &&
+                specimenNodes.map((specimenNode, specimenIndex) => {
+                  const branchKey = `${serviceNode.key}_${specimenNode.key}`;
+                  const isSpecimenExpanded =
+                    expandedSpecimenTypes.includes(branchKey);
+                  const branchScope: MethodScope = {
+                    serviceKey: serviceNode.key,
+                    specimenKey: specimenNode.key,
+                  };
+                  const branchIndicatorIds = Array.from(
+                    specimenNode.indicators.keys(),
+                  );
+                  const isAllBranchSelected = areAllIndicatorsSelected(
+                    branchIndicatorIds,
+                    branchScope,
+                  );
+                  const isSomeBranchSelected = areSomeIndicatorsSelected(
+                    branchIndicatorIds,
+                    branchScope,
+                  );
+                  const isLastLevel2 =
+                    specimenIndex === specimenNodes.length - 1;
 
-                    return (
+                  return (
+                    <div
+                      key={branchKey}
+                      className={`tree-item tree-level-2${isLastLevel2 ? " is-last" : ""}`}
+                    >
+                      {/* Nền mẫu header */}
                       <div
-                        key={`${groupData.id}_${stData.id}`}
-                        className={`tree-item tree-level-2${isLastLevel2 ? " is-last" : ""}`}
+                        style={{
+                          padding: "6px 0 6px 20px",
+                          background: "#fafafa",
+                          fontWeight: 400,
+                          fontSize: 14,
+                          color: "#000",
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: 8,
+                          userSelect: "none",
+                        }}
                       >
-                        {/* Loại mẫu header */}
-                        <div
+                        <Icon
+                          icon={
+                            isSpecimenExpanded
+                              ? "mdi:chevron-down"
+                              : "mdi:chevron-right"
+                          }
+                          width={16}
                           style={{
-                            padding: "6px 0 6px 20px",
-                            background: "#fafafa",
-                            fontWeight: 400,
-                            fontSize: 14,
-                            color: "#000",
-                            display: "flex",
-                            alignItems: "flex-start",
-                            gap: 8,
-                            userSelect: "none",
+                            color: "#595959",
+                            flexShrink: 0,
+                            cursor: "pointer",
+                          }}
+                          onClick={() => {
+                            setExpandedSpecimenTypes((prev) =>
+                              prev.includes(branchKey)
+                                ? prev.filter((key) => key !== branchKey)
+                                : [...prev, branchKey],
+                            );
+                          }}
+                        />
+                        <Checkbox
+                          checked={isAllBranchSelected}
+                          indeterminate={isSomeBranchSelected}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={() =>
+                            toggleAllIndicatorsInGroup(
+                              branchIndicatorIds,
+                              !isAllBranchSelected,
+                              branchScope,
+                            )
+                          }
+                        />
+                        <span
+                          style={{
+                            flex: 1,
+                            ...(isSpecimenExpanded && {
+                              background:
+                                "linear-gradient(135deg, rgb(24, 144, 255) 0%, rgb(9, 109, 217) 100%)",
+                              WebkitBackgroundClip: "text",
+                              WebkitTextFillColor: "transparent",
+                              backgroundClip: "text",
+                            }),
                           }}
                         >
-                          <Icon
-                            icon={
-                              isSpecimenTypeExpanded
-                                ? "mdi:chevron-down"
-                                : "mdi:chevron-right"
-                            }
-                            width={16}
-                            style={{
-                              color: "#595959",
-                              flexShrink: 0,
-                              cursor: "pointer",
-                            }}
-                            onClick={() => {
-                              const key = `${groupData.id}_${stData.id}`;
-                              setExpandedSpecimenTypes((prev) =>
-                                prev.includes(key)
-                                  ? prev.filter((id) => id !== key)
-                                  : [...prev, key],
-                              );
-                            }}
-                          />
-                          <Checkbox
-                            checked={isAllStSelected}
-                            indeterminate={isSomeStSelected}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={() =>
-                              toggleAllIndicatorsInGroup(
-                                stIndicatorIds,
-                                !isAllStSelected,
-                                filterStId,
-                              )
-                            }
-                          />
-                          <span
-                            style={{
-                              flex: 1,
-                              ...(isSpecimenTypeExpanded && {
-                                background:
-                                  "linear-gradient(135deg, rgb(24, 144, 255) 0%, rgb(9, 109, 217) 100%)",
-                                WebkitBackgroundClip: "text",
-                                WebkitTextFillColor: "transparent",
-                                backgroundClip: "text",
-                              }),
-                            }}
-                          >
-                            {stData.name}
-                          </span>
-                        </div>
-
-                        {/* Chỉ tiêu within Loại mẫu (Level 3) - sorted alphabetically */}
-                        {isSpecimenTypeExpanded &&
-                          (() => {
-                            const sortedIndicators =
-                              sortIndicatorsAlphabetically(stData.indicators);
-                            return sortedIndicators.map((ind, indIndex) =>
-                              // Truyền specimenTypeId của group để chỉ hiển thị methods matching
-                              // "others" group không filter theo specimenType
-                              renderIndicatorWithMethods(
-                                ind,
-                                2,
-                                stData.id === "others" ? undefined : stData.id,
-                                indIndex === sortedIndicators.length - 1,
-                              ),
-                            );
-                          })()}
+                          {specimenNode.name}
+                        </span>
                       </div>
-                    );
-                  });
-                })()}
+
+                      {/* Chỉ tiêu trong Nền mẫu (Level 3) → Phương pháp (Level 4) */}
+                      {isSpecimenExpanded &&
+                        (() => {
+                          const sortedIndicators = sortIndicatorsAlphabetically(
+                            Array.from(specimenNode.indicators.values()),
+                          );
+                          return sortedIndicators.map((ind, indIndex) =>
+                            renderIndicatorWithMethods(
+                              ind,
+                              2,
+                              branchScope,
+                              indIndex === sortedIndicators.length - 1,
+                            ),
+                          );
+                        })()}
+                    </div>
+                  );
+                })}
             </div>
           );
         })}
@@ -1642,6 +1613,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
           <Select
             mode="multiple"
             placeholder="Danh mục loại mẫu"
+            showSearch={{ optionFilterProp: "label" }}
             value={selectedCategoryIds}
             onChange={setSelectedCategoryIds}
             style={{ width: "100%" }}
@@ -1683,6 +1655,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
           <Select
             mode="multiple"
             placeholder="Loại mẫu"
+            showSearch={{ optionFilterProp: "label" }}
             value={selectedSpecimenTypeIds}
             onChange={setSelectedSpecimenTypeIds}
             style={{ width: "100%" }}
@@ -1760,8 +1733,8 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
               type="secondary"
               style={{ fontSize: 14, textAlign: "center" }}
             >
-              Loại mẫu "{currentSampleSpecimenTypeName}" chưa được cấu hình chỉ
-              tiêu
+              Loại mẫu "{currentSampleSpecimenTypeName}" chưa có chỉ tiêu trong
+              Dịch vụ & Bảng giá
             </Text>
             <Text type="secondary" style={{ fontSize: 12, marginTop: 4 }}>
               Bỏ chọn filter để xem tất cả chỉ tiêu
@@ -2344,7 +2317,9 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
         testRequestId={testRequestId}
         contractNumber={contractNumber}
         defaultIndicatorGroupId={
-          selectedGroupFilter !== "all" ? selectedGroupFilter : undefined
+          selectedGroupFilter !== "all" && selectedGroupFilter !== UNGROUPED_ID
+            ? selectedGroupFilter
+            : undefined
         }
         defaultSpecimenTypeId={currentSampleSpecimenTypeId}
         onCreated={handleQuickIndicatorCreated}

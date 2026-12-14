@@ -1,6 +1,7 @@
 import { SampleStatus } from "../../../../types/testRequest";
 import { IndicatorApprovalStatus } from "../../../../types/laboratoryTask";
 import dayjs from "dayjs";
+import type { MemberServiceGroup } from "../../../../utils/serviceGroupMembership";
 
 // Attachment info for sample images
 export interface AttachmentInfo {
@@ -26,6 +27,13 @@ export interface IndicatorMethodInfo {
   specimenTypeCode?: string;
   specimenTypeName?: string;
   isSubcontract?: boolean;
+  // Dịch vụ cấp 1 (Dịch vụ & Bảng giá) - null = chưa thuộc dịch vụ
+  serviceGroupId?: string;
+  serviceGroupCode?: string;
+  serviceGroupName?: string;
+  serviceGroupIsActive?: boolean; // false = dịch vụ đã ngừng hoạt động
+  // BA 07/12: mọi tên dịch vụ của bộ (1 bộ thuộc nhiều dịch vụ) → cây chọn hiện dưới từng tên
+  serviceGroups?: MemberServiceGroup[];
 }
 
 export const PENDING_TEST_METHOD_ID = "null";

@@ -68,6 +68,7 @@ import { checkActionPermission } from "../../../../hooks/useActionPermission";
 import { OFFLINE_ENABLED } from "../../../../config/features";
 import { authService } from "../../../../services/authService";
 import { CustomIndicatorName, pickCustomIndicatorName } from "../../../../utils/indicatorName";
+import { UNGROUPED_ID, indicatorGroupKey, withUngroupedGroup } from "../../../../utils/indicatorGroups";
 
 export const useTestRequestFormData = () => {
   const navigate = useNavigate();
@@ -399,6 +400,11 @@ export const useTestRequestFormData = () => {
             specimenTypeCode: ind.specimenTypeCode,
             specimenTypeName: ind.specimenTypeName,
             isSubcontract: ind.isSubcontract,
+            serviceGroupId: ind.serviceGroupId,
+            serviceGroupCode: ind.serviceGroupCode,
+            serviceGroupName: ind.serviceGroupName,
+            serviceGroupIsActive: ind.serviceGroupIsActive,
+            serviceGroups: ind.serviceGroups,
           });
         });
       });
@@ -918,6 +924,18 @@ export const useTestRequestFormData = () => {
             const methods = indicatorMethodsMap[indicator.indicatorId] || [];
             const matchedMethod = methods.find((m) => m.testMethodId === testMethodId);
             resolvedSpecimenTypeId = matchedMethod?.specimenTypeId || undefined;
+          }
+          // Dịch vụ (chỉ tiêu × PP × nền mẫu) đã bị xóa / ngừng hoạt động, hoặc tên dịch vụ chứa nó
+          // đã ngừng trong "Dịch vụ & Bảng giá" → không đưa vào phiếu mới
+          // (cùng điều kiện ẩn dòng "Ngừng" của modal chọn chỉ tiêu)
+          if (testMethodId) {
+            const catalogRow = (indicatorMethodsMap[indicator.indicatorId] || []).find(
+              (m) => m.testMethodId === testMethodId && (m.specimenTypeId || undefined) === resolvedSpecimenTypeId,
+            );
+            if (!catalogRow || !catalogRow.isActive || catalogRow.serviceGroupIsActive === false) {
+              excluded.add("serviceUnusable", formatExcludedName(indicator.indicatorName || indicator.indicatorId, testMethodId, indicator.testMethodName));
+              return;
+            }
           }
           const methodKey = createIndicatorMethodKey(indicator.indicatorId, testMethodId, resolvedSpecimenTypeId);
           indicatorMethodsList.push(methodKey);
@@ -1452,7 +1470,7 @@ export const useTestRequestFormData = () => {
     let filtered = indicators.filter((ind) => ind.isActive);
 
     if (selectedGroupFilter !== "all") {
-      filtered = filtered.filter((ind) => ind.indicatorGroupId === selectedGroupFilter);
+      filtered = filtered.filter((ind) => indicatorGroupKey(ind.indicatorGroupId) === selectedGroupFilter);
     }
 
     if (indicatorSearchText.trim()) {
@@ -1471,11 +1489,11 @@ export const useTestRequestFormData = () => {
   const getFilteredGroupsWithIndicators = () => {
     const searchLower = groupSearchText.toLowerCase().trim();
 
-    return indicatorGroups
+    return withUngroupedGroup(indicatorGroups)
       .map((group) => {
         const groupIndicators = indicators.filter(
           (ind) =>
-            ind.indicatorGroupId === group.id &&
+            indicatorGroupKey(ind.indicatorGroupId) === group.id &&
             ind.isActive &&
             (!searchLower ||
               ind.name.toLowerCase().includes(searchLower) ||
@@ -1491,7 +1509,8 @@ export const useTestRequestFormData = () => {
             groupIndicators.length > 0,
         };
       })
-      .filter((g) => g.matchesSearch);
+      // Nhánh "Chưa phân nhóm" chỉ hiện khi có chỉ tiêu không nhóm
+      .filter((g) => g.matchesSearch && (g.id !== UNGROUPED_ID || g.indicators.length > 0));
   };
 
   // Effects
@@ -1501,8 +1520,9 @@ export const useTestRequestFormData = () => {
 
   useEffect(() => {
     if (indicatorGroups.length > 0 && expandedGroups.length === 0) {
-      setExpandedGroups(indicatorGroups.map((g) => g.id));
-      setExpandedGroupsInSelector(indicatorGroups.map((g) => g.id));
+      const groupIds = withUngroupedGroup(indicatorGroups).map((g) => g.id);
+      setExpandedGroups(groupIds);
+      setExpandedGroupsInSelector(groupIds);
     }
   }, [indicatorGroups]);
 
@@ -1547,14 +1567,14 @@ export const useTestRequestFormData = () => {
 
   useEffect(() => {
     if (indicatorGroups.length > 0 && indicators.length > 0) {
-      const treeData = indicatorGroups
+      const treeData = withUngroupedGroup(indicatorGroups)
         .map((group) => ({
           title: group.name,
           value: `group-${group.id}`,
           key: `group-${group.id}`,
           selectable: false,
           children: indicators
-            .filter((ind) => ind.indicatorGroupId === group.id && ind.isActive)
+            .filter((ind) => indicatorGroupKey(ind.indicatorGroupId) === group.id && ind.isActive)
             .map((ind) => ({
               title: ind.name,
               value: ind.id,

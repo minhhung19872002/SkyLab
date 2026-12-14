@@ -2,7 +2,6 @@
 import { message } from "antd";
 import dayjs from "dayjs";
 import { testRequestService, offlineTestRequestService, PreviewTestRequestFormInput } from "../../../../services/testRequestService";
-import { specimenTypeService } from "../../../../services/masterDataService";
 import {
   ResultLanguage,
   SamplingRequirement,
@@ -602,18 +601,14 @@ export const useTestRequestFormActions = ({
         setCurrentSampleSpecimenTypeId(sample.specimenTypeId);
         setCurrentSampleSpecimenTypeName(sample.specimenTypeName);
         setSpecimenTypeFilterActive(true); // Mặc định check filter nếu có loại mẫu
-        try {
-          const specimenTypeIndicators = await specimenTypeService.getIndicators(sample.specimenTypeId);
-          const indicatorIds = specimenTypeIndicators
-            .filter(sti => sti.isActive)
-            .map(sti => sti.indicatorId);
-          setSpecimenTypeIndicatorIds(indicatorIds);
-          // Nếu không có chỉ tiêu -> hiện empty, nếu có thì hiện chỉ tiêu của loại mẫu đó
-        } catch (error) {
-          console.error("Failed to fetch specimen type indicators:", error);
-          setSpecimenTypeIndicatorIds([]);
-          // Vẫn giữ filter active, chỉ là danh sách rỗng
-        }
+        // Chỉ tiêu của nền mẫu = các dòng "Dịch vụ & Bảng giá" (TestMethodIndicator) có nền mẫu này
+        // (BA 02/12: không còn gán chỉ tiêu trực tiếp vào nền mẫu ở Danh mục nền mẫu)
+        const indicatorIds = Object.entries(indicatorMethodsMap)
+          .filter(([, methods]) =>
+            methods.some((m) => m.isActive && m.specimenTypeId === sample.specimenTypeId),
+          )
+          .map(([indicatorId]) => indicatorId);
+        setSpecimenTypeIndicatorIds(indicatorIds);
       } else {
         setCurrentSampleSpecimenTypeId(undefined);
         setCurrentSampleSpecimenTypeName(undefined);

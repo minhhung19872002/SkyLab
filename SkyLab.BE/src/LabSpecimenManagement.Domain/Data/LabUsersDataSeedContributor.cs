@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.Permissions;
 using Microsoft.AspNetCore.Identity;
@@ -28,6 +29,7 @@ public class LabUsersDataSeedContributor : IDataSeedContributor, ITransientDepen
     private readonly IPermissionManager _permissionManager;
     private readonly IConfiguration _configuration;
     private readonly IRepository<Department, Guid> _departmentRepository;
+    private readonly ICurrentBranch _currentBranch;
 
     // Cache for department lookup
     private Dictionary<string, Guid>? _departmentCodeToIdMap;
@@ -47,7 +49,8 @@ public class LabUsersDataSeedContributor : IDataSeedContributor, ITransientDepen
         IdentityRoleManager roleManager,
         IPermissionManager permissionManager,
         IConfiguration configuration,
-        IRepository<Department, Guid> departmentRepository)
+        IRepository<Department, Guid> departmentRepository,
+        ICurrentBranch currentBranch)
     {
         _guidGenerator = guidGenerator;
         _roleRepository = roleRepository;
@@ -57,6 +60,7 @@ public class LabUsersDataSeedContributor : IDataSeedContributor, ITransientDepen
         _permissionManager = permissionManager;
         _configuration = configuration;
         _departmentRepository = departmentRepository;
+        _currentBranch = currentBranch;
     }
 
     public async Task SeedAsync(DataSeedContext context)
@@ -324,8 +328,15 @@ public class LabUsersDataSeedContributor : IDataSeedContributor, ITransientDepen
     {
         if (_departmentCodeToIdMap != null) return;
 
-        var departments = await _departmentRepository.GetListAsync();
-        _departmentCodeToIdMap = departments.ToDictionary(d => d.Code, d => d.Id);
+        // Phòng ban tách theo chi nhánh: nhiều chi nhánh có thể trùng mã (vd "BGD" tự tạo khi gán giám đốc).
+        // User mẫu thuộc chi nhánh khởi tạo → chỉ tra phòng ban của chi nhánh đó, và vẫn chịu được mã trùng.
+        using (_currentBranch.Change(BranchConsts.InitialBranchId))
+        {
+            var departments = await _departmentRepository.GetListAsync();
+            _departmentCodeToIdMap = departments
+                .GroupBy(d => d.Code)
+                .ToDictionary(g => g.Key, g => g.OrderBy(d => d.CreationTime).First().Id);
+        }
     }
 
     private Guid? GetDepartmentId(string? departmentCode)

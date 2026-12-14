@@ -670,7 +670,9 @@ public class LabSampleDataSeedContributor : IDataSeedContributor, ITransientDepe
         var quanlychatluong = await _userRepository.FindByNormalizedUserNameAsync("QUANLYCHATLUONG");
 
         // Lấy danh sách Departments để link với Laboratory (by Code)
-        var departments = (await _departmentRepository.GetListAsync()).ToDictionary(d => d.Code, d => d.Id);
+        var departments = (await _departmentRepository.GetListAsync())
+            .GroupBy(d => d.Code)
+            .ToDictionary(g => g.Key, g => g.OrderBy(d => d.CreationTime).First().Id);
 
         // Helper function to get DepartmentId by code
         Guid GetDepartmentId(string code)

@@ -707,7 +707,7 @@ public class LabSampleDataSeedContributor : IDataSeedContributor, ITransientDepe
             var entity = new Laboratory(_guidGenerator.Create(), lab.Code, departmentId);
             entity.SortOrder = lab.SortOrder;
             entity.IsActive = true;
-            entity.TechnicalManagerId = lab.TechnicalManagerId;
+            if (lab.TechnicalManagerId.HasValue) entity.TechnicalManagerIds = new() { lab.TechnicalManagerId.Value };
             await _laboratoryRepository.InsertAsync(entity);
         }
     }

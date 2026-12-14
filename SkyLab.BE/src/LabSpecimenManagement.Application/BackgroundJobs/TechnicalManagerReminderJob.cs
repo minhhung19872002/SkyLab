@@ -50,7 +50,7 @@ public class TechnicalManagerReminderJob : ITransientDependency
             // Lấy các LaboratoryTask có status = NotAssigned và TransferDate >= 2 ngày trước
             var pendingTasks = await _laboratoryTaskRepository.GetListAsync(
                 t => t.Status == LaboratoryTaskStatus.UnderEvaluation &&
-                     t.TechnicalManagerId.HasValue &&
+                     t.TechnicalManagerIds.Count > 0 &&
                      t.TransferDate.HasValue &&
                      t.TransferDate.Value.Date <= threshold);
 
@@ -65,18 +65,20 @@ public class TechnicalManagerReminderJob : ITransientDependency
 
                     if (pendingIndicatorCount > 0)
                     {
-                        await _notificationCreator.NotifyPendingWorkAssignmentAsync(
-                            task.TechnicalManagerId!.Value,
-                            task.ContractNumber ?? "",
-                            task.Id,  // Pass taskId for navigation to task management detail
-                            pendingIndicatorCount,
-                            task.TransferDate!.Value
-                        );
+                        foreach (var managerId in task.TechnicalManagerIds)
+                        {
+                            await _notificationCreator.NotifyPendingWorkAssignmentAsync(
+                                managerId,
+                                task.ContractNumber ?? "",
+                                task.Id,  // Pass taskId for navigation to task management detail
+                                pendingIndicatorCount,
+                                task.TransferDate!.Value);
+                        }
 
                         _logger.LogInformation(
                             "Sent pending work assignment reminder for contract {ContractNumber} to QLKT {TechnicalManagerId}. Pending indicators: {Count}",
                             task.ContractNumber,
-                            task.TechnicalManagerId,
+                            string.Join(", ", task.TechnicalManagerIds),
                             pendingIndicatorCount);
                     }
                 }

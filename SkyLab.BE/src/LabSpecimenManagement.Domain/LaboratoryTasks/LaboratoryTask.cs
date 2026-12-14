@@ -1,6 +1,7 @@
 using LabSpecimenManagement.Branches;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.TestRequests;
 using Volo.Abp.Domain.Entities.Auditing;
@@ -43,9 +44,10 @@ public class LaboratoryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
     public int TotalSampleCount { get; set; }
 
     /// <summary>
-    /// ID Quản lý kỹ thuật - Technical Manager User ID (from Laboratory)
+    /// ID các QLKT của task (chép từ Laboratory.TechnicalManagerIds; cập nhật theo khoa phòng khi task
+    /// chưa gửi QA). Mọi người trong danh sách có quyền QLKT ngang nhau. Lưu cột mảng uuid[].
     /// </summary>
-    public Guid? TechnicalManagerId { get; set; }
+    public List<Guid> TechnicalManagerIds { get; set; } = new();
 
     /// <summary>
     /// Ngày chuyển giao - Transfer Date (from indicator group)
@@ -150,7 +152,7 @@ public class LaboratoryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
         Guid laboratoryId,
         string? contractNumber,
         int totalSampleCount,
-        Guid? technicalManagerId,
+        IEnumerable<Guid>? technicalManagerIds,
         DateTime? transferDate,
         DateTime? requestCompletionDate) : base(id)
     {
@@ -158,7 +160,7 @@ public class LaboratoryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
         LaboratoryId = laboratoryId;
         ContractNumber = contractNumber;
         TotalSampleCount = totalSampleCount;
-        TechnicalManagerId = technicalManagerId;
+        TechnicalManagerIds = technicalManagerIds?.Distinct().ToList() ?? new List<Guid>();
         TransferDate = transferDate;
         RequestCompletionDate = requestCompletionDate;
         Status = LaboratoryTaskStatus.UnderEvaluation;

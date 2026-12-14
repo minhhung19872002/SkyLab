@@ -773,7 +773,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                         MethodName = lti.MethodName ?? (tm != null ? tm.Name : null),
                         lti.Unit,
                         lti.Result,
-                        lt.TechnicalManagerId,
+                        lt.TechnicalManagerIds,
                         lti.TechnicianId,
                         lti.EntryDate,
                         lti.ApprovalDate,
@@ -787,7 +787,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
         var raw = await AsyncExecuter.ToListAsync(query);
 
         var userNames = await LazyServiceProvider.LazyGetRequiredService<IUserNameProvider>()
-            .GetUserNamesAsync(raw.SelectMany(x => new[] { x.TechnicalManagerId, x.TechnicianId }));
+            .GetUserNamesAsync(raw.SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId)));
         string? UserName(Guid? id) => id.HasValue ? userNames.GetValueOrDefault(id.Value) : null;
 
         return raw.Select(x => new SampleReceiptLogRow
@@ -805,7 +805,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
             MethodName = x.MethodName,
             Unit = x.Unit,
             Result = x.Result,
-            TechnicalManagerName = UserName(x.TechnicalManagerId),
+            TechnicalManagerName = userNames.JoinNames(x.TechnicalManagerIds),
             TechnicianName = UserName(x.TechnicianId),
             EntryDate = x.EntryDate,
             ApprovalDate = x.ApprovalDate,
@@ -1093,8 +1093,6 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                     from qi in qiJ.DefaultIfEmpty()
                     join tm in tmQuery  on (li != null ? li.MethodId : si.TestMethodId) equals tm.Id into tmJ
                     from tm in tmJ.DefaultIfEmpty()
-                    join qm  in userQuery on lt.TechnicalManagerId          equals qm.Id  into qmJ
-                    from qm  in qmJ.DefaultIfEmpty()
                     join ktv in userQuery on li.TechnicianId                equals ktv.Id into ktvJ
                     from ktv in ktvJ.DefaultIfEmpty()
                     where s.IsDeleted  == false
@@ -1124,7 +1122,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                         Unit                   = li != null ? li.Unit    : null,
                         TestDate               = li != null ? li.TestDate : null,
                         Result                 = li != null ? li.Result   : null,
-                        TechnicalManagerName   = qm  != null ? (qm.Name  ?? qm.UserName)  : null,
+                        TechnicalManagerIds    = lt != null ? lt.TechnicalManagerIds : null,
                         TechnicianName         = ktv != null ? (ktv.Name ?? ktv.UserName)  : null,
                         EntryDate              = li != null ? li.EntryDate    : null,
                         ApprovalDate           = li != null ? li.ApprovalDate : null,
@@ -1137,6 +1135,9 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                     };
 
         var rawData = await AsyncExecuter.ToListAsync(query);
+        var technicalManagerNames = await LazyServiceProvider.LazyGetRequiredService<IUserNameProvider>()
+            .GetUserNamesAsync(rawData.Where(x => x.TechnicalManagerIds != null)
+                .SelectMany(x => x.TechnicalManagerIds!).Select(id => (Guid?)id));
 
         var taskDateRanges = rawData
             .Where(x => x.LaboratoryTaskId.HasValue && x.TestDate.HasValue)
@@ -1179,7 +1180,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                 PhuongPhap     = StripHtml(x.MethodName ?? ""),
                 DVT            = StripHtml(x.Unit ?? ""),
                 KetQua         = x.Result ?? "",
-                QLKyThuat      = x.TechnicalManagerName ?? "",
+                QLKyThuat      = technicalManagerNames.JoinNames(x.TechnicalManagerIds) ?? "",
                 KyThuat        = x.TechnicianName ?? "",
                 NgayNhap       = x.EntryDate.HasValue    ? x.EntryDate.Value.ToString("dd/MM/yyyy")    : "",
                 NgayQLDuyet    = x.ApprovalDate.HasValue ? x.ApprovalDate.Value.ToString("dd/MM/yyyy") : "",

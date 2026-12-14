@@ -210,8 +210,8 @@ export interface LaboratoryTaskDto {
   laboratoryId: string;
   contractNumber?: string;
   totalSampleCount: number;
-  technicalManagerId?: string;
-  technicalManagerName?: string;
+  technicalManagerIds?: string[];  // Các QLKT của task (nhiều người, quyền ngang nhau)
+  technicalManagerName?: string;  // Tên các QLKT, nối ", "
   transferDate?: string;
   requestCompletionDate?: string;
   testDate?: string;

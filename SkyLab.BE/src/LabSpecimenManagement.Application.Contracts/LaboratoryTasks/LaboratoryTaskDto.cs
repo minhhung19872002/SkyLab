@@ -52,12 +52,12 @@ public class LaboratoryTaskDto : FullAuditedEntityDto<Guid>
     public int TotalSampleCount { get; set; }
 
     /// <summary>
-    /// ID Quản lý kỹ thuật - Technical Manager ID
+    /// ID các Quản lý kỹ thuật (quyền ngang nhau)
     /// </summary>
-    public Guid? TechnicalManagerId { get; set; }
+    public List<Guid> TechnicalManagerIds { get; set; } = new();
 
     /// <summary>
-    /// Tên Quản lý kỹ thuật - Technical Manager Name
+    /// Tên các Quản lý kỹ thuật, nối bằng ", "
     /// </summary>
     public string? TechnicalManagerName { get; set; }
 

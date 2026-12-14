@@ -161,7 +161,7 @@ public partial class LaboratoryTaskAppService
 
     /// <summary>
     /// Helper: Get laboratory IDs managed by current user
-    /// Check cả Laboratory.TechnicalManagerId và LaboratoryTask.TechnicalManagerId
+    /// Check cả Laboratory.TechnicalManagerIds và LaboratoryTask.TechnicalManagerIds
     /// </summary>
     private async Task<List<Guid>> GetManagedLaboratoryIdsAsync()
     {
@@ -171,13 +171,13 @@ public partial class LaboratoryTaskAppService
         // Labs where user is TechnicalManager of the lab itself
         var labs = await _laboratoryRepository.GetListAsync();
         var labIds = labs
-            .Where(l => l.TechnicalManagerId == currentUserId.Value)
+            .Where(l => l.TechnicalManagerIds.Contains(currentUserId.Value))
             .Select(l => l.Id)
             .ToHashSet();
 
         // Also get lab IDs from tasks where user is QLKT
         var tasks = await _laboratoryTaskRepository.GetListAsync(
-            t => t.TechnicalManagerId == currentUserId.Value);
+            t => t.TechnicalManagerIds.Contains(currentUserId.Value));
         foreach (var task in tasks)
         {
             labIds.Add(task.LaboratoryId);

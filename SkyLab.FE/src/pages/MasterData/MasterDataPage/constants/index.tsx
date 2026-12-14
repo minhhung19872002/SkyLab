@@ -154,16 +154,14 @@ export const getColumns = (
       key: "technicalManagerName",
       width: 180,
       render: (technicalManagerName: string, record: any) => {
-        // If technicalManagerName is available, use it
+        // BE trả sẵn tên đã ghép (nhiều QLKT, cách nhau ", "); thiếu thì tra từ danh sách người dùng
         if (technicalManagerName) {
           return technicalManagerName;
         }
-        // Otherwise, try to find from users list
-        if (record.technicalManagerId) {
-          const user = users.find((u) => u.id === record.technicalManagerId);
-          return user?.displayName || "-";
-        }
-        return "-";
+        const names = ((record.technicalManagerIds as string[] | undefined) ?? [])
+          .map((id) => users.find((u) => u.id === id)?.displayName)
+          .filter(Boolean);
+        return names.length > 0 ? names.join(", ") : "-";
       },
     });
   } else {

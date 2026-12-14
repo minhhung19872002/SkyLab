@@ -157,7 +157,8 @@ public class LabSpecimenManagementApplicationAutoMapperProfile : Profile
         // because Name is computed from Department.Name via join
         CreateMap<Laboratory, LaboratoryDto>()
             .ForMember(dest => dest.Name, opt => opt.Ignore())
-            .ForMember(dest => dest.TechnicalManagerName, opt => opt.Ignore());
+            .ForMember(dest => dest.TechnicalManagerName, opt => opt.Ignore())
+            .ForMember(dest => dest.TechnicalManagerNames, opt => opt.Ignore());
         CreateMap<CreateUpdateLaboratoryDto, Laboratory>();
 
         // SupplementaryTask mappings

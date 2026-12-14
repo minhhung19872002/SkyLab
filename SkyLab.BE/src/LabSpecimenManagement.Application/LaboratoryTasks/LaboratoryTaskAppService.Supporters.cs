@@ -47,7 +47,7 @@ public partial class LaboratoryTaskAppService
         // Validate: Only admin or QLKT can add supporters (supporter không có quyền thêm supporter)
         var currentUserId = CurrentUser.Id;
         var isAdmin = CurrentUser.IsInRole(AppConstants.RoleAdmin);
-        var isQlkt = task.TechnicalManagerId.HasValue && task.TechnicalManagerId == currentUserId;
+        var isQlkt = currentUserId.HasValue && task.TechnicalManagerIds.Contains(currentUserId.Value);
 
         if (!isAdmin && !isQlkt)
         {
@@ -66,8 +66,8 @@ public partial class LaboratoryTaskAppService
                 continue;
             }
 
-            // Skip if user is the technical manager
-            if (task.TechnicalManagerId == userId)
+            // Skip if user is one of the technical managers
+            if (task.TechnicalManagerIds.Contains(userId))
             {
                 continue;
             }
@@ -93,7 +93,7 @@ public partial class LaboratoryTaskAppService
         // Validate: Only admin or QLKT can remove supporters
         var currentUserId = CurrentUser.Id;
         var isAdmin = CurrentUser.IsInRole(AppConstants.RoleAdmin);
-        var isQlkt = task.TechnicalManagerId.HasValue && task.TechnicalManagerId == currentUserId;
+        var isQlkt = currentUserId.HasValue && task.TechnicalManagerIds.Contains(currentUserId.Value);
 
         if (!isAdmin && !isQlkt)
         {
@@ -118,31 +118,20 @@ public partial class LaboratoryTaskAppService
         var existingSupporters = await _supporterRepository.GetListAsync(x => x.LaboratoryTaskId == taskId);
         var existingUserIds = existingSupporters.Select(x => x.UserId).ToHashSet();
 
-        // Add QLKT to excluded list
-        if (task.TechnicalManagerId.HasValue)
-        {
-            existingUserIds.Add(task.TechnicalManagerId.Value);
-        }
+        // Add QLKTs to excluded list
+        existingUserIds.UnionWith(task.TechnicalManagerIds);
 
-        // Get QLKT's department ID to filter available supporters
-        Guid? qlktDepartmentId = null;
-        if (task.TechnicalManagerId.HasValue)
-        {
-            var qlktUser = await _userRepository.FindAsync(task.TechnicalManagerId.Value);
-            if (qlktUser != null)
-            {
-                qlktDepartmentId = (await BranchProfiles.GetAsync(qlktUser, task.BranchId)).DepartmentId;
-            }
-        }
+        // Phòng ban của các QLKT (nhiều QLKT → hợp các phòng ban) để lọc người hỗ trợ
+        var qlktDepartmentIds = await GetTechnicalManagerDepartmentIdsAsync(task);
 
         // Get all active users and exclude existing supporters and QLKT
         var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
         var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
         var availableUsers = users
             .Where(u => u.IsActive && !existingUserIds.Contains(u.Id))
-            // Filter by same department as QLKT (if QLKT has department)
+            // Filter by same department as one of the QLKTs (if they have department)
             .Where(u => profiles[u.Id].IsMember)
-            .Where(u => !qlktDepartmentId.HasValue || profiles[u.Id].DepartmentId == qlktDepartmentId.Value)
+            .Where(u => qlktDepartmentIds.Count == 0 || (profiles[u.Id].DepartmentId.HasValue && qlktDepartmentIds.Contains(profiles[u.Id].DepartmentId!.Value)))
             .Select(u => new UserLookupDto
             {
                 Id = u.Id,
@@ -163,6 +152,23 @@ public partial class LaboratoryTaskAppService
     }
 
     /// <summary>
+    /// Phòng ban (tại chi nhánh của task) của các QLKT của task. Rỗng = không lọc theo phòng ban.
+    /// </summary>
+    private async Task<HashSet<Guid>> GetTechnicalManagerDepartmentIdsAsync(LaboratoryTask task)
+    {
+        var result = new HashSet<Guid>();
+        if (task.TechnicalManagerIds.Count == 0) return result;
+
+        var managers = await _userRepository.GetListByIdsAsync(task.TechnicalManagerIds);
+        var profiles = await BranchProfiles.GetManyAsync(managers, task.BranchId);
+        foreach (var profile in profiles.Values)
+        {
+            if (profile.DepartmentId.HasValue) result.Add(profile.DepartmentId.Value);
+        }
+        return result;
+    }
+
+    /// <summary>
     /// Check if current user can manage task (admin, QLKT or supporter)
     /// </summary>
     private async Task<bool> CanManageTaskAsync(LaboratoryTask task)
@@ -180,7 +186,7 @@ public partial class LaboratoryTaskAppService
         }
 
         // QLKT can manage
-        if (task.TechnicalManagerId == currentUserId.Value)
+        if (task.TechnicalManagerIds.Contains(currentUserId.Value))
         {
             return true;
         }

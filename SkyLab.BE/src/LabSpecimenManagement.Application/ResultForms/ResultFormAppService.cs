@@ -343,7 +343,7 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
             return "";
         }
 
-        // Get TechnicalManagerId from LaboratoryTask (QLKT của phòng thử nghiệm)
+        // Get TechnicalManagerIds from LaboratoryTask (các QLKT của phòng thử nghiệm)
         var labTaskIds = taskIndicators
             .Select(i => i.LaboratoryTaskId)
             .Distinct()
@@ -351,8 +351,7 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
 
         var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => labTaskIds.Contains(lt.Id));
         var managerIds = labTasks
-            .Where(lt => lt.TechnicalManagerId.HasValue)
-            .Select(lt => lt.TechnicalManagerId!.Value)
+            .SelectMany(lt => lt.TechnicalManagerIds)
             .Distinct()
             .ToList();
 
@@ -389,8 +388,8 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
         string GetManagerName(Guid labId)
         {
             var managerIds = labTasks
-                .Where(lt => lt.LaboratoryId == labId && lt.TechnicalManagerId.HasValue)
-                .Select(lt => lt.TechnicalManagerId!.Value)
+                .Where(lt => lt.LaboratoryId == labId)
+                .SelectMany(lt => lt.TechnicalManagerIds)
                 .Distinct()
                 .ToList();
 

@@ -151,8 +151,8 @@ export interface TestingDetailDto {
   sampleSentDate?: string;
   underReviewDate?: string;
   customerName?: string;
-  technicalManagerId?: string;
-  technicalManagerName?: string;
+  technicalManagerIds?: string[];
+  technicalManagerName?: string;  // Tên các QLKT, nối ", "
   sampleReceivedDate?: string;
   completedIndicatorCount: number;
   totalIndicatorCount: number;

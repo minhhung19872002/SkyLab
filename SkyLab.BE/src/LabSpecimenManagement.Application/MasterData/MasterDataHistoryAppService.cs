@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using LabSpecimenManagement.Common;
 using LabSpecimenManagement.MasterData.Histories;
@@ -39,6 +40,8 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
         "Id", "TenantId", "ConcurrencyStamp", "ExtraProperties",
         "CreationTime", "CreatorId", "LastModificationTime", "LastModifierId",
         "IsDeleted", "DeleterId", "DeletionTime",
+        // Dữ liệu đã tách riêng theo chi nhánh → chi nhánh của bản ghi không phải thông tin người dùng cần xem
+        "BranchId",
     };
 
     private static readonly Dictionary<string, string> PropertyLabels = new(StringComparer.OrdinalIgnoreCase)
@@ -56,6 +59,7 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
         ["LaboratoryId"] = "Khoa phòng",
         ["DepartmentId"] = "Phòng ban",
         ["TechnicalManagerId"] = "Quản lý kỹ thuật",
+        ["TechnicalManagerIds"] = "Quản lý kỹ thuật",
         ["SampleTypeCategoryId"] = "Danh mục nền mẫu",
         ["DefaultStorageCondition"] = "Điều kiện bảo quản",
         ["MaxStorageDays"] = "Thời gian lưu tối đa (ngày)",
@@ -218,6 +222,15 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
             return null;
         }
 
+        // Danh sách id (vd. TechnicalManagerIds lưu ["guid",...]) → tên nối ", "
+        if (propertyName.EndsWith("Ids", StringComparison.Ordinal) && raw.StartsWith('['))
+        {
+            var names = ParseGuids(raw)
+                .Select(id => guidLookup.TryGetValue(id, out var n) ? n : id.ToString())
+                .ToList();
+            return names.Count == 0 ? null : string.Join(", ", names);
+        }
+
         var value = raw;
         if (raw.Length >= 2 && raw[0] == '"')
         {
@@ -257,12 +270,15 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
     {
         var idsByProperty = changes
             .SelectMany(c => c.PropertyChanges)
-            .Where(p => p.PropertyName.EndsWith("Id", StringComparison.Ordinal))
+            .Where(p => p.PropertyName.EndsWith("Id", StringComparison.Ordinal)
+                        || p.PropertyName.EndsWith("Ids", StringComparison.Ordinal))
             .SelectMany(p => new[] { p.OriginalValue, p.NewValue }.Select(v => (p.PropertyName, Value: v)))
-            .Select(x => (x.PropertyName, Id: ParseGuid(x.Value)))
-            .Where(x => x.Id.HasValue)
+            .SelectMany(x => (x.PropertyName.EndsWith("Ids", StringComparison.Ordinal)
+                    ? ParseGuids(x.Value)
+                    : ParseGuid(x.Value) is Guid single ? new[] { single } : Array.Empty<Guid>())
+                .Select(id => (x.PropertyName, Id: id)))
             .GroupBy(x => x.PropertyName)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.Id!.Value).Distinct().ToList());
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Id).Distinct().ToList());
 
         var lookup = new Dictionary<Guid, string>();
         if (idsByProperty.Count == 0)
@@ -332,7 +348,7 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
                 lookup[l.Id] = departments.GetValueOrDefault(l.DepartmentId) ?? l.Code;
         }
 
-        var userIds = Ids("TechnicalManagerId");
+        var userIds = Ids("TechnicalManagerId").Concat(Ids("TechnicalManagerIds")).Distinct().ToList();
         if (userIds.Count > 0)
         {
             var users = await _userNameProvider.GetUserNamesAsync(userIds.Select(x => (Guid?)x));
@@ -342,6 +358,27 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
 
         return lookup;
     }
+
+    /// <summary>
+    /// Các Guid trong giá trị mảng JSON (["guid",...]). Dùng regex để vẫn đọc được khi ABP cắt ngắn giá trị dài.
+    /// </summary>
+    private static IEnumerable<Guid> ParseGuids(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw) || raw == "null")
+        {
+            return Array.Empty<Guid>();
+        }
+
+        return GuidPattern.Matches(raw)
+            .Select(m => Guid.TryParse(m.Value, out var id) ? id : (Guid?)null)
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .ToList();
+    }
+
+    private static readonly Regex GuidPattern = new(
+        @"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+        RegexOptions.Compiled);
 
     private static Guid? ParseGuid(string? raw)
     {

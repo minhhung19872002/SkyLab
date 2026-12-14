@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.ComponentModel.DataAnnotations;
 
@@ -15,7 +16,7 @@ public class CreateUpdateLaboratoryDto
     [Required]
     public Guid DepartmentId { get; set; }
 
-    public Guid? TechnicalManagerId { get; set; }
+    public List<Guid> TechnicalManagerIds { get; set; } = new();
 
     public bool IsActive { get; set; } = true;
 

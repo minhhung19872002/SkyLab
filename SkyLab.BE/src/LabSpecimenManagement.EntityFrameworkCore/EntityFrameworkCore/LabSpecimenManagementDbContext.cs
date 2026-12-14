@@ -892,7 +892,6 @@ public partial class LabSpecimenManagementDbContext :
 
             b.HasIndex(x => x.TestRequestId);
             b.HasIndex(x => x.LaboratoryId);
-            b.HasIndex(x => x.TechnicalManagerId);
             b.HasIndex(x => x.Status);
             b.HasIndex(x => x.TransferDate);
             b.HasIndex(x => x.RequestCompletionDate);

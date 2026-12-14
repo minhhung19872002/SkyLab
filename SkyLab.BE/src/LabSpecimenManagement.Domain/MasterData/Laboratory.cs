@@ -1,5 +1,6 @@
 using LabSpecimenManagement.Branches;
 using System;
+using System.Collections.Generic;
 using LabSpecimenManagement.Common;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -25,9 +26,10 @@ public class Laboratory : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBran
     public Guid DepartmentId { get; set; }
 
     /// <summary>
-    /// ID Quản lý kỹ thuật - Technical Manager User ID
+    /// ID các Quản lý kỹ thuật (QLKT) — nhiều người, quyền ngang nhau, cùng nhận thông báo.
+    /// Thứ tự = thứ tự chọn. Lưu cột mảng uuid[].
     /// </summary>
-    public Guid? TechnicalManagerId { get; set; }
+    public List<Guid> TechnicalManagerIds { get; set; } = new();
 
     /// <summary>
     /// Trạng thái hoạt động

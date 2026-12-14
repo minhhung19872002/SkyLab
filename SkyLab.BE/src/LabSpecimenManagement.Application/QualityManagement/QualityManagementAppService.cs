@@ -366,17 +366,19 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var method = labIndicator.MethodId.HasValue ? await _testMethodRepository.FindAsync(labIndicator.MethodId.Value) : null;
         var qualityManagerName = CurrentUser.Name ?? CurrentUser.UserName ?? "Quản lý chất lượng";
 
-        if (labTask.TechnicalManagerId.HasValue)
+        if (labTask.TechnicalManagerIds.Count > 0)
         {
-            await _notificationCreator.NotifyResultApprovedByQualityManagerAsync(
-                labTask.TechnicalManagerId.Value,
-                testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                labTask.TestRequestId,
-                qualityManagerName,
-                sample?.SampleName,
-                MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
-                method?.Name
-            );
+            foreach (var managerId in labTask.TechnicalManagerIds)
+            {
+                await _notificationCreator.NotifyResultApprovedByQualityManagerAsync(
+                    managerId,
+                    testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
+                    labTask.TestRequestId,
+                    qualityManagerName,
+                    sample?.SampleName,
+                    MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
+                    method?.Name);
+            }
         }
 
         // CC: Notify SampleReceiver (test request creator)
@@ -458,7 +460,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         await UpdateTaskStatusAsync(indicator.QualityManagementTaskId);
 
         // Notify QLKT about result rejected (Case 4 & 5)
-        if (labTask.TechnicalManagerId.HasValue)
+        if (labTask.TechnicalManagerIds.Count > 0)
         {
             var testRequest = await _testRequestRepository.GetAsync(labTask.TestRequestId);
             var sampleIndicator = await _sampleIndicatorRepository.FindAsync(labIndicator.TestRequestSampleIndicatorId);
@@ -468,16 +470,18 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
             var qualityManagerName = CurrentUser.Name ?? CurrentUser.UserName ?? "Quản lý chất lượng";
 
-            await _notificationCreator.NotifyResultRejectedByQualityManagerAsync(
-                labTask.TechnicalManagerId.Value,
-                testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                labTask.TestRequestId,
-                qualityManagerName,
-                1, // Single rejection
-                sample?.SampleName,
-                MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
-                method?.Name
-            );
+            foreach (var managerId in labTask.TechnicalManagerIds)
+            {
+                await _notificationCreator.NotifyResultRejectedByQualityManagerAsync(
+                    managerId,
+                    testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
+                    labTask.TestRequestId,
+                    qualityManagerName,
+                    1, // Single rejection
+                    sample?.SampleName,
+                    MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
+                    method?.Name);
+            }
         }
 
         return await MapIndicatorToDto(indicator);
@@ -536,17 +540,19 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 var method = labIndicator.MethodId.HasValue ? await _testMethodRepository.FindAsync(labIndicator.MethodId.Value) : null;
                 var qualityManagerName = CurrentUser.Name ?? CurrentUser.UserName ?? "Quản lý chất lượng";
 
-                if (labTask.TechnicalManagerId.HasValue)
+                if (labTask.TechnicalManagerIds.Count > 0)
                 {
-                    await _notificationCreator.NotifyResultApprovedByQualityManagerAsync(
-                        labTask.TechnicalManagerId.Value,
-                        testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                        labTask.TestRequestId,
-                        qualityManagerName,
-                        sample?.SampleName,
-                        MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
-                        method?.Name
-                    );
+                    foreach (var managerId in labTask.TechnicalManagerIds)
+                    {
+                        await _notificationCreator.NotifyResultApprovedByQualityManagerAsync(
+                            managerId,
+                            testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
+                            labTask.TestRequestId,
+                            qualityManagerName,
+                            sample?.SampleName,
+                            MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
+                            method?.Name);
+                    }
                 }
 
                 // CC: Notify SampleReceiver (test request creator)
@@ -652,7 +658,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 await UpdateTaskStatusAsync(indicator.QualityManagementTaskId);
 
                 // Notify QLKT about result rejected
-                if (labTask.TechnicalManagerId.HasValue)
+                if (labTask.TechnicalManagerIds.Count > 0)
                 {
                     var testRequest = await _testRequestRepository.GetAsync(labTask.TestRequestId);
                     var sampleIndicator = await _sampleIndicatorRepository.FindAsync(labIndicator.TestRequestSampleIndicatorId);
@@ -662,16 +668,18 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
                     var qualityManagerName = CurrentUser.Name ?? CurrentUser.UserName ?? "Quản lý chất lượng";
 
-                    await _notificationCreator.NotifyResultRejectedByQualityManagerAsync(
-                        labTask.TechnicalManagerId.Value,
-                        testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                        labTask.TestRequestId,
-                        qualityManagerName,
-                        1,
-                        sample?.SampleName,
-                        MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
-                        method?.Name
-                    );
+                    foreach (var managerId in labTask.TechnicalManagerIds)
+                    {
+                        await _notificationCreator.NotifyResultRejectedByQualityManagerAsync(
+                            managerId,
+                            testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
+                            labTask.TestRequestId,
+                            qualityManagerName,
+                            1,
+                            sample?.SampleName,
+                            MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
+                            method?.Name);
+                    }
                 }
 
                 result.SuccessCount++;
@@ -1488,8 +1496,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         // CC: Notify all technical managers (QLKT) cho các khoa phòng được gán ở phiếu yêu cầu
         var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => lt.TestRequestId == testRequest.Id);
         var technicalManagerIds = labTasks
-            .Where(lt => lt.TechnicalManagerId.HasValue)
-            .Select(lt => lt.TechnicalManagerId!.Value)
+            .SelectMany(lt => lt.TechnicalManagerIds)
             .Distinct()
             .ToList();
 
@@ -1536,8 +1543,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         // CC: Notify all technical managers (QLKT) cho các khoa phòng được gán ở phiếu yêu cầu
         var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => lt.TestRequestId == testRequest.Id);
         var technicalManagerIds = labTasks
-            .Where(lt => lt.TechnicalManagerId.HasValue)
-            .Select(lt => lt.TechnicalManagerId!.Value)
+            .SelectMany(lt => lt.TechnicalManagerIds)
             .Distinct()
             .ToList();
 
@@ -1662,8 +1668,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             .Select((labId, index) => (labId, index))
             .ToDictionary(x => x.labId, x => x.index);
 
-        var allManagerIds = allLabTasks.Where(lt => lt.TechnicalManagerId.HasValue)
-            .Select(lt => lt.TechnicalManagerId!.Value).Distinct().ToList();
+        var allManagerIds = allLabTasks.SelectMany(lt => lt.TechnicalManagerIds).Distinct().ToList();
         var allManagers = allManagerIds.Count == 0
             ? new List<Volo.Abp.Identity.IdentityUser>()
             : await _userRepository.GetListAsync(u => allManagerIds.Contains(u.Id));
@@ -1766,8 +1771,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     masterLabNames.GetValueOrDefault(g.Key)) ?? ""));
 
             // Get technical manager names (QLKT của phòng thử nghiệm)
-            var managerIds = labTasks.Where(lt => lt.TechnicalManagerId.HasValue)
-                .Select(lt => lt.TechnicalManagerId!.Value).Distinct().ToHashSet();
+            var managerIds = labTasks.SelectMany(lt => lt.TechnicalManagerIds).Distinct().ToHashSet();
             var managers = allManagers.Where(m => managerIds.Contains(m.Id)).ToList();
             var managerNames = string.Join(", ", managers.Select(m =>
             {
@@ -2199,8 +2203,6 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             join qi in qualityIndicatorQuery.Where(q => q.QualityManagementTaskId == task.Id)
                 on li.Id equals qi.LaboratoryTaskIndicatorId into qiJoin
             from qi in qiJoin.DefaultIfEmpty()
-            join techManager in userQuery on lt.TechnicalManagerId equals techManager.Id into techManagerJoin
-            from techManager in techManagerJoin.DefaultIfEmpty()
             join technician in userQuery on li.TechnicianId equals technician.Id into technicianJoin
             from technician in technicianJoin.DefaultIfEmpty()
             select new
@@ -2211,7 +2213,6 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 LaboratoryTaskIndicator = li,
                 LaboratoryTask = lt,
                 QualityIndicator = qi,
-                TechnicalManager = techManager,
                 Technician = technician
             }).ToList();
 
@@ -2259,6 +2260,10 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             .Where(x => x.QualityIndicator?.ApprovedById.HasValue == true)
             .Select(x => (Guid?)x.QualityIndicator!.ApprovedById!.Value);
         var approvedByNames = await _userNameProvider.GetUserNamesAsync(approvedByIds);
+        var technicalManagerNames = await _userNameProvider.GetUserNamesAsync(rawItems
+            .Where(x => x.LaboratoryTask != null)
+            .SelectMany(x => x.LaboratoryTask!.TechnicalManagerIds)
+            .Select(id => (Guid?)id));
 
         var labIndicatorIds = rawItems
             .Where(x => x.LaboratoryTaskIndicator != null)
@@ -2364,10 +2369,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                         .ToList()
                     : new List<string>();
 
-                var technicalManagerName = x.TechnicalManager != null
-                    ? string.IsNullOrWhiteSpace($"{x.TechnicalManager.Surname} {x.TechnicalManager.Name}".Trim())
-                        ? x.TechnicalManager.UserName
-                        : $"{x.TechnicalManager.Surname} {x.TechnicalManager.Name}".Trim()
+                var technicalManagerName = x.LaboratoryTask != null
+                    ? technicalManagerNames.JoinNames(x.LaboratoryTask.TechnicalManagerIds)
                     : null;
 
                 var technicianName = x.Technician != null
@@ -2834,9 +2837,6 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     // LEFT JOIN với TestMethod
                     join tm in testMethodQuery on (li != null ? li.MethodId : si.TestMethodId) equals tm.Id into tmJoin
                     from tm in tmJoin.DefaultIfEmpty()
-                    // LEFT JOIN với User (TechnicalManager)
-                    join techManager in userQuery on lt.TechnicalManagerId equals techManager.Id into techManagerJoin
-                    from techManager in techManagerJoin.DefaultIfEmpty()
                     // LEFT JOIN với User (Technician)
                     join technician in userQuery on li.TechnicianId equals technician.Id into technicianJoin
                     from technician in technicianJoin.DefaultIfEmpty()
@@ -2885,7 +2885,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                         Result = li != null ? li.Result : null,
 
                         // Assignment info
-                        TechnicalManagerName = techManager != null ? (techManager.Name ?? techManager.UserName) : null,
+                        TechnicalManagerIds = lt != null ? lt.TechnicalManagerIds : null,
                         TechnicianName = technician != null ? (technician.Name ?? technician.UserName) : null,
                         EntryDate = li != null ? li.EntryDate : null,
                         QlktApprovalDate = li != null ? li.ApprovalDate : null,
@@ -2994,6 +2994,10 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var totalContractCount = allItems.Select(x => x.ContractNumber).Distinct().Count();
 
         var items = GetItemsByContractPagination(allItems, input.SkipCount, input.MaxResultCount);
+        var technicalManagerNames = await _userNameProvider.GetUserNamesAsync(items
+            .Where(x => x.TechnicalManagerIds != null)
+            .SelectMany(x => x.TechnicalManagerIds!)
+            .Select(id => (Guid?)id));
 
         // Map to DTOs
         var dtos = items.Select(x => new SampleAssignmentLogDto
@@ -3020,7 +3024,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             TransferDate = x.TransferDate,
             TestDate = x.TestDate,
             Result = x.Result,
-            TechnicalManagerName = x.TechnicalManagerName,
+            TechnicalManagerName = technicalManagerNames.JoinNames(x.TechnicalManagerIds),
             TechnicianName = x.TechnicianName,
             EntryDate = x.EntryDate,
             QlktApprovalDate = x.QlktApprovalDate,

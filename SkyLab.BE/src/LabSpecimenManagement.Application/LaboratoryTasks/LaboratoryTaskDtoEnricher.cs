@@ -92,11 +92,14 @@ public class LaboratoryTaskDtoEnricher : ITransientDependency
             }
         }
 
-        // Enrich with user names
-        await _userNameProvider.EnrichWithUserNamesAsync(
-            dtos,
-            dto => entities.FirstOrDefault(e => e.Id == dto.Id)?.TechnicalManagerId,
-            (dto, name) => dto.TechnicalManagerName = name);
+        // Enrich with user names (nhiều QLKT → nối ", ")
+        var managerIdsByTask = entities.ToDictionary(e => e.Id, e => e.TechnicalManagerIds);
+        var managerNames = await _userNameProvider.GetUserNamesAsync(
+            entities.SelectMany(e => e.TechnicalManagerIds).Select(id => (Guid?)id));
+        foreach (var dto in dtos)
+        {
+            dto.TechnicalManagerName = managerNames.JoinNamesOf(managerIdsByTask, dto.Id);
+        }
     }
 
     /// <summary>

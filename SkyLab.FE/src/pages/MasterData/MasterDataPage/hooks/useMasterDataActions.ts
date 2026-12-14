@@ -57,6 +57,7 @@ export const useMasterDataActions = ({
     form.setFieldsValue({
       isActive: true,
       sortOrder: currentData.length + 1,
+      technicalManagerIds: [],
     });
     setIsModalOpen(true);
   };

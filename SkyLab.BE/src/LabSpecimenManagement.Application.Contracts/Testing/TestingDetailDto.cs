@@ -67,12 +67,12 @@ public class TestingDetailDto : EntityDto<Guid>
     public string? CustomerName { get; set; }
 
     /// <summary>
-    /// ID Quản lý kỹ thuật
+    /// ID các Quản lý kỹ thuật (quyền ngang nhau)
     /// </summary>
-    public Guid? TechnicalManagerId { get; set; }
+    public List<Guid> TechnicalManagerIds { get; set; } = new();
 
     /// <summary>
-    /// Tên Quản lý kỹ thuật
+    /// Tên các Quản lý kỹ thuật, nối bằng ", "
     /// </summary>
     public string? TechnicalManagerName { get; set; }
 

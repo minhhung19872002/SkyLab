@@ -250,7 +250,7 @@ public partial class MigrationAppService
                 labId,
                 contractNumber,
                 groupItems.Select(x => x.Row.MaSoMau).Distinct().Count(),
-                technicalManagerId,
+                technicalManagerId.HasValue ? new[] { technicalManagerId.Value } : null,
                 groupItems.Min(x => ParseExcelDate(x.Row.NgayPhanChiTieu)),
                 groupItems.Max(x => ParseExcelDate(x.Row.NgayYcHoanThanh)));
 

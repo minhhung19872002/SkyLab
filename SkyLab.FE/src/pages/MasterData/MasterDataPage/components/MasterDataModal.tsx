@@ -4,6 +4,7 @@ import type { FormInstance } from "antd";
 import { MasterDataItem, UserLookupDto } from "../types";
 import { categoryLabels } from "../constants";
 import type { LaboratoryDto } from "../../../../services/masterDataService";
+import TechnicalManagerPicker from "./TechnicalManagerPicker";
 
 interface MasterDataModalProps {
   open: boolean;
@@ -30,8 +31,6 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
 }) => {
   const editingLab =
     activeCategory === "laboratories" ? (editingItem as LaboratoryDto | null) : null;
-  const currentManagerId = editingLab?.technicalManagerId;
-  const currentManagerName = editingLab?.technicalManagerName || "(Không xác định)";
   const currentDepartmentId = editingLab?.departmentId;
 
   return (
@@ -44,7 +43,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
       open={open}
       onOk={onOk}
       onCancel={onCancel}
-      width={600}
+      width={activeCategory === "laboratories" ? 760 : 600}
       okText={editingItem ? "Cập nhật" : "Thêm mới"}
       cancelText="Hủy"
       centered
@@ -248,30 +247,13 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                 </Form.Item>
               </Col>
             </Row>
-            <Form.Item name="technicalManagerId" label="Quản lý kỹ thuật">
-              <Select
-                showSearch
-                allowClear
-                placeholder="Chọn quản lý kỹ thuật"
-                optionFilterProp="children"
-                filterOption={(input, option) =>
-                  (option?.children as unknown as string)
-                    ?.toLowerCase()
-                    .includes(input.toLowerCase())
-                }
-              >
-                {users.map((user) => (
-                  <Select.Option key={user.id} value={user.id}>
-                    {user.displayName}
-                  </Select.Option>
-                ))}
-                {/* QLKT đang gán nhưng không còn trong danh sách (tài khoản bị khóa) → vẫn hiện tên, không cho chọn lại */}
-                {currentManagerId && !users.some((u) => u.id === currentManagerId) && (
-                  <Select.Option key={currentManagerId} value={currentManagerId} disabled>
-                    {currentManagerName}
-                  </Select.Option>
-                )}
-              </Select>
+            <Form.Item name="technicalManagerIds" label="Quản lý kỹ thuật">
+              {/* key theo open → mỗi lần mở modal xóa ô tìm kiếm cũ */}
+              <TechnicalManagerPicker
+                key={open ? "open" : "closed"}
+                users={users}
+                knownNames={editingLab?.technicalManagerNames}
+              />
             </Form.Item>
             <Form.Item name="isActive" label="Trạng thái">
               <Select>

@@ -303,8 +303,9 @@ export interface LaboratoryDto {
   code: string;
   name: string;  // Computed from Department.Name
   departmentId: string;
-  technicalManagerId?: string;
-  technicalManagerName?: string;
+  technicalManagerIds: string[];  // Các QLKT (thứ tự = thứ tự chọn)
+  technicalManagerName?: string;  // Tên các QLKT, nối ", "
+  technicalManagerNames?: Record<string, string>;  // id → tên từng QLKT (kể cả tài khoản đã khóa)
   isActive: boolean;
   sortOrder: number;
   creationTime: string;
@@ -313,7 +314,7 @@ export interface LaboratoryDto {
 export interface CreateUpdateLaboratoryDto {
   code: string;
   departmentId: string;
-  technicalManagerId?: string;
+  technicalManagerIds: string[];
   isActive: boolean;
   sortOrder?: number;
 }

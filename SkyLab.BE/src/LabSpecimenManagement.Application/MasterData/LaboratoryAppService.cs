@@ -54,13 +54,13 @@ public class LaboratoryAppService :
                         Code = lab.Code,
                         Name = dept.Name,
                         DepartmentId = lab.DepartmentId,
-                        TechnicalManagerId = lab.TechnicalManagerId,
                         IsActive = lab.IsActive,
                         SortOrder = lab.SortOrder,
                         CreationTime = lab.CreationTime,
                         CreatorId = lab.CreatorId,
                         LastModificationTime = lab.LastModificationTime,
                         LastModifierId = lab.LastModifierId,
+                        TechnicalManagerIds = lab.TechnicalManagerIds,
                     };
 
         var items = query.ToList();
@@ -83,13 +83,13 @@ public class LaboratoryAppService :
                         Code = lab.Code,
                         Name = dept.Name,
                         DepartmentId = lab.DepartmentId,
-                        TechnicalManagerId = lab.TechnicalManagerId,
                         IsActive = lab.IsActive,
                         SortOrder = lab.SortOrder,
                         CreationTime = lab.CreationTime,
                         CreatorId = lab.CreatorId,
                         LastModificationTime = lab.LastModificationTime,
                         LastModifierId = lab.LastModifierId,
+                        TechnicalManagerIds = lab.TechnicalManagerIds,
                     };
 
         var items = query.ToList();
@@ -109,16 +109,16 @@ public class LaboratoryAppService :
             Code = lab.Code,
             Name = dept.Name,
             DepartmentId = lab.DepartmentId,
-            TechnicalManagerId = lab.TechnicalManagerId,
             IsActive = lab.IsActive,
             SortOrder = lab.SortOrder,
             CreationTime = lab.CreationTime,
             CreatorId = lab.CreatorId,
             LastModificationTime = lab.LastModificationTime,
             LastModifierId = lab.LastModifierId,
+            TechnicalManagerIds = lab.TechnicalManagerIds,
         };
 
-        dto.TechnicalManagerName = await _userNameProvider.GetUserNameAsync(lab.TechnicalManagerId);
+        await EnrichWithTechnicalManagerNamesAsync(new List<LaboratoryDto> { dto });
 
         return dto;
     }
@@ -139,13 +139,13 @@ public class LaboratoryAppService :
                         Code = lab.Code,
                         Name = dept.Name,
                         DepartmentId = lab.DepartmentId,
-                        TechnicalManagerId = lab.TechnicalManagerId,
                         IsActive = lab.IsActive,
                         SortOrder = lab.SortOrder,
                         CreationTime = lab.CreationTime,
                         CreatorId = lab.CreatorId,
                         LastModificationTime = lab.LastModificationTime,
                         LastModifierId = lab.LastModifierId,
+                        TechnicalManagerIds = lab.TechnicalManagerIds,
                     };
 
         var items = query
@@ -177,7 +177,7 @@ public class LaboratoryAppService :
         var entity = await Repository.InsertAsync(
             new Laboratory(GuidGenerator.Create(), input.Code, input.DepartmentId)
             {
-                TechnicalManagerId = input.TechnicalManagerId,
+                TechnicalManagerIds = NormalizeIds(input.TechnicalManagerIds),
                 IsActive = input.IsActive,
             },
             autoSave: true);
@@ -203,40 +203,53 @@ public class LaboratoryAppService :
         }
 
         var entity = await Repository.GetAsync(id);
-        var oldManagerId = entity.TechnicalManagerId;
+        var newManagerIds = NormalizeIds(input.TechnicalManagerIds);
+        var managersChanged = !entity.TechnicalManagerIds.SequenceEqual(newManagerIds);
 
         entity.Code = input.Code;
         entity.DepartmentId = input.DepartmentId;
-        entity.TechnicalManagerId = input.TechnicalManagerId;
+        // Gán list mới (không sửa tại chỗ) để EF nhận thay đổi cột mảng
+        entity.TechnicalManagerIds = newManagerIds;
         entity.IsActive = input.IsActive;
 
         await Repository.UpdateAsync(entity);
 
-        if (oldManagerId != input.TechnicalManagerId)
+        if (managersChanged)
         {
-            await CascadeTechnicalManagerToActiveTasksAsync(id, input.TechnicalManagerId);
+            await CascadeTechnicalManagersToActiveTasksAsync(id, newManagerIds);
         }
 
         return await GetAsync(id);
     }
 
-    private async Task CascadeTechnicalManagerToActiveTasksAsync(Guid laboratoryId, Guid? newManagerId)
+    private static List<Guid> NormalizeIds(IEnumerable<Guid>? ids)
+        => ids?.Where(x => x != Guid.Empty).Distinct().ToList() ?? new List<Guid>();
+
+    /// <summary>
+    /// Đồng bộ danh sách QLKT xuống các nhiệm vụ chưa gửi QA; nhiệm vụ đã gửi QA giữ nguyên QLKT tại thời điểm đó.
+    /// </summary>
+    private async Task CascadeTechnicalManagersToActiveTasksAsync(Guid laboratoryId, List<Guid> newManagerIds)
     {
         var activeTasks = await _laboratoryTaskRepository.GetListAsync(
             t => t.LaboratoryId == laboratoryId
                  && t.Status != LaboratoryTaskStatus.SentToQuality);
         foreach (var task in activeTasks)
         {
-            task.TechnicalManagerId = newManagerId;
+            task.TechnicalManagerIds = newManagerIds.ToList();
             await _laboratoryTaskRepository.UpdateAsync(task);
         }
     }
 
     private async Task EnrichWithTechnicalManagerNamesAsync(List<LaboratoryDto> dtos)
     {
-        await _userNameProvider.EnrichWithUserNamesAsync(
-            dtos,
-            dto => dto.TechnicalManagerId,
-            (dto, name) => dto.TechnicalManagerName = name);
+        var names = await _userNameProvider.GetUserNamesAsync(
+            dtos.SelectMany(d => d.TechnicalManagerIds).Select(id => (Guid?)id));
+        foreach (var dto in dtos)
+        {
+            dto.TechnicalManagerName = names.JoinNames(dto.TechnicalManagerIds);
+            dto.TechnicalManagerNames = dto.TechnicalManagerIds
+                .Where(names.ContainsKey)
+                .ToDictionary(id => id, id => names[id]);
+        }
     }
 }

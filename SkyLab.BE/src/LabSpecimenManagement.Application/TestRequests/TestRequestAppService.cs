@@ -1283,7 +1283,7 @@ public partial class TestRequestAppService :
                                             newLabId,
                                             entity.ContractNumber,
                                             1,
-                                            laboratory.TechnicalManagerId,
+                                            laboratory.TechnicalManagerIds,
                                             indicator.TransferDate,
                                             indicator.RequestDate
                                         );
@@ -1418,7 +1418,7 @@ public partial class TestRequestAppService :
                         targetLabId,
                         entity.ContractNumber,
                         1,
-                        laboratory.TechnicalManagerId,
+                        laboratory.TechnicalManagerIds,
                         si.TransferDate,
                         si.RequestDate
                     );
@@ -1872,7 +1872,7 @@ public partial class TestRequestAppService :
                     labId,
                     testRequest.ContractNumber,
                     sampleCount,
-                    laboratory.TechnicalManagerId,
+                    laboratory.TechnicalManagerIds,
                     firstIndicator.TransferDate,
                     firstIndicator.RequestDate
                 );
@@ -2295,20 +2295,22 @@ public partial class TestRequestAppService :
 
         foreach (var labTask in labTasks)
         {
-            if (labTask.TechnicalManagerId.HasValue)
+            if (labTask.TechnicalManagerIds.Count > 0)
             {
                 // Count indicators for this lab task
                 var taskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
                     ti => ti.LaboratoryTaskId == labTask.Id);
                 var indicatorCount = taskIndicators.Count;
 
-                await _notificationCreator.NotifySampleSentToLabAsync(
-                    labTask.TechnicalManagerId.Value,
-                    testRequest.ContractNumber ?? "",
-                    labTask.Id,
-                    indicatorCount,
-                    labTask.RequestCompletionDate
-                );
+                foreach (var managerId in labTask.TechnicalManagerIds)
+                {
+                    await _notificationCreator.NotifySampleSentToLabAsync(
+                        managerId,
+                        testRequest.ContractNumber ?? "",
+                        labTask.Id,
+                        indicatorCount,
+                        labTask.RequestCompletionDate);
+                }
             }
         }
     }
@@ -3077,9 +3079,8 @@ public partial class TestRequestAppService :
         var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => lt.TestRequestId == testRequest.Id);
 
         // Notify each technical manager with their specific task ID
-        foreach (var labTask in labTasks.Where(lt => lt.TechnicalManagerId.HasValue))
+        foreach (var (labTask, managerId) in labTasks.SelectMany(lt => lt.TechnicalManagerIds.Select(m => (lt, m))))
         {
-            var managerId = labTask.TechnicalManagerId!.Value;
 
             // Case 8.1: Notify about new samples/indicators
             if (newSampleCount > 0 || newIndicatorCount > 0)
@@ -3182,7 +3183,7 @@ public partial class TestRequestAppService :
                     laboratoryId,
                     testRequest.ContractNumber,
                     sampleIds.Count,
-                    laboratory.TechnicalManagerId,
+                    laboratory.TechnicalManagerIds,
                     firstIndicator.TransferDate,
                     firstIndicator.RequestDate
                 );
@@ -3380,8 +3381,7 @@ public partial class TestRequestAppService :
 
         // Send notifications to QLKT (CC) - notify all technical managers
         var technicalManagerIds = labTasks
-            .Where(lt => lt.TechnicalManagerId.HasValue)
-            .Select(lt => lt.TechnicalManagerId!.Value)
+            .SelectMany(lt => lt.TechnicalManagerIds)
             .Distinct()
             .ToList();
 

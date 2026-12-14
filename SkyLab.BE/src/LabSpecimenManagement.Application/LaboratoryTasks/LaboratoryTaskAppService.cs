@@ -147,7 +147,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
             // Lấy danh sách LaboratoryId mà user là QLKT của phòng ban
             var managedLaboratoryIds = (await _laboratoryRepository.GetListAsync(
-                lab => lab.TechnicalManagerId == currentUserId.Value))
+                lab => lab.TechnicalManagerIds.Contains(currentUserId.Value)))
                 .Select(lab => lab.Id)
                 .ToHashSet();
 
@@ -161,7 +161,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             // Supporter chỉ thấy task chưa hoàn thành (status != SentToQuality)
             queryable = queryable.Where(x =>
                 managedLaboratoryIds.Contains(x.LaboratoryId) ||
-                x.TechnicalManagerId == currentUserId.Value ||
+                x.TechnicalManagerIds.Contains(currentUserId.Value) ||
                 (supporterTaskIds.Contains(x.Id) && x.Status != LaboratoryTaskStatus.SentToQuality) ||
                 departmentSupporterLabIds.Contains(x.LaboratoryId));
         }
@@ -182,7 +182,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             var searchLower = search.ToLower();
             queryable = queryable.Where(x =>
                 (x.ContractNumber != null && x.ContractNumber.ToLower().Contains(searchLower)) ||
-                (x.TechnicalManagerId.HasValue && matchingUserIds.Contains(x.TechnicalManagerId.Value)));
+                x.TechnicalManagerIds.Any(id => matchingUserIds.Contains(id)));
         }
 
         if (input.LaboratoryId.HasValue)
@@ -192,7 +192,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         if (input.TechnicalManagerId.HasValue)
         {
-            queryable = queryable.Where(x => x.TechnicalManagerId == input.TechnicalManagerId.Value);
+            queryable = queryable.Where(x => x.TechnicalManagerIds.Contains(input.TechnicalManagerId.Value));
         }
 
         if (input.Status.HasValue)
@@ -301,7 +301,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         var queryable = await _laboratoryTaskRepository.GetQueryableAsync();
         var tasks = queryable
-            .Where(x => x.TechnicalManagerId == currentUserId.Value)
+            .Where(x => x.TechnicalManagerIds.Contains(currentUserId.Value))
             .OrderByDescending(x => x.CreationTime)
             .ToList();
 
@@ -380,7 +380,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         var departmentIds = laboratoryById.Values.Select(l => l.DepartmentId).Distinct().ToList();
         var departmentById = await Snapshot.GetDictionaryIncludingDeletedAsync<Department>(departmentIds);
 
-        var managerNames = await _userNameProvider.GetUserNamesAsync(tasks.Select(t => t.TechnicalManagerId));
+        var managerNames = await _userNameProvider.GetUserNamesAsync(tasks.SelectMany(t => t.TechnicalManagerIds).Select(id => (Guid?)id));
 
         var currentUserId = CurrentUser.Id;
         var supportersByTask = Enumerable.Empty<LaboratoryTaskSupporter>().ToLookup(s => s.LaboratoryTaskId);
@@ -425,7 +425,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 LaboratoryId = task.LaboratoryId,
                 ContractNumber = task.ContractNumber,
                 TotalSampleCount = task.TotalSampleCount,
-                TechnicalManagerId = task.TechnicalManagerId,
+                TechnicalManagerIds = task.TechnicalManagerIds,
                 TransferDate = null,
                 RequestCompletionDate = task.RequestCompletionDate,
                 TestDate = earliestTestDate != default ? earliestTestDate : task.TestDate,
@@ -478,15 +478,13 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 dto.LaboratoryName = task.LaboratoryName;
             }
 
-            // Get Technical Manager name (null nếu không có manager hoặc user không tồn tại — giống GetUserNameAsync)
-            dto.TechnicalManagerName = task.TechnicalManagerId.HasValue && managerNames.TryGetValue(task.TechnicalManagerId.Value, out var managerName)
-                ? managerName
-                : null;
+            // Tên các QLKT nối ", " (null nếu không có QLKT nào còn tồn tại)
+            dto.TechnicalManagerName = managerNames.JoinNames(task.TechnicalManagerIds);
 
             // Set current user role flags
             if (currentUserId.HasValue)
             {
-                dto.IsCurrentUserTechnicalManager = task.TechnicalManagerId == currentUserId.Value;
+                dto.IsCurrentUserTechnicalManager = task.TechnicalManagerIds.Contains(currentUserId.Value);
                 dto.IsCurrentUserSupporter = supportersByTask[task.Id].Any(s => s.UserId == currentUserId.Value);
                 dto.IsCurrentUserDepartmentSupporter = supportedLaboratoryIds.Contains(task.LaboratoryId);
             }
@@ -949,8 +947,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         // Đồng bộ trạng thái TestRequest
         await UpdateTestRequestStatusAsync(task.TestRequestId);
 
-        // Notify QLKT about new result submitted (Case 1 & 6)
-        if (task.TechnicalManagerId.HasValue)
+        // Notify các QLKT about new result submitted (Case 1 & 6)
+        if (task.TechnicalManagerIds.Count > 0)
         {
             var testRequest = await _testRequestRepository.GetAsync(task.TestRequestId);
             var sampleIndicator = await _sampleIndicatorRepository.FindAsync(taskIndicator.TestRequestSampleIndicatorId);
@@ -960,17 +958,19 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
             var senderName = CurrentUser.Name ?? CurrentUser.UserName ?? "Thử nghiệm viên";
 
-            await _notificationCreator.NotifyIndicatorSubmittedToTechnicalManagerAsync(
-                task.TechnicalManagerId.Value,
-                testRequest.ContractNumber ?? task.ContractNumber ?? "",
-                task.Id,
-                senderName,
-                1, // Single indicator
-                task.RequestCompletionDate,
-                sample?.SampleName,
-                MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, indicator?.Name),
-                MasterDataSnapshotService.Pick(taskIndicator.MethodName, method?.Name)
-            );
+            foreach (var managerId in task.TechnicalManagerIds)
+            {
+                await _notificationCreator.NotifyIndicatorSubmittedToTechnicalManagerAsync(
+                    managerId,
+                    testRequest.ContractNumber ?? task.ContractNumber ?? "",
+                    task.Id,
+                    senderName,
+                    1, // Single indicator
+                    task.RequestCompletionDate,
+                    sample?.SampleName,
+                    MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, indicator?.Name),
+                    MasterDataSnapshotService.Pick(taskIndicator.MethodName, method?.Name));
+            }
         }
 
         return await MapToIndicatorDtoAsync(taskIndicator);
@@ -1688,13 +1688,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     {
         // Get task to find QLKT's department
         var task = await _laboratoryTaskRepository.GetAsync(taskId);
-        Guid? qlktDepartmentId = null;
-
-        if (task.TechnicalManagerId.HasValue)
-        {
-            var qlktUser = await _userRepository.GetAsync(task.TechnicalManagerId.Value);
-            qlktDepartmentId = (await BranchProfiles.GetAsync(qlktUser, task.BranchId)).DepartmentId;
-        }
+        var qlktDepartmentIds = await GetTechnicalManagerDepartmentIdsAsync(task);
 
         // Get all active users thuộc chi nhánh của task
         var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
@@ -1716,11 +1710,11 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 continue;
             }
 
-            // Filter by same department as QLKT (if QLKT has department)
-            if (qlktDepartmentId.HasValue)
+            // Filter by same department as one of the QLKTs (if they have department)
+            if (qlktDepartmentIds.Count > 0)
             {
                 var userDepartmentId = profile.DepartmentId;
-                if (!userDepartmentId.HasValue || userDepartmentId.Value != qlktDepartmentId.Value)
+                if (!userDepartmentId.HasValue || !qlktDepartmentIds.Contains(userDepartmentId.Value))
                 {
                     continue;
                 }
@@ -2828,13 +2822,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     {
         // Get task to find QLKT's department
         var task = await _laboratoryTaskRepository.GetAsync(taskId);
-        Guid? qlktDepartmentId = null;
-
-        if (task.TechnicalManagerId.HasValue)
-        {
-            var qlktUser = await _userRepository.GetAsync(task.TechnicalManagerId.Value);
-            qlktDepartmentId = (await BranchProfiles.GetAsync(qlktUser, task.BranchId)).DepartmentId;
-        }
+        var qlktDepartmentIds = await GetTechnicalManagerDepartmentIdsAsync(task);
 
         var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
         var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
@@ -2850,11 +2838,11 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 continue;
             }
 
-            // Filter by same department as QLKT (if QLKT has department)
-            if (qlktDepartmentId.HasValue)
+            // Filter by same department as one of the QLKTs (if they have department)
+            if (qlktDepartmentIds.Count > 0)
             {
                 var userDepartmentId = profile.DepartmentId;
-                if (userDepartmentId != qlktDepartmentId)
+                if (!userDepartmentId.HasValue || !qlktDepartmentIds.Contains(userDepartmentId.Value))
                 {
                     continue;
                 }
@@ -2899,7 +2887,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         // Get tasks where current user is TechnicalManager
         var tasks = queryable
-            .Where(x => x.TechnicalManagerId == currentUserId.Value)
+            .Where(x => x.TechnicalManagerIds.Contains(currentUserId.Value))
             .Where(x =>
                 // Condition 1: Cần phân công (NotAssigned)
                 x.Status == LaboratoryTaskStatus.UnderEvaluation ||
@@ -2972,7 +2960,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         Guid currentUserId, List<LabTechManagerPendingTaskDto> result)
     {
         var managedLabIds = (await _laboratoryRepository.GetQueryableAsync())
-            .Where(l => l.TechnicalManagerId == currentUserId)
+            .Where(l => l.TechnicalManagerIds.Contains(currentUserId))
             .Select(l => l.Id)
             .ToList();
 
@@ -3115,7 +3103,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 .ToHashSet();
 
             var managedLaboratoryIds = (await _laboratoryRepository.GetListAsync(
-                lab => lab.TechnicalManagerId == currentUserId.Value))
+                lab => lab.TechnicalManagerIds.Contains(currentUserId.Value)))
                 .Select(lab => lab.Id)
                 .ToHashSet();
 
@@ -3126,7 +3114,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
             queryable = queryable.Where(x =>
                 managedLaboratoryIds.Contains(x.LaboratoryId) ||
-                x.TechnicalManagerId == currentUserId.Value ||
+                x.TechnicalManagerIds.Contains(currentUserId.Value) ||
                 (supporterTaskIds.Contains(x.Id) && x.Status != LaboratoryTaskStatus.SentToQuality) ||
                 departmentSupporterLabIds.Contains(x.LaboratoryId));
         }
@@ -3214,7 +3202,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                         Result = li.Result,
 
                         // Assignment info
-                        TechnicalManagerId = lt.TechnicalManagerId,
+                        TechnicalManagerIds = lt.TechnicalManagerIds,
                         TechnicianId = li.TechnicianId,
                         EntryDate = li.EntryDate,
                         QlktApprovalDate = li.ApprovalDate,
@@ -3232,7 +3220,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         {
             // Get labs where current user is Technical Manager
             var managedLaboratoryIds = (await _laboratoryRepository.GetListAsync(
-                lab => lab.TechnicalManagerId == currentUserId.Value))
+                lab => lab.TechnicalManagerIds.Contains(currentUserId.Value)))
                 .Select(lab => lab.Id)
                 .ToHashSet();
 
@@ -3349,7 +3337,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         // Resolve user names
         var userIds = items
-            .SelectMany(x => new[] { x.TechnicalManagerId, x.TechnicianId })
+            .SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId))
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
             .Distinct()
@@ -3388,8 +3376,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             TransferDate = x.TransferDate,
             TestDate = x.TestDate,
             Result = x.Result,
-            TechnicalManagerName = x.TechnicalManagerId.HasValue && userNameMap.ContainsKey(x.TechnicalManagerId.Value)
-                ? userNameMap[x.TechnicalManagerId.Value] : null,
+            TechnicalManagerName = userNameMap.JoinNames(x.TechnicalManagerIds),
             TechnicianName = x.TechnicianId.HasValue && userNameMap.ContainsKey(x.TechnicianId.Value)
                 ? userNameMap[x.TechnicianId.Value] : null,
             EntryDate = x.EntryDate,
@@ -3451,7 +3438,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         if (currentUserId.HasValue && !isAdmin)
         {
             var managedLaboratoryIds = (await _laboratoryRepository.GetListAsync(
-                lab => lab.TechnicalManagerId == currentUserId.Value))
+                lab => lab.TechnicalManagerIds.Contains(currentUserId.Value)))
                 .Select(lab => lab.Id)
                 .ToHashSet();
 

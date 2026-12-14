@@ -805,6 +805,7 @@ export const offlineTestRequestService = {
       contactPerson: data.contactPerson,
       phone: data.phone,
       email: data.email,
+      fax: data.fax,
       notes: data.notes,
       expectedCompletionDate: data.expectedCompletionDate,
       resultLanguage: data.resultLanguage,

@@ -549,7 +549,7 @@ const ReceiptDetail: React.FC = () => {
                 </Title>
                 <div className="detail-column-list">
                   <div className="detail-item">
-                    <Text type="secondary">Tên CS/DN:</Text>
+                    <Text type="secondary">Tên khách hàng:</Text>
                     <Text strong>{testRequest.customerName || "-"}</Text>
                   </div>
                   <div className="detail-item">
@@ -572,6 +572,14 @@ const ReceiptDetail: React.FC = () => {
                   <div className="detail-item">
                     <Text type="secondary">Người liên hệ:</Text>
                     <Text strong>{testRequest.contactPerson || "-"}</Text>
+                  </div>
+                  <div className="detail-item">
+                    <Text type="secondary">Email:</Text>
+                    <Text>{testRequest.email || "-"}</Text>
+                  </div>
+                  <div className="detail-item">
+                    <Text type="secondary">Số Fax:</Text>
+                    <Text>{testRequest.fax || "-"}</Text>
                   </div>
                 </div>
               </div>

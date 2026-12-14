@@ -69,6 +69,9 @@ public class CreateTestRequestDto
     [StringLength(256)]
     public string? Email { get; set; }
 
+    [StringLength(50)]
+    public string? Fax { get; set; }
+
     #endregion
 
     #region Thông tin còn lại

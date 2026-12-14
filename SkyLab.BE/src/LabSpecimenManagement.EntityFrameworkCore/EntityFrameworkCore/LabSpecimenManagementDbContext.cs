@@ -221,6 +221,7 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.ContactPerson).HasMaxLength(256);
             b.Property(x => x.Phone).HasMaxLength(50);
             b.Property(x => x.Email).HasMaxLength(256);
+            b.Property(x => x.Fax).HasMaxLength(50);
 
             // Test method info
             b.Property(x => x.MethodCustomerDetail).HasMaxLength(500);

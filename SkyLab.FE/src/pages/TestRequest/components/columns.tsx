@@ -102,7 +102,7 @@ export const getTestRequestColumns = (
     render: (date: string) => formatDate(date),
   },
   {
-    title: "Tên CS/DN",
+    title: "Tên khách hàng",
     dataIndex: "customerName",
     key: "customerName",
     width: 200,

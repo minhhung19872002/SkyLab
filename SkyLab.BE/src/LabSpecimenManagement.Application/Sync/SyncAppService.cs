@@ -360,6 +360,7 @@ public partial class SyncAppService : LabSpecimenManagementAppService, ISyncAppS
             ContactPerson = createDto.ContactPerson,
             Phone = createDto.Phone,
             Email = createDto.Email,
+            Fax = createDto.Fax,
             TotalSampleCount = createDto.TotalSampleCount,
             MethodWestHighlandInstitute = createDto.MethodWestHighlandInstitute,
             MethodCustomer = createDto.MethodCustomer,

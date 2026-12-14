@@ -25,6 +25,7 @@ public class TestRequestSnapshot
     public string? ContactPerson { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }
+    public string? Fax { get; set; }
 
     // === Loại hình mẫu ===
     public bool SampleTypeService { get; set; }
@@ -90,6 +91,7 @@ public class TestRequestSnapshot
             ContactPerson = entity.ContactPerson,
             Phone = entity.Phone,
             Email = entity.Email,
+            Fax = entity.Fax,
 
             // Loại hình mẫu
             SampleTypeService = entity.SampleTypeService,

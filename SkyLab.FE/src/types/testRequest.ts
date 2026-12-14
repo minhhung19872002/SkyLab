@@ -461,6 +461,7 @@ export interface TestRequestDto {
   contactPerson?: string;
   phone?: string;
   email?: string;
+  fax?: string;
 
   // Sample count
   totalSampleCount: number;
@@ -553,6 +554,7 @@ export interface CreateTestRequestDto {
   contactPerson?: string;
   phone?: string;
   email?: string;
+  fax?: string;
 
   // Sample count
   totalSampleCount?: number;
@@ -622,6 +624,7 @@ export interface UpdateTestRequestDto {
   contactPerson?: string;
   phone?: string;
   email?: string;
+  fax?: string;
 
   // Sample count
   totalSampleCount?: number;

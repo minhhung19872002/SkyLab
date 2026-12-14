@@ -171,7 +171,7 @@ export const useTestRequestFormActions = ({
 
     // Fields to compare (simple fields)
     const fieldsToCompare = [
-      'contractNumber', 'customerName', 'address', 'taxCode', 'contactPerson', 'phone', 'email',
+      'contractNumber', 'customerName', 'address', 'taxCode', 'contactPerson', 'phone', 'email', 'fax',
       'province', 'ward', 'methodWestHighlandInstitute', 'methodCustomer', 'methodCustomerDetail',
       'resultLanguage', 'resultCopyCount', 'separatePassedResults', 'conformityDeclaration',
       'otherRequirements', 'subContract', 'samplingRequirement', 'samplingMethod', 'deliveryDirectPickup',
@@ -1152,6 +1152,7 @@ export const useTestRequestFormActions = ({
         contactPerson: values.contactPerson || undefined,
         phone: values.phone || undefined,
         email: values.email?.trim() || undefined,
+        fax: values.fax?.trim() || undefined,
         totalSampleCount: samples.length,
         methodWestHighlandInstitute: values.methodRequirement === "westHighlandInstitute",
         methodCustomer: values.methodRequirement === "customerRequest",
@@ -1324,6 +1325,7 @@ export const useTestRequestFormActions = ({
         contactPerson: values.contactPerson || undefined,
         phone: values.phone || undefined,
         email: values.email?.trim() || undefined,
+        fax: values.fax?.trim() || undefined,
         totalSampleCount: samples.length,
         methodWestHighlandInstitute: values.methodWestHighlandInstitute || false,
         methodCustomer: values.methodCustomer || false,

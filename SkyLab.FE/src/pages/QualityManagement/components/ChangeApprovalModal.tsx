@@ -123,6 +123,7 @@ const FIELD_LABELS: Record<string, string> = {
   contactPerson: 'Người liên hệ',
   phone: 'Số điện thoại',
   email: 'Email',
+  fax: 'Số Fax',
   provinceCode: 'Tỉnh/Thành phố',
   province: 'Tỉnh/Thành phố',
   districtCode: 'Quận/Huyện',

@@ -1039,6 +1039,7 @@ export const useTestRequestFormData = () => {
         contactPerson: data.contactPerson || "",
         phone: data.phone || "",
         email: data.email || "",
+        fax: data.fax || "",
         sampleType: selectedSampleTypes,
         subContract: data.subContract,
         methodRequirement: data.methodCustomer ? "customerRequest" : "westHighlandInstitute",

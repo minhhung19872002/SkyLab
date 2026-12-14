@@ -121,6 +121,11 @@ public class TestRequest : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
     /// </summary>
     public string? Email { get; set; }
 
+    /// <summary>
+    /// Số fax khách hàng (không bắt buộc, nhập tự do)
+    /// </summary>
+    public string? Fax { get; set; }
+
     #endregion
 
     #region Thông tin còn lại

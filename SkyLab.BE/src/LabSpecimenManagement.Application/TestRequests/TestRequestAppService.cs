@@ -613,6 +613,7 @@ public partial class TestRequestAppService :
         entity.ContactPerson = createInput.ContactPerson;
         entity.Phone = createInput.Phone;
         entity.Email = createInput.Email;
+        entity.Fax = createInput.Fax;
 
         // Method info
         entity.TotalSampleCount = createInput.TotalSampleCount;
@@ -1044,6 +1045,7 @@ public partial class TestRequestAppService :
         entity.ContactPerson = input.ContactPerson;
         entity.Phone = input.Phone;
         entity.Email = input.Email;
+        entity.Fax = input.Fax;
 
         // Method info
         entity.TotalSampleCount = input.TotalSampleCount;
@@ -3508,6 +3510,7 @@ public partial class TestRequestAppService :
         entity.ContactPerson = snapshot.ContactPerson;
         entity.Phone = snapshot.Phone;
         entity.Email = snapshot.Email;
+        entity.Fax = snapshot.Fax;
 
         // === Loại hình mẫu ===
         entity.SampleTypeService = snapshot.SampleTypeService;

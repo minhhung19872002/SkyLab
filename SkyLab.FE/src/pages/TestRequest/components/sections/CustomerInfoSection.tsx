@@ -16,7 +16,7 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({ data }) => {
       </Title>
       <div className="detail-column-list">
         <div className="detail-item">
-          <Text type="secondary">Tên CS/DN:</Text>
+          <Text type="secondary">Tên khách hàng:</Text>
           <Text strong>{data.customerName || "-"}</Text>
         </div>
         <div className="detail-item">
@@ -42,6 +42,10 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({ data }) => {
         <div className="detail-item">
           <Text type="secondary">Email:</Text>
           <Text>{data.email || "-"}</Text>
+        </div>
+        <div className="detail-item">
+          <Text type="secondary">Số Fax:</Text>
+          <Text>{data.fax || "-"}</Text>
         </div>
       </div>
     </div>

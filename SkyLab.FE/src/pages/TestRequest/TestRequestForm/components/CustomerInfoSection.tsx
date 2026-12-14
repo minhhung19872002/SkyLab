@@ -49,12 +49,12 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
       <Title level={5} className="section-title">
         Thông tin khách hàng
       </Title>
-      {/* Row 1: Tên CS/DN | Tỉnh thành | Phường xã */}
+      {/* Row 1: Tên khách hàng | Tỉnh thành | Phường xã */}
       <Row gutter={[16, 0]}>
         <Col xs={24} sm={8}>
           <Form.Item
             name="customerName"
-            label="Tên CS/DN"
+            label="Tên khách hàng"
             normalize={(value) => value?.toUpperCase()}
             rules={[
               { required: true, message: "Vui lòng nhập tên khách hàng" },
@@ -64,7 +64,7 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
               options={organizationOptions}
               onSearch={handleOrganizationSearch}
               onSelect={handleOrganizationSelect}
-              placeholder="Nhập tên CS/DN"
+              placeholder="Nhập tên khách hàng"
               filterOption={false}
               disabled={isFieldLocked("customerName")}
               notFoundContent={
@@ -169,7 +169,6 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
           <Form.Item
             name="taxCode"
             label="Mã số thuế"
-            style={{ marginBottom: 0 }}
           >
             <Input
               placeholder="Nhập mã số thuế"
@@ -181,7 +180,6 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
           <Form.Item
             name="contactPerson"
             label="Người liên hệ"
-            style={{ marginBottom: 0 }}
             rules={[{ required: true, message: "Vui lòng nhập người liên hệ" }]}
           >
             <AutoComplete
@@ -196,7 +194,6 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
           <Form.Item
             name="phone"
             label="Điện thoại"
-            style={{ marginBottom: 0 }}
             rules={[
               { required: true, message: "Vui lòng nhập số điện thoại" },
               {
@@ -211,6 +208,14 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
               onBlur={handlePhoneBlur}
               onPressEnter={handlePhoneEnter}
             />
+          </Form.Item>
+        </Col>
+      </Row>
+      {/* Row 4: Số Fax (không bắt buộc, nhập tự do) */}
+      <Row gutter={[16, 0]}>
+        <Col xs={24} sm={8}>
+          <Form.Item name="fax" label="Số Fax" style={{ marginBottom: 0 }}>
+            <Input placeholder="Nhập số fax" maxLength={50} />
           </Form.Item>
         </Col>
       </Row>

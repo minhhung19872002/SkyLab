@@ -104,7 +104,7 @@ export const getRecentRequestsColumns = (): ColumnsType<DashboardRecentRequestDt
     render: (text: string) => <Text strong>{text}</Text>,
   },
   {
-    title: "Tên CS/DN",
+    title: "Tên khách hàng",
     dataIndex: "customerName",
     key: "customerName",
     ellipsis: true,

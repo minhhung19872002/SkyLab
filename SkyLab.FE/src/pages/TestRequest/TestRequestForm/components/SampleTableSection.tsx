@@ -249,7 +249,15 @@ const SampleRow = React.memo(function SampleRow({
 }: SampleRowProps) {
   const [showAllIndicators, setShowAllIndicators] = useState(false);
   const methods = sample.indicatorMethods || [];
-  const indicatorCount = methods.length || (sample.indicatorIds || []).length;
+  // Chỉ đếm chỉ tiêu cha — chỉ tiêu phụ không tính để tránh đếm nhầm số chỉ tiêu
+  const parentMethodCount = useMemo(
+    () =>
+      methods.filter((key) => !getIndicatorMethodInfo(key).indicator?.parentIndicatorId).length,
+    [methods, getIndicatorMethodInfo],
+  );
+  const indicatorCount = methods.length
+    ? parentMethodCount || methods.length
+    : (sample.indicatorIds || []).length;
   const no = index + 1;
 
   const hasSentIndicator = methods.some((methodKey) =>
@@ -263,8 +271,18 @@ const SampleRow = React.memo(function SampleRow({
         : [],
     [expanded, sample.key, methods, indicatorLaboratoryMap, getIndicatorMethodInfo],
   );
-  const visible = showAllIndicators ? organized : organized.slice(0, INDICATOR_PREVIEW_COUNT);
-  const hiddenCount = organized.length - visible.length;
+  // STT chỉ đánh cho chỉ tiêu cha; chỉ tiêu phụ để trống (null)
+  const rowNumbers = useMemo(() => {
+    let n = 0;
+    return organized.map((o) => (o.isSubIndicator ? null : ++n));
+  }, [organized]);
+  const parentRowCount = rowNumbers.filter((n) => n !== null).length;
+  // Xem trước tính theo chỉ tiêu cha: lấy đủ INDICATOR_PREVIEW_COUNT cha kèm toàn bộ con của chúng
+  const previewEnd = rowNumbers.findIndex((n) => n === INDICATOR_PREVIEW_COUNT + 1);
+  const canCollapse = previewEnd !== -1;
+  const visible =
+    showAllIndicators || !canCollapse ? organized : organized.slice(0, previewEnd);
+  const hiddenCount = showAllIndicators ? 0 : parentRowCount - INDICATOR_PREVIEW_COUNT;
 
   const renderPrice = (key: IndicatorMethodKey) => {
     if (sampleTypeTask) return <span className="trf-muted">—</span>;
@@ -304,7 +322,7 @@ const SampleRow = React.memo(function SampleRow({
 
     return (
       <div key={key} className={className}>
-        <span className="trf-muted c-idx">{i + 1}</span>
+        <span className="trf-muted c-idx">{rowNumbers[i] ?? ""}</span>
         <span className="c-name" style={{ minWidth: 0, paddingLeft: isSubIndicator ? 16 : 0 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             {isSubIndicator && <span className="trf-muted">└</span>}
@@ -594,8 +612,7 @@ const SampleRow = React.memo(function SampleRow({
                     <span />
                   </div>
                   {visible.map(renderIndicatorRow)}
-                  {(hiddenCount > 0 || showAllIndicators) &&
-                    organized.length > INDICATOR_PREVIEW_COUNT && (
+                  {canCollapse && (
                       <button
                         type="button"
                         className="trf-more-row"

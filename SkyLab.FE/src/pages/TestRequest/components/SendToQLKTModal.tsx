@@ -647,7 +647,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
         key={indicator.id}
         style={{
           display: "flex",
-          alignItems: "flex-start",
+          alignItems: "center",
           gap: 8,
           padding: isSubIndicator ? "6px 0" : "8px 0",
           borderBottom: "1px solid #f5f5f5",
@@ -657,12 +657,12 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
       >
         {/* Checkbox - hidden for sub-indicators (they follow parent) */}
         {isSubIndicator ? (
-          <div style={{ width: 24, flexShrink: 0, paddingTop: 2 }} />
+          <div style={{ width: 24, flexShrink: 0 }} />
         ) : (
           <Checkbox
             checked={state.isChecked}
             onChange={() => handleCheckChange(indicator.id, sample)}
-            style={{ width: 24, flexShrink: 0, paddingTop: 2 }}
+            style={{ width: 24, flexShrink: 0 }}
           />
         )}
         {/* Indicator name with tree line */}
@@ -734,7 +734,6 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
               width: 70,
               flexShrink: 0,
               textAlign: "right",
-              paddingTop: 4,
             }}
           >
             {indicator.unitPrice?.toLocaleString("vi-VN")}đ
@@ -749,7 +748,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
             }
             format="DD/MM/YYYY"
             size="small"
-            style={{ width: 110, flexShrink: 0, marginTop: 2 }}
+            style={{ width: 110, flexShrink: 0 }}
             placeholder="Ngày YC"
             // disabledDate={(current) => {
             //   return current && current.isBefore(dayjs().startOf("day"));
@@ -762,7 +761,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
             value={state.laboratoryId}
             onChange={(value) => handleLabChange(indicator.id, value, sample)}
             size="small"
-            style={{ width: 150, flexShrink: 0, marginTop: 2 }}
+            style={{ width: 150, flexShrink: 0 }}
             placeholder="Chọn khoa phòng"
             loading={loadingLabs}
             options={laboratories.map((lab) => ({
@@ -873,14 +872,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
               }}
             >
               <Text>
-                Đã chọn: <Text strong>{checkedParentCount}</Text> chỉ tiêu cha
-                {checkedIndicatorIds.length > checkedParentCount && (
-                  <Text type="secondary">
-                    {" "}
-                    (+{checkedIndicatorIds.length - checkedParentCount} chỉ tiêu
-                    phụ)
-                  </Text>
-                )}
+                Đã chọn: <Text strong>{checkedParentCount}</Text> chỉ tiêu
               </Text>
               {checkedParentCount > 0 && selectedMissingLab.length > 0 && (
                 <Text type="danger">
@@ -901,7 +893,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                 loading={submitting}
                 disabled={!selectedIndicatorsValid}
               >
-                Gửi QLKT ({checkedIndicatorIds.length})
+                Gửi QLKT ({checkedParentCount})
               </Button>
             </Space>
           </div>
@@ -1028,7 +1020,13 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                                 {sample.sampleCode} - {sample.sampleName}
                               </Text>
                               <Text type="secondary" style={{ fontSize: 12 }}>
-                                ({unsentIndicators.length} chỉ tiêu chưa gửi)
+                                (
+                                {
+                                  unsentIndicators.filter(
+                                    (ind) => !ind.parentIndicatorId,
+                                  ).length
+                                }{" "}
+                                chỉ tiêu chưa gửi)
                               </Text>
                             </div>
                           }

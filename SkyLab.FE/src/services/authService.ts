@@ -8,6 +8,8 @@ import {
   clearStoredBranch,
   getLastBranchFor,
   getStoredBranch,
+  needsConcreteBranch,
+  pickConcreteBranch,
   notifyUserInfoUpdated,
   syncStoredBranchFromUser,
 } from './branchContext';
@@ -289,6 +291,19 @@ export const authService = {
     }
     if (refreshToken) {
       localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, refreshToken);
+    }
+
+    // Chế độ "Tất cả chi nhánh" đang tắt mà BE vẫn mặc định cho admin vào đó → lấy user theo 1 chi nhánh cụ thể
+    if (data.success && accessToken && data.user && needsConcreteBranch(data.user)) {
+      const target = pickConcreteBranch(data.user);
+      if (target) {
+        try {
+          data.user = await authService.getCurrentUserForBranch(target);
+        } catch (error) {
+          // Giữ user của BE; MainLayout (useBranchSwitch) sẽ thử chuyển lại khi vào trang
+          console.warn('[auth] Không chuyển được sang chi nhánh cụ thể khi đăng nhập', error);
+        }
+      }
     }
 
     // Cache credentials for offline login on successful login

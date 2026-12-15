@@ -1,4 +1,4 @@
-import { ALL_BRANCHES, type BranchSummary } from '../../../services/branchContext';
+import { ALL_BRANCHES, ENABLE_ALL_BRANCHES_VIEW, type BranchSummary } from '../../../services/branchContext';
 
 /** Lý do hiển thị trang 403 */
 export type ForbiddenReason =
@@ -21,7 +21,7 @@ export const buildBranchOptions = (
   branches: BranchSummary[] | undefined,
   canViewAllBranches: boolean | undefined
 ): BranchOption[] => [
-  ...(canViewAllBranches ? [{ value: ALL_BRANCHES, label: 'Tất cả chi nhánh' }] : []),
+  ...(ENABLE_ALL_BRANCHES_VIEW && canViewAllBranches ? [{ value: ALL_BRANCHES, label: 'Tất cả chi nhánh' }] : []),
   ...(branches ?? []).map((branch) => ({ value: branch.id, label: branch.name })),
 ];
 

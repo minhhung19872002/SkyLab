@@ -4,6 +4,8 @@ import { authService, type UserInfo } from "../services/authService";
 import {
   ALL_BRANCHES,
   getStoredBranch,
+  needsConcreteBranch,
+  pickConcreteBranch,
   syncStoredBranchFromUser,
   USER_INFO_UPDATED_EVENT,
 } from "../services/branchContext";
@@ -37,6 +39,7 @@ export function useBranchSwitch({ userInfo, onUserRefreshed }: UseBranchSwitchOp
   const [switching, setSwitching] = useState(false);
   const switchingRef = useRef(false);
   const legacyRefreshDoneRef = useRef(false);
+  const autoSwitchTriedRef = useRef(false);
 
   // Tab khác vừa đổi chi nhánh → dữ liệu tab này đã thuộc chi nhánh cũ
   useEffect(() => {
@@ -63,6 +66,30 @@ export function useBranchSwitch({ userInfo, onUserRefreshed }: UseBranchSwitchOp
 
     // storeUserInfo bắn USER_INFO_UPDATED_EVENT → listener bên dưới cập nhật header
     void authService.refreshUserInfo();
+  }, [userInfo]);
+
+  // Chế độ "Tất cả chi nhánh" đang tắt nhưng phiên vẫn ở đó (phiên cũ / BE trả chi nhánh mặc định của admin)
+  // → tự chuyển sang 1 chi nhánh cụ thể, không hỏi. Còn thao tác offline chưa đồng bộ thì để lần sau.
+  useEffect(() => {
+    if (!userInfo || autoSwitchTriedRef.current || switchingRef.current) return;
+    if (!needsConcreteBranch(userInfo) || !navigator.onLine) return;
+    const target = pickConcreteBranch(userInfo);
+    if (!target) return;
+    autoSwitchTriedRef.current = true;
+
+    void (async () => {
+      const work = await getUnsyncedWork();
+      if (work.syncItems + work.fileUploads > 0) return;
+      switchingRef.current = true;
+      setSwitching(true);
+      try {
+        await switchBranch(target);
+      } catch (error) {
+        switchingRef.current = false;
+        setSwitching(false);
+        console.warn("[branch] Không tự chuyển được sang chi nhánh cụ thể", error);
+      }
+    })();
   }, [userInfo]);
 
   // User lưu trên máy đổi trong cùng tab (vd. sửa danh sách chi nhánh) → vẽ lại header

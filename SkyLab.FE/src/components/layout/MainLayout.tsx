@@ -47,6 +47,7 @@ import { useBranchSwitch } from "../../hooks/useBranchSwitch";
 import { useUserInfoRefresh } from "../../hooks/useUserInfoRefresh";
 import {
   branchSelectionFromUser,
+  ENABLE_ALL_BRANCHES_VIEW,
   getBranchLabel,
 } from "../../services/branchContext";
 import BranchSwitcher from "./BranchSwitcher";
@@ -794,7 +795,7 @@ const MainLayout: React.FC = () => {
             {userInfo && (
               <BranchSwitcher
                 branches={userInfo.branches ?? []}
-                canViewAll={!!userInfo.canViewAllBranches}
+                canViewAll={ENABLE_ALL_BRANCHES_VIEW && !!userInfo.canViewAllBranches}
                 value={branchSelectionFromUser(userInfo)}
                 label={getBranchLabel(userInfo)}
                 switching={branchSwitching}

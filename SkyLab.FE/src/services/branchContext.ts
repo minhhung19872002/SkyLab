@@ -8,6 +8,14 @@ import { STORAGE_KEYS } from '../constants/storage';
 export const BRANCH_HEADER = 'X-Branch-Id';
 export const ALL_BRANCHES = 'all';
 
+/**
+ * Cho phép chọn "Tất cả chi nhánh" ở header. Đang tắt (BA chốt 15/12/2026: chi nhánh nào xem chi nhánh đó,
+ * báo cáo gộp toàn hệ thống làm riêng). BE vẫn hỗ trợ đầy đủ → khách cần lại thì chỉ đổi thành true.
+ * Khi tắt: không lưu/nhớ lựa chọn "all", và phiên đang ở "Tất cả" (BE mặc định cho admin lúc đăng nhập)
+ * được chuyển sang 1 chi nhánh cụ thể (xem needsConcreteBranch / pickConcreteBranch).
+ */
+export const ENABLE_ALL_BRANCHES_VIEW = false;
+
 const GUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface BranchSummary {
@@ -29,7 +37,7 @@ export interface UserBranchContext {
 }
 
 const isValidSelection = (value: string | null): value is string =>
-  !!value && (value === ALL_BRANCHES || GUID_PATTERN.test(value));
+  !!value && ((ENABLE_ALL_BRANCHES_VIEW && value === ALL_BRANCHES) || GUID_PATTERN.test(value));
 
 /** Chi nhánh đang chọn; giá trị hỏng (bị sửa tay) coi như chưa chọn */
 export const getStoredBranch = (): string | null => {
@@ -95,7 +103,8 @@ export const getLastBranchFor = (login: string | null | undefined): string | nul
 export const rememberLastBranch = (user: UserBranchContext | null | undefined): void => {
   const selection = branchSelectionFromUser(user);
   const keys = [normalizeLogin(user?.userName), normalizeLogin(user?.email)].filter(Boolean);
-  if (!selection || keys.length === 0) return;
+  // "all" khi chế độ Tất cả chi nhánh đang tắt → không nhớ (giữ chi nhánh cụ thể đã nhớ trước đó)
+  if (!isValidSelection(selection) || keys.length === 0) return;
 
   const map = readLastBranchMap();
   // Tài khoản vừa dùng đứng cuối → khi vượt giới hạn thì bỏ các tài khoản cũ nhất ở đầu
@@ -115,6 +124,19 @@ export const rememberLastBranch = (user: UserBranchContext | null | undefined): 
 export const syncStoredBranchFromUser = (user: UserBranchContext | null | undefined): void => {
   setStoredBranch(branchSelectionFromUser(user));
   rememberLastBranch(user);
+};
+
+/** BE đang cho user ở "Tất cả chi nhánh" trong khi chế độ này bị tắt → cần chuyển sang 1 chi nhánh cụ thể */
+export const needsConcreteBranch = (user: UserBranchContext | null | undefined): boolean =>
+  !ENABLE_ALL_BRANCHES_VIEW && !!user?.isAllBranches;
+
+/** Chi nhánh cụ thể để chuyển tới: chi nhánh tài khoản dùng lần trước trên máy này, không có thì chi nhánh đầu tiên */
+export const pickConcreteBranch = (user: UserBranchContext | null | undefined): string | null => {
+  const branches = user?.branches ?? [];
+  const remembered = [user?.userName, user?.email]
+    .map(getLastBranchFor)
+    .find((id) => !!id && branches.some((b) => b.id === id));
+  return remembered ?? branches[0]?.id ?? null;
 };
 
 /** Header chi nhánh cho các lời gọi fetch thô (không đi qua axios) */

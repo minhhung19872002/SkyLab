@@ -29,6 +29,8 @@ interface BarcodeQRModalProps {
 type LabelMode = "qrcode" | "barcode";
 
 const QR_SIZE = 180;
+/** Rộng modal + cửa sổ in: đủ để barcode mã tem dài nhất (VD "*2612-0006/01-1000*" ≈ 440px) nằm 1 hàng */
+const LABEL_WINDOW_WIDTH = 600;
 const BARCODE_FONT_URL = "https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap";
 
 const escapeHtml = (value: string) =>
@@ -79,7 +81,15 @@ const SampleLabel: React.FC<{ code: string; mode: LabelMode; info: SampleCodeInf
         <QRCodeSVG value={code} size={QR_SIZE} marginSize={2} />
       </div>
     ) : (
-      <div style={{ fontFamily: "'Libre Barcode 39', cursive", fontSize: 48, letterSpacing: 0, margin: "8px 0" }}>
+      <div
+        style={{
+          fontFamily: "'Libre Barcode 39', cursive",
+          fontSize: 48,
+          letterSpacing: 0,
+          margin: "8px 0",
+          whiteSpace: "nowrap",
+        }}
+      >
         *{code}*
       </div>
     )}
@@ -169,7 +179,7 @@ const buildPrintHtml = (
     .sample-code { font-size: 16px; font-weight: bold; margin-bottom: 8px; letter-spacing: 1px; }
     .qr-code { margin: 10px 0; }
     .qr-code img { width: ${QR_SIZE}px; height: ${QR_SIZE}px; }
-    .barcode { font-family: 'Libre Barcode 39', cursive; font-size: 48px; letter-spacing: 0; margin: 8px 0; }
+    .barcode { font-family: 'Libre Barcode 39', cursive; font-size: 48px; letter-spacing: 0; margin: 8px 0; white-space: nowrap; }
     .sample-name { font-size: 13px; font-weight: 600; color: #333; margin: 8px 0; padding-bottom: 8px; border-bottom: 1px dashed #ccc; }
     .info-row { display: flex; justify-content: space-between; font-size: 10px; color: #666; margin: 4px 0; text-align: left; }
     .info-row .label { font-weight: 600; color: #333; min-width: 70px; }
@@ -211,7 +221,7 @@ const BarcodeQRModal: React.FC<BarcodeQRModalProps> = ({ visible, onClose, sampl
   const handlePrint = async () => {
     if (codes.length === 0) return;
 
-    const width = 450;
+    const width = LABEL_WINDOW_WIDTH;
     const height = 600;
     const left = window.screenX + (window.outerWidth - width) / 2;
     const top = window.screenY + (window.outerHeight - height) / 2;
@@ -242,7 +252,7 @@ const BarcodeQRModal: React.FC<BarcodeQRModalProps> = ({ visible, onClose, sampl
   };
 
   const renderLabels = (mode: LabelMode) => (
-    <div style={{ maxHeight: "50vh", overflowY: "auto", padding: "8px 0" }}>
+    <div style={{ maxHeight: "50vh", overflow: "auto", padding: "8px 0" }}>
       {previewCodes.map((code) => (
         <div key={code} style={{ textAlign: "center", marginBottom: 12 }}>
           <SampleLabel code={code} mode={mode} info={sampleInfo} />
@@ -261,7 +271,7 @@ const BarcodeQRModal: React.FC<BarcodeQRModalProps> = ({ visible, onClose, sampl
       title="In mã mẫu"
       open={visible}
       onCancel={onClose}
-      width={450}
+      width={LABEL_WINDOW_WIDTH}
       footer={
         <Space>
           <Button onClick={onClose}>Đóng</Button>

@@ -338,39 +338,56 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
     /// </summary>
     private async Task<string> GetOfficerInChargeNameAsync(IEnumerable<LaboratoryTaskIndicator> taskIndicators)
     {
-        if (taskIndicators == null || !taskIndicators.Any())
+        var indicators = taskIndicators?.ToList() ?? new List<LaboratoryTaskIndicator>();
+        if (!indicators.Any())
         {
             return "";
         }
 
-        // Get TechnicalManagerIds from LaboratoryTask (các QLKT của phòng thử nghiệm)
-        var labTaskIds = taskIndicators
+        var labTaskIds = indicators
             .Select(i => i.LaboratoryTaskId)
             .Distinct()
             .ToList();
 
         var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => labTaskIds.Contains(lt.Id));
-        var managerIds = labTasks
-            .SelectMany(lt => lt.TechnicalManagerIds)
+        var allUsers = await _userRepository.GetListAsync();
+
+        return BuildOfficerInChargeName(indicators, labTasks, allUsers);
+    }
+
+    /// <summary>
+    /// Tên ký ô "Trưởng phòng thử nghiệm": người đã bấm Duyệt kết quả (QLKT/người hỗ trợ) trên các chỉ tiêu được in.
+    /// Nhiều người duyệt → ghép không trùng, theo thứ tự duyệt.
+    /// Không có ai duyệt (dữ liệu cũ) → fallback danh sách QLKT được gán của phòng TN.
+    /// </summary>
+    private static string BuildOfficerInChargeName(
+        List<LaboratoryTaskIndicator> indicators,
+        List<LaboratoryTask> labTasks,
+        List<IdentityUser> allUsers)
+    {
+        var approverIds = indicators
+            .Where(i => i.ApprovalStatus == IndicatorApprovalStatus.Approved && i.ApprovedById.HasValue)
+            .OrderBy(i => i.ApprovalDate ?? DateTime.MaxValue)
+            .Select(i => i.ApprovedById!.Value)
             .Distinct()
             .ToList();
 
-        if (!managerIds.Any())
-        {
-            return "";
-        }
+        var userIds = approverIds.Any()
+            ? approverIds
+            : labTasks.SelectMany(lt => lt.TechnicalManagerIds).Distinct().ToList();
 
-        var managers = (await _userRepository.GetListAsync())
-            .Where(u => managerIds.Contains(u.Id))
-            .ToList();
-        
-        var managerNames = managers.Select(m =>
-        {
-            var fullName = $"{m.Surname} {m.Name}".Trim();
-            return string.IsNullOrWhiteSpace(fullName) ? m.UserName : fullName;
-        });
+        var usersById = allUsers.ToDictionary(u => u.Id);
+        var names = userIds
+            .Where(usersById.ContainsKey)
+            .Select(id =>
+            {
+                var u = usersById[id];
+                var fullName = $"{u.Surname} {u.Name}".Trim();
+                return string.IsNullOrWhiteSpace(fullName) ? u.UserName : fullName;
+            })
+            .Distinct();
 
-        return string.Join(", ", managerNames);
+        return string.Join(", ", names);
     }
 
     private record PerLabOfficerResult(string OfficerHoa, string OfficerViSinh);
@@ -387,22 +404,13 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
 
         string GetManagerName(Guid labId)
         {
-            var managerIds = labTasks
-                .Where(lt => lt.LaboratoryId == labId)
-                .SelectMany(lt => lt.TechnicalManagerIds)
-                .Distinct()
+            var labTasksOfLab = labTasks.Where(lt => lt.LaboratoryId == labId).ToList();
+            var labTaskIdsOfLab = labTasksOfLab.Select(lt => lt.Id).ToHashSet();
+            var indicatorsOfLab = labTaskIndicators
+                .Where(i => labTaskIdsOfLab.Contains(i.LaboratoryTaskId))
                 .ToList();
 
-            var names = allUsers
-                .Where(u => managerIds.Contains(u.Id))
-                .Select(u =>
-                {
-                    var fullName = $"{u.Surname} {u.Name}".Trim();
-                    return string.IsNullOrWhiteSpace(fullName) ? u.UserName : fullName;
-                })
-                .ToList();
-
-            return string.Join(", ", names);
+            return BuildOfficerInChargeName(indicatorsOfLab, labTasksOfLab, allUsers);
         }
 
         // First lab (by SortOrder) → Hoá, second → Vi sinh

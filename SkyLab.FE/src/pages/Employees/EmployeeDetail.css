@@ -92,6 +92,13 @@
 }
 
 /* Responsive */
+/* Mobile: .main-layout đã có padding 12px → bỏ 24px riêng để thẳng lề với các trang khác */
+@media (max-width: 767px) {
+  .employee-detail {
+    padding: 0;
+  }
+}
+
 @media (max-width: 576px) {
   .employee-detail .role-user-toolbar,
   .employee-detail .role-permissions-toolbar {

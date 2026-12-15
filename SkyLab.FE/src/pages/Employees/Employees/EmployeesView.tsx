@@ -137,24 +137,30 @@ const EmployeesView: React.FC<EmployeesViewProps> = ({
         </div>
         <div style={{ borderBottom: "1px solid var(--border)", marginTop: 16 }} />
 
+        {/* Chỉ toolbar thụt 16px; bảng tràn full card như các trang danh sách khác
+            (list-card đã lo padding cho phân trang) */}
         {!isSchedulesTab && (
-          <div style={{ padding: 16 }}>
-            <EmployeesToolbar
-              searchInput={list.searchInput}
-              status={list.statusFilter}
-              viewMode={list.viewMode}
-              onSearchInputChange={list.handleSearchInputChange}
-              onSearch={list.handleSearch}
-              onStatusChange={list.handleStatusFilterChange}
-              onViewModeChange={list.handleViewModeChange}
-            />
-            {list.viewMode === "branch" ? (
-              <EmployeeBranchGroups
-                groups={list.groups}
-                loading={list.groupsLoading}
-                isSystemAdmin={isSystemAdmin}
-                {...rowHandlers}
+          <>
+            <div style={{ padding: "16px 16px 0" }}>
+              <EmployeesToolbar
+                searchInput={list.searchInput}
+                status={list.statusFilter}
+                viewMode={list.viewMode}
+                onSearchInputChange={list.handleSearchInputChange}
+                onSearch={list.handleSearch}
+                onStatusChange={list.handleStatusFilterChange}
+                onViewModeChange={list.handleViewModeChange}
               />
+            </div>
+            {list.viewMode === "branch" ? (
+              <div style={{ padding: "0 16px 16px" }}>
+                <EmployeeBranchGroups
+                  groups={list.groups}
+                  loading={list.groupsLoading}
+                  isSystemAdmin={isSystemAdmin}
+                  {...rowHandlers}
+                />
+              </div>
             ) : (
               <EmployeeTable
                 employees={list.employees}
@@ -166,7 +172,7 @@ const EmployeesView: React.FC<EmployeesViewProps> = ({
                 {...rowHandlers}
               />
             )}
-          </div>
+          </>
         )}
 
         {isSchedulesTab && (

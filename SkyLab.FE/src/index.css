@@ -830,14 +830,12 @@ code {
 
 /* ==================== Page Wrapper ==================== */
 .page-wrapper {
-  padding: 0; /* ≥768 đã có padding của khung .main-content */
+  /* ≥768: khung .main-content đã có padding; <768: .main-layout đã có padding 12px
+     → không thêm nữa, nếu không trang có page-wrapper bị thụt vào so với các trang khác */
+  padding: 0;
 }
 
 @media screen and (max-width: 767px) {
-  .page-wrapper {
-    padding: 12px;
-  }
-
   .sample-group-info {
     display: none;
   }

@@ -169,42 +169,45 @@ const DutyScheduleView: React.FC<DutyScheduleViewProps> = ({
     },
   ];
 
+  // Chỉ phần lọc thụt 16px; bảng tràn full card (list-card đã lo padding cho phân trang)
   return (
-    <div style={{ padding: 16 }}>
-      {isAllBranches && (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="Đang ở chế độ Tất cả chi nhánh (chỉ xem). Chọn đúng chi nhánh của lịch trực để phân công, chỉnh sửa hoặc thu hồi."
-        />
-      )}
-      <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={12} md={8}>
-          <Input.Search
-            placeholder="Tìm kiếm theo tên nhân viên..."
-            value={searchInput}
-            onChange={(e) => onSearchInputChange(e.target.value)}
-            onSearch={onSearch}
-            onPressEnter={onSearch}
-            allowClear
-            onClear={onClearSearch}
-            enterButton
+    <>
+      <div style={{ padding: "16px 16px 0" }}>
+        {isAllBranches && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Đang ở chế độ Tất cả chi nhánh (chỉ xem). Chọn đúng chi nhánh của lịch trực để phân công, chỉnh sửa hoặc thu hồi."
           />
-        </Col>
-        <Col xs={24} sm={6} md={4}>
-          <Select
-            style={{ width: "100%" }}
-            placeholder="Trạng thái"
-            value={statusFilter}
-            onChange={onStatusFilterChange}
-            allowClear
-          >
-            <Select.Option value={GrantStatus.Active}>Còn sử dụng</Select.Option>
-            <Select.Option value={GrantStatus.Expired}>Hết hạn</Select.Option>
-          </Select>
-        </Col>
-      </Row>
+        )}
+        <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} md={8}>
+            <Input.Search
+              placeholder="Tìm kiếm theo tên nhân viên..."
+              value={searchInput}
+              onChange={(e) => onSearchInputChange(e.target.value)}
+              onSearch={onSearch}
+              onPressEnter={onSearch}
+              allowClear
+              onClear={onClearSearch}
+              enterButton
+            />
+          </Col>
+          <Col xs={24} sm={6} md={4}>
+            <Select
+              style={{ width: "100%" }}
+              placeholder="Trạng thái"
+              value={statusFilter}
+              onChange={onStatusFilterChange}
+              allowClear
+            >
+              <Select.Option value={GrantStatus.Active}>Còn sử dụng</Select.Option>
+              <Select.Option value={GrantStatus.Expired}>Hết hạn</Select.Option>
+            </Select>
+          </Col>
+        </Row>
+      </div>
 
       <Table
         columns={columns}
@@ -226,7 +229,7 @@ const DutyScheduleView: React.FC<DutyScheduleViewProps> = ({
         }}
         scroll={{ x: 1100 }}
       />
-    </div>
+    </>
   );
 };
 

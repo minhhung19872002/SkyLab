@@ -35,6 +35,9 @@
   align-items: center;
   gap: 12px;
   flex: 1 1 auto;
+  /* Không có min-width:0 thì flex item không co dưới bề rộng ô tìm kiếm (340px)
+     → trên điện thoại nút tìm kiếm tràn ra ngoài card */
+  min-width: 0;
 }
 
 .employees-toolbar-filters .ant-input-search {

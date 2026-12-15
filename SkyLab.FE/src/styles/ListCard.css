@@ -38,6 +38,36 @@
   padding: 0;
 }
 
+/* Mobile: header cao cố định 54px + không xuống dòng → nút bên phải đè/ép tiêu đề còn "Qu…".
+   Cho xuống dòng: đủ chỗ thì vẫn 1 hàng, thiếu chỗ thì cụm nút rớt xuống hàng dưới (căn phải). */
+@media (max-width: 767px) {
+  .list-card > .ant-card-head {
+    height: auto;
+    min-height: 54px;
+    padding: 10px 16px;
+  }
+
+  .list-card > .ant-card-head .ant-card-head-wrapper {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .list-card > .ant-card-head .ant-card-head-title {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+
+  .list-card > .ant-card-head .ant-card-extra {
+    max-width: 100%;
+    margin-left: auto;
+  }
+
+  .list-card > .ant-card-head .ant-card-extra > .ant-space {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
 /* Default buttons - white background with dark icon */
 .list-card > .ant-card-head .ant-card-extra .ant-btn-default {
   background: #FFFFFF;

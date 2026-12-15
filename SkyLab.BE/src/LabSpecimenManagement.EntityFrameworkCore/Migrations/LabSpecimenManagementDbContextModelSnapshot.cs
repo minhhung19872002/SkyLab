@@ -2666,6 +2666,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<string>("AdditionalData")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreationTime")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("CreationTime");
@@ -2720,6 +2723,8 @@ namespace LabSpecimenManagement.Migrations
                     b.HasIndex("UserId");
 
                     b.HasIndex("UserId", "IsRead");
+
+                    b.HasIndex("UserId", "BranchId", "IsRead");
 
                     b.ToTable("AppNotifications", (string)null);
                 });
@@ -4327,6 +4332,17 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -4421,6 +4437,8 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
 
                     b.HasIndex("ExpiryDate");
 

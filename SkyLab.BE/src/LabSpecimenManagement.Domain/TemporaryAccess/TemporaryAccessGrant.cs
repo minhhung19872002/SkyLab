@@ -1,10 +1,19 @@
 using System;
+using LabSpecimenManagement.Branches;
 using Volo.Abp.Domain.Entities.Auditing;
 
 namespace LabSpecimenManagement.TemporaryAccess;
 
-public class TemporaryAccessGrant : FullAuditedAggregateRoot<Guid>
+/// <summary>
+/// Lượt cấp quyền tạm thời (lịch trực). Thuộc 1 chi nhánh: quyền cấp ra chỉ hiệu lực tại chi nhánh đó
+/// (quyền riêng theo chi nhánh, xem <see cref="BranchUserPermissions"/>).
+/// </summary>
+public class TemporaryAccessGrant : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
 {
+    public Guid? BranchId { get; set; }
+    public string? BranchCode { get; set; }
+    public string? BranchName { get; set; }
+
     public TemporaryEmployeeType EmployeeType { get; set; }
 
     // Internal employee (UserId of existing IdentityUser)

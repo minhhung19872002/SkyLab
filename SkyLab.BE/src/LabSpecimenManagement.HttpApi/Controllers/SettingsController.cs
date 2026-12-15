@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using LabSpecimenManagement.Settings;
 using Microsoft.AspNetCore.Mvc;
@@ -39,9 +40,9 @@ public class SettingsController : LabSpecimenManagementController
     #region System Settings
 
     [HttpGet("system")]
-    public async Task<SystemSettingsDto> GetSystemSettingsAsync()
+    public async Task<SystemSettingsDto> GetSystemSettingsAsync([FromQuery] Guid? branchId = null)
     {
-        return await _settingsAppService.GetSystemSettingsAsync();
+        return await _settingsAppService.GetSystemSettingsAsync(branchId);
     }
 
     [HttpPut("system")]

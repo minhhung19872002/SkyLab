@@ -218,3 +218,11 @@
 .notification-popover-body::-webkit-scrollbar-thumb:hover {
   background: #8c8c8c;
 }
+
+.notification-branch-tag {
+  margin-left: 6px;
+  margin-inline-end: 0;
+  font-size: 11px;
+  line-height: 16px;
+  padding: 0 4px;
+}

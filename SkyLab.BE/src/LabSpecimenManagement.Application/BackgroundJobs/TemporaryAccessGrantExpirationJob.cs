@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Notifications;
 using LabSpecimenManagement.TemporaryAccess;
 using Microsoft.Extensions.Logging;
-using Volo.Abp.Authorization.Permissions;
+using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Identity;
-using Volo.Abp.PermissionManagement;
 using Volo.Abp.Uow;
 
 namespace LabSpecimenManagement.BackgroundJobs;
@@ -22,7 +22,8 @@ namespace LabSpecimenManagement.BackgroundJobs;
 public class TemporaryAccessGrantExpirationJob : ITransientDependency
 {
     private readonly IRepository<TemporaryAccessGrant, Guid> _repository;
-    private readonly IPermissionGrantRepository _permissionGrantRepository;
+    private readonly BranchUserPermissionManager _userPermissionManager;
+    private readonly IDataFilter<IMultiBranch> _branchFilter;
     private readonly IdentityUserManager _userManager;
     private readonly INotificationHubService _notificationHubService;
     private readonly IUnitOfWorkManager _unitOfWorkManager;
@@ -30,14 +31,16 @@ public class TemporaryAccessGrantExpirationJob : ITransientDependency
 
     public TemporaryAccessGrantExpirationJob(
         IRepository<TemporaryAccessGrant, Guid> repository,
-        IPermissionGrantRepository permissionGrantRepository,
+        BranchUserPermissionManager userPermissionManager,
+        IDataFilter<IMultiBranch> branchFilter,
         IdentityUserManager userManager,
         INotificationHubService notificationHubService,
         IUnitOfWorkManager unitOfWorkManager,
         ILogger<TemporaryAccessGrantExpirationJob> logger)
     {
         _repository = repository;
-        _permissionGrantRepository = permissionGrantRepository;
+        _userPermissionManager = userPermissionManager;
+        _branchFilter = branchFilter;
         _userManager = userManager;
         _notificationHubService = notificationHubService;
         _unitOfWorkManager = unitOfWorkManager;
@@ -51,8 +54,13 @@ public class TemporaryAccessGrantExpirationJob : ITransientDependency
         try
         {
             var now = DateTime.Now;
-            var expiredGrants = await _repository.GetListAsync(
-                g => g.Status == GrantStatus.Active && g.ExpiryDate <= now);
+            // Mọi chi nhánh (kể cả chi nhánh đã xoá)
+            List<TemporaryAccessGrant> expiredGrants;
+            using (_branchFilter.Disable())
+            {
+                expiredGrants = await _repository.GetListAsync(
+                    g => g.Status == GrantStatus.Active && g.ExpiryDate <= now);
+            }
 
             if (expiredGrants.Count == 0)
             {
@@ -112,7 +120,7 @@ public class TemporaryAccessGrantExpirationJob : ITransientDependency
             : grant.ExternalUserId!.Value;
 
         // Smart revoke: only remove permissions not needed by other active grants for this user
-        await RevokePermissionsAsync(userId, grant.GrantedPermissions ?? "[]", grant.Id);
+        await RevokePermissionsAsync(userId, grant.BranchId, grant.GrantedPermissions ?? "[]", grant.Id);
 
         Guid? externalUserToNotify = null;
         if (grant.EmployeeType == TemporaryEmployeeType.External && grant.ExternalUserId.HasValue)
@@ -132,10 +140,11 @@ public class TemporaryAccessGrantExpirationJob : ITransientDependency
     }
 
     /// <summary>
-    /// Revokes permissions from the expired grant, skipping any still required by other active grants.
+    /// Revokes permissions from the expired grant (quyền riêng tại chi nhánh của lịch trực),
+    /// skipping any still required by other active grants of the same user in the same branch.
     /// Mirrors TemporaryAccessGrantAppService.RevokeGrantedPermissionsAsync smart-revoke logic.
     /// </summary>
-    private async Task RevokePermissionsAsync(Guid userId, string grantedPermissionsJson, Guid currentGrantId)
+    private async Task RevokePermissionsAsync(Guid userId, Guid? branchId, string grantedPermissionsJson, Guid currentGrantId)
     {
         List<string> grantedPerms;
         try { grantedPerms = JsonSerializer.Deserialize<List<string>>(grantedPermissionsJson) ?? new(); }
@@ -143,12 +152,25 @@ public class TemporaryAccessGrantExpirationJob : ITransientDependency
 
         if (!grantedPerms.Any()) return;
 
-        // Collect permissions still required by other active grants for this user
-        var otherActiveGrants = await _repository.GetListAsync(g =>
-            g.Id != currentGrantId &&
-            g.Status == GrantStatus.Active &&
-            g.ExpiryDate >= DateTime.Now &&
-            (g.UserId == userId || g.ExternalUserId == userId));
+        if (!branchId.HasValue)
+        {
+            // Lịch trực cũ chưa được gán chi nhánh (chỉ khi hệ thống chưa có chi nhánh nào) → quyền kiểu cũ không còn hiệu lực.
+            _logger.LogWarning("Temporary access grant {GrantId} has no branch; skipping permission revoke.", currentGrantId);
+            return;
+        }
+
+        // Collect permissions still required by other active grants for this user in the same branch
+        var now = DateTime.Now;
+        List<TemporaryAccessGrant> otherActiveGrants;
+        using (_branchFilter.Disable())
+        {
+            otherActiveGrants = await _repository.GetListAsync(g =>
+                g.Id != currentGrantId &&
+                g.BranchId == branchId &&
+                g.Status == GrantStatus.Active &&
+                g.ExpiryDate >= now &&
+                (g.UserId == userId || g.ExternalUserId == userId));
+        }
 
         var stillNeededPerms = new HashSet<string>();
         foreach (var otherGrant in otherActiveGrants)
@@ -164,22 +186,6 @@ public class TemporaryAccessGrantExpirationJob : ITransientDependency
         var toRevoke = grantedPerms.Where(p => !stillNeededPerms.Contains(p)).ToList();
         if (!toRevoke.Any()) return;
 
-        var userGrants = await _permissionGrantRepository.GetListAsync(
-            UserPermissionValueProvider.ProviderName, userId.ToString());
-
-        var deleted = false;
-        foreach (var permName in toRevoke)
-        {
-            var match = userGrants.FirstOrDefault(g => g.Name == permName);
-            if (match != null)
-            {
-                await _permissionGrantRepository.DeleteAsync(match, autoSave: false);
-                deleted = true;
-            }
-        }
-
-        // Single batch flush instead of per-delete round trips
-        if (deleted)
-            await _unitOfWorkManager.Current!.SaveChangesAsync();
+        await _userPermissionManager.RemoveAsync(userId, branchId.Value, toRevoke);
     }
 }

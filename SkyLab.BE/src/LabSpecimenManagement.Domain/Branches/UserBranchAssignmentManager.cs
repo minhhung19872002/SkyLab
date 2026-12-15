@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
+using LabSpecimenManagement.TemporaryAccess;
 using Microsoft.AspNetCore.Identity;
 using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
@@ -39,6 +40,8 @@ public class UserBranchAssignmentManager : DomainService
     private readonly IIdentityRoleRepository _roleRepository;
     private readonly IdentityUserManager _userManager;
     private readonly IDataFilter<IMultiBranch> _branchFilter;
+    private readonly BranchUserPermissionManager _userPermissionManager;
+    private readonly IRepository<TemporaryAccessGrant, Guid> _temporaryGrantRepository;
 
     public UserBranchAssignmentManager(
         IRepository<UserBranchAssignment, Guid> assignmentRepository,
@@ -46,7 +49,9 @@ public class UserBranchAssignmentManager : DomainService
         IRepository<Department, Guid> departmentRepository,
         IIdentityRoleRepository roleRepository,
         IdentityUserManager userManager,
-        IDataFilter<IMultiBranch> branchFilter)
+        IDataFilter<IMultiBranch> branchFilter,
+        BranchUserPermissionManager userPermissionManager,
+        IRepository<TemporaryAccessGrant, Guid> temporaryGrantRepository)
     {
         _assignmentRepository = assignmentRepository;
         _branchRepository = branchRepository;
@@ -54,6 +59,8 @@ public class UserBranchAssignmentManager : DomainService
         _roleRepository = roleRepository;
         _userManager = userManager;
         _branchFilter = branchFilter;
+        _userPermissionManager = userPermissionManager;
+        _temporaryGrantRepository = temporaryGrantRepository;
     }
 
     public async Task<List<UserBranchAssignment>> GetListAsync(Guid userId)
@@ -126,10 +133,16 @@ public class UserBranchAssignmentManager : DomainService
         }
 
         // Xoá các dòng quản lý được nhưng không còn trong danh sách mới.
-        foreach (var removed in existing.Where(e =>
-                     CanManage(editor, e.BranchId) && rows.All(r => r.BranchId != e.BranchId)).ToList())
+        var removedRows = existing.Where(e =>
+            CanManage(editor, e.BranchId) && rows.All(r => r.BranchId != e.BranchId)).ToList();
+        foreach (var removed in removedRows)
         {
             await _assignmentRepository.DeleteAsync(removed);
+        }
+
+        if (removedRows.Count > 0)
+        {
+            await RevokeBranchPermissionsAsync(user.Id, finalBranchKeys);
         }
 
         foreach (var row in rows)
@@ -256,8 +269,55 @@ public class UserBranchAssignmentManager : DomainService
         await SyncRolesAsync(user, await GetListAsync(userId));
     }
 
-    /// <summary>Xoá 1 dòng phân công (không đồng bộ nhóm quyền; dùng khi xoá hẳn tài khoản).</summary>
-    public Task DeleteAssignmentAsync(UserBranchAssignment assignment) => _assignmentRepository.DeleteAsync(assignment);
+    /// <summary>
+    /// Xoá 1 dòng phân công (không đồng bộ nhóm quyền; dùng khi xoá hẳn tài khoản),
+    /// kèm quyền riêng của nhân viên tại chi nhánh đó (dòng "Tất cả chi nhánh" → mọi chi nhánh).
+    /// </summary>
+    public async Task DeleteAssignmentAsync(UserBranchAssignment assignment)
+    {
+        await _assignmentRepository.DeleteAsync(assignment);
+        if (assignment.BranchId.HasValue)
+        {
+            await _userPermissionManager.DeleteForBranchAsync(assignment.UserId, assignment.BranchId.Value);
+        }
+        else
+        {
+            await _userPermissionManager.DeleteForUserAsync(assignment.UserId);
+        }
+    }
+
+    /// <summary>Xoá hẳn tài khoản: bỏ quyền riêng ở mọi chi nhánh, kết thúc lịch trực còn hiệu lực.</summary>
+    public Task RevokeAllBranchPermissionsAsync(Guid userId) => RevokeBranchPermissionsAsync(userId, Array.Empty<Guid?>());
+
+    /// <summary>
+    /// Nhân viên không còn làm ở chi nhánh nào thì quyền riêng và lịch trực còn hiệu lực tại chi nhánh đó cũng bỏ,
+    /// tránh tự có lại quyền cũ khi được phân công lại.
+    /// </summary>
+    /// <param name="remainingBranchKeys">Các dòng phân công còn lại (null = "Tất cả chi nhánh" → vẫn vào được mọi chi nhánh).</param>
+    private async Task RevokeBranchPermissionsAsync(Guid userId, IReadOnlyCollection<Guid?> remainingBranchKeys)
+    {
+        if (remainingBranchKeys.Contains(null))
+        {
+            return;
+        }
+
+        var keep = remainingBranchKeys.Select(id => id!.Value).ToHashSet();
+        await _userPermissionManager.DeleteForUserAsync(userId, keep);
+
+        using (_branchFilter.Disable())
+        {
+            var orphaned = await _temporaryGrantRepository.GetListAsync(g =>
+                g.Status == GrantStatus.Active
+                && (g.UserId == userId || g.ExternalUserId == userId)
+                && g.BranchId != null
+                && !keep.Contains(g.BranchId!.Value));
+            foreach (var grant in orphaned)
+            {
+                grant.Status = GrantStatus.Expired;
+                await _temporaryGrantRepository.UpdateAsync(grant);
+            }
+        }
+    }
 
     /// <summary>Chi nhánh (chưa xoá) mà user đang là giám đốc.</summary>
     public Task<List<Branch>> GetDirectedBranchesAsync(Guid userId) =>

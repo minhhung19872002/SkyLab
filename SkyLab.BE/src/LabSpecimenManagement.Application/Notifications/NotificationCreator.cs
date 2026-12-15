@@ -16,6 +16,7 @@ public class NotificationCreator : INotificationCreator, ITransientDependency
     private readonly IRepository<Notification, Guid> _notificationRepository;
     private readonly IGuidGenerator _guidGenerator;
     private readonly INotificationHubService? _notificationHubService;
+    private readonly NotificationBranchResolver _branchResolver;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -25,8 +26,10 @@ public class NotificationCreator : INotificationCreator, ITransientDependency
     public NotificationCreator(
         IRepository<Notification, Guid> notificationRepository,
         IGuidGenerator guidGenerator,
+        NotificationBranchResolver branchResolver,
         INotificationHubService? notificationHubService = null)
     {
+        _branchResolver = branchResolver;
         _notificationRepository = notificationRepository;
         _guidGenerator = guidGenerator;
         _notificationHubService = notificationHubService;
@@ -54,6 +57,7 @@ public class NotificationCreator : INotificationCreator, ITransientDependency
     /// </summary>
     private async Task InsertNotificationAndPushAsync(Notification notification)
     {
+        notification.BranchId ??= await _branchResolver.ResolveAsync(notification.ReferenceType, notification.ReferenceId);
         await _notificationRepository.InsertAsync(notification);
 
         // Notify user about new notification via SignalR (FE will increment count by 1)

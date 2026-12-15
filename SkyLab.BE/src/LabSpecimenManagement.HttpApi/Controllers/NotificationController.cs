@@ -42,6 +42,15 @@ public class NotificationController : LabSpecimenManagementController
     }
 
     /// <summary>
+    /// Số thông báo chưa đọc theo từng chi nhánh
+    /// </summary>
+    [HttpGet("unread-count-by-branch")]
+    public virtual Task<System.Collections.Generic.List<NotificationBranchUnreadCountDto>> GetUnreadCountByBranchAsync()
+    {
+        return _notificationAppService.GetUnreadCountByBranchAsync();
+    }
+
+    /// <summary>
     /// Đánh dấu đã đọc một thông báo
     /// </summary>
     [HttpPost("{id}/mark-read")]

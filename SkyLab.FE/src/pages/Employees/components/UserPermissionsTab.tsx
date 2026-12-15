@@ -12,11 +12,13 @@ import {
   Badge,
   Empty,
   Card,
+  Alert,
 } from "antd";
 import { SaveOutlined, CheckOutlined } from "@ant-design/icons";
 import { PermissionGroupDto } from "../../../services/employeeService";
 import { authService } from "../../../services/authService";
 import { PERMISSIONS } from "../../../constants/permissionMapping";
+import { isAllBranchesSelected } from "../../../services/branchContext";
 import "../../RoleManagement/RoleManagementDetail.css";
 
 const { Text } = Typography;
@@ -42,7 +44,9 @@ const UserPermissionsTab: React.FC<UserPermissionsTabProps> = ({
   // Track whether we've ever loaded permissions from props to avoid overwriting user edits
   const hasLoadedRef = useRef(false);
 
-  const canEdit = authService.hasPermission(PERMISSIONS.Users.ManageRoles);
+  // Quyền riêng tính theo từng chi nhánh: chế độ "Tất cả chi nhánh" hiện hợp quyền các chi nhánh, chỉ xem.
+  const isAllBranches = isAllBranchesSelected(authService.getUserInfo());
+  const canEdit = authService.hasPermission(PERMISSIONS.Users.ManageRoles) && !isAllBranches;
 
   // Initialize selected permissions from props — only on first load, not on subsequent prop updates
   useEffect(() => {
@@ -464,6 +468,15 @@ const UserPermissionsTab: React.FC<UserPermissionsTabProps> = ({
           </Button>
         </Space>
       </div>
+
+      {isAllBranches && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ margin: "0 16px 16px" }}
+          message="Đang ở chế độ Tất cả chi nhánh (chỉ xem): đang hiện quyền riêng gộp của mọi chi nhánh nhân viên làm việc. Chọn 1 chi nhánh cụ thể để chỉnh quyền riêng tại chi nhánh đó."
+        />
+      )}
 
       <div className="role-permissions-body">
         {collapseItems.length === 0 ? (

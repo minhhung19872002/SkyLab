@@ -1149,6 +1149,7 @@ public partial class LabSpecimenManagementDbContext :
 
             b.HasIndex(x => x.UserId);
             b.HasIndex(x => new { x.UserId, x.IsRead });
+            b.HasIndex(x => new { x.UserId, x.BranchId, x.IsRead });
             b.HasIndex(x => x.CreationTime);
         });
 

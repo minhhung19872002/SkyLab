@@ -30,7 +30,9 @@ export const useEmployeesPage = (): EmployeesViewProps => {
 
   const canCreate = authService.hasPermission(PERMISSIONS.Users.Create);
   const canEdit = authService.hasPermission(PERMISSIONS.Users.Edit);
-  const canGrantTemporary = authService.hasPermission(PERMISSIONS.TemporaryAccess.Create);
+  // Lịch trực thuộc 1 chi nhánh: chế độ "Tất cả chi nhánh" chỉ xem, không phân công mới
+  const canGrantTemporary =
+    authService.hasPermission(PERMISSIONS.TemporaryAccess.Create) && preferredBranchId !== null;
   const canViewRoleDetail = authService.hasPermission(PERMISSIONS.RoleManagement.Default);
   const rowPermissions = useMemo(() => ({ canEdit, canGrantTemporary }), [canEdit, canGrantTemporary]);
 

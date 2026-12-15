@@ -42,6 +42,8 @@ public class LabSpecimenManagementEntityFrameworkCoreTestModule : AbpModule
             options.IsDynamicSettingStoreEnabled = false;
         });
         context.Services.AddAlwaysDisableUnitOfWorkTransaction();
+        // AuthAppService cần IHttpContextAccessor (Host mới đăng ký); ngoài request thì HttpContext = null.
+        context.Services.AddHttpContextAccessor();
 
         ConfigureInMemorySqlite(context.Services);
     }

@@ -27,6 +27,10 @@ export interface TemporaryAccessGrantDto {
   creationTime: string;
   grantedById?: string;
   grantedByName?: string;
+  /** Chi nhánh của lượt phân công (null = dữ liệu cũ chưa gán) */
+  branchId?: string | null;
+  branchCode?: string | null;
+  branchName?: string | null;
 }
 
 export interface CreateTemporaryAccessGrantDto {

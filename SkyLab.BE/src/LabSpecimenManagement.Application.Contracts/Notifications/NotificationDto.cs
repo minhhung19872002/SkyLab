@@ -30,6 +30,12 @@ public class NotificationDto : EntityDto<Guid>
     /// </summary>
     public Guid UserId { get; set; }
 
+    /// <summary>Chi nhánh của thông báo (null = thông báo chung).</summary>
+    public Guid? BranchId { get; set; }
+
+    /// <summary>Tên chi nhánh (hiện tag ở chế độ "Tất cả chi nhánh").</summary>
+    public string? BranchName { get; set; }
+
     /// <summary>
     /// Tiêu đề thông báo
     /// </summary>
@@ -155,4 +161,13 @@ public class CreateNotificationDto
     /// Dữ liệu bổ sung dạng JSON
     /// </summary>
     public string? AdditionalData { get; set; }
+}
+
+/// <summary>
+/// Số thông báo chưa đọc của 1 chi nhánh (BranchId null = thông báo chung)
+/// </summary>
+public class NotificationBranchUnreadCountDto
+{
+    public Guid? BranchId { get; set; }
+    public int Count { get; set; }
 }

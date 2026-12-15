@@ -79,6 +79,24 @@ public class LabSpecimenManagementDomainModule : AbpModule
             {
                 options.ValueProviders.Add<BranchRolePermissionValueProvider>();
             }
+
+            // Quyền riêng của nhân viên cũng tách theo chi nhánh (provider "UB" thay "U").
+            var userIndex = options.ValueProviders.IndexOf(typeof(UserPermissionValueProvider));
+            if (userIndex >= 0)
+            {
+                options.ValueProviders[userIndex] = typeof(BranchUserPermissionValueProvider);
+            }
+            else
+            {
+                options.ValueProviders.Add<BranchUserPermissionValueProvider>();
+            }
+        });
+
+        // Cài đặt chung (tên PTN, TAT, ngày làm việc...) riêng từng chi nhánh, fallback về giá trị Global.
+        Configure<SettingManagementOptions>(options =>
+        {
+            var globalIndex = options.Providers.IndexOf(typeof(GlobalSettingManagementProvider));
+            options.Providers.Insert(globalIndex + 1, typeof(BranchSettingManagementProvider));
         });
 
         // Ghi lịch sử tạo / sửa / ngừng hoạt động / xóa (mềm) của master data

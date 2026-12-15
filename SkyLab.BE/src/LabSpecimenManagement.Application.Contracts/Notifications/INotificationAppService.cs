@@ -23,6 +23,11 @@ public interface INotificationAppService : IApplicationService
     Task<int> GetUnreadCountAsync();
 
     /// <summary>
+    /// Số thông báo chưa đọc theo từng chi nhánh
+    /// </summary>
+    Task<System.Collections.Generic.List<NotificationBranchUnreadCountDto>> GetUnreadCountByBranchAsync();
+
+    /// <summary>
     /// Đánh dấu đã đọc một thông báo
     /// </summary>
     Task MarkAsReadAsync(Guid id);

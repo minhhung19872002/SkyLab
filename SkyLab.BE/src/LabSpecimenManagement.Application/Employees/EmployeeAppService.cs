@@ -39,6 +39,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
     private readonly IEmailService _emailService;
     private readonly IPermissionManager _permissionManager;
     private readonly IPermissionGrantRepository _permissionGrantRepository;
+    private BranchUserPermissionManager UserPermissionManager => LazyServiceProvider.LazyGetRequiredService<BranchUserPermissionManager>();
     private readonly IRepository<TemporaryAccessGrant, Guid> _grantRepository;
     private readonly EmployeeBranchDirectoryFactory _directoryFactory;
     private readonly UserBranchAssignmentManager _assignmentManager;
@@ -261,10 +262,14 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
     {
         var allUsers = await _userRepository.GetListAsync();
 
-        // Loại tài khoản tự tạo bởi "Lịch trực" (TemporaryAccessGrant với nhân viên bên ngoài)
-        var externalUserIds = (await _grantRepository.GetListAsync(g => g.ExternalUserId.HasValue))
-            .Select(g => g.ExternalUserId!.Value)
-            .ToHashSet();
+        // Loại tài khoản tự tạo bởi "Lịch trực" (TemporaryAccessGrant với nhân viên bên ngoài) ở mọi chi nhánh
+        HashSet<Guid> externalUserIds;
+        using (_branchFilter.Disable())
+        {
+            externalUserIds = (await _grantRepository.GetListAsync(g => g.ExternalUserId.HasValue))
+                .Select(g => g.ExternalUserId!.Value)
+                .ToHashSet();
+        }
 
         var users = allUsers
             .Where(u => !externalUserIds.Contains(u.Id))
@@ -413,10 +418,12 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             (await _userManager.UpdateAsync(user)).CheckErrors();
         }
 
-        // M4: sync denormalized employee fields on active temporary access grants
-        var grantsQuery = await _grantRepository.GetQueryableAsync();
-        var activeGrants = await AsyncExecuter.ToListAsync(
-            grantsQuery.Where(g => g.UserId == id && g.Status == GrantStatus.Active));
+        // M4: sync denormalized employee fields on active temporary access grants (ở mọi chi nhánh)
+        List<TemporaryAccessGrant> activeGrants;
+        using (_branchFilter.Disable())
+        {
+            activeGrants = await _grantRepository.GetListAsync(g => g.UserId == id && g.Status == GrantStatus.Active);
+        }
         if (activeGrants.Count > 0)
         {
             var fullName = $"{user.Surname} {user.Name}".Trim();
@@ -480,6 +487,8 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         {
             await _assignmentManager.DeleteAssignmentAsync(row);
         }
+
+        await _assignmentManager.RevokeAllBranchPermissionsAsync(id);
 
         (await _userManager.DeleteAsync(user)).CheckErrors();
     }
@@ -739,28 +748,18 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
     }
 
     /// <summary>
-    /// Get user's individual permissions (Quyền User)
-    /// Only returns permissions granted directly to user (provider "U"), not from roles
+    /// Quyền riêng của nhân viên (không tính quyền từ nhóm) trong chi nhánh đang chọn.
+    /// Chế độ "Tất cả chi nhánh": hợp quyền riêng ở các chi nhánh nhân viên làm (chỉ xem).
     /// </summary>
     public async Task<List<RolePermissionGroupDto>> GetUserPermissionsAsync(Guid userId)
     {
-        var user = await _userRepository.GetAsync(userId);
-        if (user == null)
-        {
-            throw new UserFriendlyException("Không tìm thấy người dùng");
-        }
+        await _userRepository.GetAsync(userId);
 
-        EnsureCanAccess(await _directoryFactory.CreateAsync(), userId);
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
 
-        // Query database directly for user-specific permission grants (provider "U" only)
-        // This ensures we only get permissions stored in AbpPermissionGrants table with ProviderName = "U"
-        var userPermissionGrants = await _permissionGrantRepository.GetListAsync(
-            UserPermissionValueProvider.ProviderName, // "U"
-            userId.ToString()
-        );
-        var grantedUserPermissions = new HashSet<string>(
-            userPermissionGrants.Select(p => p.Name)
-        );
+        var branchIds = directory.GetPersonalPermissionBranchIds(userId, _directoryFactory.ResolveScope(directory.Editor));
+        var grantedUserPermissions = await UserPermissionManager.GetNamesAsync(userId, branchIds);
 
         var result = new List<RolePermissionGroupDto>();
 
@@ -775,13 +774,11 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
 
             foreach (var (permissionName, displayName) in config.Permissions)
             {
-                // Check if this permission is granted directly to user (not from roles)
-                var isGranted = grantedUserPermissions.Contains(permissionName);
                 group.Permissions.Add(new RolePermissionDto
                 {
                     Name = permissionName,
                     DisplayName = displayName,
-                    IsGranted = isGranted
+                    IsGranted = grantedUserPermissions.Contains(permissionName)
                 });
             }
 
@@ -792,53 +789,31 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
     }
 
     /// <summary>
-    /// Update user's individual permissions (Quyền User)
-    /// Uses direct DB insert/delete via IPermissionGrantRepository to avoid
-    /// IPermissionManager.SetForUserAsync silently ignoring unregistered permissions.
+    /// Thay toàn bộ quyền riêng của nhân viên tại chi nhánh đang chọn.
+    /// Ghi thẳng bảng PermissionGrant (IPermissionManager bỏ qua quyền chưa đăng ký).
     /// </summary>
     [Authorize(LabSpecimenManagementPermissions.Users.ManageRoles)]
     public async Task UpdateUserPermissionsAsync(Guid userId, UpdateUserPermissionsInput input)
     {
-        var user = await _userRepository.GetAsync(userId);
-        if (user == null)
+        await _userRepository.GetAsync(userId);
+
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
+
+        if (!_currentBranch.IsResolved || _currentBranch.IsAllBranches || !_currentBranch.Id.HasValue)
         {
-            throw new UserFriendlyException("Không tìm thấy người dùng");
+            throw new ValidationException(BranchConsts.SelectBranchErrorField,
+                "Vui lòng chọn 1 chi nhánh cụ thể để phân quyền cho nhân viên này.");
         }
 
-        EnsureCanAccess(await _directoryFactory.CreateAsync(), userId);
-
-        var providerKey = userId.ToString();
-        var providerName = UserPermissionValueProvider.ProviderName; // "U"
-
-        // Get current U-level grants from DB
-        var existingGrants = await _permissionGrantRepository.GetListAsync(providerName, providerKey);
-        var existingGrantNames = existingGrants.Select(g => g.Name).ToHashSet();
-        var inputPermissions = new HashSet<string>(input.Permissions ?? Enumerable.Empty<string>());
-
-        // 1. Delete grants that are NOT in the input (permissions removed by user)
-        foreach (var grant in existingGrants)
+        var branchId = _currentBranch.Id.Value;
+        if (!directory.WorksAt(userId, branchId))
         {
-            if (!inputPermissions.Contains(grant.Name))
-            {
-                await _permissionGrantRepository.DeleteAsync(grant);
-            }
+            throw new ValidationException(BranchConsts.SelectBranchErrorField,
+                "Nhân viên chưa được phân công tại chi nhánh này.");
         }
 
-        // 2. Insert new grants that don't exist in DB (permissions added by user)
-        foreach (var permName in inputPermissions)
-        {
-            if (!existingGrantNames.Contains(permName))
-            {
-                var newGrant = new Volo.Abp.PermissionManagement.PermissionGrant(
-                    GuidGenerator.Create(),
-                    permName,
-                    providerName,
-                    providerKey,
-                    CurrentTenant.Id
-                );
-                await _permissionGrantRepository.InsertAsync(newGrant);
-            }
-        }
+        await UserPermissionManager.SetAsync(userId, branchId, input.Permissions ?? Enumerable.Empty<string>());
     }
 
     /// <summary>
@@ -854,6 +829,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
 
         var directory = await _directoryFactory.CreateAsync();
         EnsureCanAccess(directory, userId);
+        var scope = _directoryFactory.ResolveScope(directory.Editor);
 
         var fullName = $"{user.Surname} {user.Name}".Trim();
         if (string.IsNullOrWhiteSpace(fullName))
@@ -872,7 +848,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
 
         // Nhóm quyền hiệu lực trong phạm vi đang chọn (chi nhánh đang chọn + dòng "Tất cả chi nhánh"),
         // không lấy AbpUserRoles vì đó là hợp nhóm của mọi chi nhánh.
-        var scopedRoleIds = directory.GetScopedRoleIds(userId, _directoryFactory.ResolveScope(directory.Editor));
+        var scopedRoleIds = directory.GetScopedRoleIds(userId, scope);
         var userRoles = scopedRoleIds.Count == 0
             ? new List<string>()
             : (await _roleRepository.GetListAsync()).Where(r => scopedRoleIds.Contains(r.Id)).Select(r => r.Name).ToList();
@@ -888,9 +864,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             }
         }
 
-        var userGrantNames = (await _permissionGrantRepository.GetListAsync(UserPermissionValueProvider.ProviderName, userId.ToString()))
-            .Select(g => g.Name)
-            .ToHashSet();
+        var userGrantNames = await UserPermissionManager.GetNamesAsync(userId, directory.GetPersonalPermissionBranchIds(userId, scope));
 
         // Build permission groups
         foreach (var config in PermissionGroupConfigs.All)
@@ -911,8 +885,8 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
 
             foreach (var (permissionName, displayName) in config.Permissions)
             {
-                // Quyền riêng của user (chỉ grant "U"; IPermissionManager.GetAsync tính cả quyền từ nhóm
-                // của mọi chi nhánh qua AbpUserRoles nên không dùng)
+                // Quyền riêng của user tại chi nhánh trong phạm vi (không dùng IPermissionManager.GetAsync
+                // vì nó tính cả quyền từ nhóm của mọi chi nhánh qua AbpUserRoles)
                 var isUserGranted = userGrantNames.Contains(permissionName);
                 userGroup.Permissions.Add(new RolePermissionDto
                 {

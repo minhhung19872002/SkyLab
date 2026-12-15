@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Badge, Popover, List, Typography, Button, Empty, Spin } from "antd";
+import { Badge, Popover, List, Typography, Button, Empty, Spin, Tag } from "antd";
 import { BellOutlined, CheckOutlined } from "../common/Icon";
 import dayjs from "dayjs";
 import { useNavigate } from "react-router-dom";
@@ -13,6 +13,8 @@ import {
   parseNotificationAdditionalData,
 } from "../../services/notificationService";
 import { signalRService } from "../../services/signalRService";
+import { authService } from "../../services/authService";
+import { isAllBranchesSelected } from "../../services/branchContext";
 import NotificationModal from "./NotificationModal";
 import "./NotificationBell.css";
 
@@ -86,6 +88,8 @@ const isDeadlineNotification = (type: NotificationType): boolean => {
 
 const NotificationBell: React.FC = () => {
   const navigate = useNavigate();
+  // Chế độ "Tất cả chi nhánh" hiện thông báo của mọi chi nhánh → gắn tag tên chi nhánh (đổi chi nhánh tải lại trang)
+  const isAllBranches = isAllBranchesSelected(authService.getUserInfo());
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -126,12 +130,12 @@ const NotificationBell: React.FC = () => {
   // Subscribe to SignalR new notification events
   useEffect(() => {
     const unsubscribe = signalRService.onNewNotification(() => {
-      // Increment unread count by 1 when a new notification is received
-      setUnreadCount((prev) => prev + 1);
+      // Lấy lại số chưa đọc từ server: thông báo mới có thể thuộc chi nhánh khác chi nhánh đang chọn
+      loadUnreadCount();
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [loadUnreadCount]);
 
   // Load notifications when popover opens
   useEffect(() => {
@@ -212,6 +216,11 @@ const NotificationBell: React.FC = () => {
             <div className="notification-footer">
               <span className="notification-time">
                 {dayjs(notification.creationTime).format("DD/MM/YYYY HH:mm")}
+                {isAllBranches && notification.branchName && (
+                  <Tag color="blue" className="notification-branch-tag">
+                    {notification.branchName}
+                  </Tag>
+                )}
               </span>
               {daysRemaining !== null && daysRemaining !== undefined && (
                 <span

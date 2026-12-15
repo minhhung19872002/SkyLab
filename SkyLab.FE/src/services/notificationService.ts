@@ -258,6 +258,9 @@ export interface NotificationDto {
   additionalData?: string;
   daysRemaining?: number;
   isTaskCompleted?: boolean;
+  /** Chi nhánh của phiếu / nhiệm vụ được thông báo (null = thông báo chung) */
+  branchId?: string | null;
+  branchName?: string | null;
 }
 
 // Paged result DTO

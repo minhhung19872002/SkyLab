@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Dynamic.Core;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.Notifications;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Users;
 
@@ -25,6 +28,10 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
     private readonly IRepository<LaboratoryTaskIndicator, Guid> _laboratoryTaskIndicatorRepository;
     private readonly ICurrentUser _currentUser;
     private readonly INotificationHubService? _notificationHubService;
+
+    private ICurrentBranch CurrentBranch => LazyServiceProvider.LazyGetRequiredService<ICurrentBranch>();
+    private NotificationBranchResolver BranchResolver => LazyServiceProvider.LazyGetRequiredService<NotificationBranchResolver>();
+    private IRepository<Branch, Guid> BranchRepository => LazyServiceProvider.LazyGetRequiredService<IRepository<Branch, Guid>>();
 
     public NotificationAppService(
         IRepository<Notification, Guid> notificationRepository,
@@ -45,7 +52,8 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
     {
         var currentUserId = _currentUser.Id ?? throw new Common.Exceptions.UnauthorizedAccessException("Người dùng chưa đăng nhập");
 
-        var allNotifications = await _notificationRepository.GetListAsync(n => n.UserId == currentUserId);
+        var allNotifications = await AsyncExecuter.ToListAsync(ApplyBranchScope(
+            (await _notificationRepository.GetQueryableAsync()).Where(n => n.UserId == currentUserId)));
 
         // Apply filters
         var filteredItems = allNotifications.AsEnumerable();
@@ -68,10 +76,14 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
             .Take(input.MaxResultCount)
             .ToList();
 
+        var branchNames = await GetBranchNamesAsync(items);
+
         var dtos = items.Select(n => new NotificationDto
         {
             Id = n.Id,
             UserId = n.UserId,
+            BranchId = n.BranchId,
+            BranchName = n.BranchId.HasValue ? branchNames.GetValueOrDefault(n.BranchId.Value) : null,
             Title = n.Title,
             Message = n.Message,
             Type = n.Type,
@@ -138,9 +150,8 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
     {
         var currentUserId = _currentUser.Id ?? throw new Common.Exceptions.UnauthorizedAccessException("Người dùng chưa đăng nhập");
 
-        var unreadNotifications = await _notificationRepository.GetListAsync(
-            n => n.UserId == currentUserId && !n.IsRead);
-        return unreadNotifications.Count;
+        return await AsyncExecuter.CountAsync(ApplyBranchScope(
+            (await _notificationRepository.GetQueryableAsync()).Where(n => n.UserId == currentUserId && !n.IsRead)));
     }
 
     /// <summary>
@@ -168,8 +179,9 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
     {
         var currentUserId = _currentUser.Id ?? throw new Common.Exceptions.UnauthorizedAccessException("Người dùng chưa đăng nhập");
 
-        var unreadNotifications = await _notificationRepository.GetListAsync(
-            n => n.UserId == currentUserId && !n.IsRead);
+        // Chỉ những thông báo đang hiện (chi nhánh đang chọn + thông báo chung)
+        var unreadNotifications = await AsyncExecuter.ToListAsync(ApplyBranchScope(
+            (await _notificationRepository.GetQueryableAsync()).Where(n => n.UserId == currentUserId && !n.IsRead)));
 
         foreach (var notification in unreadNotifications)
         {
@@ -196,7 +208,10 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
             input.SenderName,
             input.ItemCount,
             input.AdditionalData
-        );
+        )
+        {
+            BranchId = await BranchResolver.ResolveAsync(input.ReferenceType, input.ReferenceId)
+        };
 
         await _notificationRepository.InsertAsync(notification);
 
@@ -218,6 +233,7 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
         string? referenceId = null,
         string? referenceType = null)
     {
+        var branchId = await BranchResolver.ResolveAsync(referenceType, referenceId);
         var notifications = userIds.Select(userId => new Notification(
             GuidGenerator.Create(),
             userId,
@@ -225,8 +241,10 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
             message,
             type,
             referenceId,
-            referenceType
-        )).ToList();
+            referenceType)
+        {
+            BranchId = branchId
+        }).ToList();
 
         await _notificationRepository.InsertManyAsync(notifications);
 
@@ -237,6 +255,54 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
             {
                 await _notificationHubService.NotifyNewNotificationAsync(notification.UserId, notification.Id);
             }
+        }
+    }
+    /// <summary>
+    /// Số thông báo chưa đọc theo từng chi nhánh (mọi chi nhánh, không phụ thuộc chi nhánh đang chọn).
+    /// BranchId null = thông báo chung.
+    /// </summary>
+    public async Task<List<NotificationBranchUnreadCountDto>> GetUnreadCountByBranchAsync()
+    {
+        var currentUserId = _currentUser.Id ?? throw new Common.Exceptions.UnauthorizedAccessException("Người dùng chưa đăng nhập");
+
+        var counts = await AsyncExecuter.ToListAsync(
+            (await _notificationRepository.GetQueryableAsync())
+                .Where(n => n.UserId == currentUserId && !n.IsRead)
+                .GroupBy(n => n.BranchId)
+                .Select(g => new { BranchId = g.Key, Count = g.Count() }));
+
+        return counts
+            .Select(c => new NotificationBranchUnreadCountDto { BranchId = c.BranchId, Count = c.Count })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Đang chọn 1 chi nhánh → thông báo của chi nhánh đó + thông báo chung (BranchId null).
+    /// Chế độ "Tất cả chi nhánh" / chưa chọn → tất cả.
+    /// </summary>
+    private IQueryable<Notification> ApplyBranchScope(IQueryable<Notification> query)
+    {
+        if (CurrentBranch.IsResolved && !CurrentBranch.IsAllBranches && CurrentBranch.Id.HasValue)
+        {
+            var branchId = CurrentBranch.Id.Value;
+            return query.Where(n => n.BranchId == null || n.BranchId == branchId);
+        }
+
+        return query;
+    }
+
+    private async Task<Dictionary<Guid, string>> GetBranchNamesAsync(IEnumerable<Notification> notifications)
+    {
+        var ids = notifications.Where(n => n.BranchId.HasValue).Select(n => n.BranchId!.Value).Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        // Kể cả chi nhánh đã xoá (thông báo cũ vẫn hiện đúng tên).
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            return (await BranchRepository.GetListAsync(b => ids.Contains(b.Id))).ToDictionary(b => b.Id, b => b.Name);
         }
     }
 }

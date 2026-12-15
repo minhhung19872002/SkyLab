@@ -15,6 +15,12 @@ public class Notification : CreationAuditedEntity<Guid>
     public Guid UserId { get; set; }
 
     /// <summary>
+    /// Chi nhánh của thông báo (lấy từ phiếu / nhiệm vụ được tham chiếu). null = thông báo chung, hiện ở mọi chi nhánh.
+    /// Không dùng <c>IMultiBranch</c>: thông báo được tạo cả ở job nền / chế độ "Tất cả chi nhánh", lọc thủ công khi đọc.
+    /// </summary>
+    public Guid? BranchId { get; set; }
+
+    /// <summary>
     /// Tiêu đề thông báo
     /// </summary>
     public string Title { get; set; } = string.Empty;

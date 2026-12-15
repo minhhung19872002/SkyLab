@@ -98,6 +98,36 @@ public class EmployeeBranchDirectory
         return effective.SelectMany(a => a.Roles).Select(r => r.RoleId).ToHashSet();
     }
 
+    /// <summary>
+    /// Chi nhánh có quyền riêng của nhân viên hiệu lực trong phạm vi:
+    /// chi nhánh đang chọn (nếu nhân viên làm ở đó), hoặc khi xem tất cả là mọi chi nhánh
+    /// nhân viên làm mà người xem truy cập được.
+    /// </summary>
+    public List<Guid> GetPersonalPermissionBranchIds(Guid userId, EmployeeScope scope)
+    {
+        var rows = GetAssignments(userId);
+        var hasAll = rows.Any(a => a.BranchId == null);
+
+        if (!scope.IsAll)
+        {
+            return scope.BranchId.HasValue
+                   && scope.BranchId != Guid.Empty
+                   && (hasAll || rows.Any(a => a.BranchId == scope.BranchId))
+                ? new List<Guid> { scope.BranchId.Value }
+                : new List<Guid>();
+        }
+
+        var branchIds = hasAll
+            ? ActiveBranches.Select(b => b.Id)
+            : rows.Where(a => a.BranchId.HasValue).Select(a => a.BranchId!.Value);
+
+        return branchIds.Where(Editor.CanAccess).Distinct().ToList();
+    }
+
+    /// <summary>Nhân viên có làm tại chi nhánh không (dòng của chi nhánh hoặc dòng "Tất cả chi nhánh").</summary>
+    public bool WorksAt(Guid userId, Guid branchId) =>
+        GetAssignments(userId).Any(a => a.BranchId == null || a.BranchId == branchId);
+
     public bool HasAllBranchesRow(Guid userId) => GetAssignments(userId).Any(a => a.BranchId == null);
 
     public int GetBranchCount(Guid userId) => HasAllBranchesRow(userId)

@@ -19,7 +19,8 @@ namespace LabSpecimenManagement.Data;
 /// <item>User có nhóm quyền "admin" → 1 dòng "Tất cả chi nhánh" mang các nhóm quyền hiện có.</item>
 /// <item>User khác → 1 dòng tại chi nhánh khởi tạo (nếu còn), kèm phòng ban/chức vụ đang lưu trên tài khoản.</item>
 /// </list>
-/// Sau đó tách nhóm quyền dùng chung còn sót thành nhóm quyền riêng của từng chi nhánh (<see cref="BranchRoleSplitter"/>).
+/// Sau đó tách nhóm quyền dùng chung còn sót thành nhóm quyền riêng của từng chi nhánh (<see cref="BranchRoleSplitter"/>),
+/// rồi chuyển quyền riêng / lịch trực dùng chung sang từng chi nhánh (<see cref="BranchUserPermissionSplitter"/>).
 /// </summary>
 public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransientDependency
 {
@@ -31,6 +32,7 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
     private readonly IRepository<Department, Guid> _departmentRepository;
     private readonly IGuidGenerator _guidGenerator;
     private readonly BranchRoleSplitter _roleSplitter;
+    private readonly BranchUserPermissionSplitter _userPermissionSplitter;
 
     public BranchAssignmentDataSeedContributor(
         IdentityUserManager userManager,
@@ -40,7 +42,8 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
         IRepository<Branch, Guid> branchRepository,
         IRepository<Department, Guid> departmentRepository,
         IGuidGenerator guidGenerator,
-        BranchRoleSplitter roleSplitter)
+        BranchRoleSplitter roleSplitter,
+        BranchUserPermissionSplitter userPermissionSplitter)
     {
         _userManager = userManager;
         _userRepository = userRepository;
@@ -50,6 +53,7 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
         _departmentRepository = departmentRepository;
         _guidGenerator = guidGenerator;
         _roleSplitter = roleSplitter;
+        _userPermissionSplitter = userPermissionSplitter;
     }
 
     public async Task SeedAsync(DataSeedContext context)
@@ -58,6 +62,9 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
 
         // Nhóm quyền tách riêng theo chi nhánh: chuyển nhóm dùng chung còn sót (dữ liệu cũ, user mẫu...).
         await _roleSplitter.SplitAsync();
+
+        // Quyền riêng của nhân viên + lịch trực: dữ liệu cũ dùng chung → riêng từng chi nhánh.
+        await _userPermissionSplitter.SplitAsync();
     }
 
     private async Task SeedMissingAssignmentsAsync()

@@ -23,6 +23,8 @@ import {
   getNotificationIconBgColor,
   parseNotificationAdditionalData,
 } from '../../services/notificationService';
+import { authService } from '../../services/authService';
+import { isAllBranchesSelected } from '../../services/branchContext';
 import './NotificationModal.css';
 
 const { Text, Title } = Typography;
@@ -111,6 +113,8 @@ const NotificationModal: React.FC<NotificationModalProps> = ({
   onClose,
   onNotificationRead,
 }) => {
+  // Chế độ "Tất cả chi nhánh": gắn tag chi nhánh cho từng thông báo
+  const isAllBranches = isAllBranchesSelected(authService.getUserInfo());
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -288,9 +292,14 @@ const NotificationModal: React.FC<NotificationModalProps> = ({
 
             {/* Footer: Time + Days remaining */}
             <div className="notification-modal-footer">
-              <Text type="secondary" className="notification-modal-time">
-                {dayjs(notification.creationTime).format('DD/MM/YYYY HH:mm')}
-              </Text>
+              <Space size={6}>
+                <Text type="secondary" className="notification-modal-time">
+                  {dayjs(notification.creationTime).format('DD/MM/YYYY HH:mm')}
+                </Text>
+                {isAllBranches && notification.branchName && (
+                  <Tag color="blue" style={{ marginInlineEnd: 0 }}>{notification.branchName}</Tag>
+                )}
+              </Space>
               {daysRemaining !== null && daysRemaining !== undefined && (
                 <span className={`notification-modal-deadline ${
                   notification.isTaskCompleted

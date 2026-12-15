@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common;
 using LabSpecimenManagement.Notifications;
 using LabSpecimenManagement.Permissions;
@@ -16,6 +17,7 @@ using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Identity;
 using Volo.Abp.PermissionManagement;
 using Volo.Abp.Uow;
+using ValidationException = LabSpecimenManagement.Common.Exceptions.ValidationException;
 
 namespace LabSpecimenManagement.TemporaryAccess;
 
@@ -27,6 +29,11 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
     private readonly IdentityUserManager _userManager;
     private readonly IIdentityUserRepository _identityUserRepository;
     private readonly INotificationHubService _notificationHubService;
+
+    private BranchUserPermissionManager UserPermissionManager => LazyServiceProvider.LazyGetRequiredService<BranchUserPermissionManager>();
+    private ICurrentBranch CurrentBranch => LazyServiceProvider.LazyGetRequiredService<ICurrentBranch>();
+    private IUserBranchAccessProvider BranchAccessProvider => LazyServiceProvider.LazyGetRequiredService<IUserBranchAccessProvider>();
+    private IRepository<UserBranchAssignment, Guid> AssignmentRepository => LazyServiceProvider.LazyGetRequiredService<IRepository<UserBranchAssignment, Guid>>();
 
     public TemporaryAccessGrantAppService(
         IRepository<TemporaryAccessGrant, Guid> repository,
@@ -77,6 +84,7 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
     [UnitOfWork]  // C4: đảm bảo external user + grant record rollback cùng nhau nếu fail
     public async Task<TemporaryAccessGrantDto> CreateAsync(CreateTemporaryAccessGrantDto input)
     {
+        var branchId = EnsureSpecificBranch();
         var startDate = input.StartDate.Date;
         var expiryDate = VietnamTime.EndOfDayToServerTime(input.ExpiryDate); // 23:59:59 giờ VN
 
@@ -90,6 +98,7 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
         Guid userId;
         var grant = new TemporaryAccessGrant
         {
+            BranchId = branchId,
             EmployeeType = input.EmployeeType,
             StartDate = startDate,
             ExpiryDate = expiryDate,
@@ -105,6 +114,10 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
             userId = input.UserId.Value;
             var internalUser = await _identityUserRepository.FindAsync(userId)
                 ?? throw new UserFriendlyException("Không tìm thấy nhân viên");
+
+            // Quyền tạm thời chỉ có hiệu lực ở chi nhánh đang chọn → nhân viên phải làm ở chi nhánh này.
+            if (!(await BranchAccessProvider.GetAsync(userId)).CanAccess(branchId))
+                throw new UserFriendlyException("Nhân viên chưa được phân công tại chi nhánh này");
 
             grant.UserId = userId;
             var fullName = $"{internalUser.Surname} {internalUser.Name}".Trim();
@@ -147,6 +160,9 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
             externalUser.SetProperty("IsTemporaryExternalAccount", true);
             await _userManager.UpdateAsync(externalUser);
 
+            // Cộng tác viên chỉ làm ở chi nhánh cấp lịch trực, không có nhóm quyền (chỉ có quyền tạm thời).
+            await AssignmentRepository.InsertAsync(new UserBranchAssignment(GuidGenerator.Create(), externalUser.Id, branchId));
+
             userId = externalUser.Id;
             grant.ExternalUserId = externalUser.Id;
             grant.ExternalUsername = input.ExternalUsername;
@@ -155,7 +171,7 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
             grant.EmployeePhone = input.ExternalPhone;
         }
 
-        var granted = await GrantPermissionsAsync(userId, input.SelectedModules, Guid.Empty);
+        var granted = await GrantPermissionsAsync(userId, branchId, input.SelectedModules, Guid.Empty);
         grant.GrantedPermissions = JsonSerializer.Serialize(granted);
 
         // Denormalize granter's display name for audit tracing
@@ -172,7 +188,8 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
     [UnitOfWork]  // C3: đảm bảo revoke + grant + update là atomic
     public async Task<TemporaryAccessGrantDto> UpdateAsync(Guid id, UpdateTemporaryAccessGrantDto input)
     {
-        var grant = await _repository.GetAsync(id);
+        var branchId = EnsureSpecificBranch();
+        var grant = await _repository.GetAsync(id); // filter chi nhánh → chỉ lấy được lịch trực của chi nhánh đang chọn
         if (grant.Status == GrantStatus.Expired)
             throw new UserFriendlyException("Không thể sửa lịch trực đã hết hạn");
 
@@ -195,10 +212,10 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
         var allNewPerms = TemporaryAccessPermissionMapper.GetPermissionsForModules(input.SelectedModules);
 
         // Insert missing perms and compute co-owned set for new selection
-        var newOwned = await GrantPermissionsAsync(userId, input.SelectedModules, grant.Id);
+        var newOwned = await GrantPermissionsAsync(userId, branchId, input.SelectedModules, grant.Id);
 
         // Revoke previously owned perms no longer needed — protected by new selection and other active grants
-        await RevokeGrantedPermissionsAsync(userId, oldGrantedPermissionsJson, grant.Id, allNewPerms);
+        await RevokeGrantedPermissionsAsync(userId, branchId, oldGrantedPermissionsJson, grant.Id, allNewPerms);
 
         grant.GrantedPermissions = JsonSerializer.Serialize(newOwned);
         grant.SelectedModules = JsonSerializer.Serialize(input.SelectedModules);
@@ -224,6 +241,7 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
     [UnitOfWork]
     public async Task ExpireAsync(Guid id)
     {
+        var branchId = EnsureSpecificBranch();
         var grant = await _repository.GetAsync(id);
         if (grant.Status == GrantStatus.Expired)
             throw new UserFriendlyException("Lịch trực này đã hết hạn");
@@ -232,7 +250,7 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
             ? grant.UserId!.Value
             : grant.ExternalUserId!.Value;
 
-        await RevokeGrantedPermissionsAsync(userId, grant.GrantedPermissions ?? "[]", grant.Id);
+        await RevokeGrantedPermissionsAsync(userId, branchId, grant.GrantedPermissions ?? "[]", grant.Id);
 
         if (grant.EmployeeType == TemporaryEmployeeType.External && grant.ExternalUserId.HasValue)
         {
@@ -281,58 +299,69 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
             throw new UserFriendlyException("Mật khẩu phải có ít nhất 1 ký tự đặc biệt");
     }
 
-    private async Task<List<string>> GrantPermissionsAsync(Guid userId, List<string> selectedModules, Guid currentGrantId)
+    /// <summary>Cấp / sửa / thu hồi lịch trực phải ở 1 chi nhánh cụ thể (chế độ "Tất cả chi nhánh" chỉ xem).</summary>
+    private Guid EnsureSpecificBranch()
+    {
+        if (!CurrentBranch.IsResolved || CurrentBranch.IsAllBranches || !CurrentBranch.Id.HasValue)
+            throw new ValidationException(BranchConsts.SelectBranchErrorField,
+                "Vui lòng chọn 1 chi nhánh cụ thể để phân công lịch trực.");
+
+        return CurrentBranch.Id.Value;
+    }
+
+    /// <summary>Lịch trực khác của cùng người, cùng chi nhánh, còn hiệu lực.</summary>
+    private async Task<List<TemporaryAccessGrant>> GetOtherActiveGrantsAsync(Guid userId, Guid branchId, Guid currentGrantId)
+    {
+        var now = DateTime.Now;
+        using (DataFilter.Disable<IMultiBranch>())
+        {
+            return await _repository.GetListAsync(g =>
+                g.Id != currentGrantId &&
+                g.BranchId == branchId &&
+                g.Status == GrantStatus.Active &&
+                g.ExpiryDate >= now &&
+                (g.UserId == userId || g.ExternalUserId == userId));
+        }
+    }
+
+    private static HashSet<string> GetModulePermissions(IEnumerable<TemporaryAccessGrant> grants)
+    {
+        var result = new HashSet<string>();
+        foreach (var g in grants)
+        {
+            List<string> modules;
+            try { modules = JsonSerializer.Deserialize<List<string>>(g.SelectedModules) ?? new(); }
+            catch (JsonException) { modules = new(); }
+            result.UnionWith(TemporaryAccessPermissionMapper.GetPermissionsForModules(modules));
+        }
+
+        return result;
+    }
+
+    private async Task<List<string>> GrantPermissionsAsync(Guid userId, Guid branchId, List<string> selectedModules, Guid currentGrantId)
     {
         var allPermissionNames = TemporaryAccessPermissionMapper.GetPermissionsForModules(selectedModules).ToList();
         if (!allPermissionNames.Any())
             return new();
 
-        var existingGrants = await _permissionGrantRepository.GetListAsync(
-            UserPermissionValueProvider.ProviderName, userId.ToString());
-        var existingNames = existingGrants.Select(g => g.Name).ToHashSet();
-
-        var toInsert = allPermissionNames.Where(p => !existingNames.Contains(p)).ToList();
-
-        foreach (var permName in toInsert)
-        {
-            await _permissionGrantRepository.InsertAsync(
-                new PermissionGrant(GuidGenerator.Create(), permName,
-                    UserPermissionValueProvider.ProviderName, userId.ToString(), CurrentTenant.Id),
-                autoSave: false);
-        }
-
-        if (toInsert.Any())
-            await CurrentUnitOfWork.SaveChangesAsync();
+        // Quyền riêng của nhân viên tại chi nhánh của lịch trực
+        var inserted = (await UserPermissionManager.AddAsync(userId, branchId, allPermissionNames)).ToHashSet();
+        if (inserted.Any())
+            await CurrentUnitOfWork!.SaveChangesAsync();
 
         // Co-ownership: perms already in DB that are covered by another active (non-expired) temp grant
-        // also belong to this grant — so they get revoked when this grant eventually expires.
-        // Perms that exist only from admin/role grants are NOT included (they must survive expiry).
-        var allGrantsQuery = await _repository.GetQueryableAsync();
-        var otherActiveGrants = await AsyncExecuter.ToListAsync(
-            allGrantsQuery.Where(g =>
-                g.Id != currentGrantId &&
-                g.Status == GrantStatus.Active &&
-                g.ExpiryDate >= DateTime.Now &&
-                (g.UserId == userId || g.ExternalUserId == userId)));
-
-        var otherTempGrantPerms = new HashSet<string>();
-        foreach (var g in otherActiveGrants)
-        {
-            List<string> otherModules;
-            try { otherModules = JsonSerializer.Deserialize<List<string>>(g.SelectedModules) ?? new(); }
-            catch (JsonException) { otherModules = new(); }
-            foreach (var p in TemporaryAccessPermissionMapper.GetPermissionsForModules(otherModules))
-                otherTempGrantPerms.Add(p);
-        }
+        // of the same branch also belong to this grant — so they get revoked when this grant eventually expires.
+        // Perms that exist only from admin/personal grants are NOT included (they must survive expiry).
+        var otherTempGrantPerms = GetModulePermissions(await GetOtherActiveGrantsAsync(userId, branchId, currentGrantId));
 
         // owned = newly inserted by this call ∪ pre-existing perms shared with another active temp grant
         return allPermissionNames
-            .Where(p => !existingNames.Contains(p) || otherTempGrantPerms.Contains(p))
+            .Where(p => inserted.Contains(p) || otherTempGrantPerms.Contains(p))
             .ToList();
     }
 
     private async Task RevokeGrantedPermissionsAsync(
-        Guid userId, string grantedPermissionsJson, Guid currentGrantId,
+        Guid userId, Guid branchId, string grantedPermissionsJson, Guid currentGrantId,
         IEnumerable<string>? currentGrantNewPerms = null)
     {
         List<string> grantedPerms;
@@ -347,43 +376,14 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
 
         if (!grantedPerms.Any()) return;
 
-        var allGrantsQuery = await _repository.GetQueryableAsync();
-        var otherActiveGrants = await AsyncExecuter.ToListAsync(
-            allGrantsQuery.Where(g =>
-                g.Id != currentGrantId &&
-                g.Status == GrantStatus.Active &&
-                g.ExpiryDate >= DateTime.Now &&
-                (g.UserId == userId || g.ExternalUserId == userId)));
-
-        var stillNeededPerms = new HashSet<string>(currentGrantNewPerms ?? Enumerable.Empty<string>());
-        foreach (var otherGrant in otherActiveGrants)
-        {
-            List<string> otherModules;
-            try { otherModules = JsonSerializer.Deserialize<List<string>>(otherGrant.SelectedModules) ?? new(); }
-            catch (JsonException) { otherModules = new(); }
-
-            foreach (var p in TemporaryAccessPermissionMapper.GetPermissionsForModules(otherModules))
-                stillNeededPerms.Add(p);
-        }
+        var stillNeededPerms = GetModulePermissions(await GetOtherActiveGrantsAsync(userId, branchId, currentGrantId));
+        stillNeededPerms.UnionWith(currentGrantNewPerms ?? Enumerable.Empty<string>());
 
         var toRevoke = grantedPerms.Where(p => !stillNeededPerms.Contains(p)).ToList();
         if (!toRevoke.Any()) return;
 
-        var userGrants = await _permissionGrantRepository.GetListAsync(
-            UserPermissionValueProvider.ProviderName, userId.ToString());
-
-        var deleted = false;
-        foreach (var permName in toRevoke)
-        {
-            var match = userGrants.FirstOrDefault(g => g.Name == permName);
-            if (match != null)
-            {
-                await _permissionGrantRepository.DeleteAsync(match, autoSave: false);
-                deleted = true;
-            }
-        }
-        if (deleted)
-            await CurrentUnitOfWork.SaveChangesAsync();
+        await UserPermissionManager.RemoveAsync(userId, branchId, toRevoke);
+        await CurrentUnitOfWork!.SaveChangesAsync();
     }
 
     private static TemporaryAccessGrantDto MapToDto(TemporaryAccessGrant grant)
@@ -394,6 +394,9 @@ public class TemporaryAccessGrantAppService : ApplicationService, ITemporaryAcce
         return new TemporaryAccessGrantDto
         {
             Id = grant.Id,
+            BranchId = grant.BranchId,
+            BranchCode = grant.BranchCode,
+            BranchName = grant.BranchName,
             EmployeeType = grant.EmployeeType,
             UserId = grant.UserId,
             ExternalUserId = grant.ExternalUserId,

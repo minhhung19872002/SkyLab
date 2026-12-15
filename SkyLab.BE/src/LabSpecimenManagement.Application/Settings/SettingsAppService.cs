@@ -117,37 +117,94 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
 
     #region System Settings
 
-    public async Task<SystemSettingsDto> GetSystemSettingsAsync()
+    private static readonly string[] SystemSettingNames =
     {
-        var workingDaysStr = await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.System.WorkingDays);
-        var workingDays = string.IsNullOrEmpty(workingDaysStr)
-            ? new List<string>()
-            : workingDaysStr.Split(',').ToList();
+        LabSpecimenManagementSettings.System.LabName,
+        LabSpecimenManagementSettings.System.LabCode,
+        LabSpecimenManagementSettings.System.Address,
+        LabSpecimenManagementSettings.System.DefaultTAT,
+        LabSpecimenManagementSettings.System.WorkingDays,
+        LabSpecimenManagementSettings.System.Language,
+        LabSpecimenManagementSettings.System.Timezone
+    };
 
+    private ICurrentBranch CurrentBranch => LazyServiceProvider.LazyGetRequiredService<ICurrentBranch>();
+    private IUserBranchAccessProvider BranchAccessProvider => LazyServiceProvider.LazyGetRequiredService<IUserBranchAccessProvider>();
+    private IRepository<Branch, Guid> BranchRepository => LazyServiceProvider.LazyGetRequiredService<IRepository<Branch, Guid>>();
+
+    /// <summary>
+    /// Cài đặt chung của 1 chi nhánh. Không truyền <paramref name="branchId"/> → chi nhánh đang chọn.
+    /// Chế độ "Tất cả chi nhánh" truyền chi nhánh muốn xem (chỉ xem); không truyền → giá trị chung.
+    /// </summary>
+    public async Task<SystemSettingsDto> GetSystemSettingsAsync(Guid? branchId = null)
+    {
+        var currentBranchId = GetCurrentSpecificBranchId();
+        var targetBranchId = branchId ?? currentBranchId;
+
+        Branch? branch = null;
+        if (targetBranchId.HasValue)
+        {
+            var userId = CurrentUser.Id ?? throw new Common.Exceptions.UnauthorizedAccessException("Người dùng chưa đăng nhập");
+            if (!(await BranchAccessProvider.GetAsync(userId)).CanAccess(targetBranchId.Value))
+                throw new ValidationException(BranchConsts.SelectBranchErrorField, "Bạn không có quyền xem cài đặt của chi nhánh này.");
+
+            branch = await BranchRepository.FindAsync(targetBranchId.Value);
+        }
+
+        var values = new Dictionary<string, string?>();
+        foreach (var name in SystemSettingNames)
+        {
+            values[name] = targetBranchId.HasValue
+                ? await _settingManager.GetOrNullAsync(name, BranchSettingManagementProvider.ProviderName, targetBranchId.Value.ToString())
+                : await _settingManager.GetOrNullGlobalAsync(name);
+        }
+
+        var workingDaysStr = values[LabSpecimenManagementSettings.System.WorkingDays];
         return new SystemSettingsDto
         {
-            LabName = await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.System.LabName) ?? string.Empty,
-            LabCode = await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.System.LabCode) ?? string.Empty,
-            Address = await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.System.Address) ?? string.Empty,
-            DefaultTAT = int.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.System.DefaultTAT), out var tat) ? tat : 5,
-            WorkingDays = workingDays,
-            Language = await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.System.Language) ?? "vi",
-            Timezone = await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.System.Timezone) ?? "Asia/Ho_Chi_Minh"
+            LabName = values[LabSpecimenManagementSettings.System.LabName] ?? string.Empty,
+            LabCode = values[LabSpecimenManagementSettings.System.LabCode] ?? string.Empty,
+            Address = values[LabSpecimenManagementSettings.System.Address] ?? string.Empty,
+            DefaultTAT = int.TryParse(values[LabSpecimenManagementSettings.System.DefaultTAT], out var tat) ? tat : 5,
+            WorkingDays = string.IsNullOrEmpty(workingDaysStr)
+                ? new List<string>()
+                : workingDaysStr.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
+            Language = values[LabSpecimenManagementSettings.System.Language] ?? "vi",
+            Timezone = values[LabSpecimenManagementSettings.System.Timezone] ?? "Asia/Ho_Chi_Minh",
+            BranchId = targetBranchId,
+            BranchName = branch?.Name,
+            IsReadOnly = !currentBranchId.HasValue || currentBranchId != targetBranchId
         };
     }
 
+    /// <summary>Chỉ sửa được cài đặt của chi nhánh đang chọn.</summary>
     public async Task<SystemSettingsDto> UpdateSystemSettingsAsync(SystemSettingsDto input)
     {
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.System.LabName, input.LabName);
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.System.LabCode, input.LabCode);
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.System.Address, input.Address);
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.System.DefaultTAT, input.DefaultTAT.ToString());
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.System.WorkingDays, string.Join(",", input.WorkingDays));
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.System.Language, input.Language);
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.System.Timezone, input.Timezone);
+        var branchId = GetCurrentSpecificBranchId()
+            ?? throw new ValidationException(BranchConsts.SelectBranchErrorField,
+                "Vui lòng chọn 1 chi nhánh cụ thể để thay đổi cài đặt chung.");
 
-        return await GetSystemSettingsAsync();
+        if (input.BranchId.HasValue && input.BranchId != branchId)
+            throw new ValidationException(BranchConsts.SelectBranchErrorField,
+                "Chỉ được thay đổi cài đặt của chi nhánh đang chọn.");
+
+        var key = branchId.ToString();
+        async Task SetAsync(string name, string? value) =>
+            await _settingManager.SetAsync(name, value ?? string.Empty, BranchSettingManagementProvider.ProviderName, key, forceToSet: true);
+
+        await SetAsync(LabSpecimenManagementSettings.System.LabName, input.LabName);
+        await SetAsync(LabSpecimenManagementSettings.System.LabCode, input.LabCode);
+        await SetAsync(LabSpecimenManagementSettings.System.Address, input.Address);
+        await SetAsync(LabSpecimenManagementSettings.System.DefaultTAT, input.DefaultTAT.ToString());
+        await SetAsync(LabSpecimenManagementSettings.System.WorkingDays, string.Join(",", input.WorkingDays ?? new List<string>()));
+        await SetAsync(LabSpecimenManagementSettings.System.Language, input.Language);
+        await SetAsync(LabSpecimenManagementSettings.System.Timezone, input.Timezone);
+
+        return await GetSystemSettingsAsync(branchId);
     }
+
+    private Guid? GetCurrentSpecificBranchId() =>
+        CurrentBranch.IsResolved && !CurrentBranch.IsAllBranches ? CurrentBranch.Id : null;
 
     #endregion
 

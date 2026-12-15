@@ -10,6 +10,7 @@ import {
   Tag,
   Tooltip,
   Popconfirm,
+  Alert,
 } from "antd";
 import {
   EditOutlined,
@@ -24,6 +25,7 @@ import {
 } from "../../../services/temporaryAccessService";
 import { authService } from "../../../services/authService";
 import { PERMISSIONS } from "../../../constants/permissionMapping";
+import { isAllBranchesSelected } from "../../../services/branchContext";
 
 export interface DutyScheduleViewProps {
   grants: TemporaryAccessGrantDto[];
@@ -58,8 +60,10 @@ const DutyScheduleView: React.FC<DutyScheduleViewProps> = ({
   onEdit,
   onExpire,
 }) => {
-  const canEdit = authService.hasPermission(PERMISSIONS.TemporaryAccess.Edit);
-  const canExpire = authService.hasPermission(PERMISSIONS.TemporaryAccess.Expire);
+  // Lịch trực thuộc 1 chi nhánh: chế độ "Tất cả chi nhánh" chỉ xem (sửa / thu hồi phải chọn đúng chi nhánh)
+  const isAllBranches = isAllBranchesSelected(authService.getUserInfo());
+  const canEdit = authService.hasPermission(PERMISSIONS.TemporaryAccess.Edit) && !isAllBranches;
+  const canExpire = authService.hasPermission(PERMISSIONS.TemporaryAccess.Expire) && !isAllBranches;
 
   const columns: ColumnsType<TemporaryAccessGrantDto> = [
     {
@@ -77,6 +81,17 @@ const DutyScheduleView: React.FC<DutyScheduleViewProps> = ({
         </div>
       ),
     },
+    ...(isAllBranches
+      ? [
+          {
+            title: "Chi nhánh",
+            key: "branch",
+            width: 160,
+            render: (_: unknown, record: TemporaryAccessGrantDto) =>
+              record.branchName ? <Tag color="blue">{record.branchName}</Tag> : "-",
+          },
+        ]
+      : []),
     {
       title: "Email",
       dataIndex: "employeeEmail",
@@ -156,6 +171,14 @@ const DutyScheduleView: React.FC<DutyScheduleViewProps> = ({
 
   return (
     <div style={{ padding: 16 }}>
+      {isAllBranches && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Đang ở chế độ Tất cả chi nhánh (chỉ xem). Chọn đúng chi nhánh của lịch trực để phân công, chỉnh sửa hoặc thu hồi."
+        />
+      )}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={12} md={8}>
           <Input.Search

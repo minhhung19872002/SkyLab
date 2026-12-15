@@ -38,6 +38,7 @@ public class AuthAppService : ApplicationService, IAuthAppService
 
     private IUserBranchAccessProvider BranchAccessProvider => LazyServiceProvider.LazyGetRequiredService<IUserBranchAccessProvider>();
     private ICurrentBranch CurrentBranch => LazyServiceProvider.LazyGetRequiredService<ICurrentBranch>();
+    private BranchUserPermissionManager UserPermissionManager => LazyServiceProvider.LazyGetRequiredService<BranchUserPermissionManager>();
 
     // Dùng chung một HttpClient cho mọi lần lấy/làm mới token.
     // Tạo mới mỗi request sẽ đốt socket và có lúc không xin được kết nối nữa.
@@ -136,11 +137,16 @@ public class AuthAppService : ApplicationService, IAuthAppService
         if (isTemporaryExternal == true)
         {
             var now = DateTime.Now;
-            var activeGrant = await _temporaryAccessRepository.FirstOrDefaultAsync(
-                g => g.ExternalUserId == user.Id &&
-                     g.Status == GrantStatus.Active &&
-                     g.StartDate <= now &&
-                     g.ExpiryDate >= now);
+            TemporaryAccessGrant? activeGrant;
+            // Lịch trực thuộc 1 chi nhánh; lúc đăng nhập chưa có ngữ cảnh chi nhánh (header cũ có thể còn gửi kèm) → không lọc.
+            using (DataFilter.Disable<IMultiBranch>())
+            {
+                activeGrant = await _temporaryAccessRepository.FirstOrDefaultAsync(
+                    g => g.ExternalUserId == user.Id &&
+                         g.Status == GrantStatus.Active &&
+                         g.StartDate <= now &&
+                         g.ExpiryDate >= now);
+            }
 
             if (activeGrant == null)
             {
@@ -571,16 +577,9 @@ public class AuthAppService : ApplicationService, IAuthAppService
         // Get effective permissions = User Permissions OR Role Permissions
         var permissions = new HashSet<string>();
 
-        // 1. Get user-specific permissions (Quyền User - provider "U")
-        // Use IPermissionGrantRepository to query database directly for accurate results
-        var userPermissionGrants = await _permissionGrantRepository.GetListAsync(
-            UserPermissionValueProvider.ProviderName, // "U"
-            user.Id.ToString()
-        );
-        foreach (var grant in userPermissionGrants)
-        {
-            permissions.Add(grant.Name);
-        }
+        // 1. Quyền riêng của nhân viên tại chi nhánh đang chọn (provider "UB"); "Tất cả chi nhánh" = hợp mọi chi nhánh được vào.
+        permissions.UnionWith(await UserPermissionManager.GetNamesAsync(
+            user.Id, BranchUserPermissions.GetEffectiveBranchIds(branchAccess, branchId, isAllBranches)));
 
         // 2. Get role permissions (Quyền Role)
         foreach (var role in roles)

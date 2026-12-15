@@ -35,6 +35,11 @@ export interface SystemSettingsDto {
   workingDays: string[];
   language: string;
   timezone: string;
+  /** Chi nhánh của bộ cài đặt (cài đặt chung tách riêng từng chi nhánh) */
+  branchId?: string | null;
+  branchName?: string | null;
+  /** Chỉ sửa được cài đặt của chi nhánh đang chọn; chế độ "Tất cả chi nhánh" chỉ xem */
+  isReadOnly?: boolean;
 }
 
 // Email Settings
@@ -100,8 +105,10 @@ export const settingsService = {
   },
 
   // System Settings
-  getSystemSettings: async (): Promise<SystemSettingsDto> => {
-    const response = await api.get<SystemSettingsDto>(`${BASE_URL}/system`);
+  getSystemSettings: async (branchId?: string): Promise<SystemSettingsDto> => {
+    const response = await api.get<SystemSettingsDto>(`${BASE_URL}/system`, {
+      params: branchId ? { branchId } : undefined,
+    });
     return response.data;
   },
 

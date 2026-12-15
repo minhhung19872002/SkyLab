@@ -15,6 +15,7 @@ import {
   Avatar,
   Spin,
   Modal,
+  Alert,
 } from "antd";
 import Icon, {
   SettingOutlined,
@@ -41,6 +42,7 @@ import settingsService, {
 import { ROLES, STORAGE_KEYS } from "../../constants";
 import { UserInfo, authService } from "../../services/authService";
 import { PERMISSIONS } from "../../constants/permissionMapping";
+import { isAllBranchesSelected } from "../../services/branchContext";
 import { confirmClearCache } from "../../components/common/ClearCacheButton";
 import "./SettingsPage.css";
 
@@ -94,6 +96,17 @@ const SettingsPage: React.FC = () => {
   const [userProfile, setUserProfile] = useState<UserProfileDto | null>(null);
   const [userRoles, setUserRoles] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState("profile");
+
+  // Cài đặt chung tách riêng từng chi nhánh: chỉ sửa được ở chi nhánh đang chọn,
+  // chế độ "Tất cả chi nhánh" chọn chi nhánh để xem (chỉ xem).
+  const currentUserInfo = authService.getUserInfo();
+  const isAllBranches = isAllBranchesSelected(currentUserInfo);
+  const accessibleBranches = currentUserInfo?.branches ?? [];
+  const defaultSystemBranchId = accessibleBranches[0]?.id;
+  const [systemBranchId, setSystemBranchId] = useState<string | undefined>();
+  const [systemBranchName, setSystemBranchName] = useState<string | null>(null);
+  const [systemReadOnly, setSystemReadOnly] = useState(false);
+  const canEditSystem = authService.hasPermission(PERMISSIONS.Settings.Edit) && !systemReadOnly;
 
   // Load user roles from localStorage
   useEffect(() => {
@@ -180,8 +193,12 @@ const SettingsPage: React.FC = () => {
     });
   };
 
-  const loadSystemSettings = async () => {
-    const settings = await settingsService.getSystemSettings();
+  // Chế độ "Tất cả chi nhánh": chưa chọn chi nhánh để xem thì lấy chi nhánh đầu tiên được vào
+  const loadSystemSettings = async (branchId: string | undefined = systemBranchId ?? defaultSystemBranchId) => {
+    const settings = await settingsService.getSystemSettings(isAllBranches ? branchId : undefined);
+    setSystemBranchId(settings.branchId ?? undefined);
+    setSystemBranchName(settings.branchName ?? null);
+    setSystemReadOnly(!!settings.isReadOnly);
     systemForm.setFieldsValue({
       labName: settings.labName,
       labCode: settings.labCode,
@@ -275,7 +292,11 @@ const SettingsPage: React.FC = () => {
       const values = await systemForm.validateFields();
       setSystemLoading(true);
       await settingsService.updateSystemSettings(values as SystemSettingsDto);
-      message.success("Đã cập nhật cài đặt hệ thống");
+      message.success(
+        systemBranchName
+          ? `Đã cập nhật cài đặt chung của chi nhánh ${systemBranchName}`
+          : "Đã cập nhật cài đặt hệ thống"
+      );
     } catch (error: any) {
       if (error.errorFields) return;
       message.error("Lỗi: " + (error.message || "Không thể cập nhật cài đặt"));
@@ -738,11 +759,45 @@ const SettingsPage: React.FC = () => {
             title={
               <div>
                 <div className="settings-form-card-title">Cài đặt hệ thống</div>
-                <div className="settings-form-card-subtitle">Tùy chỉnh các thông số chung của hệ thống</div>
+                <div className="settings-form-card-subtitle">
+                  {systemBranchName && !isAllBranches
+                    ? `Tùy chỉnh các thông số chung của chi nhánh ${systemBranchName}`
+                    : "Tùy chỉnh các thông số chung của hệ thống"}
+                </div>
               </div>
             }
           >
-            <Form form={systemForm} layout="vertical">
+            {isAllBranches && (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                  message="Đang ở chế độ Tất cả chi nhánh (chỉ xem). Mỗi chi nhánh có cài đặt chung riêng — chọn chi nhánh để xem; muốn thay đổi hãy chuyển sang đúng chi nhánh đó."
+                />
+                <Form layout="vertical">
+                  <Form.Item label="Xem cài đặt của chi nhánh">
+                    <Select
+                      value={systemBranchId}
+                      onChange={async (value: string) => {
+                        setLoading(true);
+                        try {
+                          await loadSystemSettings(value);
+                        } catch (error: any) {
+                          message.error("Lỗi: " + (error.message || "Không thể tải cài đặt"));
+                        } finally {
+                          setLoading(false);
+                        }
+                      }}
+                      options={accessibleBranches.map((b) => ({ value: b.id, label: b.name }))}
+                      placeholder="Chọn chi nhánh"
+                      style={{ maxWidth: 360 }}
+                    />
+                  </Form.Item>
+                </Form>
+              </>
+            )}
+            <Form form={systemForm} layout="vertical" disabled={!canEditSystem}>
               <Row gutter={16}>
                 <Col xs={24} md={12}>
                   <Form.Item
@@ -805,7 +860,7 @@ const SettingsPage: React.FC = () => {
                   </Form.Item>
                 </Col>
               </Row>
-              {authService.hasPermission(PERMISSIONS.Settings.Edit) && (
+              {canEditSystem && (
                 <Button
                   type="primary"
                   icon={<SaveOutlined />}

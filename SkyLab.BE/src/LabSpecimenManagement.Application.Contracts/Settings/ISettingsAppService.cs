@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Volo.Abp.Application.Services;
 
@@ -11,7 +12,7 @@ public interface ISettingsAppService : IApplicationService
     Task ChangePasswordAsync(ChangePasswordDto input);
 
     // System Settings
-    Task<SystemSettingsDto> GetSystemSettingsAsync();
+    Task<SystemSettingsDto> GetSystemSettingsAsync(Guid? branchId = null);
     Task<SystemSettingsDto> UpdateSystemSettingsAsync(SystemSettingsDto input);
 
     // Email/SMTP Settings

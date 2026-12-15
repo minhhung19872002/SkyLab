@@ -86,6 +86,9 @@ public class LabSpecimenManagementDomainModule : AbpModule
         {
             options.EntityHistorySelectors.Add(
                 new NamedTypeSelector("MasterData", MasterDataHistoryTypes.IsTracked));
+
+            // Gắn chi nhánh đang làm việc vào mỗi log → Lịch sử thay đổi lọc theo chi nhánh
+            options.Contributors.Add(new BranchAuditLogContributor());
         });
 
         // Phân công chi nhánh phải chạy sau cùng: các seeder khác (admin, user mẫu...) tạo user trước,

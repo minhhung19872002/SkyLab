@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
@@ -22,52 +21,68 @@ public class AuditLogAppService : ApplicationService, IAuditLogAppService
         _auditLogRepository = auditLogRepository;
     }
 
+    /// <summary>
+    /// Danh sách log: lọc + tìm kiếm + sắp xếp + phân trang đều chạy ở DB, nên tổng số/phân trang
+    /// luôn khớp với kết quả tìm. Queryable của repository đã giới hạn theo chi nhánh đang chọn.
+    /// </summary>
     public async Task<PagedResultDto<AuditLogDto>> GetListAsync(GetAuditLogsInput input)
     {
-        HttpStatusCode? httpStatusCode = input.HttpStatusCode.HasValue
-            ? (HttpStatusCode)input.HttpStatusCode.Value
-            : null;
+        var query = ApplyFilters(await _auditLogRepository.GetQueryableAsync(), input);
 
-        var count = await _auditLogRepository.GetCountAsync(
-            startTime: input.StartTime,
-            endTime: input.EndTime,
-            httpMethod: input.HttpMethod,
-            url: input.Url,
-            userId: input.UserId,
-            userName: input.UserName,
-            applicationName: input.ApplicationName,
-            clientIpAddress: input.ClientIpAddress,
-            correlationId: input.CorrelationId,
-            maxExecutionDuration: input.MaxExecutionDuration,
-            minExecutionDuration: input.MinExecutionDuration,
-            hasException: input.HasException,
-            httpStatusCode: httpStatusCode
-        );
-
-        var items = await _auditLogRepository.GetListAsync(
-            sorting: input.Sorting ?? "ExecutionTime DESC",
-            maxResultCount: input.MaxResultCount,
-            skipCount: input.SkipCount,
-            startTime: input.StartTime,
-            endTime: input.EndTime,
-            httpMethod: input.HttpMethod,
-            url: input.Url,
-            userId: input.UserId,
-            userName: input.UserName,
-            applicationName: input.ApplicationName,
-            clientIpAddress: input.ClientIpAddress,
-            correlationId: input.CorrelationId,
-            maxExecutionDuration: input.MaxExecutionDuration,
-            minExecutionDuration: input.MinExecutionDuration,
-            hasException: input.HasException,
-            httpStatusCode: httpStatusCode,
-            includeDetails: false
-        );
+        var count = await AsyncExecuter.LongCountAsync(query);
+        var items = await AsyncExecuter.ToListAsync(
+            ApplySorting(query, input.Sorting)
+                .Skip(input.SkipCount)
+                .Take(input.MaxResultCount));
 
         return new PagedResultDto<AuditLogDto>(
             count,
             items.Select(x => MapToDto(x)).ToList()
         );
+    }
+
+    /// <summary>Cùng điều kiện như repository audit log của ABP, thêm ô tìm nhanh <see cref="GetAuditLogsInput.Filter"/>.</summary>
+    private static IQueryable<AuditLog> ApplyFilters(IQueryable<AuditLog> query, GetAuditLogsInput input)
+    {
+        var keyword = input.Filter?.Trim().ToLower();
+        var httpStatusCode = input.HttpStatusCode > 0 ? input.HttpStatusCode : null;
+
+        return query
+            .WhereIf(!keyword.IsNullOrEmpty(), x =>
+                (x.Url != null && x.Url.ToLower().Contains(keyword!))
+                || (x.UserName != null && x.UserName.ToLower().Contains(keyword!)))
+            .WhereIf(input.StartTime.HasValue, x => x.ExecutionTime >= input.StartTime)
+            .WhereIf(input.EndTime.HasValue, x => x.ExecutionTime <= input.EndTime)
+            .WhereIf(input.HasException == true, x => x.Exceptions != null && x.Exceptions != "")
+            .WhereIf(input.HasException == false, x => x.Exceptions == null || x.Exceptions == "")
+            .WhereIf(!input.HttpMethod.IsNullOrEmpty(), x => x.HttpMethod == input.HttpMethod)
+            .WhereIf(!input.Url.IsNullOrEmpty(), x => x.Url != null && x.Url.Contains(input.Url!))
+            .WhereIf(input.UserId.HasValue, x => x.UserId == input.UserId)
+            .WhereIf(!input.UserName.IsNullOrEmpty(), x => x.UserName == input.UserName)
+            .WhereIf(!input.ApplicationName.IsNullOrEmpty(), x => x.ApplicationName == input.ApplicationName)
+            .WhereIf(!input.ClientIpAddress.IsNullOrEmpty(), x => x.ClientIpAddress == input.ClientIpAddress)
+            .WhereIf(!input.CorrelationId.IsNullOrEmpty(), x => x.CorrelationId == input.CorrelationId)
+            .WhereIf(httpStatusCode.HasValue, x => x.HttpStatusCode == httpStatusCode)
+            .WhereIf(input.MaxExecutionDuration > 0, x => x.ExecutionDuration <= input.MaxExecutionDuration)
+            .WhereIf(input.MinExecutionDuration > 0, x => x.ExecutionDuration >= input.MinExecutionDuration);
+    }
+
+    /// <summary>
+    /// Chỉ cho sắp xếp theo thời gian thực hiện / thời gian xử lý (vd "executionTime desc"); chuỗi khác → mới nhất trước.
+    /// Không đưa thẳng chuỗi sorting của client vào dynamic LINQ.
+    /// </summary>
+    private static IQueryable<AuditLog> ApplySorting(IQueryable<AuditLog> query, string? sorting)
+    {
+        var parts = (sorting ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var field = parts.Length > 0 ? parts[0] : nameof(AuditLog.ExecutionTime);
+        var ascending = parts.Length > 1 && parts[1].Equals("asc", StringComparison.OrdinalIgnoreCase);
+
+        IOrderedQueryable<AuditLog> ordered = field.Equals(nameof(AuditLog.ExecutionDuration), StringComparison.OrdinalIgnoreCase)
+            ? (ascending ? query.OrderBy(x => x.ExecutionDuration) : query.OrderByDescending(x => x.ExecutionDuration))
+            : (ascending ? query.OrderBy(x => x.ExecutionTime) : query.OrderByDescending(x => x.ExecutionTime));
+
+        // Thứ tự ổn định khi trùng giá trị → không lặp/sót dòng giữa các trang.
+        return ascending ? ordered.ThenBy(x => x.Id) : ordered.ThenByDescending(x => x.Id);
     }
 
     public async Task<AuditLogDto> GetAsync(Guid id)

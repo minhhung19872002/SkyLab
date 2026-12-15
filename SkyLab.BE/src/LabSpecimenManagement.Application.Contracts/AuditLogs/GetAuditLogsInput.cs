@@ -5,6 +5,9 @@ namespace LabSpecimenManagement.AuditLogs;
 
 public class GetAuditLogsInput : PagedAndSortedResultRequestDto
 {
+    /// <summary>Tìm nhanh: URL hoặc tên người dùng chứa từ khoá (không phân biệt hoa thường).</summary>
+    public string? Filter { get; set; }
+
     public DateTime? StartTime { get; set; }
     public DateTime? EndTime { get; set; }
     public string? HttpMethod { get; set; }

@@ -1,4 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System;
+using LabSpecimenManagement.Branches;
+using Microsoft.EntityFrameworkCore;
+using Volo.Abp.AuditLogging;
 using Volo.Abp.Identity;
 using Volo.Abp.ObjectExtending;
 using Volo.Abp.Threading;
@@ -16,6 +19,16 @@ public static class LabSpecimenManagementEfCoreEntityExtensionMappings
 
         OneTimeRunner.Run(() =>
         {
+                // Chi nhánh của audit log (ghi bởi BranchAuditLogContributor) → cột thật để lọc + index theo thời gian
+                ObjectExtensionManager.Instance
+                    .MapEfCoreProperty<AuditLog, Guid?>(
+                        BranchConsts.AuditLogBranchIdPropertyName,
+                        (entityBuilder, _) =>
+                        {
+                            entityBuilder.HasIndex(BranchConsts.AuditLogBranchIdPropertyName, nameof(AuditLog.ExecutionTime));
+                        }
+                    );
+
                 /* You can configure extra properties for the
                  * entities defined in the modules used by your application.
                  *

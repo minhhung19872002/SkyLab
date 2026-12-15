@@ -5919,6 +5919,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnType("character varying(96)")
                         .HasColumnName("ApplicationName");
 
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("BrowserInfo")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
@@ -6022,6 +6025,8 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnName("UserName");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "ExecutionTime");
 
                     b.HasIndex("TenantId", "ExecutionTime");
 

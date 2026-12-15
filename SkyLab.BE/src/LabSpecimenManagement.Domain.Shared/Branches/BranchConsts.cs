@@ -20,6 +20,12 @@ public static class BranchConsts
     public const string SelectBranchToCreateMessage = "Vui lòng chọn 1 chi nhánh cụ thể để tạo mới dữ liệu.";
 
     /// <summary>
+    /// Cột chi nhánh thêm vào bảng audit log của ABP (AbpAuditLogs): chi nhánh đang làm việc của request đã ghi log.
+    /// Trống = request ở "Tất cả chi nhánh", chưa đăng nhập, job nền, hoặc log ghi trước khi có cột này.
+    /// </summary>
+    public const string AuditLogBranchIdPropertyName = "BranchId";
+
+    /// <summary>
     /// Chi nhánh khởi tạo do migration tạo ra để chứa toàn bộ dữ liệu có sẵn trước khi có tính năng chi nhánh.
     /// Có thể đổi tên/mã trên giao diện.
     /// </summary>

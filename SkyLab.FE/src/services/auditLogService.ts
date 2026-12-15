@@ -62,7 +62,10 @@ export interface FieldChange {
 export interface AuditLogFilterParams {
   skipCount?: number;
   maxResultCount?: number;
+  /** "executionTime desc|asc" hoặc "executionDuration desc|asc" (server chỉ nhận 2 cột này) */
   sorting?: string;
+  /** Tìm nhanh phía server: URL hoặc tên người dùng chứa từ khoá */
+  filter?: string;
   startTime?: string;
   endTime?: string;
   httpMethod?: string;
@@ -73,15 +76,25 @@ export interface AuditLogFilterParams {
   hasException?: boolean;
 }
 
+export interface AuditLogStatisticsDto {
+  total: number;
+  today: number;
+  gets: number;
+  posts: number;
+  puts: number;
+  deletes: number;
+}
+
 const BASE_URL = '/api/v1/audit-logs';
 
 // Helper to convert params for API (ABP Framework uses PascalCase)
 const toApiParams = (params?: AuditLogFilterParams) => {
   if (!params) return {};
-  const apiParams: Record<string, any> = {};
+  const apiParams: Record<string, string | number | boolean> = {};
   if (params.skipCount !== undefined) apiParams.SkipCount = params.skipCount;
   if (params.maxResultCount !== undefined) apiParams.MaxResultCount = params.maxResultCount;
   if (params.sorting) apiParams.Sorting = params.sorting;
+  if (params.filter?.trim()) apiParams.Filter = params.filter.trim();
   if (params.startTime) apiParams.StartTime = params.startTime;
   if (params.endTime) apiParams.EndTime = params.endTime;
   if (params.httpMethod) apiParams.HttpMethod = params.httpMethod;
@@ -99,32 +112,14 @@ export const auditLogService = {
     return response.data;
   },
 
+  /** Chi tiết đầy đủ (lỗi, action, thay đổi dữ liệu) — danh sách không trả các phần này. */
   get: async (id: string): Promise<AuditLogDto> => {
     const response = await api.get<AuditLogDto>(`${BASE_URL}/${id}`);
     return response.data;
   },
 
-  getByEntity: async (entityType: string, entityId: string): Promise<AuditLogDto[]> => {
-    const response = await api.get<AuditLogDto[]>(`${BASE_URL}/by-entity/${entityType}/${entityId}`);
-    return response.data;
-  },
-
-  getStatistics: async (): Promise<{
-    total: number;
-    today: number;
-    gets: number;
-    posts: number;
-    puts: number;
-    deletes: number;
-  }> => {
-    const response = await api.get<{
-      total: number;
-      today: number;
-      gets: number;
-      posts: number;
-      puts: number;
-      deletes: number;
-    }>(`${BASE_URL}/statistics`);
+  getStatistics: async (): Promise<AuditLogStatisticsDto> => {
+    const response = await api.get<AuditLogStatisticsDto>(`${BASE_URL}/statistics`);
     return response.data;
   },
 };

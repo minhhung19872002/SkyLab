@@ -1,6 +1,9 @@
 ﻿using System;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Volo.Abp.AuditLogging;
 using Volo.Abp.Uow;
+using LabSpecimenManagement.EntityFrameworkCore.AuditLogs;
 using Volo.Abp.AuditLogging.EntityFrameworkCore;
 using Volo.Abp.BackgroundJobs.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore;
@@ -50,6 +53,9 @@ public class LabSpecimenManagementEntityFrameworkCoreModule : AbpModule
             // Custom repository for PublishedReport with additional methods
             options.AddRepository<PublishedReport, EfCorePublishedReportRepository>();
         });
+
+        // Lịch sử thay đổi (audit log) lọc theo chi nhánh đang chọn
+        context.Services.Replace(ServiceDescriptor.Transient<IAuditLogRepository, BranchScopedAuditLogRepository>());
 
         Configure<AbpDbContextOptions>(options =>
         {

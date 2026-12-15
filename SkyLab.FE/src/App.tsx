@@ -167,8 +167,8 @@ const OrganizationDetail = Loadable(
 );
 
 // Audit Log
-const AuditLogList = Loadable(
-  lazy(() => import("./pages/AuditLog/AuditLogList"))
+const AuditLogPage = Loadable(
+  lazy(() => import("./pages/AuditLog/AuditLogPage"))
 );
 
 // Administration
@@ -342,7 +342,7 @@ function App() {
           <Route path="organizations/:id" element={<OrganizationDetail />} />
 
           {/* Audit Log - Lịch sử thay đổi */}
-          <Route path="audit-log" element={<AuditLogList />} />
+          <Route path="audit-log" element={<AuditLogPage />} />
 
           {/* Administration */}
           <Route path="employees" element={<EmployeesPage />} />

@@ -85,9 +85,12 @@ services:
         --o:storage.ssl.as_scheme=false --o:storage.ssl.enable=false
         --o:net.frame_ancestors=https://skylab.bluestar.com.vn
         --o:num_prespawn_children=1 --o:memproportion=25
+        --o:mount_jail_tree=false
     cap_add:
       - MKNOD
-    mem_limit: 512m
+    # 512m was too small: cgroup hit memory.max constantly, kits OOM-killed and
+    # docs timed out loading (limit_load_secs 100s) on 2026-12-15.
+    mem_limit: 1g
     restart: unless-stopped
 
   skylab-db-migrator:

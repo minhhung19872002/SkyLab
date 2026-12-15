@@ -762,6 +762,7 @@ const SampleTableSection: React.FC<SampleTableSectionProps> = ({
       samplingAddress: sample.samplingAddress,
       sampleQuantity: sample.sampleQuantity,
       storageLocation: sample.storageLocation,
+      takenSampleCount: sample.takenSampleCount,
     });
     setBarcodeModalVisible(true);
   }, []);

@@ -1,8 +1,14 @@
-// @ts-nocheck
-import React, { useRef, useEffect, useState } from "react";
-import { Modal, Tabs, Button, Space } from "antd";
-import { PrinterOutlined } from "../../../../components/common/Icon";
+import React, { useState } from "react";
+import { Alert, Button, Modal, Space, Tabs, Typography, message } from "antd";
+import { QRCodeSVG } from "qrcode.react";
 import QRCode from "qrcode";
+import { PrinterOutlined } from "../../../../components/common/Icon";
+import {
+  buildSampleLabelCode,
+  isValidTakenSampleCount,
+  LABEL_PREVIEW_LIMIT,
+  MAX_LABELS_PER_PRINT,
+} from "../utils";
 
 export interface SampleCodeInfo {
   sampleCode: string;
@@ -10,6 +16,8 @@ export interface SampleCodeInfo {
   samplingAddress?: string;
   sampleQuantity?: string;
   storageLocation?: string;
+  /** Số mẫu lấy = số tem cần in. Chưa nhập (null) → tạm in 1 tem. */
+  takenSampleCount?: number | null;
 }
 
 interface BarcodeQRModalProps {
@@ -18,382 +26,235 @@ interface BarcodeQRModalProps {
   sampleInfo: SampleCodeInfo | null;
 }
 
-const BarcodeQRModal: React.FC<BarcodeQRModalProps> = ({
-  visible,
-  onClose,
-  sampleInfo,
-}) => {
-  const [activeTab, setActiveTab] = useState<string>("qrcode");
-  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
-  const barcodeContainerRef = useRef<HTMLDivElement>(null);
-  const qrContainerRef = useRef<HTMLDivElement>(null);
+type LabelMode = "qrcode" | "barcode";
 
-  // Generate QR Code when modal opens or sample changes
-  useEffect(() => {
-    if (visible && sampleInfo && qrCanvasRef.current) {
-      const qrData = JSON.stringify({
-        code: sampleInfo.sampleCode,
-        name: sampleInfo.sampleName,
-        address: sampleInfo.samplingAddress,
-        quantity: sampleInfo.sampleQuantity,
-        storage: sampleInfo.storageLocation,
-      });
+const QR_SIZE = 180;
+const BARCODE_FONT_URL = "https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap";
 
-      QRCode.toCanvas(qrCanvasRef.current, qrData, {
-        width: 180,
-        margin: 2,
-        color: {
-          dark: "#000000",
-          light: "#ffffff",
-        },
-      });
-    }
-  }, [visible, sampleInfo, activeTab]);
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
-  const handlePrint = () => {
-    if (!sampleInfo) return;
+const infoRowStyle: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  fontSize: 10,
+  color: "#666",
+  margin: "4px 0",
+};
 
-    const { sampleCode, sampleName, samplingAddress, sampleQuantity, storageLocation } = sampleInfo;
-
-    // Calculate window size and center position
-    const width = 450;
-    const height = 500;
-    const left = window.screenX + (window.outerWidth - width) / 2;
-    const top = window.screenY + (window.outerHeight - height) / 2;
-
-    const printWindow = window.open(
-      "",
-      "code_preview",
-      `width=${width},height=${height},left=${left},top=${top},scrollbars=no,resizable=yes`
-    );
-
-    if (!printWindow) return;
-
-    // Generate QR code for print
-    const qrDataUrl = qrCanvasRef.current?.toDataURL("image/png") || "";
-
-    const isQRCode = activeTab === "qrcode";
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>${isQRCode ? "QR Code" : "Barcode"} - ${sampleCode}</title>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            text-align: center;
-            padding: 15px;
-            margin: 0;
-            background: #f5f5f5;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-          }
-          .actions {
-            margin-bottom: 15px;
-          }
-          .btn {
-            padding: 8px 20px;
-            margin: 0 5px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 500;
-          }
-          .btn-print {
-            background: #1890ff;
-            color: white;
-          }
-          .btn-print:hover {
-            background: #40a9ff;
-          }
-          .btn-close {
-            background: #fff;
-            color: #666;
-            border: 1px solid #d9d9d9;
-          }
-          .btn-close:hover {
-            background: #f5f5f5;
-          }
-          .code-container {
-            display: inline-block;
-            padding: 16px 24px;
-            border: 2px solid #333;
-            border-radius: 8px;
-            min-width: 300px;
-            background: white;
-          }
-          .header {
-            font-size: 11px;
-            font-weight: bold;
-            color: #1890ff;
-            margin-bottom: 10px;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-          }
-          .sample-code {
-            font-size: 16px;
-            font-weight: bold;
-            margin-bottom: 8px;
-            letter-spacing: 1px;
-          }
-          .qr-code {
-            margin: 10px 0;
-          }
-          .qr-code img {
-            width: 180px;
-            height: 180px;
-          }
-          .barcode {
-            font-family: 'Libre Barcode 39', cursive;
-            font-size: 48px;
-            letter-spacing: 0;
-            margin: 8px 0;
-          }
-          .sample-name {
-            font-size: 13px;
-            font-weight: 600;
-            color: #333;
-            margin: 8px 0;
-            padding-bottom: 8px;
-            border-bottom: 1px dashed #ccc;
-          }
-          .info-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 10px;
-            color: #666;
-            margin: 4px 0;
-            text-align: left;
-          }
-          .info-row .label {
-            font-weight: 600;
-            color: #333;
-            min-width: 70px;
-          }
-          .info-row .value {
-            flex: 1;
-            text-align: right;
-          }
-          @media print {
-            body {
-              margin: 0;
-              padding: 5px;
-              background: white;
-            }
-            .actions { display: none; }
-            .code-container { border-width: 1px; }
-          }
-        </style>
-        <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap" rel="stylesheet">
-      </head>
-      <body>
-        <div class="actions">
-          <button class="btn btn-print" onclick="window.print()">In ${isQRCode ? "QR Code" : "Barcode"}</button>
-          <button class="btn btn-close" onclick="window.close()">Đóng</button>
+/** 1 tem mã mẫu (xem trước trong modal) */
+const SampleLabel: React.FC<{ code: string; mode: LabelMode; info: SampleCodeInfo }> = ({ code, mode, info }) => (
+  <div
+    style={{
+      display: "inline-block",
+      padding: "16px 24px",
+      border: "2px solid #333",
+      borderRadius: 8,
+      minWidth: 280,
+      background: "white",
+    }}
+  >
+    <div
+      style={{
+        fontSize: 11,
+        fontWeight: "bold",
+        color: "#1890ff",
+        marginBottom: 10,
+        textTransform: "uppercase",
+        letterSpacing: 1,
+      }}
+    >
+      Phiếu mẫu xét nghiệm
+    </div>
+    <div style={{ fontSize: 16, fontWeight: "bold", marginBottom: mode === "qrcode" ? 8 : 4, letterSpacing: 1 }}>
+      {code}
+    </div>
+    {mode === "qrcode" ? (
+      <div style={{ margin: "10px 0" }}>
+        <QRCodeSVG value={code} size={QR_SIZE} marginSize={2} />
+      </div>
+    ) : (
+      <div style={{ fontFamily: "'Libre Barcode 39', cursive", fontSize: 48, letterSpacing: 0, margin: "8px 0" }}>
+        *{code}*
+      </div>
+    )}
+    <div
+      style={{
+        fontSize: 13,
+        fontWeight: 600,
+        color: "#333",
+        margin: "8px 0",
+        paddingBottom: 8,
+        borderBottom: "1px dashed #ccc",
+      }}
+    >
+      {info.sampleName || ""}
+    </div>
+    {[
+      ["Địa chỉ:", info.samplingAddress],
+      ["Số lượng:", info.sampleQuantity],
+      ["Vị trí lưu:", info.storageLocation],
+    ]
+      .filter(([, value]) => value)
+      .map(([label, value]) => (
+        <div key={label} style={infoRowStyle}>
+          <span style={{ fontWeight: 600, color: "#333", minWidth: 70 }}>{label}</span>
+          <span style={{ flex: 1, textAlign: "right" }}>{value}</span>
         </div>
+      ))}
+  </div>
+);
+
+const buildPrintHtml = (
+  codes: string[],
+  mode: LabelMode,
+  info: SampleCodeInfo,
+  qrDataUrls: string[]
+): string => {
+  const isQRCode = mode === "qrcode";
+  const kind = isQRCode ? "QR Code" : "Barcode";
+  const infoRows = [
+    ["Địa chỉ:", info.samplingAddress],
+    ["Số lượng:", info.sampleQuantity],
+    ["Vị trí lưu:", info.storageLocation],
+  ]
+    .filter(([, value]) => value)
+    .map(
+      ([label, value]) =>
+        `<div class="info-row"><span class="label">${label}</span><span class="value">${escapeHtml(String(value))}</span></div>`
+    )
+    .join("");
+
+  const labels = codes
+    .map((code, i) => {
+      const safeCode = escapeHtml(code);
+      const visual = isQRCode
+        ? `<div class="qr-code"><img src="${qrDataUrls[i]}" alt="QR Code" /></div>`
+        : `<div class="barcode">*${safeCode}*</div>`;
+      return `
         <div class="code-container">
           <div class="header">Phiếu mẫu xét nghiệm</div>
-          <div class="sample-code">${sampleCode}</div>
-          ${isQRCode
-            ? `<div class="qr-code"><img src="${qrDataUrl}" alt="QR Code" /></div>`
-            : `<div class="barcode">*${sampleCode}*</div>`
-          }
-          <div class="sample-name">${sampleName || ""}</div>
-          ${samplingAddress ? `
-          <div class="info-row">
-            <span class="label">Địa chỉ:</span>
-            <span class="value">${samplingAddress}</span>
-          </div>
-          ` : ""}
-          ${sampleQuantity ? `
-          <div class="info-row">
-            <span class="label">Số lượng:</span>
-            <span class="value">${sampleQuantity}</span>
-          </div>
-          ` : ""}
-          ${storageLocation ? `
-          <div class="info-row">
-            <span class="label">Vị trí lưu:</span>
-            <span class="value">${storageLocation}</span>
-          </div>
-          ` : ""}
-        </div>
-      </body>
-      </html>
-    `);
-    printWindow.document.close();
-  };
+          <div class="sample-code">${safeCode}</div>
+          ${visual}
+          <div class="sample-name">${escapeHtml(info.sampleName || "")}</div>
+          ${infoRows}
+        </div>`;
+    })
+    .join("");
+
+  const title =
+    codes.length === 1 ? `${kind} - ${codes[0]}` : `${kind} - ${codes[0]} → ${codes[codes.length - 1]}`;
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 15px; margin: 0; background: #f5f5f5; }
+    .actions { position: sticky; top: 0; padding: 8px 0 12px; background: #f5f5f5; z-index: 1; }
+    .count { font-size: 12px; color: #666; margin-top: 6px; }
+    .btn { padding: 8px 20px; margin: 0 5px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 500; }
+    .btn-print { background: #1890ff; color: white; }
+    .btn-print:hover { background: #40a9ff; }
+    .btn-close { background: #fff; color: #666; border: 1px solid #d9d9d9; }
+    .btn-close:hover { background: #f5f5f5; }
+    .code-container { display: block; width: fit-content; margin: 0 auto 16px; padding: 16px 24px; border: 2px solid #333; border-radius: 8px; min-width: 300px; background: white; box-sizing: border-box; }
+    .header { font-size: 11px; font-weight: bold; color: #1890ff; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+    .sample-code { font-size: 16px; font-weight: bold; margin-bottom: 8px; letter-spacing: 1px; }
+    .qr-code { margin: 10px 0; }
+    .qr-code img { width: ${QR_SIZE}px; height: ${QR_SIZE}px; }
+    .barcode { font-family: 'Libre Barcode 39', cursive; font-size: 48px; letter-spacing: 0; margin: 8px 0; }
+    .sample-name { font-size: 13px; font-weight: 600; color: #333; margin: 8px 0; padding-bottom: 8px; border-bottom: 1px dashed #ccc; }
+    .info-row { display: flex; justify-content: space-between; font-size: 10px; color: #666; margin: 4px 0; text-align: left; }
+    .info-row .label { font-weight: 600; color: #333; min-width: 70px; }
+    .info-row .value { flex: 1; text-align: right; }
+    @media print {
+      body { margin: 0; padding: 5px; background: white; }
+      .actions { display: none; }
+      .code-container { border-width: 1px; margin: 0 auto; break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; }
+      .code-container:last-child { break-after: auto; page-break-after: auto; }
+    }
+  </style>
+  <link href="${BARCODE_FONT_URL}" rel="stylesheet">
+</head>
+<body>
+  <div class="actions">
+    <button class="btn btn-print" onclick="window.print()">In ${kind}</button>
+    <button class="btn btn-close" onclick="window.close()">Đóng</button>
+    <div class="count">${codes.length} tem</div>
+  </div>
+  ${labels}
+</body>
+</html>`;
+};
+
+const BarcodeQRModal: React.FC<BarcodeQRModalProps> = ({ visible, onClose, sampleInfo }) => {
+  const [activeTab, setActiveTab] = useState<LabelMode>("qrcode");
 
   if (!sampleInfo) return null;
 
-  const { sampleCode, sampleName, samplingAddress, sampleQuantity, storageLocation } = sampleInfo;
+  const countMissing = !isValidTakenSampleCount(sampleInfo.takenSampleCount);
+  const total = countMissing ? 1 : (sampleInfo.takenSampleCount as number);
+  const tooMany = total > MAX_LABELS_PER_PRINT;
+  const codes = tooMany
+    ? []
+    : Array.from({ length: total }, (_, i) => buildSampleLabelCode(sampleInfo.sampleCode, i + 1, total));
+  const previewCodes = codes.slice(0, LABEL_PREVIEW_LIMIT);
+  const kind = activeTab === "qrcode" ? "QR Code" : "Barcode";
 
-  const tabItems = [
-    {
-      key: "qrcode",
-      label: "QR Code",
-      children: (
-        <div ref={qrContainerRef} style={{ textAlign: "center", padding: "16px 0" }}>
-          <div
-            style={{
-              display: "inline-block",
-              padding: "16px 24px",
-              border: "2px solid #333",
-              borderRadius: 8,
-              minWidth: 280,
-              background: "white",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 11,
-                fontWeight: "bold",
-                color: "#1890ff",
-                marginBottom: 10,
-                textTransform: "uppercase",
-                letterSpacing: 1,
-              }}
-            >
-              Phiếu mẫu xét nghiệm
-            </div>
-            <div
-              style={{
-                fontSize: 16,
-                fontWeight: "bold",
-                marginBottom: 8,
-                letterSpacing: 1,
-              }}
-            >
-              {sampleCode}
-            </div>
-            <div style={{ margin: "10px 0" }}>
-              <canvas ref={qrCanvasRef} />
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: "#333",
-                margin: "8px 0",
-                paddingBottom: 8,
-                borderBottom: "1px dashed #ccc",
-              }}
-            >
-              {sampleName || ""}
-            </div>
-            {samplingAddress && (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#666", margin: "4px 0" }}>
-                <span style={{ fontWeight: 600, color: "#333", minWidth: 70 }}>Địa chỉ:</span>
-                <span style={{ flex: 1, textAlign: "right" }}>{samplingAddress}</span>
-              </div>
-            )}
-            {sampleQuantity && (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#666", margin: "4px 0" }}>
-                <span style={{ fontWeight: 600, color: "#333", minWidth: 70 }}>Số lượng:</span>
-                <span style={{ flex: 1, textAlign: "right" }}>{sampleQuantity}</span>
-              </div>
-            )}
-            {storageLocation && (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#666", margin: "4px 0" }}>
-                <span style={{ fontWeight: 600, color: "#333", minWidth: 70 }}>Vị trí lưu:</span>
-                <span style={{ flex: 1, textAlign: "right" }}>{storageLocation}</span>
-              </div>
-            )}
-          </div>
+  const handlePrint = async () => {
+    if (codes.length === 0) return;
+
+    const width = 450;
+    const height = 600;
+    const left = window.screenX + (window.outerWidth - width) / 2;
+    const top = window.screenY + (window.outerHeight - height) / 2;
+    // Mở cửa sổ ngay trong sự kiện click (tránh bị chặn popup), tạo ảnh QR xong mới ghi nội dung
+    const printWindow = window.open(
+      "",
+      "code_preview",
+      `width=${width},height=${height},left=${left},top=${top},scrollbars=yes,resizable=yes`
+    );
+    if (!printWindow) return;
+    printWindow.document.write('<p style="font-family: Arial, sans-serif; text-align: center">Đang tạo mã…</p>');
+
+    let qrDataUrls: string[] = [];
+    try {
+      if (activeTab === "qrcode") {
+        qrDataUrls = await Promise.all(codes.map((code) => QRCode.toDataURL(code, { width: QR_SIZE, margin: 2 })));
+      }
+    } catch (error) {
+      console.error("Tạo QR Code thất bại:", error);
+      printWindow.close();
+      message.error("Không tạo được QR Code, vui lòng thử lại");
+      return;
+    }
+
+    printWindow.document.open();
+    printWindow.document.write(buildPrintHtml(codes, activeTab, sampleInfo, qrDataUrls));
+    printWindow.document.close();
+  };
+
+  const renderLabels = (mode: LabelMode) => (
+    <div style={{ maxHeight: "50vh", overflowY: "auto", padding: "8px 0" }}>
+      {previewCodes.map((code) => (
+        <div key={code} style={{ textAlign: "center", marginBottom: 12 }}>
+          <SampleLabel code={code} mode={mode} info={sampleInfo} />
         </div>
-      ),
-    },
-    {
-      key: "barcode",
-      label: "Barcode",
-      children: (
-        <div ref={barcodeContainerRef} style={{ textAlign: "center", padding: "16px 0" }}>
-          <link
-            href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap"
-            rel="stylesheet"
-          />
-          <div
-            style={{
-              display: "inline-block",
-              padding: "16px 24px",
-              border: "2px solid #333",
-              borderRadius: 8,
-              minWidth: 280,
-              background: "white",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 11,
-                fontWeight: "bold",
-                color: "#1890ff",
-                marginBottom: 10,
-                textTransform: "uppercase",
-                letterSpacing: 1,
-              }}
-            >
-              Phiếu mẫu xét nghiệm
-            </div>
-            <div
-              style={{
-                fontSize: 16,
-                fontWeight: "bold",
-                marginBottom: 4,
-                letterSpacing: 1,
-              }}
-            >
-              {sampleCode}
-            </div>
-            <div
-              style={{
-                fontFamily: "'Libre Barcode 39', cursive",
-                fontSize: 48,
-                letterSpacing: 0,
-                margin: "8px 0",
-              }}
-            >
-              *{sampleCode}*
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                fontWeight: 600,
-                color: "#333",
-                margin: "8px 0",
-                paddingBottom: 8,
-                borderBottom: "1px dashed #ccc",
-              }}
-            >
-              {sampleName || ""}
-            </div>
-            {samplingAddress && (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#666", margin: "4px 0" }}>
-                <span style={{ fontWeight: 600, color: "#333", minWidth: 70 }}>Địa chỉ:</span>
-                <span style={{ flex: 1, textAlign: "right" }}>{samplingAddress}</span>
-              </div>
-            )}
-            {sampleQuantity && (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#666", margin: "4px 0" }}>
-                <span style={{ fontWeight: 600, color: "#333", minWidth: 70 }}>Số lượng:</span>
-                <span style={{ flex: 1, textAlign: "right" }}>{sampleQuantity}</span>
-              </div>
-            )}
-            {storageLocation && (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, color: "#666", margin: "4px 0" }}>
-                <span style={{ fontWeight: 600, color: "#333", minWidth: 70 }}>Vị trí lưu:</span>
-                <span style={{ flex: 1, textAlign: "right" }}>{storageLocation}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      ),
-    },
-  ];
+      ))}
+      {codes.length > previewCodes.length && (
+        <Typography.Text type="secondary" style={{ display: "block", textAlign: "center" }}>
+          … và {codes.length - previewCodes.length} tem nữa (vẫn in đủ {codes.length} tem)
+        </Typography.Text>
+      )}
+    </div>
+  );
 
   return (
     <Modal
@@ -404,17 +265,41 @@ const BarcodeQRModal: React.FC<BarcodeQRModalProps> = ({
       footer={
         <Space>
           <Button onClick={onClose}>Đóng</Button>
-          <Button type="primary" icon={<PrinterOutlined />} onClick={handlePrint}>
-            In {activeTab === "qrcode" ? "QR Code" : "Barcode"}
+          <Button type="primary" icon={<PrinterOutlined />} onClick={handlePrint} disabled={codes.length === 0}>
+            In {kind}
+            {codes.length > 1 ? ` (${codes.length} tem)` : ""}
           </Button>
         </Space>
       }
     >
+      <link href={BARCODE_FONT_URL} rel="stylesheet" />
+
+      {countMissing && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Mẫu chưa nhập Số mẫu lấy — tạm in 1 tem."
+        />
+      )}
+
+      {tooMany && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`Số mẫu lấy ${total.toLocaleString("vi-VN")} vượt quá giới hạn in ${MAX_LABELS_PER_PRINT.toLocaleString("vi-VN")} tem. Vui lòng kiểm tra lại Số mẫu lấy.`}
+        />
+      )}
+
       <Tabs
         activeKey={activeTab}
-        onChange={setActiveTab}
-        items={tabItems}
+        onChange={(key) => setActiveTab(key as LabelMode)}
         centered
+        items={[
+          { key: "qrcode", label: "QR Code", children: renderLabels("qrcode") },
+          { key: "barcode", label: "Barcode", children: renderLabels("barcode") },
+        ]}
       />
     </Modal>
   );

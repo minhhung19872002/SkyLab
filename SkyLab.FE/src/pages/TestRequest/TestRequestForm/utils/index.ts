@@ -202,6 +202,22 @@ export const printBarcode = (sample: SampleBarcodeInfo): void => {
   }
 };
 
+// ===== In tem mã mẫu (QR / Barcode) =====
+
+/** Chặn an toàn số tem in 1 lần (Số mẫu lấy nhập nhầm số quá lớn sẽ treo trình duyệt) */
+export const MAX_LABELS_PER_PRINT = 1000;
+
+/** Xem trước tối đa bấy nhiêu tem trong modal (≤ số này thì hiện đủ) — in thì vẫn in đủ */
+export const LABEL_PREVIEW_LIMIT = 50;
+
+/**
+ * Mã tem thứ `index` (đếm từ 1) của mẫu: "{mã mẫu}-xx".
+ * xx tối thiểu 2 chữ số, dài thêm khi tổng số tem ≥ 100 để mã vẫn sắp xếp đúng thứ tự.
+ * VD: ("2612-0006/01", 1, 2) → "2612-0006/01-01"; ("2612-0006/01", 5, 150) → "2612-0006/01-005"
+ */
+export const buildSampleLabelCode = (sampleCode: string, index: number, total: number): string =>
+  `${sampleCode}-${String(index).padStart(Math.max(2, String(total).length), "0")}`;
+
 // ===== Thông tin thêm của mẫu: Số mẫu lấy + các mã truy xuất =====
 
 /** Số mẫu lấy hợp lệ: số nguyên ≥ 1 */

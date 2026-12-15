@@ -103,10 +103,10 @@ export const useRoleManagementDetail = (roleId: string): UseRoleManagementDetail
   }, [roleId]);
 
   const fetchPermissions = useCallback(async () => {
-    if (!roleDetail?.name) return;
+    if (!roleId) return;
     setPermissionsLoading(true);
     try {
-      const permissions = await roleManagementService.getRolePermissions(roleDetail.name);
+      const permissions = await roleManagementService.getRolePermissions(roleId);
       // Only update state if API returns valid data
       // Keep current state if API returns null/undefined to preserve saved data on UI
       if (permissions && Array.isArray(permissions)) {
@@ -121,7 +121,7 @@ export const useRoleManagementDetail = (roleId: string): UseRoleManagementDetail
     } finally {
       setPermissionsLoading(false);
     }
-  }, [roleDetail?.name]);
+  }, [roleId]);
 
   useEffect(() => {
     fetchRoleDetail();
@@ -192,10 +192,10 @@ export const useRoleManagementDetail = (roleId: string): UseRoleManagementDetail
   }, [roleId]);
 
   const handleSavePermissions = useCallback(async (permissions: string[]): Promise<boolean> => {
-    if (!roleDetail?.name) return false;
+    if (!roleId) return false;
     setSaving(true);
     try {
-      await roleManagementService.updateRolePermissions(roleDetail.name, { permissions });
+      await roleManagementService.updateRolePermissions(roleId, { permissions });
       message.success('Lưu quyền truy cập thành công');
       await fetchPermissions();
       return true;
@@ -207,7 +207,7 @@ export const useRoleManagementDetail = (roleId: string): UseRoleManagementDetail
     } finally {
       setSaving(false);
     }
-  }, [roleDetail?.name, fetchPermissions]);
+  }, [roleId, fetchPermissions]);
 
   const handleUpdateRole = useCallback(async (name: string): Promise<boolean> => {
     if (!roleId || !roleDetail) return false;

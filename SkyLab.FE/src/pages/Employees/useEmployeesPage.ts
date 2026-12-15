@@ -58,7 +58,7 @@ export const useEmployeesPage = (): EmployeesViewProps => {
     if (!canViewRoleDetail) return;
     let cancelled = false;
     roleManagementService
-      .getList({ maxResultCount: 100 })
+      .getList({ maxResultCount: 1000 })
       .then((result) => {
         if (!cancelled) setRolesList(result.items || []);
       })

@@ -8,12 +8,15 @@ import {
   Typography,
   Tag,
   Tooltip,
+  Alert,
 } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { useParams, useNavigate } from "react-router-dom";
 import { useRoleManagementDetail } from "./hooks";
 import { UserListTab, PermissionsTab } from "./components";
 import { PATH_ROUTES } from "../../constants/routes";
+import { authService } from "../../services/authService";
+import { isAllBranchesSelected } from "../../services/branchContext";
 import "./RoleManagementDetail.css";
 
 const { Title } = Typography;
@@ -41,6 +44,8 @@ const RoleManagementDetail: React.FC = () => {
   } = useRoleManagementDetail(id || "");
 
   const [activeTab, setActiveTab] = useState<string>("users");
+  // "Tất cả chi nhánh": chỉ xem — muốn sửa nhóm quyền phải chọn đúng chi nhánh của nhóm.
+  const isAllBranches = isAllBranchesSelected(authService.getUserInfo());
 
   if (loading && !roleDetail) {
     return (
@@ -82,10 +87,20 @@ const RoleManagementDetail: React.FC = () => {
           <Title level={4} style={{ margin: 0 }}>
             {roleDetail.name}
           </Title>
+          {roleDetail.branchName && <Tag color="blue">{roleDetail.branchName}</Tag>}
           {roleDetail.isStatic && <Tag color="orange">Hệ thống</Tag>}
           {roleDetail.isDefault && <Tag color="green">Mặc định</Tag>}
         </Space>
       </div>
+
+      {isAllBranches && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Đang ở chế độ Tất cả chi nhánh (chỉ xem). Chọn đúng chi nhánh của nhóm quyền này để thêm/xoá người dùng hoặc chỉnh quyền."
+        />
+      )}
 
       <div className="statistics-detail-tabs">
         <Radio.Group
@@ -111,6 +126,7 @@ const RoleManagementDetail: React.FC = () => {
           availableUsers={availableUsers}
           availableUsersLoading={availableUsersLoading}
           onSearchAvailableUsers={handleSearchAvailableUsers}
+          readOnly={isAllBranches}
         />
       ) : (
         <PermissionsTab
@@ -119,6 +135,7 @@ const RoleManagementDetail: React.FC = () => {
           saving={saving}
           onSave={handleSavePermissions}
           isStatic={roleDetail.isStatic}
+          readOnly={isAllBranches}
         />
       )}
     </div>

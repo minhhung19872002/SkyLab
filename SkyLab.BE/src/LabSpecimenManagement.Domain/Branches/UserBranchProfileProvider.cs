@@ -19,6 +19,7 @@ public class UserBranchProfile
 
     public Guid? DepartmentId { get; set; }
     public string? Position { get; set; }
+    /// <summary>Tên hiển thị của nhóm quyền (đã bỏ hậu tố chi nhánh).</summary>
     public IReadOnlyList<string> RoleNames { get; set; } = Array.Empty<string>();
 }
 
@@ -73,7 +74,7 @@ public class UserBranchProfileProvider : ITransientDependency
         var roleIds = assignments.SelectMany(a => a.Roles).Select(r => r.RoleId).Distinct().ToList();
         var roleNames = roleIds.Count == 0
             ? new Dictionary<Guid, string>()
-            : (await _roleRepository.GetListAsync(roleIds)).ToDictionary(r => r.Id, r => r.Name);
+            : (await _roleRepository.GetListAsync(roleIds)).ToDictionary(r => r.Id, r => BranchRoleNames.ToDisplayName(r.Name));
 
         var branchOrder = targetBranch.HasValue
             ? new Dictionary<Guid, int>()

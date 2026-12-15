@@ -27,6 +27,8 @@ interface PermissionsTabProps {
   saving: boolean;
   onSave: (permissions: string[]) => Promise<boolean>;
   isStatic?: boolean;
+  /** Chỉ xem (chế độ "Tất cả chi nhánh") → khoá chỉnh quyền */
+  readOnly?: boolean;
 }
 
 const PermissionsTab: React.FC<PermissionsTabProps> = ({
@@ -35,6 +37,7 @@ const PermissionsTab: React.FC<PermissionsTabProps> = ({
   saving,
   onSave,
   isStatic = false,
+  readOnly = false,
 }) => {
   const [selectedPermissions, setSelectedPermissions] = useState<Set<string>>(
     new Set(),
@@ -44,7 +47,7 @@ const PermissionsTab: React.FC<PermissionsTabProps> = ({
   // Track whether we've ever loaded permissions from props to avoid overwriting user edits
   const hasLoadedRef = useRef(false);
 
-  const canEdit = authService.hasPermission(PERMISSIONS.RoleManagement.Edit);
+  const canEdit = !readOnly && authService.hasPermission(PERMISSIONS.RoleManagement.Edit);
 
   // Initialize selected permissions from props — only on first load, not on subsequent prop updates
   useEffect(() => {

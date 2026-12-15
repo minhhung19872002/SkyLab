@@ -75,6 +75,11 @@ public class UserRoleDto
     /// Whether this is a system role (cannot be removed)
     /// </summary>
     public bool IsStatic { get; set; }
+
+    /// <summary>Chi nhánh sở hữu nhóm quyền (null = nhóm hệ thống).</summary>
+    public Guid? BranchId { get; set; }
+
+    public string? BranchName { get; set; }
 }
 
 /// <summary>

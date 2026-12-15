@@ -19,6 +19,7 @@ namespace LabSpecimenManagement.Data;
 /// <item>User có nhóm quyền "admin" → 1 dòng "Tất cả chi nhánh" mang các nhóm quyền hiện có.</item>
 /// <item>User khác → 1 dòng tại chi nhánh khởi tạo (nếu còn), kèm phòng ban/chức vụ đang lưu trên tài khoản.</item>
 /// </list>
+/// Sau đó tách nhóm quyền dùng chung còn sót thành nhóm quyền riêng của từng chi nhánh (<see cref="BranchRoleSplitter"/>).
 /// </summary>
 public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransientDependency
 {
@@ -29,6 +30,7 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
     private readonly IRepository<Branch, Guid> _branchRepository;
     private readonly IRepository<Department, Guid> _departmentRepository;
     private readonly IGuidGenerator _guidGenerator;
+    private readonly BranchRoleSplitter _roleSplitter;
 
     public BranchAssignmentDataSeedContributor(
         IdentityUserManager userManager,
@@ -37,7 +39,8 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
         IRepository<UserBranchAssignment, Guid> assignmentRepository,
         IRepository<Branch, Guid> branchRepository,
         IRepository<Department, Guid> departmentRepository,
-        IGuidGenerator guidGenerator)
+        IGuidGenerator guidGenerator,
+        BranchRoleSplitter roleSplitter)
     {
         _userManager = userManager;
         _userRepository = userRepository;
@@ -46,9 +49,18 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
         _branchRepository = branchRepository;
         _departmentRepository = departmentRepository;
         _guidGenerator = guidGenerator;
+        _roleSplitter = roleSplitter;
     }
 
     public async Task SeedAsync(DataSeedContext context)
+    {
+        await SeedMissingAssignmentsAsync();
+
+        // Nhóm quyền tách riêng theo chi nhánh: chuyển nhóm dùng chung còn sót (dữ liệu cũ, user mẫu...).
+        await _roleSplitter.SplitAsync();
+    }
+
+    private async Task SeedMissingAssignmentsAsync()
     {
         var users = await _userRepository.GetListAsync();
         if (users.Count == 0)
@@ -75,7 +87,6 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
         foreach (var user in unassigned)
         {
             var roleNames = await _userManager.GetRolesAsync(user);
-            var roleIds = roleNames.Where(roleIdByName.ContainsKey).Select(n => roleIdByName[n]).ToList();
 
             var assignment = BuildAssignment(user, roleNames, initialBranch?.Id, departmentIds);
             if (assignment == null)
@@ -83,6 +94,11 @@ public class BranchAssignmentDataSeedContributor : IDataSeedContributor, ITransi
                 continue;
             }
 
+            // Chỉ giữ nhóm dùng được ở dòng này (nhóm hệ thống/dùng chung, hoặc nhóm của đúng chi nhánh).
+            var roleIds = roleNames
+                .Where(n => roleIdByName.ContainsKey(n) && BranchRoleNames.BelongsTo(n, assignment.BranchId))
+                .Select(n => roleIdByName[n])
+                .ToList();
             assignment.SetRoles(roleIds);
             await _assignmentRepository.InsertAsync(assignment, autoSave: true);
         }

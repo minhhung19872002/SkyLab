@@ -27,6 +27,7 @@ public class EmployeeBranchDirectory
     public IReadOnlyDictionary<Guid, Branch> Branches { get; }
     public IReadOnlyList<BranchInfo> ActiveBranches { get; }
     public IReadOnlyDictionary<Guid, Department> Departments { get; }
+    /// <summary>Id nhóm quyền → tên hiển thị.</summary>
     public IReadOnlyDictionary<Guid, string> RoleNames { get; }
 
     public EmployeeBranchDirectory(
@@ -84,6 +85,17 @@ public class EmployeeBranchDirectory
             : rows.Where(a => a.BranchId == null || a.BranchId == scope.BranchId);
 
         return effective.SelectMany(GetRoleNames).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n => n).ToList();
+    }
+
+    /// <summary>Id nhóm quyền hiệu lực trong phạm vi.</summary>
+    public HashSet<Guid> GetScopedRoleIds(Guid userId, EmployeeScope scope)
+    {
+        var rows = GetAssignments(userId);
+        IEnumerable<UserBranchAssignment> effective = scope.IsAll
+            ? rows
+            : rows.Where(a => a.BranchId == null || a.BranchId == scope.BranchId);
+
+        return effective.SelectMany(a => a.Roles).Select(r => r.RoleId).ToHashSet();
     }
 
     public bool HasAllBranchesRow(Guid userId) => GetAssignments(userId).Any(a => a.BranchId == null);
@@ -237,7 +249,8 @@ public class EmployeeBranchDirectoryFactory : ITransientDependency
             departments = (await _departmentRepository.GetListAsync()).ToDictionary(d => d.Id);
         }
 
-        var roles = (await _roleRepository.GetListAsync()).ToDictionary(r => r.Id, r => r.Name);
+        // Tên hiển thị (bỏ hậu tố chi nhánh của nhóm quyền).
+        var roles = (await _roleRepository.GetListAsync()).ToDictionary(r => r.Id, r => BranchRoleNames.ToDisplayName(r.Name));
 
         return new EmployeeBranchDirectory(
             editor,

@@ -11,6 +11,9 @@ export interface RoleDto {
   isDefault: boolean;
   isPublic: boolean;
   concurrencyStamp?: string;
+  /** Chi nhánh sở hữu nhóm quyền (null = nhóm hệ thống, vd. admin) */
+  branchId?: string | null;
+  branchName?: string | null;
 }
 
 export interface RoleUserDto {
@@ -129,16 +132,16 @@ const roleManagementService = {
   /**
    * Get permissions for a specific role
    */
-  getRolePermissions: async (roleName: string): Promise<PermissionGroupDto[]> => {
-    const response = await api.get<PermissionGroupDto[]>(`${BASE_URL}/${roleName}/permissions`);
+  getRolePermissions: async (roleId: string): Promise<PermissionGroupDto[]> => {
+    const response = await api.get<PermissionGroupDto[]>(`${BASE_URL}/${roleId}/permissions`);
     return response.data;
   },
 
   /**
    * Update permissions for a role
    */
-  updateRolePermissions: async (roleName: string, data: UpdateRolePermissionsInput): Promise<void> => {
-    await api.put(`${BASE_URL}/${roleName}/permissions`, data);
+  updateRolePermissions: async (roleId: string, data: UpdateRolePermissionsInput): Promise<void> => {
+    await api.put(`${BASE_URL}/${roleId}/permissions`, data);
   },
 
   // ============ Users ============

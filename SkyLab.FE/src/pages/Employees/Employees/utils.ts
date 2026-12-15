@@ -74,14 +74,19 @@ export const getRoleLabel = (roleName: string): string => findRoleConfig(roleNam
 export const getRoleColor = (roleName: string): string =>
   findRoleConfig(roleName)?.color ?? DEFAULT_ROLE_COLOR;
 
-/** Lấy id nhóm quyền từ tên (để mở trang chi tiết nhóm quyền) */
+/**
+ * Lấy id nhóm quyền từ tên (để mở trang chi tiết nhóm quyền).
+ * Nhóm quyền thuộc từng chi nhánh nên ở chế độ "Tất cả chi nhánh" 1 tên có thể khớp nhiều nhóm → không đoán, trả undefined.
+ */
 export const findRoleId = (
   roles: { id: string; name: string; normalizedName?: string }[],
   roleName: string
-): string | undefined =>
-  roles.find(
+): string | undefined => {
+  const matches = roles.filter(
     (r) => r.name.toLowerCase() === roleName.toLowerCase() || r.normalizedName === roleName.toUpperCase()
-  )?.id;
+  );
+  return matches.length === 1 ? matches[0].id : undefined;
+};
 
 export interface SelectOption {
   value: string;
@@ -90,17 +95,38 @@ export interface SelectOption {
   title?: string;
 }
 
+/** Nhóm quyền chọn được ở dòng chi nhánh `branchValue`: dòng "Tất cả chi nhánh" chỉ nhóm hệ thống, dòng chi nhánh X chỉ nhóm của X. */
+export const getRolesForBranch = (
+  roles: AssignmentRoleOption[],
+  branchValue: string | null | undefined
+): AssignmentRoleOption[] => {
+  if (!branchValue) return [];
+  if (branchValue === ALL_BRANCHES_VALUE) return roles.filter((r) => !r.branchId);
+  return roles.filter((r) => r.branchId === branchValue);
+};
+
+/** Đổi chi nhánh của dòng → chỉ giữ các nhóm quyền cùng tên còn có ở chi nhánh mới */
+export const keepRolesForBranch = (
+  roleNames: string[],
+  roles: AssignmentRoleOption[],
+  branchValue: string | null | undefined
+): string[] => {
+  const available = new Set(getRolesForBranch(roles, branchValue).map((r) => r.name.toLowerCase()));
+  return roleNames.filter((name) => available.has(name.toLowerCase()));
+};
+
 /**
- * Lựa chọn nhóm quyền cho 1 dòng.
+ * Lựa chọn nhóm quyền cho 1 dòng (chỉ nhóm của chi nhánh trên dòng đó).
  * Ẩn "admin" nếu người sửa không phải quản trị toàn hệ thống; nhóm quyền đang gán nhưng không còn trong danh sách
  * (vd admin) vẫn hiện để không bị mất, ở dạng khóa.
  */
 export const buildRoleOptions = (
   roles: AssignmentRoleOption[],
   currentValues: string[],
-  isSystemAdmin: boolean
+  isSystemAdmin: boolean,
+  branchValue: string | null | undefined
 ): SelectOption[] => {
-  const options: SelectOption[] = roles
+  const options: SelectOption[] = getRolesForBranch(roles, branchValue)
     .filter((r) => isSystemAdmin || !isAdminRole(r.name))
     .map((r) => ({ value: r.name, label: getRoleLabel(r.name) }));
   const known = new Set(options.map((o) => o.value.toLowerCase()));
@@ -258,7 +284,8 @@ export const validateAssignments = (
 
 /** "<N> chi nhánh · <M> nhóm quyền" hoặc "Tất cả chi nhánh · M nhóm quyền" */
 export const getAssignmentSummary = (rows: BranchAssignmentFormRow[]): string => {
-  const roleCount = new Set(rows.flatMap((r) => r.roleNames.map((n) => n.toLowerCase()))).size;
+  // Nhóm quyền thuộc từng chi nhánh → cùng tên ở 2 chi nhánh là 2 nhóm khác nhau
+  const roleCount = new Set(rows.flatMap((r) => r.roleNames.map((n) => `${r.branchValue ?? ""}|${n.toLowerCase()}`))).size;
   if (rows.some(isAllBranchesRow)) {
     return `${ALL_BRANCHES_LABEL} · ${roleCount} nhóm quyền`;
   }

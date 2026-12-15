@@ -6,6 +6,7 @@ import { UserRoleDto } from "../../../services/employeeService";
 import { authService } from "../../../services/authService";
 import { PERMISSIONS } from "../../../constants/permissionMapping";
 import { PATH_ROUTES } from "../../../constants/routes";
+import { isAllBranchesSelected } from "../../../services/branchContext";
 
 interface UserRolesTabProps {
   userRoles: UserRoleDto[];
@@ -17,6 +18,8 @@ interface UserRolesTabProps {
 const UserRolesTab: React.FC<UserRolesTabProps> = ({ userRoles, loading }) => {
   const [searchText, setSearchText] = useState("");
 
+  // Xem tất cả chi nhánh → nhóm cùng tên ở nhiều chi nhánh, hiện tên chi nhánh để phân biệt
+  const showBranch = isAllBranchesSelected(authService.getUserInfo());
   const canViewRoleDetail = authService.hasPermission(
     PERMISSIONS.RoleManagement.Default
   );
@@ -47,6 +50,7 @@ const UserRolesTab: React.FC<UserRolesTabProps> = ({ userRoles, loading }) => {
       render: (name: string, record: UserRoleDto) => (
         <Space>
           <span style={{ fontWeight: 500 }}>{name}</span>
+          {showBranch && record.branchName && <Tag color="blue">{record.branchName}</Tag>}
           {record.isStatic && <Tag color="orange">Hệ thống</Tag>}
         </Space>
       ),

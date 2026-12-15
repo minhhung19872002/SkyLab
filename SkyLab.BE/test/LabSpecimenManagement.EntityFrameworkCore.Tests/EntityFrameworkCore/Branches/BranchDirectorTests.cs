@@ -393,8 +393,11 @@ public class BranchDirectorTests : LabSpecimenManagementEntityFrameworkCoreTestB
             BranchId = branch.Id, DepartmentId = directorDeptId, Position = BranchConsts.DirectorPosition
         });
 
-        // Chuyển sang "Tất cả chi nhánh" → vẫn là giám đốc, hợp lệ
-        await ReplaceAsync(new BranchAssignmentInput { BranchId = null, RoleNames = new() { role } });
+        // Chuyển sang "Tất cả chi nhánh" (dòng này chỉ nhận nhóm admin) → vẫn là giám đốc, hợp lệ
+        await ReplaceAsync(new BranchAssignmentInput
+        {
+            BranchId = null, RoleNames = new() { await EnsureRoleAsync(UserBranchAccess.SystemAdminRole) }
+        });
         (await GetAssignmentsAsync(user.Id)).Single().BranchId.ShouldBeNull();
     }
 

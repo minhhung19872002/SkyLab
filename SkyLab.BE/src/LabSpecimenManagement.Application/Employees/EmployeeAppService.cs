@@ -226,7 +226,15 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             departments = await _departmentRepository.GetListAsync(d => d.IsActive && d.BranchId != null && branchIds.Contains(d.BranchId.Value));
         }
 
-        var roles = await _roleRepository.GetListAsync();
+        // Nhóm của các chi nhánh được phép gán + nhóm hệ thống (admin, chỉ quản trị hệ thống).
+        var branchIdSet = branchIds.ToHashSet();
+        var roles = (await _roleRepository.GetListAsync())
+            .Where(r =>
+            {
+                var owner = BranchRoleNames.GetBranchId(r.Name);
+                return owner.HasValue ? branchIdSet.Contains(owner.Value) : editor.IsSystemAdmin;
+            })
+            .ToList();
 
         return new EmployeeAssignmentOptionsDto
         {
@@ -237,9 +245,13 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
                 .Select(d => new AssignmentDepartmentOptionDto { Id = d.Id, Name = d.Name, BranchId = d.BranchId })
                 .ToList(),
             Roles = roles
-                .Where(r => editor.IsSystemAdmin || !UserBranchAssignmentManager.IsAdminRole(r.Name))
+                .Select(r => new AssignmentRoleOptionDto
+                {
+                    Id = r.Id,
+                    Name = BranchRoleNames.ToDisplayName(r.Name),
+                    BranchId = BranchRoleNames.GetBranchId(r.Name)
+                })
                 .OrderBy(r => r.Name)
-                .Select(r => new AssignmentRoleOptionDto { Id = r.Id, Name = r.Name })
                 .ToList()
         };
     }
@@ -738,6 +750,8 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             throw new UserFriendlyException("Không tìm thấy người dùng");
         }
 
+        EnsureCanAccess(await _directoryFactory.CreateAsync(), userId);
+
         // Query database directly for user-specific permission grants (provider "U" only)
         // This ensures we only get permissions stored in AbpPermissionGrants table with ProviderName = "U"
         var userPermissionGrants = await _permissionGrantRepository.GetListAsync(
@@ -791,6 +805,8 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             throw new UserFriendlyException("Không tìm thấy người dùng");
         }
 
+        EnsureCanAccess(await _directoryFactory.CreateAsync(), userId);
+
         var providerKey = userId.ToString();
         var providerName = UserPermissionValueProvider.ProviderName; // "U"
 
@@ -836,6 +852,9 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             throw new UserFriendlyException("Không tìm thấy người dùng");
         }
 
+        var directory = await _directoryFactory.CreateAsync();
+        EnsureCanAccess(directory, userId);
+
         var fullName = $"{user.Surname} {user.Name}".Trim();
         if (string.IsNullOrWhiteSpace(fullName))
         {
@@ -851,8 +870,12 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
             EffectivePermissions = new List<string>()
         };
 
-        // Get user's roles
-        var userRoles = await _userManager.GetRolesAsync(user);
+        // Nhóm quyền hiệu lực trong phạm vi đang chọn (chi nhánh đang chọn + dòng "Tất cả chi nhánh"),
+        // không lấy AbpUserRoles vì đó là hợp nhóm của mọi chi nhánh.
+        var scopedRoleIds = directory.GetScopedRoleIds(userId, _directoryFactory.ResolveScope(directory.Editor));
+        var userRoles = scopedRoleIds.Count == 0
+            ? new List<string>()
+            : (await _roleRepository.GetListAsync()).Where(r => scopedRoleIds.Contains(r.Id)).Select(r => r.Name).ToList();
 
         // Collect all role permissions
         var rolePermissionSet = new HashSet<string>();
@@ -864,6 +887,10 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
                 rolePermissionSet.Add(perm.Name);
             }
         }
+
+        var userGrantNames = (await _permissionGrantRepository.GetListAsync(UserPermissionValueProvider.ProviderName, userId.ToString()))
+            .Select(g => g.Name)
+            .ToHashSet();
 
         // Build permission groups
         foreach (var config in PermissionGroupConfigs.All)
@@ -884,13 +911,14 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
 
             foreach (var (permissionName, displayName) in config.Permissions)
             {
-                // Get user's direct permission
-                var userPermission = await _permissionManager.GetAsync(permissionName, UserPermissionValueProvider.ProviderName, userId.ToString());
+                // Quyền riêng của user (chỉ grant "U"; IPermissionManager.GetAsync tính cả quyền từ nhóm
+                // của mọi chi nhánh qua AbpUserRoles nên không dùng)
+                var isUserGranted = userGrantNames.Contains(permissionName);
                 userGroup.Permissions.Add(new RolePermissionDto
                 {
                     Name = permissionName,
                     DisplayName = displayName,
-                    IsGranted = userPermission.IsGranted
+                    IsGranted = isUserGranted
                 });
 
                 // Get role permission (combined from all roles)
@@ -903,7 +931,7 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
                 });
 
                 // Effective permission = user permission OR role permission
-                if (userPermission.IsGranted || isRoleGranted)
+                if (isUserGranted || isRoleGranted)
                 {
                     result.EffectivePermissions.Add(permissionName);
                 }
@@ -930,23 +958,49 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         var directory = await _directoryFactory.CreateAsync();
         EnsureCanAccess(directory, userId);
 
-        var userRoles = directory.GetScopedRoleNames(userId, _directoryFactory.ResolveScope(directory.Editor));
-        var allRoles = await _roleRepository.GetListAsync();
+        var scope = _directoryFactory.ResolveScope(directory.Editor);
+        var userRoleIds = directory.GetScopedRoleIds(userId, scope);
+        var editor = directory.Editor;
+
+        // Chỉ nhóm thuộc phạm vi đang chọn: nhóm của chi nhánh đang chọn (hoặc các chi nhánh truy cập được
+        // khi xem tất cả) + nhóm hệ thống (với quản trị hệ thống, hoặc nhân viên đang có nhóm đó).
+        var roles = (await _roleRepository.GetListAsync())
+            .Where(r =>
+            {
+                var owner = BranchRoleNames.GetBranchId(r.Name);
+                if (owner == null)
+                {
+                    return editor.IsSystemAdmin || userRoleIds.Contains(r.Id);
+                }
+
+                if (!directory.Branches.ContainsKey(owner.Value)
+                    || !(editor.CanViewAllBranches || editor.CanAccess(owner.Value)))
+                {
+                    return false;
+                }
+
+                return scope.IsAll || scope.BranchId == owner;
+            })
+            .OrderBy(r => BranchRoleNames.ToDisplayName(r.Name))
+            .ToList();
 
         var result = new List<UserRoleDto>();
-        foreach (var role in allRoles.OrderBy(r => r.Name))
+        foreach (var role in roles)
         {
             // Count permissions for this role
             var rolePermissions = await _permissionManager.GetAllForRoleAsync(role.Name);
             var permissionCount = rolePermissions.Count(p => p.IsGranted);
+            var owner = BranchRoleNames.GetBranchId(role.Name);
 
             result.Add(new UserRoleDto
             {
                 Id = role.Id,
-                Name = role.Name,
+                Name = BranchRoleNames.ToDisplayName(role.Name),
                 PermissionCount = permissionCount,
-                IsAssigned = userRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase),
-                IsStatic = role.IsStatic
+                IsAssigned = userRoleIds.Contains(role.Id),
+                IsStatic = role.IsStatic,
+                BranchId = owner,
+                BranchName = owner.HasValue && directory.Branches.TryGetValue(owner.Value, out var branch) ? branch.Name : null
             });
         }
 

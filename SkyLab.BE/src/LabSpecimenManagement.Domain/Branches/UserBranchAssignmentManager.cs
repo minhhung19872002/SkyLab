@@ -77,13 +77,12 @@ public class UserBranchAssignmentManager : DomainService
         rows ??= Array.Empty<BranchAssignmentInput>();
         var existing = await GetListAsync(user.Id);
         var roles = await _roleRepository.GetListAsync();
-        var roleByName = roles.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
         var roleNameById = roles.ToDictionary(r => r.Id, r => r.Name);
 
         var directedBranches = await GetDirectedBranchesAsync(user.Id);
         var directedIds = directedBranches.Select(b => b.Id).ToHashSet();
 
-        await ValidateRowsAsync(rows, editor, roleByName, directedIds);
+        var resolvedRoles = await ValidateRowsAsync(rows, editor, roles, directedIds);
 
         var preserved = existing.Where(a => !CanManage(editor, a.BranchId)).ToList();
         var finalBranchKeys = rows.Select(r => r.BranchId).Concat(preserved.Select(p => p.BranchId)).ToList();
@@ -109,7 +108,7 @@ public class UserBranchAssignmentManager : DomainService
                 var old = existing.FirstOrDefault(e => e.BranchId == row.BranchId);
                 var oldHasAdmin = old != null && old.Roles.Any(r =>
                     roleNameById.TryGetValue(r.RoleId, out var n) && IsAdminRole(n));
-                var newHasAdmin = row.RoleNames.Any(IsAdminRole);
+                var newHasAdmin = resolvedRoles[row].Any(r => IsAdminRole(r.Name));
                 if (oldHasAdmin != newHasAdmin)
                 {
                     throw new ValidationException(FieldName, "Chỉ quản trị hệ thống mới được gán/bỏ nhóm quyền admin.");
@@ -141,7 +140,7 @@ public class UserBranchAssignmentManager : DomainService
 
             assignment.DepartmentId = row.DepartmentId;
             assignment.Position = string.IsNullOrWhiteSpace(row.Position) ? null : row.Position.Trim();
-            assignment.SetRoles(row.RoleNames.Select(n => roleByName[n].Id));
+            assignment.SetRoles(resolvedRoles[row].Select(r => r.Id));
 
             if (isNew)
             {
@@ -153,7 +152,7 @@ public class UserBranchAssignmentManager : DomainService
             }
         }
 
-        var allRoleNames = rows.SelectMany(r => r.RoleNames.Select(n => roleByName[n].Name))
+        var allRoleNames = rows.SelectMany(r => resolvedRoles[r].Select(role => role.Name))
             .Concat(preserved.SelectMany(p => p.Roles)
                 .Where(r => roleNameById.ContainsKey(r.RoleId))
                 .Select(r => roleNameById[r.RoleId]));
@@ -170,13 +169,27 @@ public class UserBranchAssignmentManager : DomainService
     /// </summary>
     public async Task AddRoleAsync(IdentityUser user, string roleName, ICurrentBranch scope, UserBranchAccess editor)
     {
-        var role = await FindRoleAsync(roleName);
+        var (assignment, all) = await FindScopedAssignmentAsync(user.Id, scope, editor);
+        var role = await FindRoleAsync(roleName, assignment.BranchId);
+        await AddRoleAsync(user, role, assignment, all, editor);
+    }
+
+    /// <inheritdoc cref="AddRoleAsync(IdentityUser,string,ICurrentBranch,UserBranchAccess)"/>
+    public async Task AddRoleAsync(IdentityUser user, IdentityRole role, ICurrentBranch scope, UserBranchAccess editor)
+    {
+        var (assignment, all) = await FindScopedAssignmentAsync(user.Id, scope, editor);
+        await AddRoleAsync(user, role, assignment, all, editor);
+    }
+
+    private async Task AddRoleAsync(
+        IdentityUser user, IdentityRole role, UserBranchAssignment assignment, List<UserBranchAssignment> all, UserBranchAccess editor)
+    {
         if (IsAdminRole(role.Name) && !editor.IsSystemAdmin)
         {
             throw new ValidationException(FieldName, "Chỉ quản trị hệ thống mới được gán/bỏ nhóm quyền admin.");
         }
 
-        var (assignment, all) = await FindScopedAssignmentAsync(user.Id, scope, editor);
+        EnsureRoleFitsRow(role, assignment.BranchId);
         if (assignment.Roles.Any(r => r.RoleId == role.Id))
         {
             throw new ValidationException("role", "Người dùng đã thuộc nhóm quyền này.");
@@ -190,13 +203,26 @@ public class UserBranchAssignmentManager : DomainService
     /// <summary>Bỏ nhóm quyền của user trong ngữ cảnh chi nhánh đang chọn.</summary>
     public async Task RemoveRoleAsync(IdentityUser user, string roleName, ICurrentBranch scope, UserBranchAccess editor)
     {
-        var role = await FindRoleAsync(roleName);
+        var (assignment, all) = await FindScopedAssignmentAsync(user.Id, scope, editor);
+        var role = await FindRoleAsync(roleName, assignment.BranchId);
+        await RemoveRoleAsync(user, role, assignment, all, editor);
+    }
+
+    /// <inheritdoc cref="RemoveRoleAsync(IdentityUser,string,ICurrentBranch,UserBranchAccess)"/>
+    public async Task RemoveRoleAsync(IdentityUser user, IdentityRole role, ICurrentBranch scope, UserBranchAccess editor)
+    {
+        var (assignment, all) = await FindScopedAssignmentAsync(user.Id, scope, editor);
+        await RemoveRoleAsync(user, role, assignment, all, editor);
+    }
+
+    private async Task RemoveRoleAsync(
+        IdentityUser user, IdentityRole role, UserBranchAssignment assignment, List<UserBranchAssignment> all, UserBranchAccess editor)
+    {
         if (IsAdminRole(role.Name) && !editor.IsSystemAdmin)
         {
             throw new ValidationException(FieldName, "Chỉ quản trị hệ thống mới được gán/bỏ nhóm quyền admin.");
         }
 
-        var (assignment, all) = await FindScopedAssignmentAsync(user.Id, scope, editor);
         if (assignment.Roles.All(r => r.RoleId != role.Id))
         {
             throw new ValidationException("role", "Người dùng không thuộc nhóm quyền này.");
@@ -340,12 +366,13 @@ public class UserBranchAssignmentManager : DomainService
     public static bool IsAdminRole(string? roleName) =>
         string.Equals(roleName, UserBranchAccess.SystemAdminRole, StringComparison.OrdinalIgnoreCase);
 
-    private async Task ValidateRowsAsync(
+    private async Task<Dictionary<BranchAssignmentInput, List<IdentityRole>>> ValidateRowsAsync(
         IReadOnlyList<BranchAssignmentInput> rows,
         UserBranchAccess editor,
-        IReadOnlyDictionary<string, IdentityRole> roleByName,
+        IReadOnlyList<IdentityRole> roles,
         IReadOnlySet<Guid> directedBranchIds)
     {
+        var resolved = new Dictionary<BranchAssignmentInput, List<IdentityRole>>();
         if (rows.GroupBy(r => r.BranchId).Any(g => g.Count() > 1))
         {
             throw new ValidationException(FieldName, "Mỗi chi nhánh chỉ được phân công 1 lần.");
@@ -404,11 +431,29 @@ public class UserBranchAssignmentManager : DomainService
                 throw new ValidationException(FieldName, $"Chi nhánh {label}: chọn ít nhất 1 nhóm quyền.");
             }
 
-            var unknown = row.RoleNames.FirstOrDefault(n => !roleByName.ContainsKey(n));
-            if (unknown != null)
+            var rowRoles = new List<IdentityRole>();
+            foreach (var name in row.RoleNames)
             {
-                throw new ValidationException(FieldName, $"Nhóm quyền \"{unknown}\" không tồn tại.");
+                var role = ResolveRole(roles, row.BranchId, name);
+                if (role == null)
+                {
+                    throw new ValidationException(FieldName, row.BranchId == null && !IsAdminRole(name)
+                        ? AllBranchesAdminOnlyMessage
+                        : $"Chi nhánh {label}: nhóm quyền \"{BranchRoleNames.ToDisplayName(name)}\" không tồn tại.");
+                }
+
+                if (row.BranchId == null && !IsAdminRole(role.Name))
+                {
+                    throw new ValidationException(FieldName, AllBranchesAdminOnlyMessage);
+                }
+
+                if (rowRoles.All(r => r.Id != role.Id))
+                {
+                    rowRoles.Add(role);
+                }
             }
+
+            resolved[row] = rowRoles;
 
             if (row.BranchId.HasValue)
             {
@@ -429,6 +474,8 @@ public class UserBranchAssignmentManager : DomainService
                 throw new ValidationException(FieldName, "Phòng ban không tồn tại.");
             }
         }
+
+        return resolved;
     }
 
     /// <summary>
@@ -512,9 +559,9 @@ public class UserBranchAssignmentManager : DomainService
         return (assignment, assignments);
     }
 
-    private async Task<IdentityRole> FindRoleAsync(string roleName)
+    private async Task<IdentityRole> FindRoleAsync(string roleName, Guid? branchId)
     {
-        var role = await _roleRepository.FindByNormalizedNameAsync(roleName.ToUpperInvariant());
+        var role = ResolveRole(await _roleRepository.GetListAsync(), branchId, roleName);
         if (role == null)
         {
             throw new ValidationException("role", "Không tìm thấy nhóm quyền.");
@@ -522,6 +569,49 @@ public class UserBranchAssignmentManager : DomainService
 
         return role;
     }
+
+    /// <summary>
+    /// Tìm nhóm quyền theo tên (tên hiển thị hoặc tên nội bộ) trong phạm vi dòng phân công tại
+    /// <paramref name="branchId"/> (null = "Tất cả chi nhánh"): nhóm của chi nhánh đó, hoặc nhóm hệ thống.
+    /// </summary>
+    public static IdentityRole? ResolveRole(IEnumerable<IdentityRole> roles, Guid? branchId, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        name = name.Trim();
+        var list = roles as IReadOnlyCollection<IdentityRole> ?? roles.ToList();
+        if (branchId.HasValue)
+        {
+            var composed = BranchRoleNames.Compose(name, branchId.Value);
+            var own = list.FirstOrDefault(r => string.Equals(r.Name, composed, StringComparison.OrdinalIgnoreCase));
+            if (own != null)
+            {
+                return own;
+            }
+        }
+
+        var exact = list.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+        return exact != null && BranchRoleNames.BelongsTo(exact.Name, branchId) ? exact : null;
+    }
+
+    /// <summary>Dòng chi nhánh chỉ dùng nhóm của chi nhánh đó (hoặc admin); dòng "Tất cả chi nhánh" chỉ dùng admin.</summary>
+    private static void EnsureRoleFitsRow(IdentityRole role, Guid? branchId)
+    {
+        if (branchId == null && !IsAdminRole(role.Name))
+        {
+            throw new ValidationException("role", AllBranchesAdminOnlyMessage);
+        }
+
+        if (!BranchRoleNames.BelongsTo(role.Name, branchId))
+        {
+            throw new ValidationException("role", "Nhóm quyền không thuộc chi nhánh của phân công này.");
+        }
+    }
+
+    public const string AllBranchesAdminOnlyMessage = "Dòng \"Tất cả chi nhánh\" chỉ được gán nhóm quyền admin.";
 
     private async Task SyncRolesAsync(IdentityUser user, IEnumerable<UserBranchAssignment> assignments)
     {

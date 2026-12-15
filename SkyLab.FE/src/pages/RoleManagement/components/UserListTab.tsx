@@ -18,6 +18,8 @@ interface UserListTabProps {
   availableUsers: RoleUserDto[];
   availableUsersLoading: boolean;
   onSearchAvailableUsers: (filter: string) => Promise<void>;
+  /** Chỉ xem (chế độ "Tất cả chi nhánh") → ẩn thêm/xoá người dùng */
+  readOnly?: boolean;
 }
 
 const UserListTab: React.FC<UserListTabProps> = ({
@@ -31,11 +33,12 @@ const UserListTab: React.FC<UserListTabProps> = ({
   availableUsers,
   availableUsersLoading,
   onSearchAvailableUsers,
+  readOnly = false,
 }) => {
   const [addUserModalOpen, setAddUserModalOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
 
-  const canEdit = authService.hasPermission(PERMISSIONS.RoleManagement.Edit);
+  const canEdit = !readOnly && authService.hasPermission(PERMISSIONS.RoleManagement.Edit);
 
   const columns: ColumnsType<RoleUserDto> = [
     {

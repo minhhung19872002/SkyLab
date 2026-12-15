@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, Table, Input, Button, Space, Row, Col } from 'antd';
+import { Card, Table, Input, Button, Space, Row, Col, Alert } from 'antd';
 import { PlusOutlined, ReloadOutlined, SafetyOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useRoleManagementList } from './hooks';
@@ -7,12 +7,15 @@ import { getColumns, CreateRoleModal } from './components';
 import { PATH_ROUTES } from '../../constants/routes';
 import { authService } from '../../services/authService';
 import { PERMISSIONS } from '../../constants/permissionMapping';
+import { isAllBranchesSelected } from '../../services/branchContext';
 import '../../styles/ListCard.css';
 
 const RoleManagementList: React.FC = () => {
   const navigate = useNavigate();
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
+  // "Tất cả chi nhánh": chỉ xem — nhóm quyền thuộc từng chi nhánh, muốn tạo/sửa/xoá phải chọn chi nhánh cụ thể.
+  const isAllBranches = isAllBranchesSelected(authService.getUserInfo());
 
   const {
     roles,
@@ -28,6 +31,7 @@ const RoleManagementList: React.FC = () => {
 
   const columns = getColumns({
     onDelete: handleDelete,
+    isAllBranches,
   });
 
   const handleSearchSubmit = () => {
@@ -57,7 +61,7 @@ const RoleManagementList: React.FC = () => {
             >
               Làm mới
             </Button>
-{authService.hasPermission(PERMISSIONS.RoleManagement.Create) && (
+            {!isAllBranches && authService.hasPermission(PERMISSIONS.RoleManagement.Create) && (
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -69,6 +73,14 @@ const RoleManagementList: React.FC = () => {
           </Space>
         }
       >
+        {isAllBranches && (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="Đang xem nhóm quyền của tất cả chi nhánh (chỉ xem). Chọn một chi nhánh cụ thể để thêm, sửa hoặc xoá nhóm quyền."
+          />
+        )}
         <Row gutter={[16, 16]} align="middle">
           <Col xs={24} sm={12} md={8}>
             <Input.Search

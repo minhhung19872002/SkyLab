@@ -88,20 +88,20 @@ public class RoleManagementController : LabSpecimenManagementController
     /// <summary>
     /// Get permissions for a specific role
     /// </summary>
-    [HttpGet("{roleName}/permissions")]
-    public virtual Task<List<PermissionGroupDto>> GetRolePermissionsAsync(string roleName)
+    [HttpGet("{id:guid}/permissions")]
+    public virtual Task<List<PermissionGroupDto>> GetRolePermissionsAsync(Guid id)
     {
-        return _roleManagementAppService.GetRolePermissionsAsync(roleName);
+        return _roleManagementAppService.GetRolePermissionsAsync(id);
     }
 
     /// <summary>
     /// Update permissions for a role
     /// </summary>
-    [HttpPut("{roleName}/permissions")]
+    [HttpPut("{id:guid}/permissions")]
     [Authorize(LabSpecimenManagementPermissions.RoleManagement.ManagePermissions)]
-    public virtual Task UpdateRolePermissionsAsync(string roleName, [FromBody] UpdateRolePermissionsInput input)
+    public virtual Task UpdateRolePermissionsAsync(Guid id, [FromBody] UpdateRolePermissionsInput input)
     {
-        return _roleManagementAppService.UpdateRolePermissionsAsync(roleName, input);
+        return _roleManagementAppService.UpdateRolePermissionsAsync(id, input);
     }
 
     #endregion

@@ -400,17 +400,19 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var filtered = await AsyncExecuter.ToListAsync(labIndicators);
         labs = labs.Where(l => !l.IsDeleted || filtered.Any(x => x.LaboratoryId == l.Id)).ToList();
 
-        // Technician count per department
-        var techRole = (await _identityRoleRepository.GetListAsync())
-            .FirstOrDefault(r => r.Name == "LabTechnician");
+        // Technician count per department (nhóm quyền tách theo chi nhánh → mọi nhóm có tên hiển thị "LabTechnician")
+        var techRoleIds = (await _identityRoleRepository.GetListAsync())
+            .Where(r => LabSpecimenManagement.Branches.BranchRoleNames.ToDisplayName(r.Name) == "LabTechnician")
+            .Select(r => r.Id)
+            .ToList();
         var techCountByDept = new Dictionary<Guid, int>();
-        if (techRole != null)
+        if (techRoleIds.Count > 0)
         {
             // Phòng ban + nhóm quyền theo từng dòng phân công chi nhánh (1 user có thể ở nhiều phòng ban của nhiều chi nhánh)
             var assignmentRepository = LazyServiceProvider.LazyGetRequiredService<IRepository<LabSpecimenManagement.Branches.UserBranchAssignment, Guid>>();
             var assignmentQuery = await assignmentRepository.WithDetailsAsync(a => a.Roles);
             var techAssignments = await AsyncExecuter.ToListAsync(assignmentQuery
-                .Where(a => a.DepartmentId != null && a.Roles.Any(r => r.RoleId == techRole.Id)));
+                .Where(a => a.DepartmentId != null && a.Roles.Any(r => techRoleIds.Contains(r.RoleId))));
             techCountByDept = techAssignments
                 .GroupBy(a => a.DepartmentId!.Value)
                 .ToDictionary(g => g.Key, g => g.Select(a => a.UserId).Distinct().Count());

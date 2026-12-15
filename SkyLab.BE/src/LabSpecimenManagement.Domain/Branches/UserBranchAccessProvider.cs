@@ -116,7 +116,8 @@ public class UserBranchAccessProvider : IUserBranchAccessProvider, ITransientDep
     }
 }
 
-[CacheName("UserBranchAssignments")]
+// v2: tên nhóm quyền tách theo chi nhánh (đổi tên cache để bỏ cache cũ còn giữ tên nhóm dùng chung).
+[CacheName("UserBranchAssignments.v2")]
 public class UserBranchAssignmentsCacheItem
 {
     public List<UserBranchAssignmentInfo> Items { get; set; } = new();

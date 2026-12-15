@@ -563,9 +563,10 @@ public class AuthAppService : ApplicationService, IAuthAppService
         // Get UserRole
         dto.UserRole = user.GetProperty<UserRole>("UserRole");
 
-        // Nhóm quyền hiệu lực tại chi nhánh đang chọn
+        // Nhóm quyền hiệu lực tại chi nhánh đang chọn (tên nội bộ, để tra quyền đã cấp).
         var roles = branchAccess.GetRoleNames(branchId, isAllBranches);
-        dto.Roles = roles.ToList();
+        // FE chỉ thấy tên hiển thị (bỏ hậu tố chi nhánh), vd. kiểm tra "LabTechnicalManager".
+        dto.Roles = roles.Select(BranchRoleNames.ToDisplayName).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         // Get effective permissions = User Permissions OR Role Permissions
         var permissions = new HashSet<string>();
@@ -585,7 +586,7 @@ public class AuthAppService : ApplicationService, IAuthAppService
         foreach (var role in roles)
         {
             // Thêm role marker để backward compatibility
-            permissions.Add($"Role:{role}");
+            permissions.Add($"Role:{BranchRoleNames.ToDisplayName(role)}");
 
             // Lấy tất cả permissions được grant cho role này
             var grantedPermissions = await _permissionManager.GetAllForRoleAsync(role);

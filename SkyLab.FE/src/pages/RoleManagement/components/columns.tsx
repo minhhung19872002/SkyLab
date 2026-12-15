@@ -5,11 +5,13 @@ import { RoleDto } from '../../../services/roleManagementService';
 import { authService } from '../../../services/authService';
 import { PERMISSIONS } from '../../../constants/permissionMapping';
 
-interface GetColumnsParams {
+export interface GetColumnsParams {
   onDelete: (id: string) => void;
+  /** Chế độ "Tất cả chi nhánh": chỉ xem (không xoá) + hiện cột chi nhánh */
+  isAllBranches?: boolean;
 }
 
-export const getColumns = ({ onDelete }: GetColumnsParams): ColumnsType<RoleDto> => [
+export const getColumns = ({ onDelete, isAllBranches = false }: GetColumnsParams): ColumnsType<RoleDto> => [
   {
     title: 'Tên nhóm',
     dataIndex: 'name',
@@ -17,6 +19,18 @@ export const getColumns = ({ onDelete }: GetColumnsParams): ColumnsType<RoleDto>
     sorter: true,
     width: 250,
   },
+  ...(isAllBranches
+    ? [
+        {
+          title: 'Chi nhánh',
+          dataIndex: 'branchName',
+          key: 'branchName',
+          width: 200,
+          render: (branchName: string | null | undefined, record: RoleDto) =>
+            record.branchId ? branchName ?? '' : <Tag>Hệ thống</Tag>,
+        },
+      ]
+    : []),
   {
     title: 'Tổng số người dùng',
     dataIndex: 'userCount',
@@ -49,7 +63,7 @@ export const getColumns = ({ onDelete }: GetColumnsParams): ColumnsType<RoleDto>
     width: 100,
     align: 'center',
     render: (_, record) => {
-      const canDelete = authService.hasPermission(PERMISSIONS.RoleManagement.Delete);
+      const canDelete = !isAllBranches && authService.hasPermission(PERMISSIONS.RoleManagement.Delete);
 
       if (!canDelete) {
         return null;

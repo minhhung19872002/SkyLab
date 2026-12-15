@@ -8,7 +8,7 @@ namespace LabSpecimenManagement.RoleManagement;
 public class CreateRoleInput
 {
     [Required(ErrorMessage = "Tên nhóm quyền là bắt buộc")]
-    [StringLength(256, MinimumLength = 1, ErrorMessage = "Tên nhóm quyền phải từ 1-256 ký tự")]
+    [StringLength(200, MinimumLength = 1, ErrorMessage = "Tên nhóm quyền phải từ 1-200 ký tự")]
     public string Name { get; set; } = string.Empty;
 
     public bool IsDefault { get; set; } = false;

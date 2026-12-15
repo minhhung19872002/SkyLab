@@ -94,6 +94,8 @@ export interface AssignmentDepartmentOption {
 export interface AssignmentRoleOption {
   id: string;
   name: string;
+  /** Chi nhánh sở hữu nhóm quyền (null = nhóm hệ thống admin) — chỉ chọn được ở dòng của chi nhánh đó */
+  branchId: string | null;
 }
 
 export interface EmployeeAssignmentOptionsDto {
@@ -190,6 +192,8 @@ export interface UserRoleDto {
   permissionCount: number;
   isAssigned: boolean;
   isStatic: boolean;
+  branchId?: string | null;
+  branchName?: string | null;
 }
 
 const BASE_URL = '/api/app/employee';

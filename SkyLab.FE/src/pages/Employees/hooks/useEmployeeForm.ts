@@ -24,6 +24,7 @@ import {
   buildCreatePayload,
   buildDepartmentOptions,
   buildRoleOptions,
+  keepRolesForBranch,
   buildUpdatePayload,
   canAddAssignmentRow,
   createEmptyAssignmentRow,
@@ -231,6 +232,7 @@ export const useEmployeeForm = ({
           ...row,
           branchValue: value,
           departmentId: keepDepartment ? row.departmentId : null,
+          roleNames: keepRolesForBranch(row.roleNames ?? [], options.roles, value),
         };
         const removedCount = current.length - 1;
         replace([nextRow]);
@@ -241,12 +243,15 @@ export const useEmployeeForm = ({
 
       setShowCollapsedNotice(false);
       setValue(`branchAssignments.${index}.branchValue`, value, { shouldDirty: true });
+      setValue(`branchAssignments.${index}.roleNames`, keepRolesForBranch(row.roleNames ?? [], options.roles, value), {
+        shouldDirty: true,
+      });
       if (!isDepartmentValidForBranch(row.departmentId, value, options.departments)) {
         setValue(`branchAssignments.${index}.departmentId`, null, { shouldDirty: true });
       }
       clearErrors([`branchAssignments.${index}.branchValue`, `branchAssignments.${index}.departmentId`]);
     },
-    [getValues, options.departments, replace, setValue, clearErrors]
+    [getValues, options.departments, options.roles, replace, setValue, clearErrors]
   );
 
   const handleAddRow = useCallback(() => {
@@ -371,7 +376,7 @@ export const useEmployeeForm = ({
       roleNames: row.roleNames ?? [],
       branchOptions: buildBranchOptions(rows, index, options.branches, options.canAssignAllBranches),
       departmentOptions: buildDepartmentOptions(row.branchValue, options.departments, options.branches),
-      roleOptions: buildRoleOptions(options.roles, row.roleNames ?? [], isSystemAdmin),
+      roleOptions: buildRoleOptions(options.roles, row.roleNames ?? [], isSystemAdmin, row.branchValue),
       canRemove: !row.readOnly && !row.isDirector && fields.length > 1,
       branchError: rowErrors?.branchValue?.message,
       departmentError: rowErrors?.departmentId?.message,

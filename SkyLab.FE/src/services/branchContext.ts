@@ -56,6 +56,10 @@ export const branchSelectionFromUser = (user: UserBranchContext | null | undefin
   return user.currentBranchId ?? null;
 };
 
+/** Đang ở chế độ "Tất cả chi nhánh" (đổi chi nhánh luôn tải lại trang nên đọc 1 lần lúc render là đủ) */
+export const isAllBranchesSelected = (user: UserBranchContext | null | undefined): boolean =>
+  (getStoredBranch() ?? branchSelectionFromUser(user)) === ALL_BRANCHES;
+
 /** Số tài khoản tối đa được nhớ chi nhánh trên một máy */
 const MAX_REMEMBERED_ACCOUNTS = 20;
 

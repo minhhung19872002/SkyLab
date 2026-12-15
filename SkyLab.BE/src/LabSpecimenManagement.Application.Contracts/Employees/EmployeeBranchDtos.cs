@@ -101,7 +101,12 @@ public class AssignmentDepartmentOptionDto
 public class AssignmentRoleOptionDto
 {
     public Guid Id { get; set; }
+
+    /// <summary>Tên hiển thị (gửi lại trong RoleNames của dòng phân công).</summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>Chi nhánh sở hữu nhóm quyền: chỉ chọn được ở dòng của chi nhánh đó. Null = nhóm hệ thống (admin).</summary>
+    public Guid? BranchId { get; set; }
 }
 
 /// <summary>Dữ liệu cho form phân công chi nhánh (chỉ gồm những gì người dùng hiện tại được phép gán).</summary>

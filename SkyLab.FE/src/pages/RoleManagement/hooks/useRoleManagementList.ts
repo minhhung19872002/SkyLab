@@ -34,7 +34,7 @@ export const useRoleManagementList = (): UseRoleManagementListReturn => {
       const result = await roleManagementService.getList(params);
       // Filter out admin role - không hiển thị trên UI
       const filteredRoles = result.items.filter(
-        (role) => role.name.toLowerCase() !== 'admin'
+        (role) => !(role.branchId == null && role.name.toLowerCase() === 'admin')
       );
       setRoles(filteredRoles);
       // Adjust total count to exclude admin role

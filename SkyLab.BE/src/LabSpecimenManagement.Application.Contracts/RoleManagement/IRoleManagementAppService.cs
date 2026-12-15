@@ -50,12 +50,12 @@ public interface IRoleManagementAppService : IApplicationService
     /// <summary>
     /// Get permissions for a specific role
     /// </summary>
-    Task<List<PermissionGroupDto>> GetRolePermissionsAsync(string roleName);
+    Task<List<PermissionGroupDto>> GetRolePermissionsAsync(Guid id);
 
     /// <summary>
     /// Update permissions for a role
     /// </summary>
-    Task UpdateRolePermissionsAsync(string roleName, UpdateRolePermissionsInput input);
+    Task UpdateRolePermissionsAsync(Guid id, UpdateRolePermissionsInput input);
 
     #endregion
 

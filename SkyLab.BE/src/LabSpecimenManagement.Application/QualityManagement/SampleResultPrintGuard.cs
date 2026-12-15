@@ -104,17 +104,19 @@ public class SampleResultPrintGuard : ITransientDependency
             return result;
         }
 
-        // Dòng cha của combo: (mẫu, chỉ tiêu cha, phương pháp) có ít nhất 1 chỉ tiêu phụ trong mẫu
+        // Dòng cha của combo: (mẫu, chỉ tiêu cha, phương pháp) có ít nhất 1 chỉ tiêu phụ trong mẫu.
+        // 1 chỉ tiêu + cùng PP có nhiều dòng (khác nền mẫu) → chỉ dòng cùng nền mẫu với chỉ tiêu phụ mới là dòng cha.
         var masterIndicatorById = await _snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(
             sampleIndicators.Select(si => si.IndicatorId));
-        var parentKeys = new HashSet<(Guid SampleId, Guid IndicatorId, Guid? MethodId)>();
-        foreach (var si in sampleIndicators)
-        {
-            if (masterIndicatorById.TryGetValue(si.IndicatorId, out var master) && master.ParentIndicatorId.HasValue)
-            {
-                parentKeys.Add((si.TestRequestSampleId, master.ParentIndicatorId.Value, si.TestMethodId));
-            }
-        }
+        var parentRowIds = SubIndicatorParentMatcher.FindParentRowIdsWithSubs(sampleIndicators
+            .Select(si => new SubIndicatorParentMatcher.Row(
+                si.Id,
+                si.TestRequestSampleId,
+                si.IndicatorId,
+                masterIndicatorById.TryGetValue(si.IndicatorId, out var master) ? master.ParentIndicatorId : null,
+                si.TestMethodId,
+                si.SpecimenTypeId))
+            .ToList());
 
         var sampleIndicatorIds = sampleIndicators.Select(si => si.Id).ToList();
         var labIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
@@ -133,7 +135,7 @@ public class SampleResultPrintGuard : ITransientDependency
         foreach (var si in sampleIndicators)
         {
             if (result.Contains(si.TestRequestSampleId) ||
-                parentKeys.Contains((si.TestRequestSampleId, si.IndicatorId, si.TestMethodId)))
+                parentRowIds.Contains(si.Id))
             {
                 continue;
             }

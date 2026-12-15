@@ -39,6 +39,7 @@ import {
   StandardWithIndicatorsDto,
 } from "../../../services/masterDataService";
 import { getIndicatorSelectionMode, isIndicatorSelectable } from "../utils";
+import { buildSubParentIndex } from "../../../utils/subIndicatorParent";
 import "./IndicatorTable.css";
 
 const { Text } = Typography;
@@ -295,70 +296,14 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
     }
   };
 
-  // Helper: tạo composite key từ indicatorId + methodId
-  const makeGroupKey = (
-    indicatorId: string,
-    methodId: string | null | undefined,
-  ) => `${indicatorId}_${methodId || "no-method"}`;
-
-  // Compute sub-to-parent mapping: assigns each sub-indicator to a specific parent's unique id
-  // This handles the case where multiple parents have the same indicatorId+methodId
-  const subToParentMapping = useMemo(() => {
-    const mapping: Record<string, string> = {}; // sub.id -> parent.id (unique)
-
-    // Separate parents and subs
-    const parents = indicators.filter((ind) => !ind.parentIndicatorId);
-    const subs = indicators.filter((ind) => ind.parentIndicatorId);
-
-    // Group parents by indicatorId+methodId -> array of unique parent ids
-    const parentsByKey: Record<string, string[]> = {};
-    parents.forEach((p) => {
-      const key = makeGroupKey(p.indicatorId, p.methodId);
-      if (!parentsByKey[key]) {
-        parentsByKey[key] = [];
-      }
-      parentsByKey[key].push(p.id);
-    });
-
-    // Group subs by parentIndicatorId+methodId
-    const subsByKey: Record<string, LaboratoryTaskIndicatorDto[]> = {};
-    subs.forEach((s) => {
-      const key = makeGroupKey(s.parentIndicatorId!, s.methodId);
-      if (!subsByKey[key]) {
-        subsByKey[key] = [];
-      }
-      subsByKey[key].push(s);
-    });
-
-    // Distribute subs to parents evenly
-    Object.entries(subsByKey).forEach(([key, subList]) => {
-      const parentUniqueIds = parentsByKey[key] || [];
-      if (parentUniqueIds.length === 0) {
-        // Orphan subs - mark with empty string
-        subList.forEach((sub) => {
-          mapping[sub.id] = "";
-        });
-      } else if (parentUniqueIds.length === 1) {
-        // Single parent - all subs go to it
-        subList.forEach((sub) => {
-          mapping[sub.id] = parentUniqueIds[0];
-        });
-      } else {
-        // Multiple parents with same indicatorId+methodId - distribute evenly
-        // Example: 4 subs, 2 parents -> sub0,sub1 -> parent0; sub2,sub3 -> parent1
-        const subsPerParent = Math.ceil(
-          subList.length / parentUniqueIds.length,
-        );
-        subList.forEach((sub, idx) => {
-          const parentIdx = Math.floor(idx / subsPerParent);
-          const safeParentIdx = Math.min(parentIdx, parentUniqueIds.length - 1);
-          mapping[sub.id] = parentUniqueIds[safeParentIdx];
-        });
-      }
-    });
-
-    return mapping;
-  }, [indicators]);
+  // sub.id -> id dòng cha ("" = mồ côi). Bảng theo từng mẫu → không so sampleId (như cũ);
+  // nhiều dòng cha cùng chỉ tiêu + PP → ưu tiên dòng cùng nền mẫu, không khớp thì chia đều như cũ
+  const subToParentMapping = useMemo(
+    () =>
+      buildSubParentIndex(indicators, { matchSample: false })
+        .displayParentBySubId,
+    [indicators],
+  );
 
   // Check if a specific parent (by unique id) has sub-indicators
   const hasSubIndicatorsInList = useMemo(() => {

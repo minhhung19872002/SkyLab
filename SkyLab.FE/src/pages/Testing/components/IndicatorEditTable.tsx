@@ -23,6 +23,7 @@ import {
 } from "../../../components/common/Icon";
 import type { ColumnsType } from "antd/es/table";
 import { formatDate, stripPTags } from "../../../utils/formatters";
+import { buildSubParentIndex } from "../../../utils/subIndicatorParent";
 import {
   TestingIndicatorDto,
   SaveIndicatorResultDto,
@@ -112,70 +113,22 @@ interface ProcessedIndicator extends TestingIndicatorDto {
   _parentRowId?: string; // Sub có cha trong bảng -> id dòng cha (sub mồ côi không có)
 }
 
-// Helper: tạo composite key từ indicatorId + methodId
-const makeGroupKey = (
-  indicatorId: string,
-  methodId: string | null | undefined,
-) => `${indicatorId}_${methodId || "no-method"}`;
-
 // Group và flatten indicators theo quan hệ parent-child
 // FIX: Xử lý trường hợp có nhiều parents cùng indicatorId+methodId
 const processIndicatorsForDisplay = (
   indicators: TestingIndicatorDto[],
 ): ProcessedIndicator[] => {
   const result: ProcessedIndicator[] = [];
-  const orphans: TestingIndicatorDto[] = [];
 
   // Separate parents and subs
   const parents = indicators.filter((ind) => !ind.parentIndicatorId);
   const subs = indicators.filter((ind) => ind.parentIndicatorId);
 
-  // Group parents by indicatorId+methodId -> array of parents (handle multiple parents with same key)
-  const parentsByKey: Record<string, TestingIndicatorDto[]> = {};
-  parents.forEach((p) => {
-    const key = makeGroupKey(p.indicatorId, p.methodId);
-    if (!parentsByKey[key]) {
-      parentsByKey[key] = [];
-    }
-    parentsByKey[key].push(p);
-  });
-
-  // Group subs by parentIndicatorId+methodId
-  const subsByKey: Record<string, TestingIndicatorDto[]> = {};
-  subs.forEach((s) => {
-    const key = makeGroupKey(s.parentIndicatorId!, s.methodId);
-    if (!subsByKey[key]) {
-      subsByKey[key] = [];
-    }
-    subsByKey[key].push(s);
-  });
-
-  // Create sub-to-parent mapping: distribute subs evenly among parents with same key
-  const subToParentMapping: Record<string, string> = {}; // sub.id -> parent.id
-
-  Object.entries(subsByKey).forEach(([key, subList]) => {
-    const parentList = parentsByKey[key] || [];
-    if (parentList.length === 0) {
-      // Orphan subs - mark for later
-      subList.forEach((sub) => {
-        subToParentMapping[sub.id] = "";
-        orphans.push(sub);
-      });
-    } else if (parentList.length === 1) {
-      // Single parent - all subs go to it
-      subList.forEach((sub) => {
-        subToParentMapping[sub.id] = parentList[0].id;
-      });
-    } else {
-      // Multiple parents with same indicatorId+methodId - distribute evenly
-      const subsPerParent = Math.ceil(subList.length / parentList.length);
-      subList.forEach((sub, idx) => {
-        const parentIdx = Math.floor(idx / subsPerParent);
-        const safeParentIdx = Math.min(parentIdx, parentList.length - 1);
-        subToParentMapping[sub.id] = parentList[safeParentIdx].id;
-      });
-    }
-  });
+  // sub.id -> parent.id ("" = mồ côi). Bảng theo từng mẫu → không so sampleId (như cũ);
+  // nhiều dòng cha cùng chỉ tiêu + PP → ưu tiên cùng nền mẫu, không khớp thì chia đều như cũ
+  const subToParentMapping = buildSubParentIndex(indicators, {
+    matchSample: false,
+  }).displayParentBySubId;
 
   // Build result: for each parent, add it and its assigned children
   parents.forEach((parent) => {

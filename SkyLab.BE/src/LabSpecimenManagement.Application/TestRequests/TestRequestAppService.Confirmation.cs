@@ -206,13 +206,25 @@ public partial class TestRequestAppService
             if (!masterIndicators.TryGetValue(subSi.IndicatorId, out var subMaster)) continue;
             if (subMaster.ParentIndicatorId == null) continue;
 
-            var parent = awaitingIndicators.FirstOrDefault(p =>
+            var candidates = awaitingIndicators.Where(p =>
                 p.Id != sub.Id &&
                 p.ApprovalStatus == sub.ApprovalStatus &&
                 sampleIndicators.TryGetValue(p.TestRequestSampleIndicatorId, out var parentSi) &&
                 parentSi.TestRequestSampleId == subSi.TestRequestSampleId &&
-                parentSi.IndicatorId == subMaster.ParentIndicatorId);
-            if (parent == null) continue;
+                parentSi.IndicatorId == subMaster.ParentIndicatorId).ToList();
+            if (candidates.Count == 0) continue;
+
+            // 1 dòng cha → như cũ. Nhiều dòng cha cùng chỉ tiêu (khác PP / nền mẫu) → ưu tiên cùng PP, rồi cùng nền mẫu;
+            // không khớp thì lấy dòng đầu như cũ
+            var parent = candidates[0];
+            if (candidates.Count > 1)
+            {
+                var sameMethod = candidates.Where(p => p.MethodId == sub.MethodId).ToList();
+                var pool = sameMethod.Count > 0 ? sameMethod : candidates;
+                parent = pool.FirstOrDefault(p =>
+                             sampleIndicators[p.TestRequestSampleIndicatorId].SpecimenTypeId == subSi.SpecimenTypeId)
+                         ?? pool[0];
+            }
 
             if (!result.TryGetValue(parent.Id, out var subs))
             {

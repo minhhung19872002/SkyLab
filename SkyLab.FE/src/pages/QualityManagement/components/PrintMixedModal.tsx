@@ -35,6 +35,10 @@ import userService, { UserLookupDto } from "../../../services/userService";
 import { IndicatorName, PrintCopyCountAlert, EllipsisTooltip } from "../../../components/common";
 import RichTextEditor from "../../../components/common/RichTextEditor";
 import { evaluatePassFail, stripHtmlTags } from "../../../utils/formatters";
+import {
+  buildSubParentIndex,
+  orderOrphanSubsByGroup,
+} from "../../../utils/subIndicatorParent";
 import { ResultLanguage } from "../../../types/testRequest";
 import { noteService } from "../../../services/noteService";
 import { NoteDto } from "../../../types/note";
@@ -80,9 +84,6 @@ interface ProcessedIndicator extends QualityManagementIndicatorDto {
   _parentRowId?: string; // id dòng cha (chỉ tiêu phụ mồ côi thì không có)
 }
 
-const makeGroupKey = (indicatorId: string, methodId: string | null | undefined) =>
-  `${indicatorId}_${methodId || "no-method"}`;
-
 const getLabSortOrder = (labName: string): number => {
   const lower = labName.toLowerCase();
   if (lower.includes("vi sinh")) return 0;
@@ -103,42 +104,13 @@ const processIndicatorsWithHierarchy = (
   const parents = indicators.filter((ind) => !ind.parentIndicatorId);
   const subs = indicators.filter((ind) => ind.parentIndicatorId);
 
-  const parentsByKey: Record<string, QualityManagementIndicatorDto[]> = {};
-  parents.forEach((p) => {
-    const key = makeGroupKey(p.indicatorId, p.methodId);
-    if (!parentsByKey[key]) parentsByKey[key] = [];
-    parentsByKey[key].push(p);
-  });
-
-  const subsByKey: Record<string, QualityManagementIndicatorDto[]> = {};
-  subs.forEach((s) => {
-    const key = makeGroupKey(s.parentIndicatorId!, s.methodId);
-    if (!subsByKey[key]) subsByKey[key] = [];
-    subsByKey[key].push(s);
-  });
-
-  const subToParentMapping: Record<string, string> = {};
-  const orphans: QualityManagementIndicatorDto[] = [];
-
-  Object.entries(subsByKey).forEach(([key, subList]) => {
-    const parentList = parentsByKey[key] || [];
-    if (parentList.length === 0) {
-      subList.forEach((sub) => {
-        subToParentMapping[sub.id] = "";
-        orphans.push(sub);
-      });
-    } else if (parentList.length === 1) {
-      subList.forEach((sub) => {
-        subToParentMapping[sub.id] = parentList[0].id;
-      });
-    } else {
-      const subsPerParent = Math.ceil(subList.length / parentList.length);
-      subList.forEach((sub, idx) => {
-        const parentIdx = Math.floor(idx / subsPerParent);
-        subToParentMapping[sub.id] = parentList[Math.min(parentIdx, parentList.length - 1)].id;
-      });
-    }
-  });
+  // sub.id -> parent.id ("" = mồ côi). Theo từng mẫu → không so sampleId (như cũ);
+  // nhiều dòng cha cùng chỉ tiêu + PP → ưu tiên cùng nền mẫu, không khớp thì chia đều như cũ
+  const subToParentMapping = buildSubParentIndex(indicators, { matchSample: false }).displayParentBySubId;
+  const orphans = orderOrphanSubsByGroup(
+    subs.filter((sub) => !subToParentMapping[sub.id]),
+    subs,
+  );
 
   parents.forEach((parent) => {
     const children = subs.filter((sub) => subToParentMapping[sub.id] === parent.id);
@@ -213,38 +185,22 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
   const approvedIndicatorsWithParents = useMemo(() => {
     const parents = indicators.filter((ind) => !ind.parentIndicatorId);
     const subs = indicators.filter((ind) => ind.parentIndicatorId);
-    // Key phải kèm sampleId: nhiều mẫu cùng chỉ tiêu cha → không gom chỉ tiêu phụ của mẫu khác
-    const parentKeyOf = (p: QualityManagementIndicatorDto) =>
-      `${p.sampleId}|${makeGroupKey(p.indicatorId, p.methodId)}`;
-    const subParentKeyOf = (s: QualityManagementIndicatorDto) =>
-      `${s.sampleId}|${makeGroupKey(s.parentIndicatorId!, s.methodId)}`;
-
-    const subsByParentKey: Record<string, QualityManagementIndicatorDto[]> = {};
-    subs.forEach((sub) => {
-      const parentKey = subParentKeyOf(sub);
-      if (!subsByParentKey[parentKey]) subsByParentKey[parentKey] = [];
-      subsByParentKey[parentKey].push(sub);
-    });
-
-    const fullyApprovedParentKeys = new Set<string>();
-    Object.entries(subsByParentKey).forEach(([parentKey, subList]) => {
-      if (subList.every((sub) => sub.approvalStatus === QualityIndicatorApprovalStatus.Approved)) {
-        fullyApprovedParentKeys.add(parentKey);
-      }
-    });
+    // Sub ↔ dòng cha: cùng mẫu (nhiều mẫu cùng chỉ tiêu cha → không gom sub của mẫu khác) + chỉ tiêu + PP;
+    // 1 mẫu có nhiều dòng cha cùng chỉ tiêu + PP → ưu tiên dòng cùng nền mẫu
+    const subParentIndex = buildSubParentIndex(indicators);
 
     const result: QualityManagementIndicatorDto[] = [];
     const addedIds = new Set<string>();
 
     parents.forEach((parent) => {
-      const parentKey = parentKeyOf(parent);
-      const hasSubIndicators = subsByParentKey[parentKey]?.length > 0;
+      const parentSubs = subParentIndex.subsOf(parent.id);
+      const hasSubIndicators = parentSubs.length > 0;
 
       if (hasSubIndicators) {
-        if (fullyApprovedParentKeys.has(parentKey)) {
+        if (parentSubs.every((sub) => sub.approvalStatus === QualityIndicatorApprovalStatus.Approved)) {
           result.push(parent);
           // 1 mẫu có thể có nhiều chỉ tiêu cha trùng key → chỉ thêm mỗi chỉ tiêu phụ 1 lần
-          subsByParentKey[parentKey].forEach((sub) => {
+          parentSubs.forEach((sub) => {
             if (!addedIds.has(sub.id)) {
               addedIds.add(sub.id);
               result.push(sub);
@@ -259,8 +215,7 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
     });
 
     subs.forEach((sub) => {
-      const parentKey = subParentKeyOf(sub);
-      const parentExists = parents.some((p) => parentKeyOf(p) === parentKey);
+      const parentExists = subParentIndex.candidatesOf(sub.id).length > 0;
       if (!parentExists && sub.approvalStatus === QualityIndicatorApprovalStatus.Approved) {
         if (!result.some((r) => r.id === sub.id)) result.push(sub);
       }

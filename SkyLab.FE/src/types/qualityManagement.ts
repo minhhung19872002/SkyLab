@@ -185,6 +185,8 @@ export interface QualityManagementIndicatorDto {
   sampleCode?: string;
   sampleName?: string;
   specimenTypeName?: string;
+  /** Nền mẫu của dòng chỉ tiêu — ghép chỉ tiêu phụ đúng dòng cha khi 1 chỉ tiêu + PP có nhiều dòng */
+  specimenTypeId?: string | null;
   indicatorId: string;
   indicatorCode?: string;
   indicatorName?: string;

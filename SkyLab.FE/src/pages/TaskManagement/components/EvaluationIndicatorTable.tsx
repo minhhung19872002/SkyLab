@@ -32,6 +32,7 @@ import {
 } from "../../../types/laboratoryTask";
 import { laboratoryTaskService } from "../../../services/laboratoryTaskService";
 import { IndicatorName } from "../../../components/common";
+import { buildSubParentIndex } from "../../../utils/subIndicatorParent";
 import "./EvaluationIndicatorTable.css";
 
 const { Text } = Typography;
@@ -155,6 +156,12 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
     visible: false,
   });
   const [supplementaryForm] = Form.useForm();
+
+  // Ghép chỉ tiêu phụ ↔ dòng cha (cùng mẫu + chỉ tiêu + PP; nhiều dòng cha → ưu tiên cùng nền mẫu)
+  const subParentIndex = useMemo(
+    () => buildSubParentIndex(indicators),
+    [indicators]
+  );
 
   // Filter indicators that need evaluation (Pending or CannotTest status)
   // Exclude sub-indicators only - Lab Hóa can work in parallel now
@@ -437,13 +444,19 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
 
   // Xoá chỉ tiêu phụ khỏi phiếu (chỉ tiêu cha giữ nguyên; hết chỉ tiêu phụ thì cha thành chỉ tiêu thường)
   const handleDeleteSubIndicator = (record: LaboratoryTaskIndicatorDto) => {
-    const isLastSub = !indicators.some(
-      (ind) =>
-        ind.id !== record.id &&
-        ind.parentIndicatorId === record.parentIndicatorId &&
-        ind.methodId === record.methodId &&
-        ind.sampleId === record.sampleId
-    );
+    const parentCandidates = subParentIndex.candidatesOf(record.id);
+    const isLastSub =
+      parentCandidates.length > 0
+        ? parentCandidates.every((pid) =>
+            subParentIndex.subsOf(pid).every((s) => s.id === record.id)
+          )
+        : !indicators.some(
+            (ind) =>
+              ind.id !== record.id &&
+              ind.parentIndicatorId === record.parentIndicatorId &&
+              ind.methodId === record.methodId &&
+              ind.sampleId === record.sampleId
+          );
 
     Modal.confirm({
       title: "Xác nhận xoá chỉ tiêu phụ",
@@ -766,38 +779,39 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
       status === IndicatorApprovalStatus.Pending ||
       status === IndicatorApprovalStatus.CannotTest;
 
+    const { displayParentBySubId } = subParentIndex;
+    const indicatorById = new Map(indicators.map((i) => [i.id, i]));
+    // Dòng cha (id) mà sub được hiển thị bên dưới; "" = mồ côi
+    const parentRowIdOf = (i: LaboratoryTaskIndicatorDto) =>
+      i.parentIndicatorId ? displayParentBySubId[i.id] ?? "" : i.id;
+
     const sorted = [...indicators].sort((a, b) => {
       // First, sort by sample code
       const sampleCompare = (a.sampleCode || "").localeCompare(b.sampleCode || "");
       if (sampleCompare !== 0) return sampleCompare;
 
       // Same sample - now group by parent/sub relationship + methodId
-      // Group key: for parent use indicatorId+methodId, for sub use parentIndicatorId+methodId
-      const aGroupKey = a.parentIndicatorId
-        ? makeGroupKey(a.parentIndicatorId, a.methodId)
-        : makeGroupKey(a.indicatorId, a.methodId);
-      const bGroupKey = b.parentIndicatorId
-        ? makeGroupKey(b.parentIndicatorId, b.methodId)
-        : makeGroupKey(b.indicatorId, b.methodId);
+      // Group key: for parent use indicatorId+methodId, for sub use parentIndicatorId+methodId,
+      // + id dòng cha để tách các dòng cha trùng chỉ tiêu + PP (khác nền mẫu/giá)
+      const aGroupKey = `${
+        a.parentIndicatorId
+          ? makeGroupKey(a.parentIndicatorId, a.methodId)
+          : makeGroupKey(a.indicatorId, a.methodId)
+      }#${parentRowIdOf(a)}`;
+      const bGroupKey = `${
+        b.parentIndicatorId
+          ? makeGroupKey(b.parentIndicatorId, b.methodId)
+          : makeGroupKey(b.indicatorId, b.methodId)
+      }#${parentRowIdOf(b)}`;
 
       // If they are in different groups within the same sample
       if (aGroupKey !== bGroupKey) {
         // Find the parent indicator of each group to determine priority
         const aParent = a.parentIndicatorId
-          ? indicators.find(
-              (i) =>
-                i.indicatorId === a.parentIndicatorId &&
-                i.sampleId === a.sampleId &&
-                i.methodId === a.methodId
-            )
+          ? indicatorById.get(parentRowIdOf(a))
           : a;
         const bParent = b.parentIndicatorId
-          ? indicators.find(
-              (i) =>
-                i.indicatorId === b.parentIndicatorId &&
-                i.sampleId === b.sampleId &&
-                i.methodId === b.methodId
-            )
+          ? indicatorById.get(parentRowIdOf(b))
           : b;
 
         // Sort groups by needs evaluation priority (parent's status determines group priority)
@@ -845,16 +859,18 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
         return item; // Parent indicator, no flags needed
       }
 
-      // Find siblings (sub-indicators with same parent AND same sample AND same methodId)
-      // Because the same parent indicator can appear in different samples/methods
+      // Find siblings (sub-indicators with same parent AND same sample AND same methodId
+      // AND cùng dòng cha hiển thị — tách khi 1 chỉ tiêu + PP có nhiều dòng cha)
       const parentId = item.parentIndicatorId;
       const sampleId = item.sampleId;
       const methodId = item.methodId;
+      const parentRowId = parentRowIdOf(item);
       const siblings = arr.filter(
         (i) =>
           i.parentIndicatorId === parentId &&
           i.sampleId === sampleId &&
-          i.methodId === methodId
+          i.methodId === methodId &&
+          parentRowIdOf(i) === parentRowId
       );
       const siblingIndex = siblings.findIndex((s) => s.id === item.id);
 
@@ -864,7 +880,7 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
         _isLastSub: siblingIndex === siblings.length - 1,
       };
     });
-  }, [indicators]);
+  }, [indicators, subParentIndex]);
 
   // Row selection configuration
   const rowSelection:

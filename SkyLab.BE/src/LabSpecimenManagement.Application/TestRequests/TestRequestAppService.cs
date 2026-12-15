@@ -4136,6 +4136,7 @@ public partial class TestRequestAppService :
                 SampleCode = sample.SampleCode,
                 SampleName = sample.SampleName,
                 SpecimenTypeName = specimenTypeName,
+                SpecimenTypeId = sampleIndicator.SpecimenTypeId,
                 IndicatorId = sampleIndicator.IndicatorId,
                 IndicatorCode = MasterDataSnapshotService.Pick(sampleIndicator.IndicatorCode, masterIndicator?.Code),
                 IndicatorName = MasterDataSnapshotService.Pick(sampleIndicator.IndicatorName, masterIndicator?.Name),

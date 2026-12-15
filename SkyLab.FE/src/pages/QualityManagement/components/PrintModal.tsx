@@ -35,6 +35,10 @@ import userService, { UserLookupDto } from "../../../services/userService";
 import { IndicatorName, PrintCopyCountAlert, EllipsisTooltip } from "../../../components/common";
 import RichTextEditor from "../../../components/common/RichTextEditor";
 import { evaluatePassFail, stripHtmlTags } from "../../../utils/formatters";
+import {
+  buildSubParentIndex,
+  orderOrphanSubsByGroup,
+} from "../../../utils/subIndicatorParent";
 import { ResultLanguage } from "../../../types/testRequest";
 import { noteService } from "../../../services/noteService";
 import { NoteDto } from "../../../types/note";
@@ -92,10 +96,6 @@ interface ProcessedIndicator extends QualityManagementIndicatorDto {
   _parentRowId: string | null;
 }
 
-// Helper: tạo composite key từ indicatorId + methodId
-const makeGroupKey = (indicatorId: string, methodId: string | null | undefined) =>
-  `${indicatorId}_${methodId || "no-method"}`;
-
 // Process indicators with parent-child hierarchy
 // FIX: Xử lý trường hợp có nhiều parents cùng indicatorId+methodId
 const processIndicatorsWithHierarchy = (
@@ -107,50 +107,15 @@ const processIndicatorsWithHierarchy = (
   const parents = indicators.filter((ind) => !ind.parentIndicatorId);
   const subs = indicators.filter((ind) => ind.parentIndicatorId);
 
-  // Group parents by indicatorId+methodId -> array of parents
-  const parentsByKey: Record<string, QualityManagementIndicatorDto[]> = {};
-  parents.forEach((p) => {
-    const key = makeGroupKey(p.indicatorId, p.methodId);
-    if (!parentsByKey[key]) {
-      parentsByKey[key] = [];
-    }
-    parentsByKey[key].push(p);
-  });
-
-  // Group subs by parentIndicatorId+methodId
-  const subsByKey: Record<string, QualityManagementIndicatorDto[]> = {};
-  subs.forEach((s) => {
-    const key = makeGroupKey(s.parentIndicatorId!, s.methodId);
-    if (!subsByKey[key]) {
-      subsByKey[key] = [];
-    }
-    subsByKey[key].push(s);
-  });
-
-  // Create sub-to-parent mapping: distribute subs evenly among parents with same key
-  const subToParentMapping: Record<string, string> = {};
-  const orphans: QualityManagementIndicatorDto[] = [];
-
-  Object.entries(subsByKey).forEach(([key, subList]) => {
-    const parentList = parentsByKey[key] || [];
-    if (parentList.length === 0) {
-      subList.forEach((sub) => {
-        subToParentMapping[sub.id] = "";
-        orphans.push(sub);
-      });
-    } else if (parentList.length === 1) {
-      subList.forEach((sub) => {
-        subToParentMapping[sub.id] = parentList[0].id;
-      });
-    } else {
-      const subsPerParent = Math.ceil(subList.length / parentList.length);
-      subList.forEach((sub, idx) => {
-        const parentIdx = Math.floor(idx / subsPerParent);
-        const safeParentIdx = Math.min(parentIdx, parentList.length - 1);
-        subToParentMapping[sub.id] = parentList[safeParentIdx].id;
-      });
-    }
-  });
+  // sub.id -> parent.id ("" = mồ côi). Theo từng mẫu → không so sampleId (như cũ);
+  // nhiều dòng cha cùng chỉ tiêu + PP → ưu tiên cùng nền mẫu, không khớp thì chia đều như cũ
+  const subToParentMapping = buildSubParentIndex(indicators, {
+    matchSample: false,
+  }).displayParentBySubId;
+  const orphans = orderOrphanSubsByGroup(
+    subs.filter((sub) => !subToParentMapping[sub.id]),
+    subs,
+  );
 
   // Build result: for each parent, add it and its assigned children
   parents.forEach((parent) => {
@@ -270,32 +235,9 @@ const PrintModal: React.FC<PrintModalProps> = ({
     // Separate parents and sub-indicators
     const parents = indicators.filter((ind) => !ind.parentIndicatorId);
     const subs = indicators.filter((ind) => ind.parentIndicatorId);
-    // Key phải kèm sampleId: nhiều mẫu cùng chỉ tiêu cha → không gom chỉ tiêu phụ của mẫu khác
-    const parentKeyOf = (p: QualityManagementIndicatorDto) =>
-      `${p.sampleId}|${makeGroupKey(p.indicatorId, p.methodId)}`;
-    const subParentKeyOf = (s: QualityManagementIndicatorDto) =>
-      `${s.sampleId}|${makeGroupKey(s.parentIndicatorId!, s.methodId)}`;
-
-    // Group sub-indicators by parentKey (sampleId + parentIndicatorId + methodId)
-    const subsByParentKey: Record<string, QualityManagementIndicatorDto[]> = {};
-    subs.forEach((sub) => {
-      const parentKey = subParentKeyOf(sub);
-      if (!subsByParentKey[parentKey]) {
-        subsByParentKey[parentKey] = [];
-      }
-      subsByParentKey[parentKey].push(sub);
-    });
-
-    // Find parent keys where ALL sub-indicators are approved
-    const fullyApprovedParentKeys = new Set<string>();
-    Object.entries(subsByParentKey).forEach(([parentKey, subList]) => {
-      const allSubsApproved = subList.every(
-        (sub) => sub.approvalStatus === QualityIndicatorApprovalStatus.Approved,
-      );
-      if (allSubsApproved) {
-        fullyApprovedParentKeys.add(parentKey);
-      }
-    });
+    // Sub ↔ dòng cha: cùng mẫu (nhiều mẫu cùng chỉ tiêu cha → không gom sub của mẫu khác) + chỉ tiêu + PP;
+    // 1 mẫu có nhiều dòng cha cùng chỉ tiêu + PP → ưu tiên dòng cùng nền mẫu
+    const subParentIndex = buildSubParentIndex(indicators);
 
     // Build result:
     // 1. Include parent indicators whose ALL subs are approved
@@ -306,15 +248,18 @@ const PrintModal: React.FC<PrintModalProps> = ({
 
     // Add parent indicators that have ALL subs approved
     parents.forEach((parent) => {
-      const parentKey = parentKeyOf(parent);
-      const hasSubIndicators = subsByParentKey[parentKey]?.length > 0;
+      const parentSubs = subParentIndex.subsOf(parent.id);
+      const hasSubIndicators = parentSubs.length > 0;
 
       if (hasSubIndicators) {
         // Parent has sub-indicators -> only include if ALL subs are approved
-        if (fullyApprovedParentKeys.has(parentKey)) {
+        const allSubsApproved = parentSubs.every(
+          (sub) => sub.approvalStatus === QualityIndicatorApprovalStatus.Approved,
+        );
+        if (allSubsApproved) {
           result.push(parent);
           // Also add all its sub-indicators — 1 mẫu có thể có nhiều chỉ tiêu cha trùng key → mỗi sub chỉ thêm 1 lần
-          subsByParentKey[parentKey].forEach((sub) => {
+          parentSubs.forEach((sub) => {
             if (!addedIds.has(sub.id)) {
               addedIds.add(sub.id);
               result.push(sub);
@@ -332,8 +277,7 @@ const PrintModal: React.FC<PrintModalProps> = ({
 
     // Add orphan sub-indicators (parent not in list) that are approved
     subs.forEach((sub) => {
-      const parentKey = subParentKeyOf(sub);
-      const parentExists = parents.some((p) => parentKeyOf(p) === parentKey);
+      const parentExists = subParentIndex.candidatesOf(sub.id).length > 0;
       if (
         !parentExists &&
         sub.approvalStatus === QualityIndicatorApprovalStatus.Approved

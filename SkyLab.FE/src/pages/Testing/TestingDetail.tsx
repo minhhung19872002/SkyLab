@@ -6,6 +6,7 @@ import { testResultValueService } from "../../services/testResultValueService";
 import { laboratoryTaskService } from "../../services/laboratoryTaskService";
 import { MethodLookupDto } from "../../types/laboratoryTask";
 import { getApiErrorMessage } from "../../utils/errorHandler";
+import { buildSubParentIndex } from "../../utils/subIndicatorParent";
 import {
   TestingDetailDto,
   TestingIndicatorDto,
@@ -1094,15 +1095,12 @@ const TestingDetail: React.FC = () => {
   const allGlobalSelectableIds = useMemo(() => {
     const result = new Map<string, string[]>();
     filteredSamples.forEach((sample) => {
-      const parentIndicatorIds = new Set(
-        sample.indicators
-          .filter((ind) => !!ind.parentIndicatorId)
-          .map((ind) => `${ind.parentIndicatorId}_${ind.methodId || ""}`)
-      );
+      // Dòng cha có chỉ tiêu phụ (cùng chỉ tiêu + PP; nhiều dòng cha → ưu tiên cùng nền mẫu)
+      const subParentIndex = buildSubParentIndex(sample.indicators, { matchSample: false });
       const selectableIds = sample.indicators
         .filter(
           (ind) =>
-            !parentIndicatorIds.has(`${ind.indicatorId}_${ind.methodId || ""}`) &&
+            !(!ind.parentIndicatorId && subParentIndex.hasSubs(ind.id)) &&
             ind.testingStatus !== IndicatorTestingStatus.Done &&
             ind.testingStatus !== IndicatorTestingStatus.Cancelled
         )
@@ -1181,18 +1179,15 @@ const TestingDetail: React.FC = () => {
     const idsToUpdate = new Set<string>();
     const rootIds = new Set<string>();
     detail.samples.forEach((sample) => {
+      const subParentIndex = buildSubParentIndex(sample.indicators, { matchSample: false });
       sample.indicators.forEach((ind) => {
         if (!allSelectedIds.has(ind.id) || ind.parentIndicatorId) return;
         if (!canBulkEditMethod(ind)) return;
         idsToUpdate.add(ind.id);
         rootIds.add(ind.id);
-        sample.indicators
-          .filter(
-            (i) =>
-              i.parentIndicatorId === ind.indicatorId &&
-              i.methodId === ind.methodId &&
-              canBulkEditMethod(i)
-          )
+        subParentIndex
+          .subsOf(ind.id)
+          .filter((i) => canBulkEditMethod(i))
           .forEach((sub) => idsToUpdate.add(sub.id));
       });
     });

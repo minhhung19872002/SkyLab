@@ -224,23 +224,41 @@ public partial class ResultFormAppService
 
             var items = new List<QT10ResultItem>();
 
-            // Chỉ tiêu con gom theo (chỉ tiêu cha, phương pháp) — cùng chỉ tiêu cha nhưng khác PP thì tách nhóm
-            var childGroups = sampleRows
-                .Where(r => r.Indicator?.ParentIndicatorId != null)
-                .GroupBy(r => (ParentId: r.Indicator!.ParentIndicatorId!.Value, r.Lti.MethodId))
+            // Chỉ tiêu con ghép dòng cha theo (chỉ tiêu cha, phương pháp) — cùng chỉ tiêu cha nhưng khác PP thì tách nhóm.
+            // 1 chỉ tiêu + cùng PP có nhiều dòng cha (khác nền mẫu) → con chỉ theo dòng cùng nền mẫu (SubIndicatorParentMatcher);
+            // mỗi mẫu + chỉ tiêu + PP chỉ 1 dòng cha → y hệt cách gom cũ.
+            var parentMatchRows = sampleRows
+                .Where(r => r.Indicator != null && r.Indicator.ParentIndicatorId == null)
+                .Select(r => new SubIndicatorParentMatcher.Row(
+                    r.Lti.Id, r.Si.TestRequestSampleId, r.Si.IndicatorId, null, r.Lti.MethodId, r.Si.SpecimenTypeId))
                 .ToList();
-            var handledChildGroups = new HashSet<(Guid, Guid?)>();
+            var childMatches = sampleRows
+                .Where(r => r.Indicator?.ParentIndicatorId != null)
+                .Select(r => new
+                {
+                    Row = r,
+                    ParentIds = SubIndicatorParentMatcher.FindParentCandidates(
+                            new SubIndicatorParentMatcher.Row(
+                                r.Lti.Id, r.Si.TestRequestSampleId, r.Si.IndicatorId,
+                                r.Indicator!.ParentIndicatorId, r.Lti.MethodId, r.Si.SpecimenTypeId),
+                            parentMatchRows)
+                        .Select(p => p.Id)
+                        .ToHashSet()
+                })
+                .ToList();
+            var handledChildIds = new HashSet<Guid>();
 
             foreach (var row in sampleRows
                          .Where(r => r.Indicator?.ParentIndicatorId == null)
                          .OrderBy(r => r.Indicator?.SortOrder ?? int.MaxValue))
             {
-                var children = row.Indicator == null
-                    ? null
-                    : childGroups.FirstOrDefault(g => g.Key.ParentId == row.Indicator.Id && g.Key.MethodId == row.Lti.MethodId);
-                if (children != null)
+                var children = childMatches
+                    .Where(m => row.Indicator != null && m.ParentIds.Contains(row.Lti.Id))
+                    .Select(m => m.Row)
+                    .ToList();
+                if (children.Count > 0)
                 {
-                    handledChildGroups.Add(children.Key);
+                    handledChildIds.UnionWith(children.Select(c => c.Lti.Id));
                     items.Add(new QT10ResultItem
                     {
                         LabSortOrder = LabSortOrderOf(children.First().Lti),
@@ -262,8 +280,10 @@ public partial class ResultFormAppService
             }
 
             // Chỉ tiêu con mà chỉ tiêu cha không được chọn in → vẫn hiển thị nhóm theo tên chỉ tiêu cha
-            foreach (var group in childGroups
-                         .Where(g => !handledChildGroups.Contains(g.Key))
+            foreach (var group in childMatches
+                         .Select(m => m.Row)
+                         .Where(c => !handledChildIds.Contains(c.Lti.Id))
+                         .GroupBy(c => (ParentId: c.Indicator!.ParentIndicatorId!.Value, c.Lti.MethodId))
                          .OrderBy(g => indicatorDict.GetValueOrDefault(g.Key.ParentId)?.SortOrder ?? int.MaxValue))
             {
                 var parent = indicatorDict.GetValueOrDefault(group.Key.ParentId);

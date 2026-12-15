@@ -66,6 +66,12 @@ public class QualityManagementIndicatorDto
     public string? SpecimenTypeName { get; set; }
 
     /// <summary>
+    /// Nền mẫu của dòng chỉ tiêu (TestRequestSampleIndicator.SpecimenTypeId) — để ghép chỉ tiêu phụ đúng dòng cha
+    /// khi 1 chỉ tiêu + cùng PP xuất hiện nhiều dòng (khác nền mẫu)
+    /// </summary>
+    public Guid? SpecimenTypeId { get; set; }
+
+    /// <summary>
     /// Indicator ID
     /// </summary>
     public Guid IndicatorId { get; set; }

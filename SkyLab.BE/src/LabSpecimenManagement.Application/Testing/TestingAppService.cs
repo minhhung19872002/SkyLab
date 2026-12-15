@@ -1744,6 +1744,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var sampleIndicatorMap = sampleIndicators.ToDictionary(si => si.Id, si => si.IndicatorId);
         // Cha/con chỉ xét trong cùng 1 mẫu: mẫu đã xoá hết chỉ tiêu phụ thì cha là chỉ tiêu thường
         var sampleIdMap = sampleIndicators.ToDictionary(si => si.Id, si => si.TestRequestSampleId);
+        var specimenTypeIdMap = sampleIndicators.ToDictionary(si => si.Id, si => si.SpecimenTypeId);
 
         // Bước 3: Lấy tất cả IndicatorIds
         var indicatorIds = sampleIndicatorMap.Values.Distinct().ToList();
@@ -1751,58 +1752,25 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         // Bước 4: Query tất cả Indicators một lần (gồm cả đã xóa mềm — giữ cấu trúc combo của phiếu cũ)
         var indicatorMap = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(indicatorIds);
 
-        // Bước 5: Xây dựng mapping taskIndicatorId -> indicatorId
-        var taskIndicatorToIndicatorId = new Dictionary<Guid, Guid>();
+        // Bước 5: Dòng (mẫu + chỉ tiêu + PP + nền mẫu) để ghép cha/con
+        var rows = new List<SubIndicatorParentMatcher.Row>();
         foreach (var ti in taskIndicators)
         {
-            if (sampleIndicatorMap.TryGetValue(ti.TestRequestSampleIndicatorId, out var indicatorId))
-            {
-                taskIndicatorToIndicatorId[ti.Id] = indicatorId;
-            }
+            if (!sampleIndicatorMap.TryGetValue(ti.TestRequestSampleIndicatorId, out var indicatorId)) continue;
+            rows.Add(new SubIndicatorParentMatcher.Row(
+                ti.Id,
+                sampleIdMap.GetValueOrDefault(ti.TestRequestSampleIndicatorId),
+                indicatorId,
+                indicatorMap.TryGetValue(indicatorId, out var indicator) ? indicator.ParentIndicatorId : null,
+                ti.MethodId,
+                specimenTypeIdMap.GetValueOrDefault(ti.TestRequestSampleIndicatorId)));
         }
 
-        // Bước 6: Xác định các parent indicators có children trong cùng task
-        // Composite key: sampleId + indicatorId + methodId
-        var parentIndicatorKeys = new HashSet<string>();
+        // Bước 6: Xác định các dòng cha có chỉ tiêu phụ trong cùng task
+        var parentRowIdsWithSubs = SubIndicatorParentMatcher.FindParentRowIdsWithSubs(rows);
 
-        // Tìm tất cả các parent indicator IDs từ các sub-indicators
-        foreach (var ti in taskIndicators)
-        {
-            if (!taskIndicatorToIndicatorId.TryGetValue(ti.Id, out var indicatorId)) continue;
-            if (!indicatorMap.TryGetValue(indicatorId, out var indicator)) continue;
-
-            if (indicator.ParentIndicatorId.HasValue)
-            {
-                // Đây là sub-indicator, đánh dấu parent của nó
-                var parentKey = $"{sampleIdMap.GetValueOrDefault(ti.TestRequestSampleIndicatorId)}_{indicator.ParentIndicatorId.Value}_{ti.MethodId}";
-                parentIndicatorKeys.Add(parentKey);
-            }
-        }
-
-        // Bước 7: Lọc ra các indicators cần tính status
-        // Loại bỏ các parent indicators có children (tức là có trong parentIndicatorKeys)
-        var result = new List<LaboratoryTaskIndicator>();
-        foreach (var ti in taskIndicators)
-        {
-            if (!taskIndicatorToIndicatorId.TryGetValue(ti.Id, out var indicatorId))
-            {
-                // Không tìm thấy mapping, vẫn giữ lại (edge case)
-                result.Add(ti);
-                continue;
-            }
-
-            var key = $"{sampleIdMap.GetValueOrDefault(ti.TestRequestSampleIndicatorId)}_{indicatorId}_{ti.MethodId}";
-            if (parentIndicatorKeys.Contains(key))
-            {
-                // Đây là parent indicator có children -> skip
-                continue;
-            }
-
-            // Đây là sub-indicator hoặc standalone indicator -> giữ lại
-            result.Add(ti);
-        }
-
-        return result;
+        // Bước 7: Loại bỏ các dòng cha có children; sub-indicator, standalone và dòng không tìm thấy mapping (edge case) giữ lại
+        return taskIndicators.Where(ti => !parentRowIdsWithSubs.Contains(ti.Id)).ToList();
     }
 
     /// <summary>
@@ -2434,6 +2402,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             Id = taskIndicator.Id,
             TestRequestSampleIndicatorId = taskIndicator.TestRequestSampleIndicatorId,
             IndicatorId = sampleIndicator?.IndicatorId ?? Guid.Empty,
+            SpecimenTypeId = sampleIndicator?.SpecimenTypeId,
             IndicatorName = MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, indicator?.Name),
             IndicatorFormattedName = MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorFormattedName, indicator?.FormattedName),
             MethodId = taskIndicator.MethodId,

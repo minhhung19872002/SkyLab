@@ -38,31 +38,12 @@ public partial class LaboratoryTaskAppService
         var subTaskIndicators = new List<LaboratoryTaskIndicator>();
         if (indicator != null && indicator.ParentIndicatorId == null)
         {
-            // This is a parent indicator - find all sub-indicators in master data
-            var subIndicatorIds = (await Snapshot.GetListIncludingDeletedAsync<Indicator>(
-                    i => i.ParentIndicatorId == indicator.Id))
-                .Select(i => i.Id)
-                .ToList();
-
-            if (subIndicatorIds.Any())
-            {
-                // Find all task indicators that are sub-indicators in the same task and sample
-                var allTaskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
-                    ti => ti.LaboratoryTaskId == task.Id);
-
-                foreach (var ti in allTaskIndicators)
-                {
-                    if (ti.Id == taskIndicator.Id) continue; // Skip the parent
-
-                    var si = await _sampleIndicatorRepository.FindAsync(ti.TestRequestSampleIndicatorId);
-                    if (si != null &&
-                        si.TestRequestSampleId == sampleIndicator.TestRequestSampleId && // Same sample
-                        subIndicatorIds.Contains(si.IndicatorId)) // Is a sub-indicator
-                    {
-                        subTaskIndicators.Add(ti);
-                    }
-                }
-            }
+            // This is a parent indicator - find its sub-indicators in the same task and sample
+            // (1 chỉ tiêu có nhiều dòng cha khác PP / nền mẫu → chỉ lấy sub của đúng dòng này)
+            var allTaskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
+                ti => ti.LaboratoryTaskId == task.Id);
+            var subParentRows = await BuildSubParentRowsAsync(allTaskIndicators);
+            subTaskIndicators = GetSubTaskIndicatorsOfParent(taskIndicator.Id, allTaskIndicators, subParentRows);
         }
 
         // Validate: Only QLKT or supporter can evaluate
@@ -262,10 +243,14 @@ public partial class LaboratoryTaskAppService
 
         var results = new List<LaboratoryTaskIndicatorDto>();
 
+        // Chỉ tiêu phụ đi theo dòng cha (như đổi PP từng dòng)
+        var allTaskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(ti => ti.LaboratoryTaskId == taskId);
+        var subParentRows = await BuildSubParentRowsAsync(allTaskIndicators);
+
         foreach (var item in input.Items)
         {
-            var taskIndicator = await _laboratoryTaskIndicatorRepository.FindAsync(item.IndicatorId);
-            if (taskIndicator == null || taskIndicator.LaboratoryTaskId != taskId)
+            var taskIndicator = allTaskIndicators.FirstOrDefault(ti => ti.Id == item.IndicatorId);
+            if (taskIndicator == null)
             {
                 continue;
             }
@@ -279,6 +264,19 @@ public partial class LaboratoryTaskAppService
 
             await RequestMethodChangeForIndicatorAsync(taskIndicator, item.NewMethodId, input.Reason);
             await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator, autoSave: true);
+
+            foreach (var subIndicator in GetSubTaskIndicatorsOfParent(taskIndicator.Id, allTaskIndicators, subParentRows))
+            {
+                if (subIndicator.ApprovalStatus != IndicatorApprovalStatus.Pending &&
+                    subIndicator.ApprovalStatus != IndicatorApprovalStatus.CannotTest)
+                {
+                    continue;
+                }
+
+                await RequestMethodChangeForIndicatorAsync(subIndicator, item.NewMethodId, input.Reason);
+                await _laboratoryTaskIndicatorRepository.UpdateAsync(subIndicator, autoSave: true);
+            }
+
             results.Add(await MapToIndicatorDtoWithHistoryAsync(taskIndicator));
         }
 
@@ -336,10 +334,14 @@ public partial class LaboratoryTaskAppService
 
         var results = new List<LaboratoryTaskIndicatorDto>();
 
+        // Chỉ tiêu phụ đi theo dòng cha (như từ chối TN từng dòng)
+        var allTaskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(ti => ti.LaboratoryTaskId == taskId);
+        var subParentRows = await BuildSubParentRowsAsync(allTaskIndicators);
+
         foreach (var indicatorId in input.IndicatorIds)
         {
-            var taskIndicator = await _laboratoryTaskIndicatorRepository.FindAsync(indicatorId);
-            if (taskIndicator == null || taskIndicator.LaboratoryTaskId != taskId)
+            var taskIndicator = allTaskIndicators.FirstOrDefault(ti => ti.Id == indicatorId);
+            if (taskIndicator == null)
             {
                 continue;
             }
@@ -353,6 +355,19 @@ public partial class LaboratoryTaskAppService
 
             await RejectIndicatorForTestingAsync(taskIndicator, input.Reason);
             await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator, autoSave: true);
+
+            foreach (var subIndicator in GetSubTaskIndicatorsOfParent(taskIndicator.Id, allTaskIndicators, subParentRows))
+            {
+                if (subIndicator.ApprovalStatus != IndicatorApprovalStatus.Pending &&
+                    subIndicator.ApprovalStatus != IndicatorApprovalStatus.CannotTest)
+                {
+                    continue;
+                }
+
+                await RejectIndicatorForTestingAsync(subIndicator, input.Reason);
+                await _laboratoryTaskIndicatorRepository.UpdateAsync(subIndicator, autoSave: true);
+            }
+
             results.Add(await MapToIndicatorDtoWithHistoryAsync(taskIndicator));
         }
 
@@ -480,6 +495,42 @@ public partial class LaboratoryTaskAppService
     #endregion
 
     #region Private Evaluation Helper Methods
+
+    /// <summary>Dựng dữ liệu ghép chỉ tiêu phụ ↔ dòng cha cho các dòng của 1 task (batch load TRSI + master).</summary>
+    private async Task<List<SubIndicatorParentMatcher.Row>> BuildSubParentRowsAsync(
+        IReadOnlyCollection<LaboratoryTaskIndicator> taskIndicators)
+    {
+        var sampleIndicatorIds = taskIndicators.Select(ti => ti.TestRequestSampleIndicatorId).Distinct().ToList();
+        var sampleIndicators = (await _sampleIndicatorRepository.GetListAsync(si => sampleIndicatorIds.Contains(si.Id)))
+            .ToDictionary(si => si.Id);
+        var masterIndicators = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(
+            sampleIndicators.Values.Select(si => si.IndicatorId).Distinct());
+
+        var rows = new List<SubIndicatorParentMatcher.Row>();
+        foreach (var ti in taskIndicators)
+        {
+            if (!sampleIndicators.TryGetValue(ti.TestRequestSampleIndicatorId, out var si)) continue;
+            rows.Add(new SubIndicatorParentMatcher.Row(
+                ti.Id,
+                si.TestRequestSampleId,
+                si.IndicatorId,
+                masterIndicators.GetValueOrDefault(si.IndicatorId)?.ParentIndicatorId,
+                ti.MethodId,
+                si.SpecimenTypeId));
+        }
+
+        return rows;
+    }
+
+    /// <summary>Các dòng chỉ tiêu phụ đi theo 1 dòng cha (xem <see cref="SubIndicatorParentMatcher.FindSubRowIdsOfParent"/>).</summary>
+    private static List<LaboratoryTaskIndicator> GetSubTaskIndicatorsOfParent(
+        Guid parentTaskIndicatorId,
+        IReadOnlyCollection<LaboratoryTaskIndicator> taskIndicators,
+        IReadOnlyCollection<SubIndicatorParentMatcher.Row> rows)
+    {
+        var subIds = SubIndicatorParentMatcher.FindSubRowIdsOfParent(parentTaskIndicatorId, rows).ToHashSet();
+        return taskIndicators.Where(ti => subIds.Contains(ti.Id)).ToList();
+    }
 
     /// <summary>
     /// Chấp nhận chỉ tiêu cho thử nghiệm

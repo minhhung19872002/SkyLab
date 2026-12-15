@@ -1735,25 +1735,20 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             allSampleIndicators.Select(si => si.IndicatorId));
 
         // Parent của combo chỉ dùng để nhóm hiển thị; tổng thực tế chỉ tính children và standalone.
-        var requestParentKeys = new HashSet<(Guid SampleId, Guid ParentIndicatorId, Guid? MethodId)>();
-        foreach (var sampleIndicator in allSampleIndicators)
-        {
-            if (masterIndicatorById.TryGetValue(sampleIndicator.IndicatorId, out var masterIndicator) &&
-                masterIndicator.ParentIndicatorId.HasValue)
-            {
-                requestParentKeys.Add((
-                    sampleIndicator.TestRequestSampleId,
-                    masterIndicator.ParentIndicatorId.Value,
-                    sampleIndicator.TestMethodId));
-            }
-        }
+        // Ghép cha/con theo mẫu + chỉ tiêu cha + PP (+ nền mẫu khi 1 chỉ tiêu cùng PP có nhiều dòng)
+        var requestParentRowIds = SubIndicatorParentMatcher.FindParentRowIdsWithSubs(allSampleIndicators
+            .Select(si => new SubIndicatorParentMatcher.Row(
+                si.Id,
+                si.TestRequestSampleId,
+                si.IndicatorId,
+                masterIndicatorById.GetValueOrDefault(si.IndicatorId)?.ParentIndicatorId,
+                si.TestMethodId,
+                si.SpecimenTypeId))
+            .ToList());
 
         var activeSampleIndicatorsByRequest = allSampleIndicators
             .Where(si => sampleById.ContainsKey(si.TestRequestSampleId))
-            .Where(si => !requestParentKeys.Contains((
-                si.TestRequestSampleId,
-                si.IndicatorId,
-                si.TestMethodId)))
+            .Where(si => !requestParentRowIds.Contains(si.Id))
             .ToLookup(si => sampleById[si.TestRequestSampleId].TestRequestId);
 
         // Pending/Approved cũng áp dụng cùng quy tắc loại parent combo.
@@ -1767,39 +1762,33 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 .ToDictionary(li => li.Id);
         var sampleIndicatorById = allSampleIndicators.ToDictionary(si => si.Id);
 
-        var qualityParentKeys = new HashSet<(Guid TaskId, Guid SampleId, Guid ParentIndicatorId, Guid? MethodId)>();
-        foreach (var qualityIndicator in allIndicators)
+        // Cha/con xét trong cùng QualityManagementTask (như key cũ TaskId + mẫu + chỉ tiêu cha + PP)
+        var qualityParentRowIds = new HashSet<Guid>();
+        foreach (var taskGroup in allIndicators.GroupBy(i => i.QualityManagementTaskId))
         {
-            if (!qualityLabIndicatorById.TryGetValue(qualityIndicator.LaboratoryTaskIndicatorId, out var labIndicator) ||
-                !sampleIndicatorById.TryGetValue(labIndicator.TestRequestSampleIndicatorId, out var sampleIndicator) ||
-                !masterIndicatorById.TryGetValue(sampleIndicator.IndicatorId, out var masterIndicator) ||
-                !masterIndicator.ParentIndicatorId.HasValue)
-            {
-                continue;
-            }
-
-            qualityParentKeys.Add((
-                qualityIndicator.QualityManagementTaskId,
-                sampleIndicator.TestRequestSampleId,
-                masterIndicator.ParentIndicatorId.Value,
-                labIndicator.MethodId));
-        }
-
-        var activeQualityIndicatorsByTask = allIndicators
-            .Where(qualityIndicator =>
+            var rows = new List<SubIndicatorParentMatcher.Row>();
+            foreach (var qualityIndicator in taskGroup)
             {
                 if (!qualityLabIndicatorById.TryGetValue(qualityIndicator.LaboratoryTaskIndicatorId, out var labIndicator) ||
                     !sampleIndicatorById.TryGetValue(labIndicator.TestRequestSampleIndicatorId, out var sampleIndicator))
                 {
-                    return true;
+                    continue;
                 }
 
-                return !qualityParentKeys.Contains((
-                    qualityIndicator.QualityManagementTaskId,
+                rows.Add(new SubIndicatorParentMatcher.Row(
+                    qualityIndicator.Id,
                     sampleIndicator.TestRequestSampleId,
                     sampleIndicator.IndicatorId,
-                    labIndicator.MethodId));
-            })
+                    masterIndicatorById.GetValueOrDefault(sampleIndicator.IndicatorId)?.ParentIndicatorId,
+                    labIndicator.MethodId,
+                    sampleIndicator.SpecimenTypeId));
+            }
+
+            qualityParentRowIds.UnionWith(SubIndicatorParentMatcher.FindParentRowIdsWithSubs(rows));
+        }
+
+        var activeQualityIndicatorsByTask = allIndicators
+            .Where(qualityIndicator => !qualityParentRowIds.Contains(qualityIndicator.Id))
             .ToLookup(i => i.QualityManagementTaskId);
 
         foreach (var task in tasks)
@@ -2130,6 +2119,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             SampleCode = sample.SampleCode,
             SampleName = sample.SampleName,
             SpecimenTypeName = specimenTypeName,
+            SpecimenTypeId = sampleIndicator.SpecimenTypeId,
             IndicatorId = sampleIndicator.IndicatorId,
             IndicatorCode = MasterDataSnapshotService.Pick(sampleIndicator.IndicatorCode, masterIndicator?.Code),
             IndicatorName = MasterDataSnapshotService.Pick(sampleIndicator.IndicatorName, masterIndicator?.Name),
@@ -2455,6 +2445,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                             x.Sample.SpecimenTypeName,
                             specimenTypeMap.TryGetValue(x.Sample.SpecimenTypeId.Value, out var specimenTypeName) ? specimenTypeName : null)
                         : null,
+                    SpecimenTypeId = x.SampleIndicator.SpecimenTypeId,
                     IndicatorId = x.SampleIndicator.IndicatorId,
                     IndicatorCode = MasterDataSnapshotService.Pick(x.SampleIndicator.IndicatorCode, masterIndicator?.Code),
                     IndicatorName = MasterDataSnapshotService.Pick(x.SampleIndicator.IndicatorName, masterIndicator?.Name),
@@ -2731,67 +2722,35 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         // Bước 4: Query tất cả SampleIndicators một lần
         var sampleIndicators = await _sampleIndicatorRepository.GetListAsync(
             si => sampleIndicatorIds.Contains(si.Id));
-        var sampleIndicatorMap = sampleIndicators.ToDictionary(si => si.Id, si => si.IndicatorId);
-        var sampleIdMap = sampleIndicators.ToDictionary(si => si.Id, si => si.TestRequestSampleId);
+        var sampleIndicatorById = sampleIndicators.ToDictionary(si => si.Id);
 
         // Bước 5: Lấy tất cả IndicatorIds
-        var indicatorIds = sampleIndicatorMap.Values.Distinct().ToList();
+        var indicatorIds = sampleIndicators.Select(si => si.IndicatorId).Distinct().ToList();
 
         // Bước 6: Query tất cả Master Indicators một lần (gồm cả đã xóa mềm — giữ cấu trúc combo của phiếu cũ)
         var indicatorMap = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(indicatorIds);
 
-        // Bước 7: Xây dựng mapping qualityIndicatorId -> (indicatorId, methodId)
-        var qualityIndicatorToInfo = new Dictionary<Guid, (Guid IndicatorId, Guid? MethodId, Guid SampleId)>();
+        // Bước 7: Dòng (mẫu + chỉ tiêu + PP + nền mẫu) để ghép cha/con (cha/con chỉ xét trong cùng 1 mẫu)
+        var rows = new List<SubIndicatorParentMatcher.Row>();
         foreach (var qi in qualityIndicators)
         {
             if (!labIndicatorMap.TryGetValue(qi.LaboratoryTaskIndicatorId, out var labInd)) continue;
-            if (!sampleIndicatorMap.TryGetValue(labInd.TestRequestSampleIndicatorId, out var indicatorId)) continue;
+            if (!sampleIndicatorById.TryGetValue(labInd.TestRequestSampleIndicatorId, out var si)) continue;
 
-            qualityIndicatorToInfo[qi.Id] = (indicatorId, labInd.MethodId, sampleIdMap.GetValueOrDefault(labInd.TestRequestSampleIndicatorId));
+            rows.Add(new SubIndicatorParentMatcher.Row(
+                qi.Id,
+                si.TestRequestSampleId,
+                si.IndicatorId,
+                indicatorMap.GetValueOrDefault(si.IndicatorId)?.ParentIndicatorId,
+                labInd.MethodId,
+                si.SpecimenTypeId));
         }
 
-        // Bước 8: Xác định các parent indicators có children trong cùng task
-        // Composite key: sampleId + indicatorId + methodId (cha/con chỉ xét trong cùng 1 mẫu)
-        var parentIndicatorKeys = new HashSet<string>();
+        // Bước 8: Xác định các dòng cha có chỉ tiêu phụ trong cùng task
+        var parentRowIdsWithSubs = SubIndicatorParentMatcher.FindParentRowIdsWithSubs(rows);
 
-        // Tìm tất cả các parent indicator IDs từ các sub-indicators
-        foreach (var qi in qualityIndicators)
-        {
-            if (!qualityIndicatorToInfo.TryGetValue(qi.Id, out var info)) continue;
-            if (!indicatorMap.TryGetValue(info.IndicatorId, out var indicator)) continue;
-
-            if (indicator.ParentIndicatorId.HasValue)
-            {
-                // Đây là sub-indicator, đánh dấu parent của nó
-                var parentKey = $"{info.SampleId}_{indicator.ParentIndicatorId.Value}_{info.MethodId}";
-                parentIndicatorKeys.Add(parentKey);
-            }
-        }
-
-        // Bước 9: Lọc ra các indicators cần tính status
-        // Loại bỏ các parent indicators có children (tức là có trong parentIndicatorKeys)
-        var result = new List<QualityManagementIndicator>();
-        foreach (var qi in qualityIndicators)
-        {
-            if (!qualityIndicatorToInfo.TryGetValue(qi.Id, out var info))
-            {
-                // Không tìm thấy mapping, vẫn giữ lại (edge case)
-                result.Add(qi);
-                continue;
-            }
-
-            var key = $"{info.SampleId}_{info.IndicatorId}_{info.MethodId}";
-            if (parentIndicatorKeys.Contains(key))
-            {
-                // Đây là parent indicator có children -> skip
-                continue;
-            }
-
-            // Đây là sub-indicator hoặc standalone indicator -> giữ lại
-            result.Add(qi);
-        }
-
-        return result;
+        // Bước 9: Loại bỏ các dòng cha có children; sub-indicator, standalone và dòng không tìm thấy mapping (edge case) giữ lại
+        return qualityIndicators.Where(qi => !parentRowIdsWithSubs.Contains(qi.Id)).ToList();
     }
 
     /// <summary>
@@ -2827,19 +2786,17 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var indicatorMap = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(
             sampleIndicators.Select(si => si.IndicatorId));
 
-        var parentKeys = new HashSet<(Guid SampleId, Guid ParentIndicatorId, Guid? MethodId)>();
-        foreach (var si in sampleIndicators)
-        {
-            if (indicatorMap.TryGetValue(si.IndicatorId, out var master) &&
-                master.ParentIndicatorId.HasValue)
-            {
-                parentKeys.Add((si.TestRequestSampleId, master.ParentIndicatorId.Value, si.TestMethodId));
-            }
-        }
+        var parentRowIds = SubIndicatorParentMatcher.FindParentRowIdsWithSubs(sampleIndicators
+            .Select(si => new SubIndicatorParentMatcher.Row(
+                si.Id,
+                si.TestRequestSampleId,
+                si.IndicatorId,
+                indicatorMap.GetValueOrDefault(si.IndicatorId)?.ParentIndicatorId,
+                si.TestMethodId,
+                si.SpecimenTypeId))
+            .ToList());
 
-        return sampleIndicators
-            .Where(si => !parentKeys.Contains((si.TestRequestSampleId, si.IndicatorId, si.TestMethodId)))
-            .Count();
+        return sampleIndicators.Count(si => !parentRowIds.Contains(si.Id));
     }
 
     #endregion

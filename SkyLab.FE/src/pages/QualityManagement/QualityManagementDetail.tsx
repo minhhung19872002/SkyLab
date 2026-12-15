@@ -28,6 +28,7 @@ import {
 } from "../../components/common/Icon";
 import { qualityManagementService } from "../../services/qualityManagementService";
 import { formatDate } from "../../utils/formatters";
+import { buildSubParentIndex } from "../../utils/subIndicatorParent";
 import {
   QualityManagementTaskDto,
   QualityManagementIndicatorDto,
@@ -409,19 +410,19 @@ const QualityManagementDetail: React.FC = () => {
     );
   }, [displayIndicators, indicatorFilter]);
 
+  // Ghép chỉ tiêu phụ ↔ dòng cha (cùng mẫu + chỉ tiêu + PP; nhiều dòng cha → ưu tiên cùng nền mẫu)
+  const subParentIndex = useMemo(
+    () => buildSubParentIndex(qualityIndicators),
+    [qualityIndicators]
+  );
+
   // Helper: check if an indicator is a parent with children in the list
   const isParentWithChildren = useCallback(
     (indicator: QualityManagementIndicatorDto): boolean => {
       if (indicator.parentIndicatorId) return false; // Đây là sub-indicator
-      // Kiểm tra xem có sub-indicators nào có parentIndicatorId === indicator.indicatorId AND cùng methodId
-      return qualityIndicators.some(
-        (ind) =>
-          ind.parentIndicatorId === indicator.indicatorId &&
-          ind.methodId === indicator.methodId &&
-          ind.sampleId === indicator.sampleId
-      );
+      return subParentIndex.hasSubs(indicator.id);
     },
-    [qualityIndicators]
+    [subParentIndex]
   );
 
   // Filter out parent indicators with children for counting

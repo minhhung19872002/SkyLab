@@ -67,6 +67,7 @@ import SupporterModal from "./components/SupporterModal";
 import SampleImagesDisplay from "./components/SampleImagesDisplay";
 import NoteModal, { NoteSaveInput } from "./components/NoteModal";
 import { getIndicatorSelectionMode, isIndicatorSelectable } from "./utils";
+import { buildSubParentIndex } from "../../utils/subIndicatorParent";
 import { PATH_ROUTES, STORAGE_KEYS } from "../../constants";
 import { useMultipleActionPermissions } from "../../hooks/useActionPermission";
 import { getApiErrorMessage } from "../../utils/errorHandler";
@@ -545,6 +546,12 @@ const TaskManagementDetail: React.FC = () => {
       .filter((sample) => sample.indicators.length > 0);
   }, [sampleList, indicatorFilter]);
 
+  // Ghép chỉ tiêu phụ ↔ dòng cha (cùng mẫu + chỉ tiêu + PP; 1 chỉ tiêu + PP nhiều dòng cha → ưu tiên cùng nền mẫu)
+  const subParentIndex = useMemo(
+    () => buildSubParentIndex(task?.indicators ?? []),
+    [task?.indicators],
+  );
+
   // Handlers
   const handleMethodChange = async (
     indicatorId: string,
@@ -561,13 +568,7 @@ const TaskManagementDetail: React.FC = () => {
     const affectedIndicatorIds = new Set<string>([indicatorId]);
 
     if (!indicator.parentIndicatorId) {
-      const subIndicators =
-        task?.indicators?.filter(
-          (ind) =>
-            ind.parentIndicatorId === indicator.indicatorId &&
-            ind.methodId === indicator.methodId &&
-            ind.sampleId === indicator.sampleId,
-        ) || [];
+      const subIndicators = subParentIndex.subsOf(indicator.id);
 
       subIndicators.forEach((sub) => affectedIndicatorIds.add(sub.id));
     }
@@ -772,13 +773,7 @@ const TaskManagementDetail: React.FC = () => {
     const indicator = task?.indicators?.find((ind) => ind.id === indicatorId);
     if (indicator && !indicator.parentIndicatorId) {
       // Find all sub-indicators that belong to this parent
-      const subIndicators =
-        task?.indicators?.filter(
-          (ind) =>
-            ind.parentIndicatorId === indicator.indicatorId &&
-            ind.methodId === indicator.methodId &&
-            ind.sampleId === indicator.sampleId,
-        ) || [];
+      const subIndicators = subParentIndex.subsOf(indicator.id);
       if (subIndicators.length > 0) {
         // Propagate technician to parent AND all sub-indicators
         setIndicatorChanges((prev) => {
@@ -1639,17 +1634,10 @@ const TaskManagementDetail: React.FC = () => {
   const isParentWithChildren = useCallback(
     (indicator: LaboratoryTaskIndicatorDto): boolean => {
       if (indicator.parentIndicatorId) return false; // Đây là sub-indicator
-      // Kiểm tra xem có sub-indicators nào có parentIndicatorId === indicator.indicatorId AND cùng methodId
-      return (
-        task?.indicators?.some(
-          (ind) =>
-            ind.parentIndicatorId === indicator.indicatorId &&
-            ind.methodId === indicator.methodId &&
-            ind.sampleId === indicator.sampleId,
-        ) ?? false
-      );
+      // Có chỉ tiêu phụ (cùng mẫu + PP, ưu tiên cùng nền mẫu khi trùng nhiều dòng cha) nhận dòng này làm cha
+      return subParentIndex.hasSubs(indicator.id);
     },
-    [task?.indicators],
+    [subParentIndex],
   );
 
   // Count indicators excluding parent indicators with children (for display purposes)
@@ -1771,29 +1759,17 @@ const TaskManagementDetail: React.FC = () => {
           rootIds.add(ind.id);
           continue;
         }
-        const parent = allIndicators.find(
-          (i) =>
-            !i.parentIndicatorId &&
-            i.indicatorId === ind.parentIndicatorId &&
-            i.methodId === ind.methodId &&
-            i.sampleId === ind.sampleId,
-        );
+        // Cha = dòng cha ứng viên đầu tiên (nhiều dòng cha cùng chỉ tiêu + PP → ưu tiên cùng nền mẫu)
+        const parentId = subParentIndex.candidatesOf(ind.id)[0];
         // Sub mồ côi (không có cha trong task) → đổi riêng chính nó
-        rootIds.add(parent?.id ?? ind.id);
+        rootIds.add(parentId ?? ind.id);
       }
 
       const idsToUpdate = new Set<string>(rootIds);
       rootIds.forEach((rootId) => {
         const root = allIndicators.find((i) => i.id === rootId);
         if (!root || root.parentIndicatorId) return;
-        allIndicators
-          .filter(
-            (i) =>
-              i.parentIndicatorId === root.indicatorId &&
-              i.methodId === root.methodId &&
-              i.sampleId === root.sampleId,
-          )
-          .forEach((s) => idsToUpdate.add(s.id));
+        subParentIndex.subsOf(root.id).forEach((s) => idsToUpdate.add(s.id));
       });
 
       if (idsToUpdate.size === 0) return;

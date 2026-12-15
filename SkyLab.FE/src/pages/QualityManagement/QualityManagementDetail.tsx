@@ -372,6 +372,25 @@ const QualityManagementDetail: React.FC = () => {
       ? task.allIndicators
       : qualityIndicators;
 
+  // In kết quả theo mẫu: mẫu còn chỉ tiêu chưa được QLCL duyệt thì không hiện trong modal In
+  const { printableIndicators, notPrintableSampleCodes } = useMemo(() => {
+    const notReady = new Set(task?.notReadyToPrintSampleIds ?? []);
+    const printable: QualityManagementIndicatorDto[] = [];
+    const hiddenCodes = new Set<string>();
+    qualityIndicators.forEach((ind) => {
+      if (!notReady.has(ind.sampleId)) {
+        printable.push(ind);
+      } else if (ind.approvalStatus === QualityIndicatorApprovalStatus.Approved) {
+        // Chỉ báo mẫu lẽ ra đã hiện trong modal (có chỉ tiêu đã duyệt)
+        hiddenCodes.add(ind.sampleCode || "");
+      }
+    });
+    return {
+      printableIndicators: printable,
+      notPrintableSampleCodes: [...hiddenCodes].filter(Boolean).sort(),
+    };
+  }, [qualityIndicators, task?.notReadyToPrintSampleIds]);
+
   const indicatorFilterOptions = useMemo(() => {
     const seen = new Map<string, string>();
     qualityIndicators.forEach(ind => {
@@ -791,7 +810,8 @@ const QualityManagementDetail: React.FC = () => {
         visible={printModalVisible}
         taskId={id!}
         testRequestId={task?.testRequestId}
-        indicators={qualityIndicators}
+        indicators={printableIndicators}
+        notPrintableSampleCodes={notPrintableSampleCodes}
         onCancel={() => setPrintModalVisible(false)}
         onSuccess={loadData}
       />
@@ -801,7 +821,8 @@ const QualityManagementDetail: React.FC = () => {
         visible={printMixedModalVisible}
         taskId={id!}
         testRequestId={task?.testRequestId}
-        indicators={qualityIndicators}
+        indicators={printableIndicators}
+        notPrintableSampleCodes={notPrintableSampleCodes}
         onCancel={() => setPrintMixedModalVisible(false)}
         onSuccess={loadData}
       />

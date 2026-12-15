@@ -744,7 +744,7 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
         </div>
       ) : approvedIndicators.length === 0 ? (
         <div style={{ textAlign: "center", padding: 40 }}>
-          <Text type="secondary">Không có chỉ tiêu nào đã được duyệt</Text>
+          <Text type="secondary">Không có mẫu nào được QLCL duyệt hết chỉ tiêu để in kết quả</Text>
         </div>
       ) : (
         <Row gutter={24}>

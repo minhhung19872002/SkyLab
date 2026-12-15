@@ -134,6 +134,11 @@ public class QualityManagementTaskDto : FullAuditedEntityDto<Guid>
     /// Danh sách đầy đủ tất cả chỉ tiêu của phiếu (bao gồm các chỉ tiêu chưa vào scope QLCL)
     /// </summary>
     public List<QualityManagementIndicatorDto> AllIndicators { get; set; } = new();
+
+    /// <summary>
+    /// Id các mẫu còn chỉ tiêu chưa được QLCL duyệt → không được in kết quả (chỉ có ở GetFullDetail)
+    /// </summary>
+    public List<Guid> NotReadyToPrintSampleIds { get; set; } = new();
 }
 
 /// <summary>

@@ -162,6 +162,8 @@ export interface QualityManagementTaskDto {
   latestIndicatorApprovalDate?: string;
   indicators?: QualityManagementIndicatorDto[];
   allIndicators?: QualityManagementIndicatorDto[];
+  /** Id các mẫu còn chỉ tiêu chưa được QLCL duyệt → không được in kết quả (chỉ có ở getFullDetail) */
+  notReadyToPrintSampleIds?: string[];
 
   // Audit fields
   creationTime?: string;

@@ -155,6 +155,7 @@ public partial class TestRequestAppService :
 
     /// <summary>Snapshot master data cho chứng từ (lazy, không đổi constructor)</summary>
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
+    private SampleResultPrintGuard PrintGuard => LazyServiceProvider.LazyGetRequiredService<SampleResultPrintGuard>();
 
     /// <summary>Admin sửa tên chỉ tiêu trên phiếu (lazy, không đổi constructor)</summary>
     private IndicatorNameEditor IndicatorNames => LazyServiceProvider.LazyGetRequiredService<IndicatorNameEditor>();
@@ -4042,7 +4043,8 @@ public partial class TestRequestAppService :
     #region Print Result Methods
 
     /// <summary>
-    /// Lấy danh sách chỉ tiêu đã duyệt của TestRequest (dùng cho In KQ)
+    /// Lấy danh sách chỉ tiêu đã duyệt của TestRequest (dùng cho In KQ).
+    /// Chỉ trả chỉ tiêu của các mẫu đã được QLCL duyệt TẤT CẢ chỉ tiêu (<see cref="SampleResultPrintGuard"/>).
     /// </summary>
     public async Task<List<QualityManagementIndicatorDto>> GetApprovedIndicatorsAsync(Guid id)
     {
@@ -4057,6 +4059,8 @@ public partial class TestRequestAppService :
             qualityTaskIds.Contains(i.QualityManagementTaskId) &&
             i.ApprovalStatus == QualityIndicatorApprovalStatus.Approved);
 
+        var notReadySampleIds = await PrintGuard.GetNotReadySampleIdsAsync(id);
+
         // Map to DTO
         var result = new List<QualityManagementIndicatorDto>();
         // Cache tên chỉ tiêu cha theo (mẫu, chỉ tiêu cha) - nhiều chỉ tiêu phụ cùng cha
@@ -4066,6 +4070,11 @@ public partial class TestRequestAppService :
             // Get LaboratoryTaskIndicator to access sample, indicator, method info
             var labIndicator = await _laboratoryTaskIndicatorRepository.GetAsync(indicator.LaboratoryTaskIndicatorId);
             var sampleIndicator = await _sampleIndicatorRepository.GetAsync(labIndicator.TestRequestSampleIndicatorId);
+            if (notReadySampleIds.Contains(sampleIndicator.TestRequestSampleId))
+            {
+                continue;
+            }
+
             var sample = await _sampleRepository.GetAsync(sampleIndicator.TestRequestSampleId);
             // Snapshot trước, master (kể cả đã xóa mềm) làm fallback — không throw khi danh mục đã bị xóa
             var masterIndicator = await Snapshot.FindIncludingDeletedAsync<Indicator>(sampleIndicator.IndicatorId);
@@ -4260,6 +4269,8 @@ public partial class TestRequestAppService :
             throw new Common.Exceptions.InvalidOperationException("Chỉ có thể in kết quả đã được duyệt.", "indicator");
         }
 
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(new[] { indicatorId });
+
         // Get quality task for this indicator
         var qualityTask = await _qualityTaskRepository.GetAsync(indicator.QualityManagementTaskId);
 
@@ -4317,6 +4328,8 @@ public partial class TestRequestAppService :
             }
             indicatorsToPrint.Add(indicator);
         }
+
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(indicatorIds);
 
         // Get first indicator to find quality task
         var firstIndicator = indicatorsToPrint.First();
@@ -4377,6 +4390,8 @@ public partial class TestRequestAppService :
                 throw new Common.Exceptions.InvalidOperationException("Chỉ có thể in kết quả đã được duyệt.", "indicator");
             indicatorsToPrint.Add(indicator);
         }
+
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
 
         var firstIndicator = indicatorsToPrint.First();
         var qualityTask = await _qualityTaskRepository.GetAsync(firstIndicator.QualityManagementTaskId);
@@ -4454,6 +4469,8 @@ public partial class TestRequestAppService :
                 throw new Common.Exceptions.InvalidOperationException("Chỉ có thể in kết quả đã được duyệt.", "indicator");
             }
         }
+
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
 
         // Get first indicator to find quality task
         var firstIndicator = qualityIndicators.First();

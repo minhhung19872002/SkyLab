@@ -38,6 +38,7 @@ import { evaluatePassFail, stripHtmlTags } from "../../../utils/formatters";
 import { ResultLanguage } from "../../../types/testRequest";
 import { noteService } from "../../../services/noteService";
 import { NoteDto } from "../../../types/note";
+import NotPrintableSamplesAlert from "./NotPrintableSamplesAlert";
 
 const { Text } = Typography;
 
@@ -55,7 +56,10 @@ export interface PrintMixedModalProps {
   taskId: string;
   /** Id TestRequest - dùng để lấy "Số bản" cho cảnh báo số bản in */
   testRequestId?: string;
+  /** Chỉ tiêu của các mẫu đã được QLCL duyệt hết (mẫu chưa duyệt hết đã bị loại ở màn cha) */
   indicators: QualityManagementIndicatorDto[];
+  /** Mã các mẫu bị ẩn vì còn chỉ tiêu chưa được QLCL duyệt */
+  notPrintableSampleCodes?: string[];
   onCancel: () => void;
   onSuccess?: () => void;
 }
@@ -180,6 +184,7 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
   taskId,
   testRequestId,
   indicators,
+  notPrintableSampleCodes,
   onCancel,
   onSuccess,
 }) => {
@@ -775,13 +780,16 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
         </Space>
       }
     >
+      {!loadingTemplates && (
+        <NotPrintableSamplesAlert sampleCodes={notPrintableSampleCodes} />
+      )}
       {loadingTemplates ? (
         <div style={{ textAlign: "center", padding: 40 }}>
           <Spin tip="Đang tải dữ liệu..." />
         </div>
       ) : approvedIndicatorIds.length === 0 ? (
         <div style={{ textAlign: "center", padding: 40 }}>
-          <Text type="secondary">Không có chỉ tiêu nào đã được duyệt</Text>
+          <Text type="secondary">Không có mẫu nào được QLCL duyệt hết chỉ tiêu để in kết quả</Text>
         </div>
       ) : (
         <Row gutter={24}>

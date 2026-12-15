@@ -55,6 +55,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
     /// <summary>Snapshot master data cho chứng từ (đọc tên ưu tiên snapshot, tra master gồm cả bản ghi đã xóa mềm)</summary>
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
+    private SampleResultPrintGuard PrintGuard => LazyServiceProvider.LazyGetRequiredService<SampleResultPrintGuard>();
 
     public QualityManagementAppService(
         IRepository<QualityManagementTask, Guid> taskRepository,
@@ -305,6 +306,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var task = await _taskRepository.GetAsync(id);
         var dto = await MapToDetailDtoAsync(task);
         dto.AllIndicators = await MapAllIndicatorsToDtoAsync(task);
+        dto.NotReadyToPrintSampleIds = (await PrintGuard.GetNotReadySampleIdsAsync(task.TestRequestId)).ToList();
         return dto;
     }
 
@@ -1085,6 +1087,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             throw new Common.Exceptions.InvalidOperationException("Chỉ có thể in kết quả đã được duyệt.", "indicator");
         }
 
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(new[] { indicatorId });
+
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(taskId, new List<Guid> { indicatorId });
 
@@ -1143,6 +1147,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             }
             indicatorsToPrint.Add(indicator);
         }
+
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(taskId, input.IndicatorIds);
@@ -1208,6 +1214,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 throw new Common.Exceptions.InvalidOperationException("Chỉ có thể in kết quả đã được duyệt.", "indicator");
             indicatorsToPrint.Add(indicator);
         }
+
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(taskId, input.IndicatorIds);
@@ -1308,6 +1316,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             }
             indicatorsToPrint.Add(indicator);
         }
+
+        await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
 
         // Build mapping: indicator -> (labId, labName, sampleId, sampleCode, sampleName)
         var indicatorMapping = new Dictionary<Guid, (Guid LabId, string LabName, Guid SampleId, string SampleCode, string SampleName)>();

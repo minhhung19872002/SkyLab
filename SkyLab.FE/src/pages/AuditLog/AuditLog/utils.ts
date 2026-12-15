@@ -2,7 +2,6 @@ import dayjs, { Dayjs } from "dayjs";
 import type { AuditLogFilterParams } from "../../../services/auditLogService";
 
 export type HttpMethodFilter = "all" | "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
-export type ResultFilter = "all" | "success" | "error";
 export type AuditLogSortField = "executionTime" | "executionDuration";
 export type AuditLogSortOrder = "ascend" | "descend";
 
@@ -10,7 +9,6 @@ export type AuditLogSortOrder = "ascend" | "descend";
 export interface AuditLogQuery {
   keyword: string;
   method: HttpMethodFilter;
-  result: ResultFilter;
   dateRange: [Dayjs, Dayjs] | null;
   page: number;
   pageSize: number;
@@ -24,7 +22,6 @@ export const SEARCH_DEBOUNCE_MS = 400;
 export const DEFAULT_QUERY: AuditLogQuery = {
   keyword: "",
   method: "all",
-  result: "all",
   dateRange: null,
   page: 1,
   pageSize: PAGE_SIZE_OPTIONS[0],
@@ -33,7 +30,7 @@ export const DEFAULT_QUERY: AuditLogQuery = {
 };
 
 export const HTTP_METHOD_OPTIONS: { value: HttpMethodFilter; label: string }[] = [
-  { value: "all", label: "Tất cả method" },
+  { value: "all", label: "Tất cả" },
   { value: "GET", label: "GET" },
   { value: "POST", label: "POST" },
   { value: "PUT", label: "PUT" },
@@ -41,14 +38,8 @@ export const HTTP_METHOD_OPTIONS: { value: HttpMethodFilter; label: string }[] =
   { value: "PATCH", label: "PATCH" },
 ];
 
-export const RESULT_OPTIONS: { value: ResultFilter; label: string }[] = [
-  { value: "all", label: "Tất cả kết quả" },
-  { value: "success", label: "Không lỗi" },
-  { value: "error", label: "Có lỗi" },
-];
-
 export const hasActiveFilters = (query: AuditLogQuery): boolean =>
-  query.keyword !== "" || query.method !== "all" || query.result !== "all" || query.dateRange !== null;
+  query.keyword !== "" || query.method !== "all" || query.dateRange !== null;
 
 export const toListParams = (query: AuditLogQuery): AuditLogFilterParams => ({
   skipCount: (query.page - 1) * query.pageSize,
@@ -56,7 +47,6 @@ export const toListParams = (query: AuditLogQuery): AuditLogFilterParams => ({
   sorting: `${query.sortField} ${query.sortOrder === "ascend" ? "asc" : "desc"}`,
   filter: query.keyword || undefined,
   httpMethod: query.method === "all" ? undefined : query.method,
-  hasException: query.result === "all" ? undefined : query.result === "error",
   startTime: query.dateRange ? query.dateRange[0].startOf("day").toISOString() : undefined,
   endTime: query.dateRange ? query.dateRange[1].endOf("day").toISOString() : undefined,
 });

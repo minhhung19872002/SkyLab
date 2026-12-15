@@ -12,7 +12,6 @@ import {
   AuditLogQuery,
   DEFAULT_QUERY,
   HttpMethodFilter,
-  ResultFilter,
   SEARCH_DEBOUNCE_MS,
   hasActiveFilters,
   toListParams,
@@ -104,17 +103,8 @@ const AuditLogPage: React.FC = () => {
     setQuery((q) => ({ ...q, method, page: 1 }));
   }, []);
 
-  const handleResultChange = useCallback((result: ResultFilter) => {
-    setQuery((q) => ({ ...q, result, page: 1 }));
-  }, []);
-
   const handleDateRangeChange = useCallback((dateRange: [Dayjs, Dayjs] | null) => {
     setQuery((q) => ({ ...q, dateRange, page: 1 }));
-  }, []);
-
-  const handleResetFilters = useCallback(() => {
-    setSearchText("");
-    setQuery((q) => ({ ...DEFAULT_QUERY, pageSize: q.pageSize }));
   }, []);
 
   const handleRefresh = useCallback(async () => {
@@ -173,9 +163,7 @@ const AuditLogPage: React.FC = () => {
       onSearchTextChange={setSearchText}
       onSearch={handleSearch}
       onMethodChange={handleMethodChange}
-      onResultChange={handleResultChange}
       onDateRangeChange={handleDateRangeChange}
-      onResetFilters={handleResetFilters}
       onRefresh={handleRefresh}
       onTableChange={handleTableChange}
       onViewDetail={handleViewDetail}

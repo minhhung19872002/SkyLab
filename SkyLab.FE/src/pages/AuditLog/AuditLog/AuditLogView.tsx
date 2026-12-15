@@ -1,13 +1,14 @@
 import React from "react";
 import { Card, Space, Tag } from "antd";
 import { Dayjs } from "dayjs";
-import { HistoryOutlined } from "../../../components/common/Icon";
+import { HistoryOutlined, ReloadOutlined } from "../../../components/common/Icon";
+import AsyncSubmitButton from "../../../components/common/AsyncSubmitButton";
 import type { AuditLogDto, AuditLogStatisticsDto } from "../../../services/auditLogService";
 import AuditLogStatsCards from "./AuditLogStatsCards";
 import AuditLogToolbar from "./AuditLogToolbar";
 import AuditLogTable, { AuditLogTableChange } from "./AuditLogTable";
 import AuditLogDetailModal from "./AuditLogDetailModal";
-import { AuditLogQuery, HttpMethodFilter, ResultFilter } from "./utils";
+import { AuditLogQuery, HttpMethodFilter } from "./utils";
 import "../../../styles/ListCard.css";
 
 export interface AuditLogViewProps {
@@ -29,9 +30,8 @@ export interface AuditLogViewProps {
   onSearchTextChange: (value: string) => void;
   onSearch: (value: string) => void;
   onMethodChange: (value: HttpMethodFilter) => void;
-  onResultChange: (value: ResultFilter) => void;
   onDateRangeChange: (value: [Dayjs, Dayjs] | null) => void;
-  onResetFilters: () => void;
+  /** Tải lại danh sách + thống kê, giữ nguyên bộ lọc. Không ném lỗi. */
   onRefresh: () => Promise<void>;
   onTableChange: (change: AuditLogTableChange) => void;
   onViewDetail: (record: AuditLogDto) => void;
@@ -62,20 +62,18 @@ const AuditLogView: React.FC<AuditLogViewProps> = (props) => (
           </Tag>
         </Space>
       }
+      extra={
+        <AsyncSubmitButton type="default" icon={<ReloadOutlined />} label={null} onSubmit={props.onRefresh} />
+      }
     >
       <AuditLogToolbar
         searchText={props.searchText}
         method={props.query.method}
-        result={props.query.result}
         dateRange={props.query.dateRange}
-        canResetFilters={props.isFiltering || props.searchText !== ""}
         onSearchTextChange={props.onSearchTextChange}
         onSearch={props.onSearch}
         onMethodChange={props.onMethodChange}
-        onResultChange={props.onResultChange}
         onDateRangeChange={props.onDateRangeChange}
-        onResetFilters={props.onResetFilters}
-        onRefresh={props.onRefresh}
       />
 
       <AuditLogTable

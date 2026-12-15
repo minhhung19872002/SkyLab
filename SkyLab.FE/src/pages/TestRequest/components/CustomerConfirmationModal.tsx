@@ -308,6 +308,12 @@ const CustomerConfirmationModal: React.FC<CustomerConfirmationModalProps> = ({
           <Text type="secondary" style={{ fontSize: 12 }}>
             {record.indicatorCode}
           </Text>
+          {!!record.subIndicatorNames?.length && (
+            <div style={{ fontSize: 12, marginTop: 4 }}>
+              <Text type="secondary">Gồm chỉ tiêu phụ: </Text>
+              <Text>{record.subIndicatorNames.join(", ")}</Text>
+            </div>
+          )}
         </div>
       ),
     },

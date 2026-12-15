@@ -37,18 +37,18 @@ public partial class TestRequestAppService
 
         foreach (var task in tasks)
         {
-            // Get all indicators that need customer confirmation
-            // Status: MethodChangeRequested, TestingRejected, or SupplementaryRequested AND not yet confirmed
-            var taskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
-                ti => ti.LaboratoryTaskId == task.Id &&
-                      !ti.CustomerConfirmationDate.HasValue && // Chưa được xác nhận
-                      (ti.ApprovalStatus == IndicatorApprovalStatus.MethodChangeRequested ||
-                       ti.ApprovalStatus == IndicatorApprovalStatus.TestingRejected ||
-                       ti.ApprovalStatus == IndicatorApprovalStatus.SupplementaryRequested));
+            var taskIndicators = await GetIndicatorsAwaitingCustomerConfirmationAsync(task.Id);
 
-            foreach (var indicator in taskIndicators)
+            // Chỉ tiêu phụ chỉ để chia nhỏ kết quả → KH chỉ xác nhận ở chỉ tiêu cha, con đi theo cha
+            var subsByParent = await GroupFollowingSubIndicatorsAsync(taskIndicators);
+            var followingSubIds = subsByParent.Values.SelectMany(x => x).Select(x => x.TaskIndicator.Id).ToHashSet();
+
+            foreach (var indicator in taskIndicators.Where(ti => !followingSubIds.Contains(ti.Id)))
             {
                 var dto = await MapToIndicatorPendingConfirmationDtoAsync(indicator, task);
+                dto.SubIndicatorNames = subsByParent.TryGetValue(indicator.Id, out var subs)
+                    ? subs.Select(x => x.Name).ToList()
+                    : new List<string>();
                 result.Add(dto);
             }
         }
@@ -83,9 +83,11 @@ public partial class TestRequestAppService
             throw new ValidationException("indicatorId", "Chỉ tiêu không thuộc phiếu yêu cầu này");
         }
 
-        // Process confirmation based on current status
-        await ProcessIndicatorConfirmationAsync(taskIndicator, input.Confirmed);
-        await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator);
+        // Gom chỉ tiêu phụ TRƯỚC khi xử lý cha (xử lý xong cha đổi trạng thái, không ghép được nữa)
+        var subsByParent = await GroupFollowingSubIndicatorsAsync(
+            await GetIndicatorsAwaitingCustomerConfirmationAsync(task.Id));
+
+        await ConfirmIndicatorWithSubsAsync(taskIndicator, input.Confirmed, subsByParent);
 
         // Update task and TR status after confirmation
         await UpdateTaskAndTestRequestStatusAfterConfirmationAsync(task, testRequest);
@@ -117,18 +119,29 @@ public partial class TestRequestAppService
 
         var results = new List<IndicatorPendingConfirmationDto>();
         var affectedTasks = new HashSet<Guid>();
+        var processedIds = new HashSet<Guid>();
+        // Gom chỉ tiêu phụ theo task, tính 1 lần trước khi xử lý chỉ tiêu nào của task đó
+        var subsByParentPerTask = new Dictionary<Guid, Dictionary<Guid, List<FollowingSubIndicator>>>();
 
-        foreach (var indicatorId in input.IndicatorIds)
+        foreach (var indicatorId in input.IndicatorIds.Distinct())
         {
+            if (processedIds.Contains(indicatorId)) continue; // Đã xử lý theo chỉ tiêu cha
+
             var taskIndicator = await _laboratoryTaskIndicatorRepository.FindAsync(indicatorId);
             if (taskIndicator == null) continue;
 
             var task = await _laboratoryTaskRepository.GetAsync(taskIndicator.LaboratoryTaskId);
             if (task.TestRequestId != id) continue;
 
-            // Process confirmation
-            await ProcessIndicatorConfirmationAsync(taskIndicator, input.Confirmed);
-            await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator);
+            if (!subsByParentPerTask.TryGetValue(task.Id, out var subsByParent))
+            {
+                subsByParent = await GroupFollowingSubIndicatorsAsync(
+                    await GetIndicatorsAwaitingCustomerConfirmationAsync(task.Id));
+                subsByParentPerTask[task.Id] = subsByParent;
+            }
+
+            var handledIds = await ConfirmIndicatorWithSubsAsync(taskIndicator, input.Confirmed, subsByParent);
+            processedIds.UnionWith(handledIds);
 
             affectedTasks.Add(task.Id);
             results.Add(await MapToIndicatorPendingConfirmationDtoAsync(taskIndicator, task));
@@ -150,6 +163,96 @@ public partial class TestRequestAppService
     #endregion
 
     #region Private Confirmation Helper Methods
+
+    /// <summary>Chỉ tiêu phụ đi theo chỉ tiêu cha khi KH xác nhận</summary>
+    private sealed record FollowingSubIndicator(LaboratoryTaskIndicator TaskIndicator, string Name);
+
+    /// <summary>
+    /// Chỉ tiêu của task đang chờ KH xác nhận (đổi PP / từ chối TN / YC bổ sung) và chưa được xác nhận
+    /// </summary>
+    private async Task<List<LaboratoryTaskIndicator>> GetIndicatorsAwaitingCustomerConfirmationAsync(Guid taskId)
+    {
+        return await _laboratoryTaskIndicatorRepository.GetListAsync(
+            ti => ti.LaboratoryTaskId == taskId &&
+                  !ti.CustomerConfirmationDate.HasValue &&
+                  (ti.ApprovalStatus == IndicatorApprovalStatus.MethodChangeRequested ||
+                   ti.ApprovalStatus == IndicatorApprovalStatus.TestingRejected ||
+                   ti.ApprovalStatus == IndicatorApprovalStatus.SupplementaryRequested));
+    }
+
+    /// <summary>
+    /// Gom chỉ tiêu phụ theo chỉ tiêu cha (key = Id dòng công việc của cha).
+    /// Con chỉ đi theo cha khi cha cũng đang chờ KH xác nhận, cùng mẫu, cùng trạng thái;
+    /// con "mồ côi" (cha không còn chờ xác nhận) không nằm trong kết quả → vẫn hiện riêng để xử lý.
+    /// </summary>
+    private async Task<Dictionary<Guid, List<FollowingSubIndicator>>> GroupFollowingSubIndicatorsAsync(
+        List<LaboratoryTaskIndicator> awaitingIndicators)
+    {
+        var result = new Dictionary<Guid, List<FollowingSubIndicator>>();
+        if (awaitingIndicators.Count < 2)
+        {
+            return result;
+        }
+
+        var sampleIndicatorIds = awaitingIndicators.Select(ti => ti.TestRequestSampleIndicatorId).Distinct().ToList();
+        var sampleIndicators = (await _sampleIndicatorRepository.GetListAsync(si => sampleIndicatorIds.Contains(si.Id)))
+            .ToDictionary(si => si.Id);
+        var masterIndicators = await Snapshot.GetDictionaryIncludingDeletedAsync<MasterData.Indicator>(
+            sampleIndicators.Values.Select(si => si.IndicatorId));
+
+        foreach (var sub in awaitingIndicators)
+        {
+            if (!sampleIndicators.TryGetValue(sub.TestRequestSampleIndicatorId, out var subSi)) continue;
+            if (!masterIndicators.TryGetValue(subSi.IndicatorId, out var subMaster)) continue;
+            if (subMaster.ParentIndicatorId == null) continue;
+
+            var parent = awaitingIndicators.FirstOrDefault(p =>
+                p.Id != sub.Id &&
+                p.ApprovalStatus == sub.ApprovalStatus &&
+                sampleIndicators.TryGetValue(p.TestRequestSampleIndicatorId, out var parentSi) &&
+                parentSi.TestRequestSampleId == subSi.TestRequestSampleId &&
+                parentSi.IndicatorId == subMaster.ParentIndicatorId);
+            if (parent == null) continue;
+
+            if (!result.TryGetValue(parent.Id, out var subs))
+            {
+                subs = new List<FollowingSubIndicator>();
+                result[parent.Id] = subs;
+            }
+            subs.Add(new FollowingSubIndicator(
+                sub,
+                MasterData.Snapshots.MasterDataSnapshotService.Pick(subSi.IndicatorName, subMaster.Name) ?? ""));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Xác nhận 1 chỉ tiêu; nếu là chỉ tiêu cha thì áp dụng cùng kết quả cho các chỉ tiêu phụ đi theo.
+    /// Trả về Id các dòng đã xử lý (cha + con).
+    /// </summary>
+    private async Task<List<Guid>> ConfirmIndicatorWithSubsAsync(
+        LaboratoryTaskIndicator taskIndicator,
+        bool confirmed,
+        Dictionary<Guid, List<FollowingSubIndicator>> subsByParent)
+    {
+        var handledIds = new List<Guid> { taskIndicator.Id };
+
+        await ProcessIndicatorConfirmationAsync(taskIndicator, confirmed);
+        await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator);
+
+        if (subsByParent.TryGetValue(taskIndicator.Id, out var subs))
+        {
+            foreach (var sub in subs)
+            {
+                await ProcessIndicatorConfirmationAsync(sub.TaskIndicator, confirmed);
+                await _laboratoryTaskIndicatorRepository.UpdateAsync(sub.TaskIndicator);
+                handledIds.Add(sub.TaskIndicator.Id);
+            }
+        }
+
+        return handledIds;
+    }
 
     /// <summary>
     /// Xử lý xác nhận cho từng chỉ tiêu dựa trên trạng thái hiện tại

@@ -414,6 +414,11 @@ public class IndicatorPendingConfirmationDto
     /// Người yêu cầu bổ sung
     /// </summary>
     public string? SupplementaryRequestedByName { get; set; }
+
+    /// <summary>
+    /// Tên các chỉ tiêu phụ đi theo chỉ tiêu cha này (xác nhận cha thì con áp dụng cùng kết quả)
+    /// </summary>
+    public List<string> SubIndicatorNames { get; set; } = new();
 }
 
 /// <summary>

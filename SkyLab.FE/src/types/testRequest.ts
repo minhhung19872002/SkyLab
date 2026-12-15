@@ -819,6 +819,7 @@ export interface IndicatorPendingConfirmationDto {
   supplementaryRequestReason?: string;  // Lý do yêu cầu bổ sung
   supplementaryRequestDate?: string;    // Ngày yêu cầu bổ sung
   supplementaryRequestedByName?: string; // Tên người yêu cầu bổ sung
+  subIndicatorNames?: string[];         // Chỉ tiêu phụ đi theo chỉ tiêu cha (xác nhận cha → con theo cha)
 }
 
 // DTO for BPGN to confirm a single indicator

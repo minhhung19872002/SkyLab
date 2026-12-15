@@ -417,7 +417,8 @@ public class ImportController : LabSpecimenManagementController
 
     /// <summary>
     /// Get template for importing Specimens in TestRequestForm
-    /// Template columns: Loại mẫu, Tên mẫu, Lượng mẫu, Chỉ tiêu kiểm nghiệm, Tình trạng mẫu, Phương pháp, Địa chỉ lấy mẫu
+    /// Template columns: Loại mẫu, Tên mẫu, Lượng mẫu, Chỉ tiêu kiểm nghiệm, Tình trạng mẫu, Phương pháp, Địa chỉ lấy mẫu,
+    /// Số mẫu lấy, Mã vùng trồng, Mã đóng gói, Biển số xe, Số rơ-moóc, Số container
     /// </summary>
     [HttpGet("specimens-for-test-request/template")]
     [Authorize]

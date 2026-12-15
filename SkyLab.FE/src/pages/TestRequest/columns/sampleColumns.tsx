@@ -10,12 +10,27 @@ interface SampleColumnsProps {
   isTestRequestCancelled?: boolean;
   /** Cột "Địa chỉ lấy mẫu" đã bỏ khỏi form mới — chỉ hiện khi phiếu cũ có dữ liệu */
   showSamplingAddress?: boolean;
+  /** Cột "Mã truy xuất" (vùng trồng, đóng gói, xe, rơ-moóc, container) — chỉ hiện khi phiếu có dữ liệu */
+  showExtraCodes?: boolean;
 }
+
+const EXTRA_CODE_LABELS: [keyof TestRequestSampleDto, string][] = [
+  ["orchardCode", "Vùng trồng"],
+  ["packingHouseCode", "Đóng gói"],
+  ["truckPlateNumber", "Biển số xe"],
+  ["trailerNumber", "Rơ-moóc"],
+  ["containerNumber", "Container"],
+];
+
+/** Phiếu có ít nhất 1 mẫu nhập mã truy xuất */
+export const hasSampleExtraCodes = (samples: TestRequestSampleDto[] | undefined) =>
+  (samples || []).some((s) => EXTRA_CODE_LABELS.some(([field]) => String(s[field] ?? "").trim()));
 
 export const getSampleColumns = ({
   onViewImages,
   isTestRequestCancelled = false,
   showSamplingAddress = false,
+  showExtraCodes = false,
 }: SampleColumnsProps): ColumnsType<TestRequestSampleDto> => [
   {
     title: "STT",
@@ -95,6 +110,36 @@ export const getSampleColumns = ({
     width: 80,
     render: (value: string) => value || "-",
   },
+  {
+    title: "Số mẫu lấy",
+    dataIndex: "takenSampleCount",
+    key: "takenSampleCount",
+    width: 80,
+    align: "center" as const,
+    render: (value?: number | null) => value ?? "-",
+  },
+  ...(showExtraCodes
+    ? [
+        {
+          title: "Mã truy xuất",
+          key: "extraCodes",
+          width: 200,
+          render: (_: unknown, record: TestRequestSampleDto) => {
+            const lines = EXTRA_CODE_LABELS.filter(([field]) => String(record[field] ?? "").trim());
+            if (lines.length === 0) return "-";
+            return (
+              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                {lines.map(([field, label]) => (
+                  <span key={field}>
+                    <span style={{ color: "#8c8c8c" }}>{label}:</span> {String(record[field])}
+                  </span>
+                ))}
+              </div>
+            );
+          },
+        },
+      ]
+    : []),
   {
     title: "Tình trạng mẫu",
     dataIndex: "statusText",

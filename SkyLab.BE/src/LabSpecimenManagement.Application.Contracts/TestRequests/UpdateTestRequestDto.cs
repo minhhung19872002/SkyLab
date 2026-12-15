@@ -235,7 +235,7 @@ public class ChangeHistoryItemDto
     public string NewValue { get; set; } = string.Empty;
 }
 
-public class UpdateTestRequestSampleDto
+public class UpdateTestRequestSampleDto : ISampleExtraInfo
 {
     public Guid? Id { get; set; } // null for new samples
 
@@ -293,6 +293,30 @@ public class UpdateTestRequestSampleDto
     /// Khi true, Lab Vi Sinh sẽ xử lý trước, sau đó gửi mẫu cho Lab Hóa
     /// </summary>
     public bool IsSharedSample { get; set; }
+
+    /// <summary>Số mẫu lấy (bắt buộc trên form; không gửi → mẫu cũ giữ nguyên, mẫu mới = 1)</summary>
+    [Range(1, int.MaxValue, ErrorMessage = "Số mẫu lấy phải là số nguyên lớn hơn 0")]
+    public int? TakenSampleCount { get; set; }
+
+    /// <summary>Mã vùng trồng / Orchard Code</summary>
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? OrchardCode { get; set; }
+
+    /// <summary>Mã đóng gói / Packing house Code</summary>
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? PackingHouseCode { get; set; }
+
+    /// <summary>Biển số xe / Truck plate number</summary>
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? TruckPlateNumber { get; set; }
+
+    /// <summary>Số rơ-moóc / Trailer number</summary>
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? TrailerNumber { get; set; }
+
+    /// <summary>Số container / Container number</summary>
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? ContainerNumber { get; set; }
 }
 
 public class UpdateTestRequestSampleIndicatorDto

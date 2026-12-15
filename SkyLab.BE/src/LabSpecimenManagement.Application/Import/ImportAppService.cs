@@ -4480,6 +4480,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
 
         // Group rows by SampleName
         var specimenMap = new Dictionary<string, SpecimenImportPreviewItem>(StringComparer.OrdinalIgnoreCase);
+        var specimensWithTakenCount = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         for (int i = 0; i < rows.Count; i++)
         {
@@ -4567,6 +4568,55 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 AddRowError(rowErrors, rowNumber, "Phương pháp là bắt buộc");
             }
 
+            // Validate "Số mẫu lấy": trống = 1, có nhập thì phải là số nguyên ≥ 1
+            int? takenSampleCount = null;
+            var takenSampleCountText = row.TakenSampleCountText?.Trim();
+            if (!string.IsNullOrEmpty(takenSampleCountText))
+            {
+                if (TryParseTakenSampleCount(takenSampleCountText, out var parsedCount))
+                {
+                    takenSampleCount = parsedCount;
+                }
+                else
+                {
+                    rowHasError = true;
+                    const string errorMsg = "Số mẫu lấy phải là số nguyên lớn hơn 0";
+                    validationResult.Errors.Add(new ImportRowError
+                    {
+                        RowNumber = rowNumber,
+                        ColumnName = "Số mẫu lấy",
+                        ErrorMessage = errorMsg,
+                        Value = takenSampleCountText
+                    });
+                    AddRowError(rowErrors, rowNumber, errorMsg);
+                }
+            }
+
+            // Validate độ dài các mã (vùng trồng, đóng gói, biển số xe, rơ-moóc, container)
+            foreach (var (columnName, value) in new[]
+            {
+                (SpecimenImportOrchardCodeColumn, row.OrchardCode),
+                (SpecimenImportPackingHouseCodeColumn, row.PackingHouseCode),
+                (SpecimenImportTruckPlateColumn, row.TruckPlateNumber),
+                (SpecimenImportTrailerColumn, row.TrailerNumber),
+                (SpecimenImportContainerColumn, row.ContainerNumber),
+            })
+            {
+                if (value != null && value.Trim().Length > TestRequestSampleConsts.ExtraCodeMaxLength)
+                {
+                    rowHasError = true;
+                    var errorMsg = $"{columnName} tối đa {TestRequestSampleConsts.ExtraCodeMaxLength} ký tự";
+                    validationResult.Errors.Add(new ImportRowError
+                    {
+                        RowNumber = rowNumber,
+                        ColumnName = columnName,
+                        ErrorMessage = errorMsg,
+                        Value = value
+                    });
+                    AddRowError(rowErrors, rowNumber, errorMsg);
+                }
+            }
+
             // Get or create specimen preview item
             var specimenKey = StringHelper.NormalizeAndTrim(sampleName).ToLowerInvariant();
             if (!specimenMap.TryGetValue(specimenKey, out var specimen))
@@ -4582,6 +4632,18 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 };
                 specimenMap[specimenKey] = specimen;
             }
+
+            // Thông tin thêm của mẫu: lấy giá trị đầu tiên có nhập trong các dòng cùng mẫu
+            // (người dùng thường chỉ điền ở dòng đầu của mẫu)
+            if (takenSampleCount.HasValue && specimensWithTakenCount.Add(specimenKey))
+            {
+                specimen.TakenSampleCount = takenSampleCount.Value;
+            }
+            specimen.OrchardCode ??= NormalizeImportCode(row.OrchardCode);
+            specimen.PackingHouseCode ??= NormalizeImportCode(row.PackingHouseCode);
+            specimen.TruckPlateNumber ??= NormalizeImportCode(row.TruckPlateNumber);
+            specimen.TrailerNumber ??= NormalizeImportCode(row.TrailerNumber);
+            specimen.ContainerNumber ??= NormalizeImportCode(row.ContainerNumber);
 
             // BUG 3 FIX: Check if indicator exists - xử lý trùng tên
             var indicatorKey = StringHelper.NormalizeAndTrim(indicatorName).ToLowerInvariant();
@@ -4759,7 +4821,8 @@ public partial class ImportAppService : ApplicationService, IImportAppService
         var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 0;
         if (lastRow < 2) return rows; // No data rows
 
-        // Expected columns: Loại mẫu, Tên mẫu, Lượng mẫu, Chỉ tiêu kiểm nghiệm, Tình trạng mẫu, Phương pháp, Địa chỉ lấy mẫu
+        // Expected columns: Loại mẫu, Tên mẫu, Lượng mẫu, Chỉ tiêu kiểm nghiệm, Tình trạng mẫu, Phương pháp, Địa chỉ lấy mẫu,
+        // Số mẫu lấy, Mã vùng trồng, Mã đóng gói, Biển số xe, Số rơ-moóc, Số container (8–13: file mẫu cũ không có → trống)
         for (int rowNum = 2; rowNum <= lastRow; rowNum++)
         {
             var row = worksheet.Row(rowNum);
@@ -4776,7 +4839,13 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 IndicatorName = row.Cell(4).GetString()?.Trim() ?? "",
                 StatusText = row.Cell(5).GetString()?.Trim(),
                 TestMethodName = row.Cell(6).GetString()?.Trim(),
-                SamplingAddress = row.Cell(7).GetString()?.Trim()
+                SamplingAddress = row.Cell(7).GetString()?.Trim(),
+                TakenSampleCountText = row.Cell(8).GetString()?.Trim(),
+                OrchardCode = row.Cell(9).GetString()?.Trim(),
+                PackingHouseCode = row.Cell(10).GetString()?.Trim(),
+                TruckPlateNumber = row.Cell(11).GetString()?.Trim(),
+                TrailerNumber = row.Cell(12).GetString()?.Trim(),
+                ContainerNumber = row.Cell(13).GetString()?.Trim()
             };
 
             // Skip rows with no sample name and no indicator
@@ -4797,8 +4866,15 @@ public partial class ImportAppService : ApplicationService, IImportAppService
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("Import Errors");
 
-        // Column mapping: Loại mẫu, Tên mẫu, Lượng mẫu, Chỉ tiêu kiểm nghiệm, Tình trạng mẫu, Phương pháp, Địa chỉ lấy mẫu, Lỗi
-        var columns = new[] { "Loại mẫu", "Tên mẫu", "Lượng mẫu", "Chỉ tiêu kiểm nghiệm", "Tình trạng mẫu", "Phương pháp", "Địa chỉ lấy mẫu", "Lỗi" };
+        // Column mapping: giống file mẫu import (13 cột) + cột Lỗi
+        var columns = new[]
+        {
+            "Loại mẫu", "Tên mẫu", "Lượng mẫu", "Chỉ tiêu kiểm nghiệm", "Tình trạng mẫu", "Phương pháp", "Địa chỉ lấy mẫu",
+            "Số mẫu lấy", SpecimenImportOrchardCodeColumn, SpecimenImportPackingHouseCodeColumn,
+            SpecimenImportTruckPlateColumn, SpecimenImportTrailerColumn, SpecimenImportContainerColumn,
+            "Lỗi"
+        };
+        var errorColumnIndex = columns.Length;
 
         // Write header row with styling
         for (int col = 0; col < columns.Length; col++)
@@ -4875,12 +4951,29 @@ public partial class ImportAppService : ApplicationService, IImportAppService
             var cell7 = worksheet.Cell(excelRowNumber, 7);
             cell7.Value = row.SamplingAddress ?? "";
 
-            // Column 8: Lỗi
-            var cell8 = worksheet.Cell(excelRowNumber, 8);
+            // Column 8–13: Số mẫu lấy + các mã (giữ text gốc người dùng nhập)
+            var extraValues = new[]
+            {
+                row.TakenSampleCountText, row.OrchardCode, row.PackingHouseCode,
+                row.TruckPlateNumber, row.TrailerNumber, row.ContainerNumber
+            };
+            for (int k = 0; k < extraValues.Length; k++)
+            {
+                var col = 8 + k;
+                var extraCell = worksheet.Cell(excelRowNumber, col);
+                extraCell.Value = extraValues[k] ?? "";
+                if (errorColumnsForRow.Contains(columns[col - 1]))
+                {
+                    ApplyErrorStyle(extraCell);
+                }
+            }
+
+            // Cột cuối: Lỗi
+            var errorCell = worksheet.Cell(excelRowNumber, errorColumnIndex);
             if (hasError)
             {
-                cell8.Value = string.Join("; ", rowErrors[dataRowNumber]);
-                cell8.Style.Font.FontColor = XLColor.Red;
+                errorCell.Value = string.Join("; ", rowErrors[dataRowNumber]);
+                errorCell.Style.Font.FontColor = XLColor.Red;
             }
         }
 
@@ -4890,6 +4983,32 @@ public partial class ImportAppService : ApplicationService, IImportAppService
         using var outputStream = new MemoryStream();
         workbook.SaveAs(outputStream);
         return outputStream.ToArray();
+    }
+
+    private const string SpecimenImportOrchardCodeColumn = "Mã vùng trồng / Orchard Code";
+    private const string SpecimenImportPackingHouseCodeColumn = "Mã đóng gói / Packing house Code";
+    private const string SpecimenImportTruckPlateColumn = "Biển số xe / Truck plate number";
+    private const string SpecimenImportTrailerColumn = "Số rơ-moóc / Trailer number";
+    private const string SpecimenImportContainerColumn = "Số container / Container number";
+
+    /// <summary>
+    /// "Số mẫu lấy" phải là số nguyên ≥ 1. Chấp nhận "2", "2.0" (ô Excel kiểu số), không chấp nhận "2.5", "0", "-1", "abc".
+    /// </summary>
+    private static bool TryParseTakenSampleCount(string text, out int count)
+    {
+        count = 0;
+        if (!decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var value))
+            return false;
+        if (value < 1 || value > int.MaxValue || value != decimal.Truncate(value))
+            return false;
+        count = (int)value;
+        return true;
+    }
+
+    private static string? NormalizeImportCode(string? value)
+    {
+        var trimmed = value?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
 
     #endregion

@@ -35,7 +35,7 @@ import {
 import { IndicatorApprovalStatus } from "../../../types/laboratoryTask";
 import dayjs from "dayjs";
 import { PATH_ROUTES } from "../../../constants";
-import { getSampleColumns } from "../columns";
+import { getSampleColumns, hasSampleExtraCodes } from "../columns";
 import { ColumnsType } from "antd/es/table";
 import {
   ContractInfoSection,
@@ -530,6 +530,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
     onViewImages: onViewSampleImages,
     isTestRequestCancelled: isCancelledRequest(data.status),
     showSamplingAddress: (data.samples || []).some((s) => s.samplingAddress?.trim()),
+    showExtraCodes: hasSampleExtraCodes(data.samples),
   });
 
   return (

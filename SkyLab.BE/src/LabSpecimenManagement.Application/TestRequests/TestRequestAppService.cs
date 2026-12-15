@@ -823,6 +823,7 @@ public partial class TestRequestAppService :
                 sample.Notes = sampleDto.Notes;
                 sample.StorageLocation = sampleDto.StorageLocation;
                 sample.IsSharedSample = sampleDto.IsSharedSample;
+                sample.ApplyExtraInfo(sampleDto, isNew: true);
                 // Resolve SpecimenTypeName to ID (create new if not exists)
                 sample.SpecimenTypeId = await ResolveSpecimenTypeIdAsync(sampleDto.SpecimenTypeName, sampleDto.SpecimenTypeId);
                 await Snapshot.SnapshotAsync(sample);
@@ -1180,6 +1181,7 @@ public partial class TestRequestAppService :
                     sample.Notes = sampleDto.Notes;
                     sample.StorageLocation = sampleDto.StorageLocation;
                     sample.IsSharedSample = sampleDto.IsSharedSample;
+                    sample.ApplyExtraInfo(sampleDto, isNew: false);
                     // Resolve SpecimenTypeName to ID (create new if not exists)
                     var oldSpecimenTypeId = sample.SpecimenTypeId;
                     sample.SpecimenTypeId = await ResolveSpecimenTypeIdAsync(sampleDto.SpecimenTypeName, sampleDto.SpecimenTypeId);
@@ -1203,6 +1205,7 @@ public partial class TestRequestAppService :
                     sample.Notes = sampleDto.Notes;
                     sample.StorageLocation = sampleDto.StorageLocation;
                     sample.IsSharedSample = sampleDto.IsSharedSample;
+                    sample.ApplyExtraInfo(sampleDto, isNew: true);
                     // Resolve SpecimenTypeName to ID (create new if not exists)
                     sample.SpecimenTypeId = await ResolveSpecimenTypeIdAsync(sampleDto.SpecimenTypeName, sampleDto.SpecimenTypeId);
                     await Snapshot.SnapshotAsync(sample);
@@ -2951,6 +2954,7 @@ public partial class TestRequestAppService :
                 sample.Notes = sampleDto.Notes;
                 sample.StorageLocation = sampleDto.StorageLocation;
                 sample.IsSharedSample = sampleDto.IsSharedSample;
+                sample.ApplyExtraInfo(sampleDto, isNew: false);
                 // Resolve SpecimenTypeName to ID (create new if not exists)
                 var oldSpecimenTypeId = sample.SpecimenTypeId;
                 sample.SpecimenTypeId = await ResolveSpecimenTypeIdAsync(sampleDto.SpecimenTypeName, sampleDto.SpecimenTypeId);
@@ -2973,6 +2977,7 @@ public partial class TestRequestAppService :
                 sample.Notes = sampleDto.Notes;
                 sample.StorageLocation = sampleDto.StorageLocation;
                 sample.IsSharedSample = sampleDto.IsSharedSample;
+                sample.ApplyExtraInfo(sampleDto, isNew: true);
                 // Resolve SpecimenTypeName to ID (create new if not exists)
                 sample.SpecimenTypeId = await ResolveSpecimenTypeIdAsync(sampleDto.SpecimenTypeName, sampleDto.SpecimenTypeId);
                 await Snapshot.SnapshotAsync(sample);

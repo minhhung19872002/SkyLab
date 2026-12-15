@@ -367,7 +367,29 @@ export interface SampleTestingImageDto {
 }
 
 // Sample DTOs
-export interface TestRequestSampleDto {
+/**
+ * Thông tin thêm của mẫu (form Tạo phiếu yêu cầu): Số mẫu lấy + các mã truy xuất.
+ * takenSampleCount null/undefined = mẫu cũ chưa nhập.
+ */
+export interface SampleExtraInfo {
+  /** Số mẫu lấy - số nguyên ≥ 1 */
+  takenSampleCount?: number | null;
+  /** Mã vùng trồng / Orchard Code */
+  orchardCode?: string | null;
+  /** Mã đóng gói / Packing house Code */
+  packingHouseCode?: string | null;
+  /** Biển số xe / Truck plate number */
+  truckPlateNumber?: string | null;
+  /** Số rơ-moóc / Trailer number */
+  trailerNumber?: string | null;
+  /** Số container / Container number */
+  containerNumber?: string | null;
+}
+
+/** Độ dài tối đa của các mã (khớp BE TestRequestSampleConsts.ExtraCodeMaxLength) */
+export const SAMPLE_EXTRA_CODE_MAX_LENGTH = 100;
+
+export interface TestRequestSampleDto extends SampleExtraInfo {
   id: string;
   testRequestId: string;
   sortOrder: number;
@@ -405,7 +427,7 @@ export interface AttachmentInputDto {
   fileSize: number;
 }
 
-export interface CreateTestRequestSampleDto {
+export interface CreateTestRequestSampleDto extends SampleExtraInfo {
   sortOrder: number;
   sampleCode: string;
   sampleName: string;
@@ -421,7 +443,7 @@ export interface CreateTestRequestSampleDto {
   attachments?: AttachmentInputDto[];
 }
 
-export interface UpdateTestRequestSampleDto {
+export interface UpdateTestRequestSampleDto extends SampleExtraInfo {
   id?: string;
   sortOrder: number;
   sampleCode: string;

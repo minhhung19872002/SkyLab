@@ -201,3 +201,39 @@ export const printBarcode = (sample: SampleBarcodeInfo): void => {
     printWindow.document.close();
   }
 };
+
+// ===== Thông tin thêm của mẫu: Số mẫu lấy + các mã truy xuất =====
+
+/** Số mẫu lấy hợp lệ: số nguyên ≥ 1 */
+export const isValidTakenSampleCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1;
+
+const normalizeExtraCode = (value?: string | null): string | null => {
+  const trimmed = (value ?? "").trim();
+  return trimmed ? trimmed : null;
+};
+
+/**
+ * Copy Số mẫu lấy + các mã từ nguồn bất kỳ (DTO API, mẫu có sẵn, import, mẫu khác).
+ * `defaultCount`: dùng khi nguồn chưa có Số mẫu lấy (vd mẫu cũ, mẫu sinh từ báo giá → 1).
+ */
+export const pickSampleExtraInfo = (
+  source: {
+    takenSampleCount?: number | null;
+    orchardCode?: string | null;
+    packingHouseCode?: string | null;
+    truckPlateNumber?: string | null;
+    trailerNumber?: string | null;
+    containerNumber?: string | null;
+  } | null | undefined,
+  defaultCount: number | null = null
+) => ({
+  takenSampleCount: isValidTakenSampleCount(source?.takenSampleCount)
+    ? source!.takenSampleCount
+    : defaultCount,
+  orchardCode: normalizeExtraCode(source?.orchardCode),
+  packingHouseCode: normalizeExtraCode(source?.packingHouseCode),
+  truckPlateNumber: normalizeExtraCode(source?.truckPlateNumber),
+  trailerNumber: normalizeExtraCode(source?.trailerNumber),
+  containerNumber: normalizeExtraCode(source?.containerNumber),
+});

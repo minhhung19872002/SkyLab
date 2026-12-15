@@ -8,7 +8,7 @@ namespace LabSpecimenManagement.TestRequests;
 /// <summary>
 /// Thông tin mẫu xét nghiệm trong phiếu yêu cầu
 /// </summary>
-public class TestRequestSample : FullAuditedEntity<Guid>, IMultiBranch
+public class TestRequestSample : FullAuditedEntity<Guid>, IMultiBranch, ISampleExtraInfo
 {
     /// <summary>Chi nhánh sở hữu dữ liệu (tự gán khi tạo mới).</summary>
     public Guid? BranchId { get; set; }
@@ -118,6 +118,26 @@ public class TestRequestSample : FullAuditedEntity<Guid>, IMultiBranch
     /// Khi true, Lab Vi Sinh sẽ xử lý trước, sau đó gửi mẫu cho Lab Hóa
     /// </summary>
     public bool IsSharedSample { get; set; }
+
+    /// <summary>
+    /// Số mẫu lấy (số nguyên ≥ 1). Null = phiếu cũ chưa nhập.
+    /// </summary>
+    public int? TakenSampleCount { get; set; }
+
+    /// <summary>Mã vùng trồng / Orchard Code</summary>
+    public string? OrchardCode { get; set; }
+
+    /// <summary>Mã đóng gói / Packing house Code</summary>
+    public string? PackingHouseCode { get; set; }
+
+    /// <summary>Biển số xe / Truck plate number</summary>
+    public string? TruckPlateNumber { get; set; }
+
+    /// <summary>Số rơ-moóc / Trailer number</summary>
+    public string? TrailerNumber { get; set; }
+
+    /// <summary>Số container / Container number</summary>
+    public string? ContainerNumber { get; set; }
 
     /// <summary>
     /// Navigation property to TestRequest

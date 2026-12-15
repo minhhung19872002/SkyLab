@@ -5554,6 +5554,10 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<DateTime?>("CancelledDate")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<string>("ContainerNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime>("CreationTime")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("CreationTime");
@@ -5606,6 +5610,14 @@ namespace LabSpecimenManagement.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<string>("OrchardCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PackingHouseCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("ProcessingStatus")
                         .HasColumnType("text");
 
@@ -5646,12 +5658,23 @@ namespace LabSpecimenManagement.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<int?>("TakenSampleCount")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("TestRequestId")
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("TotalIndicatorCost")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("TrailerNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TruckPlateNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
 

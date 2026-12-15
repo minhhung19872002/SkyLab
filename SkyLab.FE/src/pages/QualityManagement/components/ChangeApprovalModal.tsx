@@ -549,7 +549,7 @@ const ChangeApprovalModal: React.FC<ChangeApprovalModalProps> = ({
             });
 
             // Check if sample itself has changes or has indicator changes
-            const sampleFieldsToCompare = ['samplingAddress', 'sampleQuantity', 'storageLocation', 'specimenTypeId', 'status', 'sampleName', 'sampleCode', 'statusText', 'processingStatus', 'notes'];
+            const sampleFieldsToCompare = ['samplingAddress', 'sampleQuantity', 'storageLocation', 'specimenTypeId', 'status', 'sampleName', 'sampleCode', 'statusText', 'processingStatus', 'notes', 'takenSampleCount', 'orchardCode', 'packingHouseCode', 'truckPlateNumber', 'trailerNumber', 'containerNumber'];
             const hasSampleChange = sampleFieldsToCompare.some(f =>
               normalize(getVal(oldS, f)) !== normalize(getVal(newS, f))
             );

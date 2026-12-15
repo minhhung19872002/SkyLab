@@ -1,2 +1,2 @@
-export { getSampleColumns } from "./sampleColumns";
+export { getSampleColumns, hasSampleExtraCodes } from "./sampleColumns";
 export { getSampleSelectionColumns } from "./sampleSelectionColumns";

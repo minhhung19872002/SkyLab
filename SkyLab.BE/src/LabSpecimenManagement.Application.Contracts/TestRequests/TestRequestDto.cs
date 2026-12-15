@@ -170,6 +170,14 @@ public class TestRequestSampleDto
     /// </summary>
     public bool IsSharedSample { get; set; }
 
+    /// <summary>Số mẫu lấy (null = phiếu cũ chưa nhập)</summary>
+    public int? TakenSampleCount { get; set; }
+    public string? OrchardCode { get; set; }
+    public string? PackingHouseCode { get; set; }
+    public string? TruckPlateNumber { get; set; }
+    public string? TrailerNumber { get; set; }
+    public string? ContainerNumber { get; set; }
+
     /// <summary>
     /// Loại mẫu ID
     /// </summary>

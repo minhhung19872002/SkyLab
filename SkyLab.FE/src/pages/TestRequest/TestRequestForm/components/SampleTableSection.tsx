@@ -46,8 +46,26 @@ import {
   downloadBlobAsFile,
 } from "../../../../services/importService";
 import { formatVnd } from "./costUtils";
+import FormNumericInput from "./FormNumericInput";
+import { SAMPLE_EXTRA_CODE_MAX_LENGTH } from "../../../../types/testRequest";
 
 const { Text } = Typography;
+
+/** Số mẫu lấy: số nguyên ≥ 1, chặn trên = int.MaxValue phía BE */
+const MAX_TAKEN_SAMPLE_COUNT = 2147483647;
+
+/** Các mã của mẫu, thứ tự theo mock: 2 cột, Số container nằm nửa trái hàng cuối */
+const SAMPLE_EXTRA_CODE_FIELDS: {
+  field: "orchardCode" | "packingHouseCode" | "truckPlateNumber" | "trailerNumber" | "containerNumber";
+  label: string;
+  placeholder: string;
+}[] = [
+  { field: "orchardCode", label: "Mã vùng trồng / Orchard Code", placeholder: "Nhập mã vùng trồng" },
+  { field: "packingHouseCode", label: "Mã đóng gói / Packing house Code", placeholder: "Nhập mã đóng gói" },
+  { field: "truckPlateNumber", label: "Biển số xe / Truck plate number", placeholder: "VD: 63C-123.45" },
+  { field: "trailerNumber", label: "Số rơ-moóc / Trailer number", placeholder: "Nhập số rơ-moóc" },
+  { field: "containerNumber", label: "Số container / Container number", placeholder: "VD: MSKU1234567" },
+];
 
 /** Số dòng chỉ tiêu hiện sẵn trong vùng mở rộng, phần còn lại bấm "Xem thêm" */
 const INDICATOR_PREVIEW_COUNT = 5;
@@ -451,6 +469,29 @@ const SampleRow = React.memo(function SampleRow({
               Thông tin thêm của mẫu {no}
             </div>
             <div className="trf-grid2">
+              <Form.Item
+                label="Số mẫu lấy"
+                required
+                validateStatus={
+                  sample.takenSampleCount != null && sample.takenSampleCount < 1 ? "error" : undefined
+                }
+                help={
+                  sample.takenSampleCount != null && sample.takenSampleCount < 1
+                    ? "Số mẫu lấy phải lớn hơn 0"
+                    : undefined
+                }
+              >
+                <FormNumericInput
+                  value={sample.takenSampleCount ?? null}
+                  onChange={(val) => updateSample(sample.key, "takenSampleCount", val)}
+                  decimalScale={0}
+                  isAllowed={({ floatValue }) =>
+                    floatValue === undefined || floatValue <= MAX_TAKEN_SAMPLE_COUNT
+                  }
+                  placeholder="Chỉ nhập số nguyên"
+                  style={{ width: "100%" }}
+                />
+              </Form.Item>
               <Form.Item label="Lượng mẫu">
                 <Input
                   value={sample.sampleQuantity}
@@ -458,7 +499,7 @@ const SampleRow = React.memo(function SampleRow({
                   placeholder="VD: 500 ml"
                 />
               </Form.Item>
-              <Form.Item label="Tình trạng mẫu">
+              <Form.Item label="Tình trạng mẫu" className="s2">
                 <AutoComplete
                   value={sample.statusText || ""}
                   options={sampleConditionOptions}
@@ -471,6 +512,16 @@ const SampleRow = React.memo(function SampleRow({
                   allowClear
                 />
               </Form.Item>
+              {SAMPLE_EXTRA_CODE_FIELDS.map(({ field, label, placeholder }) => (
+                <Form.Item key={field} label={label}>
+                  <Input
+                    value={sample[field] || ""}
+                    onChange={(e) => updateSample(sample.key, field, e.target.value)}
+                    placeholder={placeholder}
+                    maxLength={SAMPLE_EXTRA_CODE_MAX_LENGTH}
+                  />
+                </Form.Item>
+              ))}
               <Form.Item label="Ghi chú" className="s2">
                 <Input
                   value={sample.notes}

@@ -71,6 +71,11 @@ public class LabSpecimenManagementEntityFrameworkCoreTestModule : AbpModule
         var connection = new AbpUnitTestSqliteConnection("Data Source=:memory:");
         connection.Open();
 
+        // Giả lập 2 hàm PostgreSQL dùng trong DEFAULT sinh mã (vd TestMethodIndicator.ServiceCode = 'DV' || app_pad_code(nextval(...))).
+        long sequence = 0;
+        connection.CreateFunction("nextval", (string _) => System.Threading.Interlocked.Increment(ref sequence));
+        connection.CreateFunction("app_pad_code", (long n) => n.ToString("D6"));
+
         var options = new DbContextOptionsBuilder<LabSpecimenManagementDbContext>()
             .UseSqlite(connection)
             .ReplaceService<IMigrationsSqlGenerator, SqliteNoSequenceMigrationsSqlGenerator>()

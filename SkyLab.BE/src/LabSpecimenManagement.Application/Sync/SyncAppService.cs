@@ -428,6 +428,12 @@ public partial class SyncAppService : LabSpecimenManagementAppService, ISyncAppS
                 StorageLocation = s.StorageLocation,
                 SpecimenTypeId = s.SpecimenTypeId,
                 SpecimenTypeName = s.SpecimenTypeName,
+                TakenSampleCount = s.TakenSampleCount,
+                OrchardCode = s.OrchardCode,
+                PackingHouseCode = s.PackingHouseCode,
+                TruckPlateNumber = s.TruckPlateNumber,
+                TrailerNumber = s.TrailerNumber,
+                ContainerNumber = s.ContainerNumber,
                 Indicators = s.Indicators.Select(i => new UpdateTestRequestSampleIndicatorDto
                 {
                     Id = null, // New indicators don't have server IDs yet

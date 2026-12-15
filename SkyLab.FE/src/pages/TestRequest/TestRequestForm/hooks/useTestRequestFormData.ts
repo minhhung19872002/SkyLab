@@ -62,7 +62,7 @@ import {
   createIndicatorMethodKey,
   parseIndicatorMethodKey,
 } from "../types";
-import { extractOrderNum, generateSampleCode } from "../utils";
+import { extractOrderNum, generateSampleCode, pickSampleExtraInfo } from "../utils";
 import { createExcludedIndicatorCollector, type ExcludeReason } from "../utils/excludedIndicatorsModal";
 import { PATH_ROUTES } from "../../../../constants";
 import { quotationService } from "../../../../services/quotationService";
@@ -749,6 +749,8 @@ export const useTestRequestFormData = () => {
               url: fileService.getFileUrl(att.fileId),
             })),
             isSharedSample: sample.isSharedSample || false, // Mẫu chung (Vi Sinh + Hóa)
+            // Mẫu cũ chưa có Số mẫu lấy → để trống, sửa & lưu lại thì phải nhập
+            ...pickSampleExtraInfo(sample),
           };
         });
         setSamples(sampleData);
@@ -1001,6 +1003,8 @@ export const useTestRequestFormData = () => {
             indicatorIds: indicatorMethodsList.map((k) => parseIndicatorMethodKey(k).indicatorId),
             indicatorMethods: [...indicatorMethodsList],
             attachments: [],
+            // Mỗi mẫu sinh từ báo giá = 1 mẫu lấy
+            ...pickSampleExtraInfo(null, 1),
           });
 
           indicatorMethodsList.forEach((methodKey) => {
@@ -1167,6 +1171,8 @@ export const useTestRequestFormData = () => {
           indicatorMethods: indicatorMethodsList,
           attachments: [],
           isSharedSample: sample.isSharedSample || false,
+          // Sao chép Số mẫu lấy + các mã từ hợp đồng nguồn; mẫu cũ chưa có số → 1
+          ...pickSampleExtraInfo(sample, 1),
         });
       });
 

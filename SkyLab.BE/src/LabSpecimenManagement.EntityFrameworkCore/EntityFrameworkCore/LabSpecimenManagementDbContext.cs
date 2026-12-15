@@ -279,6 +279,11 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.Notes).HasMaxLength(1000);
             b.Property(x => x.StorageLocation).HasMaxLength(256);
             b.Property(x => x.TotalIndicatorCost).HasPrecision(18, 2);
+            b.Property(x => x.OrchardCode).HasMaxLength(TestRequestSampleConsts.ExtraCodeMaxLength);
+            b.Property(x => x.PackingHouseCode).HasMaxLength(TestRequestSampleConsts.ExtraCodeMaxLength);
+            b.Property(x => x.TruckPlateNumber).HasMaxLength(TestRequestSampleConsts.ExtraCodeMaxLength);
+            b.Property(x => x.TrailerNumber).HasMaxLength(TestRequestSampleConsts.ExtraCodeMaxLength);
+            b.Property(x => x.ContainerNumber).HasMaxLength(TestRequestSampleConsts.ExtraCodeMaxLength);
 
             b.HasIndex(x => x.SampleCode);
             b.HasIndex(x => x.TestRequestId);

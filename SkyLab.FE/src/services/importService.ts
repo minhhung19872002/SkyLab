@@ -110,6 +110,13 @@ export interface SpecimenImportPreviewItem {
   samplingAddress?: string;
   sampleQuantity?: string;
   statusText?: string;
+  /** Số mẫu lấy (BE đã chuẩn hoá: trống trong Excel = 1) */
+  takenSampleCount: number;
+  orchardCode?: string | null;
+  packingHouseCode?: string | null;
+  truckPlateNumber?: string | null;
+  trailerNumber?: string | null;
+  containerNumber?: string | null;
   indicators: SpecimenIndicatorImportItem[];
   isValid: boolean;
   errors: string[];
@@ -336,7 +343,8 @@ export const importService = {
 
   /**
    * Download import template for specimens in TestRequestForm
-   * Template columns: Tên mẫu, Loại mẫu, Địa chỉ lấy mẫu, Lượng mẫu, Tình trạng mẫu, Chỉ tiêu kiểm nghiệm
+   * Template columns: Loại mẫu, Tên mẫu, Lượng mẫu, Chỉ tiêu kiểm nghiệm, Tình trạng mẫu, Phương pháp, Địa chỉ lấy mẫu,
+   *   Số mẫu lấy, Mã vùng trồng, Mã đóng gói, Biển số xe, Số rơ-moóc, Số container
    */
   downloadSpecimensForTestRequestTemplate: async (): Promise<Blob> => {
     const response = await api.download(`${BASE_URL}/specimens-for-test-request/template`);

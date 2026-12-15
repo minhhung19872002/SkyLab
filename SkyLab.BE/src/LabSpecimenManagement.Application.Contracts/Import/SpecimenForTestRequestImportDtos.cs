@@ -50,6 +50,26 @@ public class SpecimenForTestRequestImportRow
     /// Tên phương pháp kiểm nghiệm - optional
     /// </summary>
     public string? TestMethodName { get; set; }
+
+    /// <summary>
+    /// Số mẫu lấy (text thô từ Excel) - optional, trống = 1, phải là số nguyên ≥ 1
+    /// </summary>
+    public string? TakenSampleCountText { get; set; }
+
+    /// <summary>Mã vùng trồng / Orchard Code - optional</summary>
+    public string? OrchardCode { get; set; }
+
+    /// <summary>Mã đóng gói / Packing house Code - optional</summary>
+    public string? PackingHouseCode { get; set; }
+
+    /// <summary>Biển số xe / Truck plate number - optional</summary>
+    public string? TruckPlateNumber { get; set; }
+
+    /// <summary>Số rơ-moóc / Trailer number - optional</summary>
+    public string? TrailerNumber { get; set; }
+
+    /// <summary>Số container / Container number - optional</summary>
+    public string? ContainerNumber { get; set; }
 }
 
 #endregion
@@ -131,6 +151,26 @@ public class SpecimenImportPreviewItem
     /// Tình trạng mẫu
     /// </summary>
     public string? StatusText { get; set; }
+
+    /// <summary>
+    /// Số mẫu lấy (đã chuẩn hoá: trống trong Excel = 1)
+    /// </summary>
+    public int TakenSampleCount { get; set; } = 1;
+
+    /// <summary>Mã vùng trồng / Orchard Code</summary>
+    public string? OrchardCode { get; set; }
+
+    /// <summary>Mã đóng gói / Packing house Code</summary>
+    public string? PackingHouseCode { get; set; }
+
+    /// <summary>Biển số xe / Truck plate number</summary>
+    public string? TruckPlateNumber { get; set; }
+
+    /// <summary>Số rơ-moóc / Trailer number</summary>
+    public string? TrailerNumber { get; set; }
+
+    /// <summary>Số container / Container number</summary>
+    public string? ContainerNumber { get; set; }
 
     /// <summary>
     /// Danh sách chỉ tiêu trong mẫu

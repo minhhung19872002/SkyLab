@@ -1,4 +1,5 @@
 import { SampleStatus } from "../../../../types/testRequest";
+import type { SampleExtraInfo } from "../../../../types/testRequest";
 import { IndicatorApprovalStatus } from "../../../../types/laboratoryTask";
 import dayjs from "dayjs";
 import type { MemberServiceGroup } from "../../../../utils/serviceGroupMembership";
@@ -76,7 +77,7 @@ export interface SampleCostInfo {
   prices: Record<string, { price: number; isComboFree: boolean }>;
 }
 
-export interface SampleFormData {
+export interface SampleFormData extends SampleExtraInfo {
   key: string;
   id?: string;
   sortOrder: number;

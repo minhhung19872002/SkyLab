@@ -29,6 +29,14 @@ public class ExistingSampleDto
     public SampleStatus Status { get; set; }
     public string? StatusText { get; set; }
 
+    /// <summary>Số mẫu lấy (null = mẫu cũ chưa nhập)</summary>
+    public int? TakenSampleCount { get; set; }
+    public string? OrchardCode { get; set; }
+    public string? PackingHouseCode { get; set; }
+    public string? TruckPlateNumber { get; set; }
+    public string? TrailerNumber { get; set; }
+    public string? ContainerNumber { get; set; }
+
     /// <summary>
     /// Contract number of the test request containing this sample
     /// </summary>

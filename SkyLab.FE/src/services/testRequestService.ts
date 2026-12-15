@@ -2,6 +2,7 @@ import api, { BACKGROUND_REQUEST } from './api';
 import {
   TestRequestDto,
   CreateTestRequestDto,
+  SampleExtraInfo,
   UpdateTestRequestDto,
   PagedResultDto,
   PagedAndSortedResultRequestDto,
@@ -690,7 +691,7 @@ export interface ExistingSampleIndicatorDto {
   unitPrice: number;
 }
 
-export interface ExistingSampleDto {
+export interface ExistingSampleDto extends SampleExtraInfo {
   sampleId: string;
   sampleCode: string;
   sampleName: string;
@@ -793,6 +794,12 @@ export const offlineTestRequestService = {
       sampleName: sample.sampleName,
       samplingAddress: sample.samplingAddress,
       sampleQuantity: sample.sampleQuantity,
+      takenSampleCount: sample.takenSampleCount,
+      orchardCode: sample.orchardCode,
+      packingHouseCode: sample.packingHouseCode,
+      truckPlateNumber: sample.truckPlateNumber,
+      trailerNumber: sample.trailerNumber,
+      containerNumber: sample.containerNumber,
       status: sample.status,
       statusText: sample.statusText,
       processingStatus: sample.processingStatus,

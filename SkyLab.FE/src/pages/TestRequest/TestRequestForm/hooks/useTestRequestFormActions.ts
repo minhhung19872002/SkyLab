@@ -21,7 +21,7 @@ import {
   parseIndicatorMethodKey,
   isIndicatorLocked,
 } from "../types";
-import { generateSampleCode, getNextOrderNum, splitSampleCode, isNumericSuffix, printBarcode as printBarcodeUtil, SampleBarcodeInfo } from "../utils";
+import { generateSampleCode, getNextOrderNum, splitSampleCode, isNumericSuffix, printBarcode as printBarcodeUtil, SampleBarcodeInfo, isValidTakenSampleCount, pickSampleExtraInfo } from "../utils";
 import { PATH_ROUTES } from "../../../../constants";
 import { getApiErrorMessage } from "../../../../utils/errorHandler";
 import type { CustomIndicatorName } from "../../../../utils/indicatorName";
@@ -254,6 +254,12 @@ export const useTestRequestFormActions = ({
       SampleName: s.sampleName,
       SamplingAddress: s.samplingAddress,
       SampleQuantity: s.sampleQuantity,
+      TakenSampleCount: s.takenSampleCount ?? null,
+      OrchardCode: s.orchardCode ?? null,
+      PackingHouseCode: s.packingHouseCode ?? null,
+      TruckPlateNumber: s.truckPlateNumber ?? null,
+      TrailerNumber: s.trailerNumber ?? null,
+      ContainerNumber: s.containerNumber ?? null,
       StatusText: s.statusText,
       ProcessingStatus: s.processingStatus,
       Notes: s.notes,
@@ -285,6 +291,12 @@ export const useTestRequestFormActions = ({
       SampleName: s.sampleName,
       SamplingAddress: s.samplingAddress,
       SampleQuantity: s.sampleQuantity,
+      TakenSampleCount: s.takenSampleCount ?? null,
+      OrchardCode: s.orchardCode ?? null,
+      PackingHouseCode: s.packingHouseCode ?? null,
+      TruckPlateNumber: s.truckPlateNumber ?? null,
+      TrailerNumber: s.trailerNumber ?? null,
+      ContainerNumber: s.containerNumber ?? null,
       StatusText: s.statusText,
       ProcessingStatus: s.processingStatus,
       Notes: s.notes,
@@ -358,6 +370,8 @@ export const useTestRequestFormActions = ({
       indicatorMethods: [],
       attachments: [],
       isSharedSample: false,
+      // Số mẫu lấy để trống: bắt buộc người dùng nhập
+      ...pickSampleExtraInfo(null),
     };
     setSamples([...samples, newSample]);
   };
@@ -395,6 +409,8 @@ export const useTestRequestFormActions = ({
       indicatorMethods,
       attachments: [],
       isSharedSample: false,
+      // Cùng mẫu vật lý → giữ Số mẫu lấy + các mã; mẫu cũ chưa có số → 1
+      ...pickSampleExtraInfo(existingSample, 1),
     };
 
     // Set dates and custom prices from modal selections
@@ -1052,6 +1068,17 @@ export const useTestRequestFormActions = ({
       return;
     }
 
+    // Validate: Số mẫu lấy bắt buộc, số nguyên ≥ 1
+    // (mẫu đang bị khoá thì không nhập được → không chặn lưu, BE giữ nguyên giá trị cũ)
+    const samplesWithoutTakenCount = isSamplesLocked()
+      ? []
+      : samples.filter((s) => !isValidTakenSampleCount(s.takenSampleCount));
+    if (samplesWithoutTakenCount.length > 0) {
+      const sampleCodes = samplesWithoutTakenCount.map((s) => s.sampleCode || s.sampleName).join(", ");
+      message.warning(`Vui lòng nhập Số mẫu lấy (số nguyên lớn hơn 0) cho các mẫu: ${sampleCodes}`);
+      return;
+    }
+
     // Validate: all samples must have at least one indicator
     const samplesWithoutIndicators = samples.filter((s) => {
       const hasIndicatorMethods = s.indicatorMethods && s.indicatorMethods.length > 0;
@@ -1178,6 +1205,7 @@ export const useTestRequestFormActions = ({
           specimenTypeId: sample.specimenTypeId || undefined,
           specimenTypeName: sample.specimenTypeName?.trim() || undefined, // Backend will resolve to ID
           isSharedSample: sample.isSharedSample || false, // Mẫu chung (Vi Sinh + Hóa)
+          ...pickSampleExtraInfo(sample),
           indicators: indicatorsList,
           // Attachments: send full info (fileId, fileName, fileSize)
           attachments: sample.attachments?.map((a) => ({

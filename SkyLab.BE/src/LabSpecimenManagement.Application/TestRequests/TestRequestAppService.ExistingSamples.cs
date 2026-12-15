@@ -88,6 +88,12 @@ public partial class TestRequestAppService
                     ? specimenTypeLookup[x.Sample.SpecimenTypeId.Value].Name : null),
                 Status = x.Sample.Status,
                 StatusText = x.Sample.StatusText,
+                TakenSampleCount = x.Sample.TakenSampleCount,
+                OrchardCode = x.Sample.OrchardCode,
+                PackingHouseCode = x.Sample.PackingHouseCode,
+                TruckPlateNumber = x.Sample.TruckPlateNumber,
+                TrailerNumber = x.Sample.TrailerNumber,
+                ContainerNumber = x.Sample.ContainerNumber,
                 ContractNumber = x.ContractNumber,
                 Indicators = sampleIndicators.Select(ind =>
                 {

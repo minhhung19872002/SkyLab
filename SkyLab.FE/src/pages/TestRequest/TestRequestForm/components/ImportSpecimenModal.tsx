@@ -23,6 +23,7 @@ import {
 import { SpecimenTypeDto } from "../../../../services/masterDataService";
 import { SampleFormData, createIndicatorMethodKey } from "../types";
 import { SampleStatus } from "../../../../types/testRequest";
+import { pickSampleExtraInfo } from "../utils";
 
 const { Text } = Typography;
 
@@ -34,6 +35,7 @@ interface FlattenedPreviewRow {
   specimenTypeName?: string;
   samplingAddress?: string;
   sampleQuantity?: string;
+  takenSampleCount?: number;
   statusText?: string;
   indicatorName: string;
   testMethodName?: string;
@@ -173,6 +175,7 @@ export const ImportSpecimenModal: React.FC<ImportSpecimenModalProps> = ({
           specimenTypeName: specimen.specimenTypeName,
           samplingAddress: specimen.samplingAddress,
           sampleQuantity: specimen.sampleQuantity,
+          takenSampleCount: specimen.takenSampleCount,
           statusText: specimen.statusText,
           indicatorName: indicator.indicatorName,
           testMethodName: indicator.testMethodName,
@@ -367,6 +370,16 @@ export const ImportSpecimenModal: React.FC<ImportSpecimenModalProps> = ({
                 render: (val) => val || <Text type="secondary">-</Text>,
               },
               {
+                title: "Số mẫu lấy",
+                dataIndex: "takenSampleCount",
+                width: 90,
+                align: "center",
+                onCell: (record) => ({
+                  rowSpan: record.isFirstRowOfSample ? record.sampleRowSpan : 0,
+                }),
+                render: (val) => val ?? 1,
+              },
+              {
                 title: "Tình trạng",
                 dataIndex: "statusText",
                 width: 100,
@@ -460,6 +473,8 @@ function convertToSampleFormData(
         indicatorMethods,
         attachments: [],
         isSharedSample: false,
+        // Số mẫu lấy: BE đã chuẩn hoá (trống trong Excel = 1)
+        ...pickSampleExtraInfo(item, 1),
       } as SampleFormData;
     });
 }

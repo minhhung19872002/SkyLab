@@ -65,11 +65,21 @@ const getApiErrorMessage = (error: any, defaultMessage: string): string => {
   );
 };
 
+// Chỉ tiêu phụ được xoá khỏi phiếu khi chưa có KQ được duyệt và chưa chuyển QLCL (BE kiểm tra lại)
+// BA: đã Chấp nhận TN vẫn cho xoá; đã nhập kết quả (kể cả lưu nháp) thì không
+const isSubIndicatorDeletable = (ind: LaboratoryTaskIndicatorDto): boolean =>
+  !!ind.parentIndicatorId &&
+  !ind.result?.trim() &&
+  ind.approvalStatus !== IndicatorApprovalStatus.Entered &&
+  ind.approvalStatus !== IndicatorApprovalStatus.Approved &&
+  !ind.isSentToQuality;
+
 interface EvaluationIndicatorTableProps {
   indicators: LaboratoryTaskIndicatorDto[];
   methods: MethodLookupDto[];
   taskId: string;
   canEvaluate: boolean; // QLKT permission
+  canDeleteSubIndicator?: boolean; // Quyền xoá chỉ tiêu phụ khỏi phiếu (giống quyền Chấp nhận TN, không phụ thuộc trạng thái task)
   loading?: boolean;
   onEvaluationComplete: () => void; // Callback to refresh data after evaluation
   isSharedSampleTask?: boolean; // Mẫu chung - cần check ẩn nút từ chối cho Lab Hóa
@@ -81,6 +91,7 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
   methods,
   taskId,
   canEvaluate,
+  canDeleteSubIndicator = false,
   loading = false,
   onEvaluationComplete,
   isSharedSampleTask = false,
@@ -424,17 +435,74 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
     );
   };
 
+  // Xoá chỉ tiêu phụ khỏi phiếu (chỉ tiêu cha giữ nguyên; hết chỉ tiêu phụ thì cha thành chỉ tiêu thường)
+  const handleDeleteSubIndicator = (record: LaboratoryTaskIndicatorDto) => {
+    const isLastSub = !indicators.some(
+      (ind) =>
+        ind.id !== record.id &&
+        ind.parentIndicatorId === record.parentIndicatorId &&
+        ind.methodId === record.methodId &&
+        ind.sampleId === record.sampleId
+    );
+
+    Modal.confirm({
+      title: "Xác nhận xoá chỉ tiêu phụ",
+      content: (
+        <div>
+          <div>
+            Xoá chỉ tiêu phụ <b>{record.indicatorName}</b> của mẫu{" "}
+            <b>{record.sampleCode}</b> khỏi phiếu này?
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <Text type="secondary">
+              {isLastSub
+                ? "Đây là chỉ tiêu phụ cuối cùng — chỉ tiêu cha sẽ trở thành chỉ tiêu thường để nhập kết quả trực tiếp."
+                : "Chỉ tiêu cha và các chỉ tiêu phụ còn lại được giữ nguyên."}
+            </Text>
+          </div>
+        </div>
+      ),
+      okText: "Xoá",
+      okButtonProps: { danger: true },
+      cancelText: "Hủy",
+      onOk: async () => {
+        try {
+          await laboratoryTaskService.deleteSubIndicator(record.id);
+          setSelectedIndicatorIds((prev) => prev.filter((id) => id !== record.id));
+          onEvaluationComplete();
+        } catch (error: any) {
+          console.error("Failed to delete sub-indicator:", error);
+          Modal.error({
+            title: "Lỗi",
+            content: getApiErrorMessage(error, "Không thể xoá chỉ tiêu phụ"),
+          });
+        }
+      },
+    });
+  };
+
   // Get action buttons for indicator
   const getActionButtons = (record: LaboratoryTaskIndicatorDto) => {
     const status = record.approvalStatus;
 
-    if (!canEvaluate) {
-      return <></>;
+    // Chỉ tiêu phụ: không đánh giá riêng (đi theo cha), chỉ có nút xoá khỏi phiếu
+    if (record.parentIndicatorId) {
+      if (!canDeleteSubIndicator || !isSubIndicatorDeletable(record)) {
+        return <></>;
+      }
+      return (
+        <Tooltip title="Xoá chỉ tiêu phụ khỏi phiếu">
+          <Button
+            danger
+            size="small"
+            icon={<CloseOutlined />}
+            onClick={() => handleDeleteSubIndicator(record)}
+          />
+        </Tooltip>
+      );
     }
 
-    // Không hiển thị button nào cho chỉ tiêu phụ (chỉ hiển thị thông tin)
-    // Chỉ đánh giá cho chỉ tiêu cha
-    if (record.parentIndicatorId) {
+    if (!canEvaluate) {
       return <></>;
     }
 
@@ -561,16 +629,20 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
   };
 
   // Check if there are any indicators that need action (for showing/hiding action column)
-  // Only parent indicators can have actions (sub-indicators are display-only)
+  // Parent: đánh giá; sub: chỉ có nút xoá khỏi phiếu
   const hasActionableIndicators = useMemo(() => {
-    if (!canEvaluate) return false;
-    return indicators.some(
-      (ind) =>
-        !ind.parentIndicatorId && // Chỉ tiêu cha mới có thể đánh giá
-        (ind.approvalStatus === IndicatorApprovalStatus.Pending ||
-          ind.approvalStatus === IndicatorApprovalStatus.CannotTest)
-    );
-  }, [indicators, canEvaluate]);
+    const hasEvaluable =
+      canEvaluate &&
+      indicators.some(
+        (ind) =>
+          !ind.parentIndicatorId && // Chỉ tiêu cha mới có thể đánh giá
+          (ind.approvalStatus === IndicatorApprovalStatus.Pending ||
+            ind.approvalStatus === IndicatorApprovalStatus.CannotTest)
+      );
+    const hasDeletableSub =
+      canDeleteSubIndicator && indicators.some(isSubIndicatorDeletable);
+    return hasEvaluable || hasDeletableSub;
+  }, [indicators, canEvaluate, canDeleteSubIndicator]);
 
   const columns = useMemo(() => {
     const baseColumns = [
@@ -679,7 +751,8 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
     ].filter((col) => !("hidden" in col) || !col.hidden);
 
     return baseColumns;
-  }, [hasActionableIndicators]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasActionableIndicators, indicators, canEvaluate, canDeleteSubIndicator]);
 
   // Sort indicators: Group by sample, then by parent/sub indicator groups
   // Helper: tạo composite key từ indicatorId + methodId

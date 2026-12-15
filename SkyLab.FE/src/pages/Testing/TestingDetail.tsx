@@ -1097,12 +1097,12 @@ const TestingDetail: React.FC = () => {
       const parentIndicatorIds = new Set(
         sample.indicators
           .filter((ind) => !!ind.parentIndicatorId)
-          .map((ind) => ind.parentIndicatorId as string)
+          .map((ind) => `${ind.parentIndicatorId}_${ind.methodId || ""}`)
       );
       const selectableIds = sample.indicators
         .filter(
           (ind) =>
-            !parentIndicatorIds.has(ind.indicatorId) &&
+            !parentIndicatorIds.has(`${ind.indicatorId}_${ind.methodId || ""}`) &&
             ind.testingStatus !== IndicatorTestingStatus.Done &&
             ind.testingStatus !== IndicatorTestingStatus.Cancelled
         )

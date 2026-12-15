@@ -4,11 +4,21 @@ import { IndicatorName } from "../../../../components/common";
 import MethodPriceRow, { METHOD_ROW_COLUMNS, type MethodPriceRowProps } from "./MethodPriceRow";
 import { BarChartIcon } from "./DeclareIcons";
 
+/** 1 chỉ tiêu phụ dưới dòng phương pháp của cha — chỉ hiện tên (giá / ĐVT / HĐ phụ theo cha) */
+export interface SubIndicatorLineView {
+  rowKey: string;
+  name: string;
+  formattedName?: string | null;
+}
+
 /** Dữ liệu 1 dòng giá (không gồm callback) */
 export type MethodRowView = Omit<
   MethodPriceRowProps,
   "onRemove" | "onPriceChange" | "onUnitChange" | "onCopyPrice" | "onSubcontractChange"
->;
+> & {
+  /** Chỉ tiêu phụ đi theo chỉ tiêu cha ở phương pháp này */
+  subs?: SubIndicatorLineView[];
+};
 
 export type MethodRowCallbacks = Pick<
   MethodPriceRowProps,
@@ -97,6 +107,18 @@ const columnHeadStyle: React.CSSProperties = {
   fontWeight: 500,
   color: "#595959",
 };
+const subLineStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  minHeight: 30,
+  padding: "2px 12px 2px 48px",
+  fontSize: 13,
+  color: "#595959",
+  background: "#fafafa",
+  borderTop: "1px dashed #f0f0f0",
+};
+const subNoteStyle: React.CSSProperties = { flex: "none", marginLeft: "auto", fontSize: 12, color: "#8c8c8c" };
 const noticeBase: React.CSSProperties = { margin: 0, padding: "10px 16px 10px 22px", fontSize: 13 };
 const requiredNotice: React.CSSProperties = { ...noticeBase, background: "#fff1f0", color: "#cf1322" };
 const optionalNotice: React.CSSProperties = { ...noticeBase, background: "#fafafa", color: "#8c8c8c" };
@@ -152,8 +174,22 @@ const IndicatorMethodCard: React.FC<IndicatorMethodCardProps> = ({
             <span>Hợp đồng phụ</span>
             <span />
           </div>
-          {rows.map((r) => (
-            <MethodPriceRow key={r.rowKey} {...r} {...callbacks} />
+          {rows.map(({ subs, ...r }) => (
+            <React.Fragment key={r.rowKey}>
+              <MethodPriceRow {...r} {...callbacks} />
+              {/* BA: chỉ tiêu phụ hiện dạng cây dưới cha, không có ô giá — tiền tính theo chỉ tiêu cha */}
+              {subs?.map((sub) => (
+                <div key={sub.rowKey} style={subLineStyle} title={`${sub.name} — chỉ tiêu phụ`}>
+                  <span aria-hidden style={{ color: "#bfbfbf" }}>
+                    └
+                  </span>
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <IndicatorName name={sub.name} formattedName={sub.formattedName} />
+                  </span>
+                  <span style={subNoteStyle}>Chỉ tiêu phụ · giá theo chỉ tiêu cha</span>
+                </div>
+              ))}
+            </React.Fragment>
           ))}
         </>
       ) : emptyNotice === "optional" ? (

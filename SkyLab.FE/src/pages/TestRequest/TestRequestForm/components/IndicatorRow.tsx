@@ -237,43 +237,41 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
           </StatusTag>
         )}
       </div>
-      {/* Method name - hidden for sub-indicators (only show name) */}
-      {!isSubIndicator && (
-        <div style={{ width: 120, flexShrink: 0, overflow: "hidden" }}>
-          <TruncateTooltip
-            title={methodName}
-            style={{
-              fontSize: 12,
-              color: canDelete ? "#1890ff" : "#999",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            <IndicatorName name={methodName} formattedName={methodFormattedName} />
-          </TruncateTooltip>
+      {/* Method name - chỉ tiêu phụ cũng hiện phương pháp */}
+      <div style={{ width: 120, flexShrink: 0, overflow: "hidden" }}>
+        <TruncateTooltip
+          title={methodName}
+          style={{
+            fontSize: 12,
+            color: canDelete ? "#1890ff" : "#999",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <IndicatorName name={methodName} formattedName={methodFormattedName} />
+        </TruncateTooltip>
+      </div>
+      {/* Đơn giá - chỉ tiêu phụ không có giá (tiền tính theo chỉ tiêu cha) */}
+      {!isSubIndicator && !hidePrice ? (
+        <div style={{ width: 110, flexShrink: 0 }}>
+          <InputNumber
+            value={unitPrice}
+            min={0}
+            size="small"
+            style={{ width: "100%", height: 32 }}
+            formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+            parser={(value) => Number(value?.replace(/,/g, '') || 0)}
+            onChange={(value) => onPriceChange?.(id, value ?? 0)}
+          />
         </div>
+      ) : (
+        <span style={{ width: 110, flexShrink: 0 }} />
       )}
-      {/* Đơn giá - hidden for sub-indicators (only show name) */}
-      {!isSubIndicator && (
-        !hidePrice ? (
-          <div style={{ width: 110, flexShrink: 0 }}>
-            <InputNumber
-              value={unitPrice}
-              min={0}
-              size="small"
-              style={{ width: "100%", height: 32 }}
-              formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-              parser={(value) => Number(value?.replace(/,/g, '') || 0)}
-              onChange={(value) => onPriceChange?.(id, value ?? 0)}
-            />
-          </div>
-        ) : (
-          <span style={{ width: 110, flexShrink: 0 }} />
-        )
-      )}
-      {/* Ngày CG/YC - hidden for sub-indicators (only show name) */}
-      {!isSubIndicator && (
+      {/* Ngày CG/YC - chỉ tiêu phụ đi theo cha, không hiện ngày */}
+      {isSubIndicator ? (
+        <span style={{ width: 200, flexShrink: 0 }} />
+      ) : (
         !hideDates ? (
           <>
             <DatePicker
@@ -303,17 +301,21 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
           <span style={{ width: 200, flexShrink: 0 }} />
         )
       )}
-      {/* Nút xóa - hidden for sub-indicators (only parent can be removed) */}
-      {!isSubIndicator && (
+      {/* Nút xóa - chỉ tiêu phụ xoá riêng qua onRemoveSub (không có → để trống) */}
+      {isSubIndicator && canDelete && !onRemoveSub ? (
+        <span style={{ width: 32, flexShrink: 0 }} />
+      ) : (
         canDelete ? (
-          <Button
-            type="text"
-            size="small"
-            danger
-            icon={<CloseOutlined />}
-            style={{ width: 32, flexShrink: 0 }}
-            onClick={() => onRemove(id)}
-          />
+          <Tooltip title={isSubIndicator ? "Bỏ chỉ tiêu phụ khỏi mẫu" : undefined}>
+            <Button
+              type="text"
+              size="small"
+              danger
+              icon={<CloseOutlined />}
+              style={{ width: 32, flexShrink: 0 }}
+              onClick={() => (isSubIndicator ? onRemoveSub?.(id) : onRemove(id))}
+            />
+          </Tooltip>
         ) : (
           <Tooltip title="Không thể xóa chỉ tiêu đã gửi tới khoa phòng">
             <Button

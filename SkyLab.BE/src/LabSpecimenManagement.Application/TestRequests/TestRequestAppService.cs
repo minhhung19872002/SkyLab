@@ -1710,6 +1710,14 @@ public partial class TestRequestAppService :
             }
         }
 
+        // Chỉ tiêu phụ chưa gửi → luôn theo khoa phòng của chỉ tiêu cha (không lấy khoa mặc định riêng của chỉ tiêu phụ)
+        var requestSampleIds = samples.Select(s => s.Id).ToList();
+        var allSampleIndicators = await _sampleIndicatorRepository.GetListAsync(
+            si => requestSampleIds.Contains(si.TestRequestSampleId));
+        await AlignSubIndicatorLabsToParentAsync(
+            allSampleIndicators.Where(si => !alreadySentIndicatorIds.Contains(si.Id)).ToList(),
+            allSampleIndicators);
+
         // Detect and move LaboratoryTaskIndicator records whose SampleIndicator.LaboratoryId has changed
         var tasksNeedingRecalculation = new HashSet<Guid>();
         foreach (var existingTask in existingTasks)
@@ -3204,6 +3212,13 @@ public partial class TestRequestAppService :
         if (!newIndicators.Any()) return;
 
         var testRequest = await Repository.GetAsync(testRequestId);
+
+        // Chỉ tiêu phụ mới → theo khoa phòng của chỉ tiêu cha (cha có thể đã gửi từ trước)
+        var subAlignSampleIds = newIndicators.Select(i => i.TestRequestSampleId).Distinct().ToList();
+        var sampleIndicatorPool = await _sampleIndicatorRepository.GetListAsync(
+            si => subAlignSampleIds.Contains(si.TestRequestSampleId));
+        await AlignSubIndicatorLabsToParentAsync(newIndicators,
+            sampleIndicatorPool.Where(p => newIndicators.All(n => n.Id != p.Id)).Concat(newIndicators).ToList());
 
         // Group indicators by LaboratoryId
         var indicatorsByLab = newIndicators

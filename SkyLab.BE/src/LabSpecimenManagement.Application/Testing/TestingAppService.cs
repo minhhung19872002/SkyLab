@@ -1742,6 +1742,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var sampleIndicators = await _sampleIndicatorRepository.GetListAsync(
             si => sampleIndicatorIds.Contains(si.Id));
         var sampleIndicatorMap = sampleIndicators.ToDictionary(si => si.Id, si => si.IndicatorId);
+        // Cha/con chỉ xét trong cùng 1 mẫu: mẫu đã xoá hết chỉ tiêu phụ thì cha là chỉ tiêu thường
+        var sampleIdMap = sampleIndicators.ToDictionary(si => si.Id, si => si.TestRequestSampleId);
 
         // Bước 3: Lấy tất cả IndicatorIds
         var indicatorIds = sampleIndicatorMap.Values.Distinct().ToList();
@@ -1760,7 +1762,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         // Bước 6: Xác định các parent indicators có children trong cùng task
-        // Composite key: indicatorId + methodId
+        // Composite key: sampleId + indicatorId + methodId
         var parentIndicatorKeys = new HashSet<string>();
 
         // Tìm tất cả các parent indicator IDs từ các sub-indicators
@@ -1772,7 +1774,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             if (indicator.ParentIndicatorId.HasValue)
             {
                 // Đây là sub-indicator, đánh dấu parent của nó
-                var parentKey = $"{indicator.ParentIndicatorId.Value}_{ti.MethodId}";
+                var parentKey = $"{sampleIdMap.GetValueOrDefault(ti.TestRequestSampleIndicatorId)}_{indicator.ParentIndicatorId.Value}_{ti.MethodId}";
                 parentIndicatorKeys.Add(parentKey);
             }
         }
@@ -1789,7 +1791,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                 continue;
             }
 
-            var key = $"{indicatorId}_{ti.MethodId}";
+            var key = $"{sampleIdMap.GetValueOrDefault(ti.TestRequestSampleIndicatorId)}_{indicatorId}_{ti.MethodId}";
             if (parentIndicatorKeys.Contains(key))
             {
                 // Đây là parent indicator có children -> skip

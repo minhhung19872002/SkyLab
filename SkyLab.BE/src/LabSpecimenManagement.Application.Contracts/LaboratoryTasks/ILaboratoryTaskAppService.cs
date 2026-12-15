@@ -230,6 +230,13 @@ public interface ILaboratoryTaskAppService : IApplicationService
     Task<LaboratoryTaskIndicatorDto> EvaluateIndicatorAsync(Guid indicatorId, EvaluateIndicatorDto input);
 
     /// <summary>
+    /// QLKT xoá 1 chỉ tiêu phụ khỏi phiếu (không xoá chỉ tiêu cha, không đụng danh mục).
+    /// Chỉ khi chỉ tiêu phụ chưa có KQ được duyệt và chưa chuyển QLCL.
+    /// </summary>
+    /// <param name="indicatorId">LaboratoryTaskIndicator ID của chỉ tiêu phụ</param>
+    Task DeleteSubIndicatorAsync(Guid indicatorId);
+
+    /// <summary>
     /// QLKT yêu cầu đổi phương pháp cho nhiều chỉ tiêu cùng lúc
     /// </summary>
     /// <param name="taskId">LaboratoryTask ID</param>

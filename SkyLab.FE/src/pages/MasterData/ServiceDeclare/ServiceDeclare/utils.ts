@@ -110,11 +110,16 @@ export interface IndicatorTreeGroup {
   indicators: IndicatorDto[];
 }
 
-/** Cây chỉ tiêu: mọi chỉ tiêu đang hoạt động, gom theo danh mục Nhóm chỉ tiêu */
+/** Chỉ tiêu phụ có chỉ tiêu cha trong danh sách → đi theo cha, không chọn riêng */
+export const isFollowingSub = (ind: IndicatorDto, ids: Set<string>): boolean =>
+  !!ind.parentIndicatorId && ids.has(ind.parentIndicatorId);
+
+/** Cây chỉ tiêu: mọi chỉ tiêu đang hoạt động (trừ chỉ tiêu phụ — hiện dưới cha), gom theo danh mục Nhóm chỉ tiêu */
 export const buildIndicatorTree = (indicators: IndicatorDto[], groups: IndicatorGroupDto[]): IndicatorTreeGroup[] => {
   const byGroup = new Map<string, IndicatorDto[]>();
+  const ids = new Set(indicators.map((i) => i.id));
   for (const ind of indicators) {
-    if (!ind.isActive) continue;
+    if (!ind.isActive || isFollowingSub(ind, ids)) continue;
     const gid = ind.indicatorGroupId || NO_GROUP_ID;
     const list = byGroup.get(gid);
     if (list) list.push(ind);

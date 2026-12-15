@@ -516,6 +516,14 @@ export const laboratoryTaskService = {
   },
 
   /**
+   * QLKT xoá 1 chỉ tiêu phụ khỏi phiếu (không xoá chỉ tiêu cha).
+   * Chỉ khi chỉ tiêu phụ chưa có KQ được duyệt và chưa chuyển QLCL.
+   */
+  deleteSubIndicator: async (indicatorId: string): Promise<void> => {
+    await api.delete(`${BASE_URL}/indicators/${indicatorId}/sub-indicator`);
+  },
+
+  /**
    * QLKT yêu cầu đổi phương pháp cho nhiều chỉ tiêu cùng lúc
    */
   requestMethodChange: async (

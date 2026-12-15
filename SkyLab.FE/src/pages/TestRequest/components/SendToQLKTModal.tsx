@@ -144,6 +144,20 @@ const processIndicatorsWithHierarchy = (
   return result;
 };
 
+// Tìm chỉ tiêu cha của chỉ tiêu phụ trong cùng mẫu (cùng phương pháp)
+const findParentInSample = (
+  sub: TestRequestSampleIndicatorDto,
+  sample: TestRequestSampleDto,
+): TestRequestSampleIndicatorDto | undefined => {
+  if (!sub.parentIndicatorId) return undefined;
+  const parentKey = makeGroupKey(sub.parentIndicatorId, sub.testMethodId);
+  return sample.indicators?.find(
+    (ind) =>
+      !ind.parentIndicatorId &&
+      makeGroupKey(ind.indicatorId, ind.testMethodId) === parentKey,
+  );
+};
+
 const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
   visible,
   testRequest,
@@ -220,6 +234,24 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
               ? dayjs(indicator.requestDate)
               : undefined,
             isChecked: false,
+          };
+        });
+
+        // Chỉ tiêu phụ đi theo khoa phòng + ngày YC của chỉ tiêu cha (cùng mẫu + phương pháp),
+        // không lấy khoa mặc định riêng của chỉ tiêu phụ
+        unsent.forEach((sub) => {
+          const parent = findParentInSample(sub, sample);
+          if (!parent) return;
+          const parentState = states[parent.id];
+          const parentLabId = parentState
+            ? parentState.laboratoryId
+            : parent.laboratoryId;
+          states[sub.id] = {
+            ...states[sub.id],
+            laboratoryId: parentLabId,
+            requestDate: parentState
+              ? parentState.requestDate
+              : states[sub.id].requestDate,
           };
         });
       });
@@ -521,10 +553,21 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
       const selectedStates = Object.values(indicatorStates).filter(
         (state) => state.isChecked,
       );
+      // Chỉ tiêu phụ → lấy khoa phòng của chỉ tiêu cha (cha chưa gửi lấy từ state, đã gửi lấy khoa đã gán)
+      const parentLabOfSub: Record<string, string | undefined> = {};
+      activeSamples.forEach((sample) => {
+        sample.indicators?.forEach((ind) => {
+          const parent = findParentInSample(ind, sample);
+          if (!parent) return;
+          parentLabOfSub[ind.id] =
+            indicatorStates[parent.id]?.laboratoryId ?? parent.laboratoryId;
+        });
+      });
       const indicators: UpdateIndicatorLaboratoryInput[] = selectedStates.map(
         (state) => ({
           sampleIndicatorId: state.sampleIndicatorId,
-          laboratoryId: state.laboratoryId!,
+          laboratoryId:
+            parentLabOfSub[state.sampleIndicatorId] || state.laboratoryId!,
           requestDate: state.requestDate?.toISOString(),
         }),
       );

@@ -24,6 +24,8 @@ export interface IndicatorTreePanelProps {
   selectedIds: Set<string>;
   /** Số phương pháp (khác nhau) đã chọn cho từng chỉ tiêu đang tích */
   methodCounts: Record<string, number>;
+  /** Chỉ tiêu phụ theo chỉ tiêu cha — hiện dạng cây dưới cha, đi theo cha (không tích riêng) */
+  subsOf: Record<string, IndicatorDto[]>;
   selectedCount: number;
   onQueryChange: (value: string) => void;
   onToggleGroupOpen: (groupId: string) => void;
@@ -82,6 +84,26 @@ const ppTagBase: React.CSSProperties = {
 };
 const ppTagOn: React.CSSProperties = { ...ppTagBase, background: "#e6f4ff", color: "#0958d9", borderColor: "#91caff" };
 const ppTagOff: React.CSSProperties = { ...ppTagBase, background: "#fffbe6", color: "#ad4e00", borderColor: "#ffd591" };
+const subLineStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  minHeight: 28,
+  padding: "2px 12px 2px 66px",
+  fontSize: 12,
+  color: "#595959",
+};
+const subLineOn: React.CSSProperties = { ...subLineStyle, background: "#f0f7ff" };
+const subTagStyle: React.CSSProperties = {
+  flex: "none",
+  fontSize: 11,
+  lineHeight: "16px",
+  padding: "0 4px",
+  borderRadius: 4,
+  border: "1px solid #d9d9d9",
+  color: "#8c8c8c",
+  background: "#fafafa",
+};
 const itemNameStyle: React.CSSProperties = {
   flex: 1,
   minWidth: 0,
@@ -99,25 +121,45 @@ const IndicatorTreeItem = React.memo<{
   checked: boolean;
   /** Chỉ dùng khi checked: số phương pháp đã chọn */
   methodCount: number;
+  /** Chỉ tiêu phụ: đi theo cha (không tích riêng, không giá riêng) */
+  subs?: IndicatorDto[];
   onToggle: (id: string) => void;
-}>(function IndicatorTreeItem({ indicator, checked, methodCount, onToggle }) {
+}>(function IndicatorTreeItem({ indicator, checked, methodCount, subs, onToggle }) {
   return (
-    <Checkbox
-      className="svc-declare-row"
-      style={checked ? itemOn : itemBase}
-      checked={checked}
-      onChange={() => onToggle(indicator.id)}
-      title={indicator.name}
-    >
-      <span style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
-        <span style={itemNameStyle}>
-          <IndicatorName name={indicator.name} formattedName={indicator.formattedName} />
+    <>
+      <Checkbox
+        className="svc-declare-row"
+        style={checked ? itemOn : itemBase}
+        checked={checked}
+        onChange={() => onToggle(indicator.id)}
+        title={indicator.name}
+      >
+        <span style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+          <span style={itemNameStyle}>
+            <IndicatorName name={indicator.name} formattedName={indicator.formattedName} />
+          </span>
+          {checked && (
+            <span style={methodCount > 0 ? ppTagOn : ppTagOff}>{methodCount > 0 ? `${methodCount} PP` : "chưa chọn PP"}</span>
+          )}
         </span>
-        {checked && (
-          <span style={methodCount > 0 ? ppTagOn : ppTagOff}>{methodCount > 0 ? `${methodCount} PP` : "chưa chọn PP"}</span>
-        )}
-      </span>
-    </Checkbox>
+      </Checkbox>
+      {subs?.map((sub) => (
+        <div
+          key={sub.id}
+          role="treeitem"
+          style={checked ? subLineOn : subLineStyle}
+          title={`${sub.name} — chỉ tiêu phụ, đi theo chỉ tiêu cha`}
+        >
+          <span aria-hidden style={{ flex: "none", color: "#bfbfbf" }}>
+            └
+          </span>
+          <span style={itemNameStyle}>
+            <IndicatorName name={sub.name} formattedName={sub.formattedName} />
+          </span>
+          <span style={subTagStyle}>CT phụ</span>
+        </div>
+      ))}
+    </>
   );
 });
 
@@ -129,6 +171,7 @@ const IndicatorTreePanel: React.FC<IndicatorTreePanelProps> = ({
   groups,
   selectedIds,
   methodCounts,
+  subsOf,
   selectedCount,
   onQueryChange,
   onToggleGroupOpen,
@@ -198,6 +241,7 @@ const IndicatorTreePanel: React.FC<IndicatorTreePanelProps> = ({
               indicator={ind}
               checked={selectedIds.has(ind.id)}
               methodCount={methodCounts[ind.id] ?? 0}
+              subs={subsOf[ind.id]}
               onToggle={onToggleIndicator}
             />
           ))}

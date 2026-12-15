@@ -46,6 +46,7 @@ import {
   rowKeyOf,
   rowKeyOfService,
   isServiceInGroup,
+  isFollowingSub,
   serviceGroupNamesOf,
   serviceOwnerName,
   type DeclareColumn,
@@ -80,6 +81,7 @@ const indicatorFromService = (s: ServiceCatalogItemDto): IndicatorDto => ({
   isActive: true,
   indicatorGroupId: s.indicatorGroupId,
   indicatorGroupName: s.indicatorGroupName,
+  parentIndicatorId: s.parentIndicatorId ?? undefined,
   laboratoryId: "",
   sortOrder: Number.MAX_SAFE_INTEGER,
   canDelete: false,
@@ -95,6 +97,8 @@ interface DeclareRow {
   indicatorId: string;
   methodId: string;
   state: DeclareRowState;
+  /** Dòng của chỉ tiêu phụ → khóa dòng cha cùng nền mẫu + phương pháp (ĐVT / HĐ phụ theo cha, không giá riêng) */
+  parentRowKey?: string;
 }
 
 type PickingState = null | { mode: "single"; indicatorId: string; specimenKey: string } | { mode: "bulk" };
@@ -188,7 +192,11 @@ const ServiceDeclarePage = () => {
           const specIds = [...new Set(own.map((s) => s.specimenTypeId).filter((id): id is string => !!id))].sort(
             (a, b) => (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER)
           );
-          const indIds = [...new Set(own.map((s) => s.indicatorId))];
+          // Chỉ tiêu phụ đi theo cha: chọn cha thay cho con (dòng giá của con sinh theo phương pháp của cha)
+          const allInds = [...flat, ...extra.values()];
+          const allIds = new Set(allInds.map((i) => i.id));
+          const parentOf = new Map(allInds.map((i) => [i.id, i.parentIndicatorId && allIds.has(i.parentIndicatorId) ? i.parentIndicatorId : i.id]));
+          const indIds = [...new Set(own.map((s) => parentOf.get(s.indicatorId) ?? s.indicatorId))];
           const nextPicks: Record<string, string[]> = {};
           const nextPrices: Record<string, number | null> = {};
           const nextSubs = new Set<string>();
@@ -206,7 +214,7 @@ const ServiceDeclarePage = () => {
               if (!nextPicks[pk]) empties.add(pk);
             }
           }
-          const groupOf = new Map([...flat, ...extra.values()].map((i) => [i.id, i.indicatorGroupId || "__none__"]));
+          const groupOf = new Map(allInds.map((i) => [i.id, i.indicatorGroupId || "__none__"]));
           setEditGroup(group);
           setServiceName(group.name);
           setSpecimenIds(specIds);
@@ -222,7 +230,9 @@ const ServiceDeclarePage = () => {
 
         setIndicators(flat);
         // Khai báo mới từ ô trống ma trận / thêm phương pháp ở định mức: điền sẵn chỉ tiêu + nền mẫu (+ phương pháp)
-        const pre = prefill.indicatorId ? flat.find((i) => i.id === prefill.indicatorId) : undefined;
+        const target = prefill.indicatorId ? flat.find((i) => i.id === prefill.indicatorId) : undefined;
+        // Chỉ tiêu phụ đi theo cha → điền sẵn chỉ tiêu cha
+        const pre = (target?.parentIndicatorId && flat.find((i) => i.id === target.parentIndicatorId)) || target;
         const spec = prefill.specimenTypeId ? specimenList.find((s) => s.id === prefill.specimenTypeId) : undefined;
         if (spec) setSpecimenIds([spec.id]);
         if (pre) {
@@ -256,6 +266,22 @@ const ServiceDeclarePage = () => {
     if (editId) for (const s of allServices) if (isServiceInGroup(s, editId)) map.set(rowKeyOfService(s), s);
     return map;
   }, [allServices, editId]);
+  /**
+   * BA: chỉ tiêu phụ đi theo chỉ tiêu cha — không chọn riêng, không ô giá; hiện dạng cây dưới cha.
+   * Gồm con đang hoạt động + con đã ngừng nhưng dịch vụ đang sửa còn dòng giá (giữ, không tự xóa).
+   */
+  const subsOf = useMemo(() => {
+    const ids = new Set(indicators.map((i) => i.id));
+    const ownIds = new Set([...originalOwn.values()].map((s) => s.indicatorId));
+    const result: Record<string, IndicatorDto[]> = {};
+    for (const i of indicators) {
+      if (!isFollowingSub(i, ids) || (!i.isActive && !ownIds.has(i.id))) continue;
+      const parentId = i.parentIndicatorId as string;
+      if (result[parentId]) result[parentId].push(i);
+      else result[parentId] = [i];
+    }
+    return result;
+  }, [indicators, originalOwn]);
   /** Bộ đã có (ở dịch vụ khác / chưa thuộc dịch vụ) → BA 07/12: thêm tên dịch vụ này, dùng chung ĐVT / giá / HĐ phụ */
   const takenMap = useMemo(() => {
     const map = new Map<string, ServiceCatalogItemDto>();
@@ -300,35 +326,70 @@ const ServiceDeclarePage = () => {
     () =>
       columns.flatMap((c) =>
         selectedIndicators.flatMap((ind) =>
-          (picks[pickKeyOf(ind.id, c.key)] ?? []).map((methodId) => {
-            const rowKey = rowKeyOf(ind.id, c.key, methodId);
-            return {
-              rowKey,
-              columnKey: c.key,
-              specimenTypeId: c.specimenTypeId,
-              legacy: c.legacy,
-              indicatorId: ind.id,
-              methodId,
-              state: rowStateOf(rowKey),
-            };
+          (picks[pickKeyOf(ind.id, c.key)] ?? []).flatMap((methodId) => {
+            const parentRowKey = rowKeyOf(ind.id, c.key, methodId);
+            // Chỉ tiêu phụ sinh dòng theo đúng nền mẫu + phương pháp của cha (để phiếu thử nghiệm tự thêm con)
+            return [ind, ...(subsOf[ind.id] ?? [])].map((target) => {
+              const rowKey = rowKeyOf(target.id, c.key, methodId);
+              return {
+                rowKey,
+                columnKey: c.key,
+                specimenTypeId: c.specimenTypeId,
+                legacy: c.legacy,
+                indicatorId: target.id,
+                methodId,
+                state: rowStateOf(rowKey),
+                parentRowKey: target.id === ind.id ? undefined : parentRowKey,
+              };
+            });
           })
         )
       ),
-    [columns, selectedIndicators, picks, rowStateOf]
+    [columns, selectedIndicators, picks, subsOf, rowStateOf]
   );
   const editableRows = useMemo(() => rows.filter((r) => r.state !== "taken"), [rows]);
+  /** Dòng có ô nhập (không gồm chỉ tiêu phụ) — điền nhanh giá chỉ áp cho các dòng này */
+  const editableInputRows = useMemo(() => editableRows.filter((r) => !r.parentRowKey), [editableRows]);
+
+  // ---------- Giá trị lưu của 1 dòng (chỉ tiêu phụ: theo cha) ----------
+  /** Chỉ tiêu phụ không có giá riêng → 0; dòng cũ đã có giá giữ nguyên (không migrate) */
+  const rowPrice = useCallback(
+    (r: DeclareRow): number | null => (r.parentRowKey ? prices[r.rowKey] ?? 0 : prices[r.rowKey] ?? null),
+    [prices]
+  );
+  /** ĐVT: chỉ tiêu phụ giữ ĐVT cũ của dòng, chưa có thì lấy theo dòng cha */
+  const rowUnit = useCallback(
+    (r: DeclareRow): string => {
+      if (!r.parentRowKey) return unitOf(r.rowKey);
+      const own = defaultUnitOf(r.rowKey);
+      if (own) return own;
+      const parentTaken = takenMap.get(r.parentRowKey);
+      return rowStateOf(r.parentRowKey) === "taken" ? (parentTaken?.unit ?? "").trim() : unitOf(r.parentRowKey);
+    },
+    [unitOf, defaultUnitOf, takenMap, rowStateOf]
+  );
+  /** HĐ phụ: chỉ tiêu phụ theo dòng cha */
+  const rowSubcontract = useCallback(
+    (r: DeclareRow): boolean => {
+      if (!r.parentRowKey) return subcontracts.has(r.rowKey);
+      return rowStateOf(r.parentRowKey) === "taken"
+        ? !!takenMap.get(r.parentRowKey)?.isSubcontract
+        : subcontracts.has(r.parentRowKey);
+    },
+    [subcontracts, takenMap, rowStateOf]
+  );
 
   const isOwnChanged = useCallback(
     (r: DeclareRow) => {
       const orig = originalOwn.get(r.rowKey);
       if (!orig) return false;
       return (
-        (prices[r.rowKey] ?? null) !== orig.unitPrice ||
-        (units[r.rowKey] !== undefined && units[r.rowKey].trim() !== defaultUnitOf(r.rowKey)) ||
-        subcontracts.has(r.rowKey) !== orig.isSubcontract
+        rowPrice(r) !== orig.unitPrice ||
+        rowUnit(r).trim() !== (orig.unit ?? "").trim() ||
+        rowSubcontract(r) !== orig.isSubcontract
       );
     },
-    [originalOwn, prices, units, subcontracts, defaultUnitOf]
+    [originalOwn, rowPrice, rowUnit, rowSubcontract]
   );
 
   const stats = useMemo(() => {
@@ -344,6 +405,15 @@ const ServiceDeclarePage = () => {
     for (const r of rows) {
       if (r.state === "taken") {
         takenCount++;
+        continue;
+      }
+      if (r.parentRowKey) {
+        // Chỉ tiêu phụ: không ô nhập → không tính chờ giá / thiếu ĐVT / HĐ phụ, chỉ tính thêm / sửa / giữ
+        if (r.state === "new") newCount++;
+        else {
+          present.add(r.rowKey);
+          if (isOwnChanged(r)) updateCount++;
+        }
         continue;
       }
       const s = perBlock.get(r.columnKey) ?? { rowCount: 0, pendingCount: 0, subcontractCount: 0 };
@@ -393,7 +463,12 @@ const ServiceDeclarePage = () => {
     const q = normalizeSearch(indicatorQuery.trim());
     return tree.flatMap((g) => {
       const groupMatch = !q || normalizeSearch(g.name).includes(q);
-      const matched = groupMatch ? g.indicators : g.indicators.filter((i) => normalizeSearch(`${i.code ?? ""} ${i.name}`).includes(q));
+      // Tìm theo cả tên chỉ tiêu phụ → hiện chỉ tiêu cha
+      const matched = groupMatch
+        ? g.indicators
+        : g.indicators.filter((i) =>
+            [i, ...(subsOf[i.id] ?? [])].some((x) => normalizeSearch(`${x.code ?? ""} ${x.name}`).includes(q))
+          );
       if (matched.length === 0) return [];
       const open = q ? true : openGroups.has(g.id);
       return [
@@ -407,7 +482,7 @@ const ServiceDeclarePage = () => {
         },
       ];
     });
-  }, [tree, indicatorQuery, openGroups, selectedIndicatorIds]);
+  }, [tree, indicatorQuery, openGroups, selectedIndicatorIds, subsOf]);
 
   const handleToggleIndicator = useCallback((id: string) => setSelectedIndicatorIds((prev) => toggleInSet(prev, id)), []);
   const handleToggleGroupOpen = useCallback((id: string) => setOpenGroups((prev) => toggleInSet(prev, id)), []);
@@ -486,13 +561,16 @@ const ServiceDeclarePage = () => {
     const value = blockPrices[columnKey];
     if (value == null) return;
     fillPrices(
-      editableRows.filter((r) => r.columnKey === columnKey && prices[r.rowKey] == null),
+      editableInputRows.filter((r) => r.columnKey === columnKey && prices[r.rowKey] == null),
       value
     );
   };
   const handleQuickFill = () => {
     if (quickPrice == null) return;
-    fillPrices(quickScope === "all" ? editableRows : editableRows.filter((r) => prices[r.rowKey] == null), quickPrice);
+    fillPrices(
+      quickScope === "all" ? editableInputRows : editableInputRows.filter((r) => prices[r.rowKey] == null),
+      quickPrice
+    );
   };
 
   const blocks = useMemo<PriceBlockView[]>(
@@ -538,6 +616,11 @@ const ServiceDeclarePage = () => {
               canCopy:
                 !column.legacy &&
                 pickableColumns.some((c) => c.key !== column.key && (picks[pickKeyOf(ind.id, c.key)] ?? []).includes(methodId)),
+              subs: (subsOf[ind.id] ?? []).map((sub) => ({
+                rowKey: rowKeyOf(sub.id, column.key, methodId),
+                name: sub.name,
+                formattedName: sub.formattedName,
+              })),
             };
           });
           cards.push({
@@ -573,6 +656,7 @@ const ServiceDeclarePage = () => {
       defaultUnitOf,
       subcontracts,
       pickableColumns,
+      subsOf,
       groupNameOf,
       initialEmptyCombos,
       stats,
@@ -796,9 +880,9 @@ const ServiceDeclarePage = () => {
         testMethodId: r.methodId,
         indicatorId: r.indicatorId,
         specimenTypeId: r.specimenTypeId,
-        unitPrice: prices[r.rowKey] ?? null,
-        unit: unitOf(r.rowKey).trim() || null,
-        isSubcontract: subcontracts.has(r.rowKey),
+        unitPrice: rowPrice(r),
+        unit: rowUnit(r).trim() || null,
+        isSubcontract: rowSubcontract(r),
         subcontractorId: orig?.subcontractorId ?? null,
       };
     });
@@ -902,6 +986,7 @@ const ServiceDeclarePage = () => {
         groups: treeGroups,
         selectedIds: selectedIndicatorIds,
         methodCounts,
+        subsOf,
         selectedCount: selectedIndicators.length,
         onQueryChange: setIndicatorQuery,
         onToggleGroupOpen: handleToggleGroupOpen,
@@ -916,7 +1001,7 @@ const ServiceDeclarePage = () => {
           price: quickPrice,
           scope: quickScope,
           emptyCount: stats.pending,
-          totalCount: editableRows.length,
+          totalCount: editableInputRows.length,
           onPriceChange: setQuickPrice,
           onScopeChange: setQuickScope,
           onApply: handleQuickFill,

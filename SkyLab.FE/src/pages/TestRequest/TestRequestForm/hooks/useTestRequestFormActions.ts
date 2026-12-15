@@ -1135,7 +1135,8 @@ export const useTestRequestFormActions = ({
               const isComboFree = (comboMetBySpecimenType[stComboKey] && isHgIndicator(ind?.name)) ||
                 (ecoliComboMetBySpecimenType[stComboKey] && isEcoliIndicator(ind?.name));
               const customPriceKey = `${sample.key}_${methodKey}`;
-              const masterPrice = method?.unitPrice || 0;
+              // Giá chỉ tính theo chỉ tiêu cha: chỉ tiêu phụ không lấy giá danh mục (giá đã lưu ở phiếu cũ vẫn giữ qua customPrices)
+              const masterPrice = method?.parentIndicatorId ? 0 : method?.unitPrice || 0;
               const effectivePrice = customPrices[customPriceKey] !== undefined ? customPrices[customPriceKey] : masterPrice;
               // Tên trên phiếu (không có → BE giữ tên đã lưu / lấy danh mục)
               const customName = customIndicatorNames[customPriceKey];
@@ -1489,7 +1490,7 @@ export const useTestRequestFormActions = ({
               const isComboFree = (previewComboByType[previewStKey] && isHgIndicator(indicator?.name)) ||
                 (previewEcoliComboByType[previewStKey] && isEcoliIndicator(indicator?.name));
               const previewCustomKey = `${sample.key}_${methodKey}`;
-              const previewMasterPrice = method?.unitPrice || 0;
+              const previewMasterPrice = method?.parentIndicatorId ? 0 : method?.unitPrice || 0;
               const previewEffectivePrice = customPrices[previewCustomKey] !== undefined ? customPrices[previewCustomKey] : previewMasterPrice;
               const previewCustomName = customIndicatorNames[previewCustomKey];
               return {

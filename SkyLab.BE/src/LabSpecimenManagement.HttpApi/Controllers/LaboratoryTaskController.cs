@@ -399,6 +399,16 @@ public class LaboratoryTaskController : LabSpecimenManagementController
     }
 
     /// <summary>
+    /// QLKT xoá 1 chỉ tiêu phụ khỏi phiếu (không xoá chỉ tiêu cha)
+    /// </summary>
+    [HttpDelete("indicators/{indicatorId}/sub-indicator")]
+    [Authorize]
+    public virtual Task DeleteSubIndicatorAsync(Guid indicatorId)
+    {
+        return _laboratoryTaskAppService.DeleteSubIndicatorAsync(indicatorId);
+    }
+
+    /// <summary>
     /// QLKT yêu cầu đổi phương pháp cho nhiều chỉ tiêu cùng lúc
     /// </summary>
     [HttpPost("{taskId}/request-method-change")]

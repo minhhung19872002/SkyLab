@@ -398,7 +398,8 @@ const QualityManagementDetail: React.FC = () => {
       return qualityIndicators.some(
         (ind) =>
           ind.parentIndicatorId === indicator.indicatorId &&
-          ind.methodId === indicator.methodId
+          ind.methodId === indicator.methodId &&
+          ind.sampleId === indicator.sampleId
       );
     },
     [qualityIndicators]

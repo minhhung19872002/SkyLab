@@ -17,7 +17,6 @@ import {
   Tag,
   Card,
   Tooltip,
-  message,
 } from "antd";
 import {
   PlusOutlined,
@@ -469,47 +468,14 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     [indicatorMethodsMap],
   );
 
-  // Get all sub-indicator keys for a parent indicator + method + specimenType
-  const getSubIndicatorKeys = useCallback(
-    (
-      parentIndicatorId: string,
-      testMethodId: string,
-      specimenTypeId?: string | null,
-    ): IndicatorMethodKey[] => {
-      const subKeys: IndicatorMethodKey[] = [];
-      // Normalize specimenTypeId: treat null, undefined, and empty string as equivalent
-      const normalizedSpecimenTypeId = specimenTypeId || null;
-      // Find all indicators that have this parentIndicatorId, testMethodId, and specimenTypeId
-      Object.entries(indicatorMethodsMap).forEach(([indId, methods]) => {
-        methods.forEach((method) => {
-          // Normalize method's specimenTypeId the same way
-          const methodSpecimenTypeId = method.specimenTypeId || null;
-          if (
-            method.testMethodId === testMethodId &&
-            method.parentIndicatorId === parentIndicatorId &&
-            method.isActive &&
-            methodSpecimenTypeId === normalizedSpecimenTypeId
-          ) {
-            subKeys.push(
-              createIndicatorMethodKey(
-                indId,
-                testMethodId,
-                method.specimenTypeId,
-              ),
-            );
-          }
-        });
-      });
-      return subKeys;
-    },
-    [indicatorMethodsMap],
-  );
-
-  // Group selected methods by parent-child relationship
+  // Group selected methods by parent-child relationship.
+  // "Cha có con" xét theo chỉ tiêu phụ ĐANG CHỌN của mẫu (không theo danh mục):
+  // bỏ hết chỉ tiêu phụ thì cha thành chỉ tiêu độc lập (có giá, ngày như thường).
   const groupedSelectedMethods = useMemo(() => {
     const parentMethods: IndicatorMethodKey[] = [];
     const subMethodsMap: Record<string, IndicatorMethodKey[]> = {};
     const independentMethods: IndicatorMethodKey[] = [];
+    const nonSubKeys: IndicatorMethodKey[] = [];
 
     tempSelectedIndicatorMethods.forEach((key) => {
       if (isSubIndicator(key)) {
@@ -521,66 +487,42 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
           subMethodsMap[parentKey].push(key);
         }
       } else {
-        // Check if this indicator has any sub-indicators in the same method + specimenType
-        const { indicatorId, testMethodId, specimenTypeId } =
-          parseIndicatorMethodKey(key);
-        const subKeys = getSubIndicatorKeys(
-          indicatorId,
-          testMethodId,
-          specimenTypeId,
-        );
-        if (subKeys.length > 0) {
-          // This is a parent indicator
-          parentMethods.push(key);
-        } else {
-          // This is an independent indicator (no subs)
-          independentMethods.push(key);
-        }
+        nonSubKeys.push(key);
+      }
+    });
+
+    nonSubKeys.forEach((key) => {
+      if (subMethodsMap[key]?.length) {
+        parentMethods.push(key);
+      } else {
+        independentMethods.push(key);
       }
     });
 
     return { parentMethods, subMethodsMap, independentMethods };
-  }, [
-    tempSelectedIndicatorMethods,
-    isSubIndicator,
-    getParentKey,
-    getSubIndicatorKeys,
-  ]);
+  }, [tempSelectedIndicatorMethods, isSubIndicator, getParentKey]);
 
-  // Get pricing mode for a parent indicator
-  // 'parent' = all subs have price 0, show price on parent
-  // 'subs' = at least one sub has price > 0, show price on each sub
-  const getPricingMode = useCallback(
-    (parentKey: IndicatorMethodKey): "parent" | "subs" => {
-      const subs = groupedSelectedMethods.subMethodsMap[parentKey] || [];
-      if (subs.length === 0) return "parent";
-
-      // Check if any sub has effective price > 0
-      const hasSubWithPrice = subs.some((subKey) => {
-        const { method } = getIndicatorMethodInfo(subKey);
-        return getEffectivePrice(subKey, method?.unitPrice || 0) > 0;
-      });
-
-      return hasSubWithPrice ? "subs" : "parent";
+  // Giá 1 dòng chỉ tiêu: tiền chỉ tính theo chỉ tiêu cha → chỉ tiêu phụ không lấy giá danh mục
+  // (giá đã lưu ở phiếu cũ vẫn giữ qua customPrices)
+  const getRowPrice = useCallback(
+    (key: IndicatorMethodKey): number => {
+      const { method } = getIndicatorMethodInfo(key);
+      const masterPrice = isSubIndicator(key) ? 0 : method?.unitPrice || 0;
+      return getEffectivePrice(key, masterPrice);
     },
-    [groupedSelectedMethods.subMethodsMap, getIndicatorMethodInfo, customPrices, currentSampleKey],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [getIndicatorMethodInfo, isSubIndicator, customPrices, currentSampleKey],
   );
 
-  // Handle remove sub-indicator with validation
+  // Bỏ 1 chỉ tiêu phụ khỏi mẫu (cha giữ nguyên; bỏ hết thì cha thành chỉ tiêu độc lập)
   const handleRemoveSubIndicator = useCallback(
     (subKey: IndicatorMethodKey) => {
-      const parentKey = getParentKey(subKey);
-      if (!parentKey) return;
-
-      const currentSubs = groupedSelectedMethods.subMethodsMap[parentKey] || [];
-
-      // Don't allow removing if only 1 sub remains
-      if (currentSubs.length <= 1) {
-        message.error("Cần ít nhất 1 chỉ tiêu để tiến hành thử nghiệm");
+      // Không cho xóa chỉ tiêu đã gửi tới khoa phòng
+      const labMapKey = `${currentSampleKey}_${subKey}`;
+      if (isIndicatorLocked(indicatorLaboratoryMap[labMapKey])) {
         return;
       }
 
-      // Remove the sub-indicator
       const { indicatorId, testMethodId, specimenTypeId } =
         parseIndicatorMethodKey(subKey);
       toggleIndicatorMethod(
@@ -589,7 +531,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
         specimenTypeId || undefined,
       );
     },
-    [getParentKey, groupedSelectedMethods.subMethodsMap, toggleIndicatorMethod],
+    [currentSampleKey, indicatorLaboratoryMap, toggleIndicatorMethod],
   );
 
   // Handle remove parent indicator (removes all subs too)
@@ -816,36 +758,13 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   const totalCost = useMemo(() => {
     let total = 0;
 
-    // 1. Parent indicators with subs
-    groupedSelectedMethods.parentMethods.forEach((parentKey) => {
-      const { method } = getIndicatorMethodInfo(parentKey);
-      const subs = groupedSelectedMethods.subMethodsMap[parentKey] || [];
-      const pricingMode = getPricingMode(parentKey);
-
-      if (pricingMode === "parent") {
-        total += getEffectivePrice(parentKey, method?.unitPrice || 0);
-      } else {
-        subs.forEach((subKey) => {
-          const { method: subMethod } = getIndicatorMethodInfo(subKey);
-          total += getEffectivePrice(subKey, subMethod?.unitPrice || 0);
-        });
-      }
-    });
-
-    // 2. Independent indicators (no subs)
-    groupedSelectedMethods.independentMethods.forEach((key) => {
-      const { method } = getIndicatorMethodInfo(key);
-      total += getEffectivePrice(key, method?.unitPrice || 0);
+    // Tiền tính theo chỉ tiêu cha; chỉ tiêu phụ = 0 (trừ giá đã lưu ở phiếu cũ) → cộng đúng như khi lưu
+    tempSelectedIndicatorMethods.forEach((key) => {
+      total += getRowPrice(key);
     });
 
     return total;
-  }, [
-    groupedSelectedMethods,
-    getIndicatorMethodInfo,
-    getPricingMode,
-    customPrices,
-    currentSampleKey,
-  ]);
+  }, [tempSelectedIndicatorMethods, getRowPrice]);
 
   // Get indicators that have active methods, filtered by specimen type if active
   const indicatorsWithMethods = useMemo(() => {
@@ -2033,7 +1952,6 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                           const unsentSubs = subs.filter((s) =>
                             unsentMethods.includes(s),
                           );
-                          const pricingMode = getPricingMode(parentKey);
 
                           return (
                             <React.Fragment key={parentKey}>
@@ -2048,11 +1966,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                                   method?.testMethodFormattedName
                                 }
                                 isSubcontract={method?.isSubcontract}
-                                unitPrice={getEffectivePrice(
-                                  parentKey,
-                                  method?.unitPrice || 0,
-                                )}
-                                hidePrice={pricingMode === "subs"}
+                                unitPrice={getRowPrice(parentKey)}
                                 isFree={isIndicatorFree(indicator, parentKey)}
                                 isChecked={checkedIndicators.includes(
                                   parentKey,
@@ -2076,7 +1990,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                                 }
                               />
 
-                              {/* Sub-indicator rows - only show name (no method, price, dates, remove button) */}
+                              {/* Sub-indicator rows - chỉ tên + phương pháp + nút bỏ (không giá, không ngày) */}
                               {unsentSubs.map((subKey, index) => {
                                 const { indicator: subInd, method: subMethod } =
                                   getIndicatorMethodInfo(subKey);
@@ -2088,10 +2002,10 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                                     isInGroup={false}
                                     indicator={subInd}
                                     methodName={subMethod?.testMethodName || ""}
-                                    unitPrice={getEffectivePrice(
-                                      subKey,
-                                      subMethod?.unitPrice || 0,
-                                    )}
+                                    methodFormattedName={
+                                      subMethod?.testMethodFormattedName
+                                    }
+                                    unitPrice={0}
                                     isSubIndicator={true}
                                     isFirstSub={index === 0}
                                     isLastSub={index === unsentSubs.length - 1}
@@ -2100,6 +2014,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                                     onCheckChange={() => {}}
                                     onDateChange={() => {}}
                                     onRemove={() => {}}
+                                    onRemoveSub={handleRemoveSubIndicator}
                                   />
                                 );
                               })}
@@ -2125,10 +2040,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                                 method?.testMethodFormattedName
                               }
                               isSubcontract={method?.isSubcontract}
-                              unitPrice={getEffectivePrice(
-                                key,
-                                method?.unitPrice || 0,
-                              )}
+                              unitPrice={getRowPrice(key)}
                               isFree={isIndicatorFree(indicator, key)}
                               isChecked={checkedIndicators.includes(key)}
                               transferDate={
@@ -2212,10 +2124,9 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                                         method?.testMethodFormattedName
                                       }
                                       isSubcontract={method?.isSubcontract}
-                                      unitPrice={getEffectivePrice(
-                                        key,
-                                        method?.unitPrice || 0,
-                                      )}
+                                      unitPrice={getRowPrice(key)}
+                                      // Chỉ tiêu phụ đã gửi: chỉ tên + phương pháp (khoá, không giá/ngày)
+                                      isSubIndicator={isSubIndicator(key)}
                                       isFree={isIndicatorFree(indicator, key)}
                                       isChecked={checkedIndicators.includes(
                                         key,

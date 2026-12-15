@@ -1301,7 +1301,8 @@ export const useTestRequestFormData = () => {
           // Must match both testMethodId AND specimenTypeId to get correct price (fallback snapshot của phiếu)
           const method = resolveIndicatorMethod(indicatorId, testMethodId, specimenTypeId);
           const customPriceKey = `${sample.key}_${key}`;
-          const masterPrice = method?.unitPrice ?? 0;
+          // Giá chỉ tính theo chỉ tiêu cha: chỉ tiêu phụ không lấy giá danh mục (giá đã lưu ở phiếu cũ vẫn giữ qua customPrices)
+          const masterPrice = method?.parentIndicatorId ? 0 : method?.unitPrice ?? 0;
           const price = customPrices[customPriceKey] !== undefined ? customPrices[customPriceKey] : masterPrice;
           if (customPrices[customPriceKey] !== undefined || method) {
             const ind = resolveIndicator(indicatorId);

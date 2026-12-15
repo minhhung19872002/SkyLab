@@ -564,7 +564,8 @@ const TaskManagementDetail: React.FC = () => {
         task?.indicators?.filter(
           (ind) =>
             ind.parentIndicatorId === indicator.indicatorId &&
-            ind.methodId === indicator.methodId,
+            ind.methodId === indicator.methodId &&
+            ind.sampleId === indicator.sampleId,
         ) || [];
 
       subIndicators.forEach((sub) => affectedIndicatorIds.add(sub.id));
@@ -774,7 +775,8 @@ const TaskManagementDetail: React.FC = () => {
         task?.indicators?.filter(
           (ind) =>
             ind.parentIndicatorId === indicator.indicatorId &&
-            ind.methodId === indicator.methodId,
+            ind.methodId === indicator.methodId &&
+            ind.sampleId === indicator.sampleId,
         ) || [];
       if (subIndicators.length > 0) {
         // Propagate technician to parent AND all sub-indicators
@@ -1641,7 +1643,8 @@ const TaskManagementDetail: React.FC = () => {
         task?.indicators?.some(
           (ind) =>
             ind.parentIndicatorId === indicator.indicatorId &&
-            ind.methodId === indicator.methodId,
+            ind.methodId === indicator.methodId &&
+            ind.sampleId === indicator.sampleId,
         ) ?? false
       );
     },
@@ -1780,7 +1783,8 @@ const TaskManagementDetail: React.FC = () => {
           ?.filter(
             (i) =>
               i.parentIndicatorId === ind.indicatorId &&
-              i.methodId === ind.methodId,
+              i.methodId === ind.methodId &&
+              i.sampleId === ind.sampleId,
           )
           .forEach((s) => idsToUpdate.add(s.id));
       }
@@ -2531,6 +2535,7 @@ const TaskManagementDetail: React.FC = () => {
                       ) ??
                         false)))
                 }
+                canDeleteSubIndicator={!isTestRequestCancelled && canApproveResult}
                 loading={loading}
                 onEvaluationComplete={reloadData}
                 isSharedSampleTask={task.isSharedSampleTask}

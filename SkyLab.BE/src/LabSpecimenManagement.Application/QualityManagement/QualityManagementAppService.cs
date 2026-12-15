@@ -2722,6 +2722,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var sampleIndicators = await _sampleIndicatorRepository.GetListAsync(
             si => sampleIndicatorIds.Contains(si.Id));
         var sampleIndicatorMap = sampleIndicators.ToDictionary(si => si.Id, si => si.IndicatorId);
+        var sampleIdMap = sampleIndicators.ToDictionary(si => si.Id, si => si.TestRequestSampleId);
 
         // Bước 5: Lấy tất cả IndicatorIds
         var indicatorIds = sampleIndicatorMap.Values.Distinct().ToList();
@@ -2730,17 +2731,17 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var indicatorMap = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(indicatorIds);
 
         // Bước 7: Xây dựng mapping qualityIndicatorId -> (indicatorId, methodId)
-        var qualityIndicatorToInfo = new Dictionary<Guid, (Guid IndicatorId, Guid? MethodId)>();
+        var qualityIndicatorToInfo = new Dictionary<Guid, (Guid IndicatorId, Guid? MethodId, Guid SampleId)>();
         foreach (var qi in qualityIndicators)
         {
             if (!labIndicatorMap.TryGetValue(qi.LaboratoryTaskIndicatorId, out var labInd)) continue;
             if (!sampleIndicatorMap.TryGetValue(labInd.TestRequestSampleIndicatorId, out var indicatorId)) continue;
 
-            qualityIndicatorToInfo[qi.Id] = (indicatorId, labInd.MethodId);
+            qualityIndicatorToInfo[qi.Id] = (indicatorId, labInd.MethodId, sampleIdMap.GetValueOrDefault(labInd.TestRequestSampleIndicatorId));
         }
 
         // Bước 8: Xác định các parent indicators có children trong cùng task
-        // Composite key: indicatorId + methodId
+        // Composite key: sampleId + indicatorId + methodId (cha/con chỉ xét trong cùng 1 mẫu)
         var parentIndicatorKeys = new HashSet<string>();
 
         // Tìm tất cả các parent indicator IDs từ các sub-indicators
@@ -2752,7 +2753,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             if (indicator.ParentIndicatorId.HasValue)
             {
                 // Đây là sub-indicator, đánh dấu parent của nó
-                var parentKey = $"{indicator.ParentIndicatorId.Value}_{info.MethodId}";
+                var parentKey = $"{info.SampleId}_{indicator.ParentIndicatorId.Value}_{info.MethodId}";
                 parentIndicatorKeys.Add(parentKey);
             }
         }
@@ -2769,7 +2770,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 continue;
             }
 
-            var key = $"{info.IndicatorId}_{info.MethodId}";
+            var key = $"{info.SampleId}_{info.IndicatorId}_{info.MethodId}";
             if (parentIndicatorKeys.Contains(key))
             {
                 // Đây là parent indicator có children -> skip

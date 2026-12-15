@@ -691,7 +691,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                 name={indicator.indicatorName}
                 formattedName={indicator.indicatorFormattedName}
                 style={{
-                  fontSize: 13,
+                  fontSize: 14,
                   color: isSubIndicator ? "#666" : undefined,
                 }}
               />
@@ -718,7 +718,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                 name={indicator.testMethodName || "-"}
                 formattedName={indicator.testMethodFormattedName}
                 style={{
-                  fontSize: 12,
+                  fontSize: 14,
                   color: "#1890ff",
                 }}
               />
@@ -729,9 +729,9 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
         {!isSubIndicator && (
           <span
             style={{
-              fontSize: 12,
+              fontSize: 14,
               color: "#888",
-              width: 70,
+              width: 90,
               flexShrink: 0,
               textAlign: "right",
             }}
@@ -923,7 +923,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                 flexWrap: "wrap",
               }}
             >
-              <Text type="secondary" style={{ fontSize: 12 }}>
+              <Text type="secondary" style={{ fontSize: 14 }}>
                 Gán cho các chỉ tiêu cha đã chọn ({checkedParentCount}):
               </Text>
               <Select
@@ -963,13 +963,13 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                     background: "#f5f5f5",
                     borderBottom: "1px solid #e8e8e8",
                     fontWeight: 600,
-                    fontSize: 12,
+                    fontSize: 14,
                   }}
                 >
                   <div style={{ width: 24, flexShrink: 0 }}></div>
                   <div style={{ flex: 1, minWidth: 120 }}>Chỉ tiêu</div>
                   <div style={{ flex: 1, minWidth: 120 }}>Phương pháp</div>
-                  <div style={{ width: 70, flexShrink: 0, textAlign: "right" }}>
+                  <div style={{ width: 90, flexShrink: 0, textAlign: "right" }}>
                     Đơn giá
                   </div>
                   <div style={{ width: 110, flexShrink: 0 }}>Ngày YC</div>
@@ -1019,7 +1019,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                               <Text strong>
                                 {sample.sampleCode} - {sample.sampleName}
                               </Text>
-                              <Text type="secondary" style={{ fontSize: 12 }}>
+                              <Text type="secondary" style={{ fontSize: 14 }}>
                                 (
                                 {
                                   unsentIndicators.filter(

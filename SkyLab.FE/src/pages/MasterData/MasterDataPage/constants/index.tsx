@@ -30,7 +30,7 @@ export const categoryPermissionMap: Record<string, string> = {
 
 export const categoryLabels: Record<string, string> = {
   departments: "Phòng ban",
-  laboratories: "Khoa phòng",
+  laboratories: "Phòng",
   sampleTypeCategories: "Danh mục nền mẫu",
   sampleConditions: "Tình trạng mẫu",
   specimenTypes: "Nền mẫu",

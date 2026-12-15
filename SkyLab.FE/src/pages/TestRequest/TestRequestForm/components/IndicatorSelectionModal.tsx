@@ -48,7 +48,7 @@ import {
   createIndicatorMethodKey,
   isIndicatorLocked,
 } from "../types";
-import IndicatorRow from "./IndicatorRow";
+import IndicatorRow, { METHOD_COLUMN_WIDTH } from "./IndicatorRow";
 import QuickCreateIndicatorModal from "./QuickCreateIndicatorModal";
 import {
   isHeavyMetalComboMet,
@@ -1904,7 +1904,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                       </span>
                       <span
                         style={{
-                          width: 120,
+                          width: METHOD_COLUMN_WIDTH,
                           flexShrink: 0,
                         }}
                       >
@@ -1936,7 +1936,15 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                       >
                         Ngày YC
                       </span>
-                      <span style={{ width: 32, flexShrink: 0 }}>Xóa</span>
+                      <span
+                        style={{
+                          width: 32,
+                          flexShrink: 0,
+                          textAlign: "center",
+                        }}
+                      >
+                        Xóa
+                      </span>
                     </div>
                     {/* Table body */}
                     <div className="indicator-table-body">

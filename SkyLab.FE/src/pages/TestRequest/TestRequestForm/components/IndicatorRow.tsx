@@ -57,6 +57,9 @@ const TruncateTooltip: React.FC<TruncateTooltipProps> = ({
   );
 };
 
+/** Độ rộng cột Phương pháp — header trong IndicatorSelectionModal dùng chung để thẳng hàng */
+export const METHOD_COLUMN_WIDTH = 200;
+
 interface IndicatorRowProps {
   id: string; // IndicatorMethodKey: indicatorId_testMethodId
   isInGroup?: boolean;
@@ -160,14 +163,14 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
     <div
       className={classNames.join(" ")}
       style={{
-        paddingLeft: isSubIndicator ? 48 : isInGroup ? 36 : 12,
+        // Mọi dòng cùng padding với header → các cột thẳng hàng; cấp con thụt lề bên trong cột tên
         borderBottom: "1px solid #f5f5f5",
         background: isSubIndicator ? "#fafafa" : canDelete ? "#fff" : "#fafafa",
       }}
     >
-      {/* Checkbox - hidden for sub-indicators (they follow parent) */}
+      {/* Checkbox - hidden for sub-indicators (they follow parent); giữ chỗ 24px để cột không lệch */}
       {isSubIndicator ? (
-        <span />
+        <span style={{ width: 24, flexShrink: 0 }} />
       ) : (
         <Checkbox
           checked={isChecked}
@@ -184,6 +187,7 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
           alignItems: "center",
           gap: 6,
           overflow: "hidden",
+          paddingLeft: isSubIndicator ? 16 : 0,
         }}
       >
         <TruncateTooltip
@@ -237,20 +241,19 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
           </StatusTag>
         )}
       </div>
-      {/* Method name - chỉ tiêu phụ cũng hiện phương pháp */}
-      <div style={{ width: 120, flexShrink: 0, overflow: "hidden" }}>
-        <TruncateTooltip
-          title={methodName}
-          style={{
-            fontSize: 12,
-            color: canDelete ? "#1890ff" : "#999",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          <IndicatorName name={methodName} formattedName={methodFormattedName} />
-        </TruncateTooltip>
+      {/* Method name - chỉ tiêu phụ cũng hiện phương pháp; xuống dòng để hiện đủ tên PP */}
+      <div
+        style={{
+          width: METHOD_COLUMN_WIDTH,
+          flexShrink: 0,
+          fontSize: 12,
+          lineHeight: "18px",
+          color: canDelete ? "#1890ff" : "#8c8c8c",
+          whiteSpace: "normal",
+          overflowWrap: "anywhere",
+        }}
+      >
+        <IndicatorName name={methodName} formattedName={methodFormattedName} />
       </div>
       {/* Đơn giá - chỉ tiêu phụ không có giá (tiền tính theo chỉ tiêu cha) */}
       {!isSubIndicator && !hidePrice ? (
@@ -268,38 +271,37 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
       ) : (
         <span style={{ width: 110, flexShrink: 0 }} />
       )}
-      {/* Ngày CG/YC - chỉ tiêu phụ đi theo cha, không hiện ngày */}
-      {isSubIndicator ? (
-        <span style={{ width: 200, flexShrink: 0 }} />
+      {/* Ngày CG/YC - chỉ tiêu phụ đi theo cha, không hiện ngày (giữ chỗ đúng 2 cột để không lệch) */}
+      {isSubIndicator || hideDates ? (
+        <>
+          <span style={{ width: 100, flexShrink: 0 }} />
+          <span style={{ width: 100, flexShrink: 0 }} />
+        </>
       ) : (
-        !hideDates ? (
-          <>
-            <DatePicker
-              value={transferDate}
-              onChange={(date) => onDateChange(id, "transferDate", date)}
-              format="DD/MM/YYYY"
-              size="small"
-              style={{ width: 100, flexShrink: 0 }}
-              placeholder="CG"
-              disabled // Ngày chuyển giao disabled, auto-set ngày hiện tại
-            />
-            <DatePicker
-              value={requestDate}
-              onChange={(date) => onDateChange(id, "requestDate", date)}
-              format="DD/MM/YYYY"
-              size="small"
-              style={{ width: 100, flexShrink: 0 }}
-              placeholder="YC"
-              disabled={isRequestCompleted}
-              disabledDate={(current) => {
-                // Không cho chọn ngày quá khứ
-                return current && current.isBefore(dayjs().startOf("day"));
-              }}
-            />
-          </>
-        ) : (
-          <span style={{ width: 200, flexShrink: 0 }} />
-        )
+        <>
+          <DatePicker
+            value={transferDate}
+            onChange={(date) => onDateChange(id, "transferDate", date)}
+            format="DD/MM/YYYY"
+            size="small"
+            style={{ width: 100, flexShrink: 0 }}
+            placeholder="CG"
+            disabled // Ngày chuyển giao disabled, auto-set ngày hiện tại
+          />
+          <DatePicker
+            value={requestDate}
+            onChange={(date) => onDateChange(id, "requestDate", date)}
+            format="DD/MM/YYYY"
+            size="small"
+            style={{ width: 100, flexShrink: 0 }}
+            placeholder="YC"
+            disabled={isRequestCompleted}
+            disabledDate={(current) => {
+              // Không cho chọn ngày quá khứ
+              return current && current.isBefore(dayjs().startOf("day"));
+            }}
+          />
+        </>
       )}
       {/* Nút xóa - chỉ tiêu phụ xoá riêng qua onRemoveSub (không có → để trống) */}
       {isSubIndicator && canDelete && !onRemoveSub ? (

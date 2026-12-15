@@ -2,6 +2,7 @@ import { authService, type UserInfo } from './authService';
 import { broadcastBranchSwitched, getStoredBranch } from './branchContext';
 import { getDB } from './offline/db';
 import { clearSupporterCache } from '../hooks/useSupporterStatus';
+import { hasAnyAccessAtCurrentBranch, hasRoutePermission } from '../constants/permissions';
 
 /**
  * Đổi chi nhánh đang làm việc.
@@ -88,8 +89,27 @@ export function isCurrentSelection(target: string): boolean {
   return getStoredBranch() === target;
 }
 
+/** Trang ngoài khung chính (403, 401...) — đổi chi nhánh xong thì về trang chủ */
+const NON_MODULE_SEGMENTS = new Set(['403', '401', 'login', 'document-editor']);
+
 /**
- * Hỏi BE quyền/vai trò của user ở chi nhánh đích. Thành công mới lưu lựa chọn, xoá cache, báo tab khác và reload về trang chủ.
+ * Trang mở lại sau khi đổi chi nhánh (đọc quyền của user đã lưu cho chi nhánh mới):
+ * ở lại mục đang mở — trang chi tiết / tạo / sửa về danh sách của mục đó (bản ghi chi nhánh cũ không mở được ở chi nhánh mới).
+ * Không có quyền vào mục đó ở chi nhánh mới → "/" (DefaultRouteRedirect chọn trang đầu tiên được vào).
+ */
+export function getPathAfterBranchSwitch(pathname: string = window.location.pathname): string {
+  const segment = pathname.split('/').find(Boolean);
+  if (!segment || NON_MODULE_SEGMENTS.has(segment)) return '/';
+
+  // Chưa có nhóm quyền nào ở chi nhánh mới → để "/" xử lý (ra 403 như cũ), kể cả trang ai đăng nhập cũng vào được
+  if (!hasAnyAccessAtCurrentBranch()) return '/';
+
+  const modulePath = `/${segment}`;
+  return hasRoutePermission(modulePath, authService.getUserRoles()) ? modulePath : '/';
+}
+
+/**
+ * Hỏi BE quyền/vai trò của user ở chi nhánh đích. Thành công mới lưu lựa chọn, xoá cache, báo tab khác và tải lại trang (xem getPathAfterBranchSwitch).
  * Lỗi (không có quyền ở chi nhánh đích, mất mạng...) → ném lỗi, giữ nguyên chi nhánh hiện tại.
  */
 export async function switchBranch(target: string): Promise<UserInfo> {
@@ -98,6 +118,7 @@ export async function switchBranch(target: string): Promise<UserInfo> {
   await clearBranchScopedCaches();
   authService.storeUserInfo(user);
   broadcastBranchSwitched();
-  window.location.href = '/';
+  // Gán href (kể cả cùng đường dẫn) = tải lại toàn trang → không còn state / cache chi nhánh cũ trong bộ nhớ
+  window.location.href = getPathAfterBranchSwitch();
   return user;
 }

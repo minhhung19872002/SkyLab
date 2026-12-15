@@ -8,6 +8,7 @@ import {
   USER_INFO_UPDATED_EVENT,
 } from "../services/branchContext";
 import {
+  getPathAfterBranchSwitch,
   getUnsyncedWork,
   hasTestRequestDrafts,
   isCurrentSelection,
@@ -29,7 +30,7 @@ const getTargetName = (user: UserInfo | null, target: string): string => {
 /**
  * Đổi chi nhánh làm việc từ header + giữ các tab đồng bộ chi nhánh.
  * - Chặn đổi khi còn thao tác offline chưa đồng bộ (sẽ bị đẩy nhầm sang chi nhánh mới).
- * - Tab khác đổi chi nhánh → tab này tải lại về trang chủ.
+ * - Tab khác đổi chi nhánh → tab này tải lại ở mục đang mở (trang chi tiết về danh sách).
  * - Phiên đăng nhập cũ (user chưa có thông tin chi nhánh) → lấy lại user từ BE một lần.
  */
 export function useBranchSwitch({ userInfo, onUserRefreshed }: UseBranchSwitchOptions) {
@@ -41,7 +42,8 @@ export function useBranchSwitch({ userInfo, onUserRefreshed }: UseBranchSwitchOp
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key === STORAGE_KEYS.BRANCH_SWITCH_SIGNAL && event.newValue && !switchingRef.current) {
-        window.location.href = "/";
+        // Tab đổi chi nhánh đã lưu user (quyền) của chi nhánh mới trước khi báo → kiểm tra quyền theo chi nhánh mới
+        window.location.href = getPathAfterBranchSwitch();
       }
     };
     window.addEventListener("storage", handleStorage);
@@ -104,7 +106,7 @@ export function useBranchSwitch({ userInfo, onUserRefreshed }: UseBranchSwitchOp
 
       Modal.confirm({
         title: `Chuyển sang "${getTargetName(userInfo, target)}"?`,
-        content: `Trang sẽ tải lại và quay về trang chủ, dữ liệu đang nhập dở chưa lưu sẽ mất.${draftNotice} Các tab khác đang mở cũng sẽ chuyển theo.`,
+        content: `Trang sẽ tải lại (đang xem chi tiết thì quay về danh sách), dữ liệu đang nhập dở chưa lưu sẽ mất.${draftNotice} Các tab khác đang mở cũng sẽ chuyển theo.`,
         okText: "Chuyển chi nhánh",
         cancelText: "Hủy",
         onOk: async () => {
@@ -112,7 +114,7 @@ export function useBranchSwitch({ userInfo, onUserRefreshed }: UseBranchSwitchOp
           setSwitching(true);
           try {
             await switchBranch(target);
-            // Trang đang chuyển hướng về "/" — giữ trạng thái đang đổi
+            // Trang đang tải lại — giữ trạng thái đang đổi
           } catch (error) {
             switchingRef.current = false;
             setSwitching(false);

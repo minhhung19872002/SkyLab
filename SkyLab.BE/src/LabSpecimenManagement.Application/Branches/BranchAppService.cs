@@ -51,10 +51,13 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
 
     public async Task<PagedResultDto<BranchDto>> GetListAsync(GetBranchesInput input)
     {
+        var editor = await GetEditorAccessAsync();
+        var manageableIds = GetManageableBranchIds(editor);
         var query = await _branchRepository.GetQueryableAsync();
         var filter = input.Filter?.Trim().ToLower();
 
         query = query
+            .WhereIf(manageableIds != null, x => manageableIds!.Contains(x.Id))
             .WhereIf(!string.IsNullOrEmpty(filter), x =>
                 x.Code.ToLower().Contains(filter!) || x.Name.ToLower().Contains(filter!))
             .WhereIf(input.IsActive.HasValue, x => x.IsActive == input.IsActive);
@@ -66,18 +69,23 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
             .Skip(input.SkipCount)
             .Take(input.MaxResultCount));
 
-        return new PagedResultDto<BranchDto>(totalCount, await MapToDtosAsync(items));
+        return new PagedResultDto<BranchDto>(totalCount, await MapToDtosAsync(items, editor));
     }
 
     public async Task<BranchDto> GetAsync(Guid id)
     {
+        var editor = await GetEditorAccessAsync();
+        EnsureCanManage(editor, id);
         var branch = await _branchRepository.GetAsync(id);
-        return (await MapToDtosAsync(new List<Branch> { branch }))[0];
+        return (await MapToDtosAsync(new List<Branch> { branch }, editor))[0];
     }
 
     public async Task<BranchStatsDto> GetStatsAsync()
     {
-        var branches = await _branchRepository.GetListAsync();
+        var manageableIds = GetManageableBranchIds(await GetEditorAccessAsync());
+        var branches = manageableIds == null
+            ? await _branchRepository.GetListAsync()
+            : await _branchRepository.GetListAsync(b => manageableIds.Contains(b.Id));
         var existingDirectorIds = await GetExistingUserIdsAsync(branches
             .Where(b => b.DirectorUserId.HasValue)
             .Select(b => b.DirectorUserId!.Value));
@@ -94,8 +102,12 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
 
     public async Task<List<BranchDirectorDto>> GetDirectorCandidatesAsync()
     {
-        var users = await _userRepository.GetListAsync(u => u.IsActive);
-        var people = await BuildPeopleAsync(users);
+        var editor = await GetEditorAccessAsync();
+        var candidateIds = await GetDirectorCandidateIdsAsync(editor);
+        var users = candidateIds == null
+            ? await _userRepository.GetListAsync(u => u.IsActive)
+            : await _userRepository.GetListAsync(u => u.IsActive && candidateIds.Contains(u.Id));
+        var people = await BuildPeopleAsync(users, editor);
         return users
             .Select(u => people[u.Id])
             .OrderBy(p => p.FullName)
@@ -105,6 +117,7 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
 
     public async Task<BranchDto> CreateAsync(CreateUpdateBranchDto input)
     {
+        EnsureCanManageAll(await GetEditorAccessAsync(), "Chỉ quản trị toàn hệ thống mới được thêm chi nhánh.");
         var code = input.Code.Trim();
         await ValidateCodeAsync(code, null);
         var existingDirector = await ValidateDirectorInputAsync(input, null);
@@ -127,6 +140,7 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
 
     public async Task<BranchDto> UpdateAsync(Guid id, CreateUpdateBranchDto input)
     {
+        EnsureCanManage(await GetEditorAccessAsync(), id);
         var branch = await _branchRepository.GetAsync(id);
         var code = input.Code.Trim();
         await ValidateCodeAsync(code, id);
@@ -148,6 +162,7 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
     /// </summary>
     public async Task DeleteAsync(Guid id)
     {
+        EnsureCanManageAll(await GetEditorAccessAsync(), "Chỉ quản trị toàn hệ thống mới được xoá chi nhánh.");
         var branch = await _branchRepository.GetAsync(id);
 
         var affectedUserIds = (await _assignmentRepository.GetListAsync(x => x.BranchId == id))
@@ -228,7 +243,80 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
                 "Giám đốc chi nhánh phải là nhân viên đang hoạt động.");
         }
 
+        if (user.Id != currentDirectorId)
+        {
+            var candidateIds = await GetDirectorCandidateIdsAsync(await GetEditorAccessAsync());
+            if (candidateIds != null && !candidateIds.Contains(user.Id))
+            {
+                throw new ValidationException(BranchConsts.DirectorField,
+                    "Chỉ được chọn nhân viên thuộc chi nhánh bạn quản lý.");
+            }
+        }
+
         return user;
+    }
+
+    /// <summary>Phân công chi nhánh của user hiện tại; null = không có user (job nền / test) → xem như quản trị hệ thống.</summary>
+    private async Task<UserBranchAccess?> GetEditorAccessAsync()
+    {
+        return CurrentUser.Id.HasValue ? await _branchAccessProvider.GetAsync(CurrentUser.Id.Value) : null;
+    }
+
+    /// <summary>
+    /// Chi nhánh user được quản lý: null = mọi chi nhánh (admin / có phân công "Tất cả chi nhánh");
+    /// còn lại chỉ các chi nhánh được phân công (kể cả chi nhánh đang ngừng hoạt động).
+    /// </summary>
+    private static HashSet<Guid>? GetManageableBranchIds(UserBranchAccess? editor)
+    {
+        if (editor == null || editor.CanViewAllBranches)
+        {
+            return null;
+        }
+
+        return editor.Assignments
+            .Where(a => a.BranchId.HasValue)
+            .Select(a => a.BranchId!.Value)
+            .ToHashSet();
+    }
+
+    private static void EnsureCanManage(UserBranchAccess? editor, Guid branchId)
+    {
+        var manageableIds = GetManageableBranchIds(editor);
+        if (manageableIds != null && !manageableIds.Contains(branchId))
+        {
+            throw new AbpAuthorizationException("Bạn không có quyền với chi nhánh này.");
+        }
+    }
+
+    /// <summary>Thêm / xoá chi nhánh là việc cấp hệ thống: chỉ admin hoặc user có phân công "Tất cả chi nhánh".</summary>
+    private static void EnsureCanManageAll(UserBranchAccess? editor, string message)
+    {
+        if (GetManageableBranchIds(editor) != null)
+        {
+            throw new AbpAuthorizationException(message);
+        }
+    }
+
+    /// <summary>
+    /// Nhân viên được chọn làm giám đốc: null = mọi nhân viên; user chỉ quản lý chi nhánh cụ thể thì chỉ thấy
+    /// nhân viên có phân công tại chi nhánh đó và không có dòng "Tất cả chi nhánh" (giống màn Nhân viên).
+    /// </summary>
+    private async Task<HashSet<Guid>?> GetDirectorCandidateIdsAsync(UserBranchAccess? editor)
+    {
+        var manageableIds = GetManageableBranchIds(editor);
+        if (manageableIds == null)
+        {
+            return null;
+        }
+
+        var assignments = await _assignmentRepository.GetListAsync(a =>
+            a.BranchId == null || manageableIds.Contains(a.BranchId.Value));
+        var allBranchUserIds = assignments.Where(a => a.BranchId == null).Select(a => a.UserId).ToHashSet();
+
+        return assignments
+            .Where(a => a.BranchId.HasValue && !allBranchUserIds.Contains(a.UserId))
+            .Select(a => a.UserId)
+            .ToHashSet();
     }
 
     private async Task AssignDirectorAsync(Branch branch, CreateUpdateBranchDto input, IdentityUser? existingDirector)
@@ -283,7 +371,7 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
 
     private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private async Task<List<BranchDto>> MapToDtosAsync(List<Branch> branches)
+    private async Task<List<BranchDto>> MapToDtosAsync(List<Branch> branches, UserBranchAccess? editor)
     {
         var dtos = ObjectMapper.Map<List<Branch>, List<BranchDto>>(branches);
         if (branches.Count == 0)
@@ -298,7 +386,7 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
         var directors = directorIds.Count == 0
             ? new List<IdentityUser>()
             : await _userRepository.GetListAsync(u => directorIds.Contains(u.Id));
-        var people = await BuildPeopleAsync(directors);
+        var people = await BuildPeopleAsync(directors, editor);
 
         var counts = await CountEmployeesAsync(branches.Select(b => b.Id).ToList());
 
@@ -340,8 +428,11 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
         return (await AsyncExecuter.ToListAsync(query.Where(u => ids.Contains(u.Id)).Select(u => u.Id))).ToHashSet();
     }
 
-    /// <summary>Thông tin nhân viên kèm phân công hiện tại (chi nhánh, phòng ban, chức vụ), theo Id.</summary>
-    private async Task<Dictionary<Guid, BranchDirectorDto>> BuildPeopleAsync(List<IdentityUser> users)
+    /// <summary>
+    /// Thông tin nhân viên kèm phân công hiện tại (chi nhánh, phòng ban, chức vụ), theo Id.
+    /// User chỉ quản lý chi nhánh cụ thể không thấy phân công tại chi nhánh khác.
+    /// </summary>
+    private async Task<Dictionary<Guid, BranchDirectorDto>> BuildPeopleAsync(List<IdentityUser> users, UserBranchAccess? editor)
     {
         if (users.Count == 0)
         {
@@ -351,6 +442,7 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
         var userIds = users.Select(u => u.Id).ToList();
         var assignments = await _assignmentRepository.GetListAsync(a => userIds.Contains(a.UserId));
         var branches = (await _branchRepository.GetListAsync()).ToDictionary(b => b.Id);
+        var manageableIds = GetManageableBranchIds(editor);
 
         var departmentIds = assignments.Where(a => a.DepartmentId.HasValue)
             .Select(a => a.DepartmentId!.Value)
@@ -368,6 +460,7 @@ public class BranchAppService : LabSpecimenManagementAppService, IBranchAppServi
         var assignmentsByUser = assignments
             // Bỏ phân công tại chi nhánh đã xoá.
             .Where(a => a.BranchId == null || branches.ContainsKey(a.BranchId.Value))
+            .Where(a => manageableIds == null || a.BranchId == null || manageableIds.Contains(a.BranchId.Value))
             .GroupBy(a => a.UserId)
             .ToDictionary(g => g.Key, g => g.ToList());
 

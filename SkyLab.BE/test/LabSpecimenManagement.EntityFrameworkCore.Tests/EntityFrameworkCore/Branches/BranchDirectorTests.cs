@@ -1,15 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.Employees;
 using LabSpecimenManagement.MasterData;
 using Shouldly;
+using Volo.Abp.Authorization;
 using Volo.Abp.Data;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Identity;
+using Volo.Abp.Security.Claims;
 using Xunit;
 
 namespace LabSpecimenManagement.EntityFrameworkCore.Branches;
@@ -19,7 +22,7 @@ namespace LabSpecimenManagement.EntityFrameworkCore.Branches;
 /// tạo nhân viên mới làm giám đốc, và các chặn ở màn Nhân viên.
 /// </summary>
 [Collection(LabSpecimenManagementTestConsts.CollectionDefinitionName)]
-public class BranchDirectorTests : LabSpecimenManagementEntityFrameworkCoreTestBase
+public class BranchDirectorTests : LabSpecimenManagementEntityFrameworkCoreTestBase, IAsyncLifetime
 {
     /// <summary>User trong FakeCurrentPrincipalAccessor.</summary>
     private static readonly Guid CurrentUserId = Guid.Parse("2e701e62-0953-4dd3-910b-dc6cc93ccb0d");
@@ -52,7 +55,25 @@ public class BranchDirectorTests : LabSpecimenManagementEntityFrameworkCoreTestB
         _userRepository = GetRequiredService<IRepository<IdentityUser, Guid>>();
         _roleRepository = GetRequiredService<IIdentityRoleRepository>();
         _branchFilter = GetRequiredService<IDataFilter<IMultiBranch>>();
+        _principalAccessor = GetRequiredService<ICurrentPrincipalAccessor>();
+        _branchAccessProvider = GetRequiredService<IUserBranchAccessProvider>();
     }
+
+    private readonly ICurrentPrincipalAccessor _principalAccessor;
+    private readonly IUserBranchAccessProvider _branchAccessProvider;
+
+    /// <summary>Mặc định user hiện tại là quản trị hệ thống (quản lý được mọi chi nhánh).</summary>
+    public async Task InitializeAsync()
+    {
+        await EnsureCurrentUserIsAdminAsync();
+        await _branchAccessProvider.ClearUserCacheAsync(CurrentUserId);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    /// <summary>Chạy như 1 user khác (vd. nhân viên chỉ thuộc 1 chi nhánh).</summary>
+    private IDisposable AsUser(Guid userId) => _principalAccessor.Change(new ClaimsPrincipal(new ClaimsIdentity(
+        new List<Claim> { new(AbpClaimTypes.UserId, userId.ToString()) })));
 
     private static string Suffix() => Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
 
@@ -412,6 +433,126 @@ public class BranchDirectorTests : LabSpecimenManagementEntityFrameworkCoreTestB
         var assignment = dto.BranchAssignments.Single();
         assignment.IsBranchDirector.ShouldBeTrue();
         assignment.Position.ShouldBe(BranchConsts.DirectorPosition);
+    }
+
+    private static GetBranchesInput AllRows() => new() { Limit = 1000 };
+
+    [Fact]
+    public async Task Branch_Scoped_User_Only_Sees_And_Edits_Own_Branches()
+    {
+        var own = await CreateBranchAsync();
+        var other = await CreateBranchAsync();
+        var inactiveOwn = await CreateBranchAsync();
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var b = await _branchRepository.GetAsync(inactiveOwn.Id);
+            b.IsActive = false;
+            await _branchRepository.UpdateAsync(b, autoSave: true);
+        });
+        var editor = await CreateUserAsync((own.Id, null, null), (inactiveOwn.Id, null, null));
+
+        using (AsUser(editor.Id))
+        {
+            var list = await _branchAppService.GetListAsync(AllRows());
+            list.Items.Select(b => b.Id).ShouldBe(new[] { own.Id, inactiveOwn.Id }, ignoreOrder: true);
+            list.TotalCount.ShouldBe(2);
+
+            // Lọc theo từ khoá vẫn trong phạm vi
+            (await _branchAppService.GetListAsync(new GetBranchesInput { Filter = other.Code, Limit = 1000 }))
+                .TotalCount.ShouldBe(0);
+
+            var stats = await _branchAppService.GetStatsAsync();
+            stats.Total.ShouldBe(2);
+            stats.Active.ShouldBe(1);
+            stats.Inactive.ShouldBe(1);
+            stats.WithoutDirector.ShouldBe(2);
+
+            (await _branchAppService.GetAsync(own.Id)).Id.ShouldBe(own.Id);
+            await Should.ThrowAsync<AbpAuthorizationException>(() => _branchAppService.GetAsync(other.Id));
+
+            // Sửa chi nhánh của mình (tự làm giám đốc) được, chi nhánh khác bị chặn
+            var updated = await _branchAppService.UpdateAsync(own.Id, BranchInput(own, editor.Id));
+            updated.DirectorUserId.ShouldBe(editor.Id);
+            await Should.ThrowAsync<AbpAuthorizationException>(() =>
+                _branchAppService.UpdateAsync(other.Id, BranchInput(other, editor.Id)));
+        }
+
+        (await _branchRepository.GetAsync(other.Id)).DirectorUserId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Branch_Scoped_User_Cannot_Create_Or_Delete_Branches()
+    {
+        var own = await CreateBranchAsync();
+        var editor = await CreateUserAsync((own.Id, null, null));
+
+        using (AsUser(editor.Id))
+        {
+            await Should.ThrowAsync<AbpAuthorizationException>(() =>
+                _branchAppService.CreateAsync(BranchInput(directorId: editor.Id)));
+            await Should.ThrowAsync<AbpAuthorizationException>(() => _branchAppService.DeleteAsync(own.Id));
+        }
+
+        (await _branchRepository.FindAsync(own.Id)).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Branch_Scoped_User_Picks_Director_Only_From_Own_Branch_Employees()
+    {
+        var own = await CreateBranchAsync();
+        var other = await CreateBranchAsync();
+        var otherDept = await CreateDepartmentAsync(other.Id, "Phòng khác");
+        var editor = await CreateUserAsync((own.Id, null, null));
+        var colleague = await CreateUserAsync((own.Id, null, "Nhân viên"), (other.Id, otherDept.Id, "Trưởng phòng"));
+        var outsider = await CreateUserAsync((other.Id, otherDept.Id, null));
+        var allBranches = await CreateUserAsync((null, null, null));
+
+        // Giám đốc hiện tại là người ngoài phạm vi → vẫn giữ nguyên được khi sửa
+        await _branchAppService.UpdateAsync(own.Id, BranchInput(own, allBranches.Id));
+
+        using (AsUser(editor.Id))
+        {
+            var candidates = await _branchAppService.GetDirectorCandidatesAsync();
+            candidates.Select(c => c.Id).ShouldBe(new[] { editor.Id, colleague.Id }, ignoreOrder: true);
+
+            // Không lộ phân công tại chi nhánh khác
+            var colleagueRow = candidates.Single(c => c.Id == colleague.Id).Assignments.Single();
+            colleagueRow.BranchId.ShouldBe(own.Id);
+
+            var current = await _branchAppService.GetAsync(own.Id);
+            current.Director!.Id.ShouldBe(allBranches.Id);
+            current.Director.IsAllBranches.ShouldBeTrue();
+
+            await _branchAppService.UpdateAsync(own.Id, BranchInput(own, allBranches.Id));
+
+            var picked = await Should.ThrowAsync<ValidationException>(() =>
+                _branchAppService.UpdateAsync(own.Id, BranchInput(own, outsider.Id)));
+            picked.Message.ShouldContain("chi nhánh bạn quản lý");
+
+            (await _branchAppService.UpdateAsync(own.Id, BranchInput(own, colleague.Id)))
+                .DirectorUserId.ShouldBe(colleague.Id);
+        }
+    }
+
+    [Fact]
+    public async Task All_Branches_User_Manages_Every_Branch()
+    {
+        var a = await CreateBranchAsync();
+        var b = await CreateBranchAsync();
+        var editor = await CreateUserAsync((null, null, null));
+        var outsider = await CreateUserAsync((b.Id, null, null));
+
+        using (AsUser(editor.Id))
+        {
+            var ids = (await _branchAppService.GetListAsync(AllRows())).Items.Select(x => x.Id).ToList();
+            ids.ShouldContain(a.Id);
+            ids.ShouldContain(b.Id);
+            (await _branchAppService.GetDirectorCandidatesAsync()).ShouldContain(c => c.Id == outsider.Id);
+            await _branchAppService.UpdateAsync(a.Id, BranchInput(a, outsider.Id));
+            await _branchAppService.DeleteAsync(b.Id);
+        }
+
+        (await _branchRepository.FindAsync(b.Id)).ShouldBeNull();
     }
 
     /// <summary>User hiện tại (FakeCurrentPrincipalAccessor) là quản trị hệ thống để gọi được EmployeeAppService.</summary>

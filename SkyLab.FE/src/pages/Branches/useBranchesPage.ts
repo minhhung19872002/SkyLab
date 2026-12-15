@@ -62,9 +62,12 @@ const noop = () => undefined;
 
 /** Toàn bộ state + API của trang chi nhánh; trả về props cho BranchesView */
 export function useBranchesPage(): BranchesViewProps {
-  const canCreate = authService.hasPermission(PERMISSIONS.Branches.Create);
+  // Thêm / xoá chi nhánh là việc cấp hệ thống (admin hoặc phân công "Tất cả chi nhánh"); BE cũng chặn.
+  // Người chỉ thuộc chi nhánh cụ thể chỉ thấy và sửa được chi nhánh của mình.
+  const canManageAllBranches = !!authService.getUserInfo()?.canViewAllBranches;
+  const canCreate = canManageAllBranches && authService.hasPermission(PERMISSIONS.Branches.Create);
   const canEdit = authService.hasPermission(PERMISSIONS.Branches.Edit);
-  const canDelete = authService.hasPermission(PERMISSIONS.Branches.Delete);
+  const canDelete = canManageAllBranches && authService.hasPermission(PERMISSIONS.Branches.Delete);
   const canCreateEmployee = authService.hasPermission(PERMISSIONS.Users.Create);
 
   // ---- Danh sách ----

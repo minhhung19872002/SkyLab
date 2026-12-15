@@ -109,6 +109,7 @@ interface ProcessedIndicator extends TestingIndicatorDto {
   _isSubIndicator: boolean; // Sub-indicator -> hiển thị đầy đủ với thụt lề
   _isLastSubIndicator: boolean; // Last sub-indicator trong group (để vẽ tree line đúng)
   _rowKey: string; // Unique row key
+  _parentRowId?: string; // Sub có cha trong bảng -> id dòng cha (sub mồ côi không có)
 }
 
 // Helper: tạo composite key từ indicatorId + methodId
@@ -201,6 +202,7 @@ const processIndicatorsForDisplay = (
         _isSubIndicator: true,
         _isLastSubIndicator: idx === children.length - 1,
         _rowKey: `${parent.id}_sub_${idx}`,
+        _parentRowId: parent.id,
       });
     });
   });
@@ -455,6 +457,26 @@ const IndicatorEditTable: React.FC<IndicatorEditTableProps> = ({
 
   // Selectable indicators (không phải parent có children)
   const selectableIndicators = sortedIndicators.filter(canSelectIndicator);
+
+  // Chỉ tiêu phụ không có checkbox riêng: tick dòng cha = chọn tất cả chỉ tiêu phụ chọn được
+  // bên dưới. Id dòng cha không vào selection (Gửi KQ / Ngày TN chỉ áp lên chỉ tiêu phụ).
+  const selectableSubIdsByParent = new Map<string, string[]>();
+  selectableIndicators.forEach((ind) => {
+    if (!ind._parentRowId) return;
+    const ids = selectableSubIdsByParent.get(ind._parentRowId) ?? [];
+    ids.push(ind.id);
+    selectableSubIdsByParent.set(ind._parentRowId, ids);
+  });
+
+  const handleParentCheckboxChange = (parentId: string, checked: boolean) => {
+    if (!canPerformActions) return;
+    const subIds = selectableSubIdsByParent.get(parentId) ?? [];
+    if (checked) {
+      onSelectionChange(Array.from(new Set([...selectedIndicatorIds, ...subIds])));
+    } else {
+      onSelectionChange(selectedIndicatorIds.filter((id) => !subIds.includes(id)));
+    }
+  };
   const allSelected =
     selectableIndicators.length > 0 &&
     selectableIndicators.every((ind) => selectedIndicatorIds.includes(ind.id));
@@ -511,9 +533,25 @@ const IndicatorEditTable: React.FC<IndicatorEditTableProps> = ({
       width: 40,
       fixed: "left" as const,
       render: (_, record) => {
-        // Parent có children -> không hiện checkbox
-        if (record._isParentWithChildren) {
+        // Sub có cha trong bảng -> không hiện checkbox (chọn qua dòng cha)
+        if (record._parentRowId) {
           return null;
+        }
+        if (record._isParentWithChildren) {
+          const subIds = selectableSubIdsByParent.get(record.id) ?? [];
+          const selectedCount = subIds.filter((id) =>
+            selectedIndicatorIds.includes(id),
+          ).length;
+          return (
+            <Checkbox
+              checked={subIds.length > 0 && selectedCount === subIds.length}
+              indeterminate={selectedCount > 0 && selectedCount < subIds.length}
+              onChange={(e) =>
+                handleParentCheckboxChange(record.id, e.target.checked)
+              }
+              disabled={!canPerformActions || subIds.length === 0}
+            />
+          );
         }
         const isDisabled = !canPerformActions || !canSelectIndicator(record);
         return (

@@ -38,6 +38,7 @@ import {
   standardService,
   StandardWithIndicatorsDto,
 } from "../../../services/masterDataService";
+import { getIndicatorSelectionMode, isIndicatorSelectable } from "../utils";
 import "./IndicatorTable.css";
 
 const { Text } = Typography;
@@ -145,15 +146,7 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
   forceDisableAll = false,
   savingMethodIndicatorIds = [],
 }) => {
-  // Determine selection mode based on sample status
-  // notStarted/assigned/pendingApproval → assignment mode (để chọn indicator giao việc)
-  // Cho phép giao việc cho các chỉ tiêu chưa assign ngay cả khi có chỉ tiêu đang chờ duyệt
-  const selectionMode: "approval" | "assignment" =
-    sampleStatus === "notStarted" ||
-    sampleStatus === "assigned" ||
-    sampleStatus === "pendingApproval"
-      ? "assignment"
-      : "approval";
+  const selectionMode = getIndicatorSelectionMode(sampleStatus);
 
   // State for standards
   const [standardsWithIndicators, setStandardsWithIndicators] = useState<
@@ -1229,88 +1222,79 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
     },
   ];
 
-  // Row selection configuration for bulk operations
-  // When selecting a parent indicator with subs, auto-select all sub-indicators
+  // Chỉ tiêu phụ không có checkbox riêng: tick chỉ tiêu cha = chọn tất cả chỉ tiêu phụ chọn được
+  // bên dưới. Id chỉ tiêu cha (có con) không bao giờ nằm trong selection vì BE coi nó là dòng
+  // gom nhóm — mọi thao tác hàng loạt (giao việc, chọn TNV, duyệt...) chỉ áp lên chỉ tiêu phụ.
+  const selectableSubIdsByParent = useMemo(() => {
+    const result: Record<string, string[]> = {};
+    sortedIndicators.forEach((ind) => {
+      if (ind._isParentWithSubs) result[ind.id] = [];
+    });
+    sortedIndicators.forEach((ind) => {
+      const parentId = ind.parentIndicatorId ? subToParentMapping[ind.id] : "";
+      if (parentId && result[parentId] && isIndicatorSelectable(ind, selectionMode)) {
+        result[parentId].push(ind.id);
+      }
+    });
+    return result;
+  }, [sortedIndicators, subToParentMapping, selectionMode]);
+
   const rowSelection: TableRowSelection<IndicatorWithPosition> | undefined =
     useMemo(() => {
       if (!showCheckbox || !onSelectionChange) return undefined;
 
+      const selectedSet = new Set(
+        selectedIndicatorIds.filter((id) => !(id in selectableSubIdsByParent)),
+      );
+      // Cha hiển thị "đã tick" khi mọi chỉ tiêu phụ chọn được đều đã chọn
+      const checkedParentIds = Object.entries(selectableSubIdsByParent)
+        .filter(([, subIds]) => subIds.length > 0 && subIds.every((id) => selectedSet.has(id)))
+        .map(([parentId]) => parentId);
+      const displayedKeys = [...selectedSet, ...checkedParentIds];
+      const checkedParentSet = new Set(checkedParentIds);
+
       return {
-        selectedRowKeys: selectedIndicatorIds,
-        onChange: (
-          selectedRowKeys: React.Key[],
-          selectedRows: IndicatorWithPosition[],
-        ) => {
-          let newSelection = [...selectedRowKeys] as string[];
-
-          // If selecting a parent with subs, auto-select all its sub-indicators
-          // Use subToParentMapping to find subs that belong to this specific parent
-          selectedRows.forEach((row) => {
-            if (row._isParentWithSubs) {
-              const subIds = sortedIndicators
-                .filter(
-                  (ind) =>
-                    ind.parentIndicatorId &&
-                    subToParentMapping[ind.id] === row.id,
-                )
-                .map((ind) => ind.id);
-              subIds.forEach((id) => {
-                if (!newSelection.includes(id)) {
-                  newSelection.push(id);
-                }
-              });
-            }
-          });
-
-          // If deselecting a parent, auto-deselect all its sub-indicators
-          // (Check previously selected parents that are now deselected)
-          const deselectedParents = selectedIndicatorIds.filter(
-            (id) =>
-              !selectedRowKeys.includes(id) &&
-              sortedIndicators.find((i) => i.id === id)?._isParentWithSubs,
+        selectedRowKeys: displayedKeys,
+        onChange: (selectedRowKeys: React.Key[]) => {
+          const nextKeys = new Set(selectedRowKeys as string[]);
+          const result = new Set(
+            [...nextKeys].filter((id) => !(id in selectableSubIdsByParent)),
           );
-          deselectedParents.forEach((parentId) => {
-            const subIds = sortedIndicators
-              .filter(
-                (ind) =>
-                  ind.parentIndicatorId &&
-                  subToParentMapping[ind.id] === parentId,
-              )
-              .map((ind) => ind.id);
-            newSelection = newSelection.filter((id) => !subIds.includes(id));
+
+          Object.entries(selectableSubIdsByParent).forEach(([parentId, subIds]) => {
+            const nowChecked = nextKeys.has(parentId);
+            const wasChecked = checkedParentSet.has(parentId);
+            if (nowChecked && !wasChecked) subIds.forEach((id) => result.add(id));
+            if (!nowChecked && wasChecked) subIds.forEach((id) => result.delete(id));
           });
 
-          onSelectionChange(newSelection);
+          onSelectionChange([...result]);
         },
         getCheckboxProps: (record: IndicatorWithPosition) => {
-          if (selectionMode === "assignment") {
-            // Assignment mode: chỉ enable cho AcceptedForTesting, Entered, MethodChanged (đã đổi PP, cần giao lại KTV)
+          const subIds = selectableSubIdsByParent[record.id];
+          if (subIds) {
+            const selectedCount = subIds.filter((id) => selectedSet.has(id)).length;
             return {
-              disabled:
-                record.approvalStatus !==
-                  IndicatorApprovalStatus.AcceptedForTesting &&
-                record.approvalStatus !== IndicatorApprovalStatus.Entered &&
-                record.approvalStatus !== IndicatorApprovalStatus.MethodChanged,
+              disabled: subIds.length === 0,
+              indeterminate: selectedCount > 0 && selectedCount < subIds.length,
               name: record.id,
             };
           }
-          // Approval mode: chỉ cho phép chọn indicators có trạng thái Entered (Chờ phê duyệt) hoặc Rejected
           return {
-            disabled:
-              record.approvalStatus === IndicatorApprovalStatus.Approved ||
-              record.approvalStatus ===
-                IndicatorApprovalStatus.CustomerCancelled ||
-              record.approvalStatus === IndicatorApprovalStatus.Pending,
+            disabled: !isIndicatorSelectable(record, selectionMode),
             name: record.id,
           };
         },
+        // Ẩn checkbox ở chỉ tiêu phụ có cha trong bảng (sub mồ côi vẫn giữ để còn chọn được)
+        renderCell: (_checked, record, _index, originNode) =>
+          record.parentIndicatorId && subToParentMapping[record.id] ? null : originNode,
       };
     }, [
       showCheckbox,
       selectedIndicatorIds,
       onSelectionChange,
       selectionMode,
-      sortedIndicators,
+      selectableSubIdsByParent,
       subToParentMapping,
     ]);
 

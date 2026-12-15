@@ -888,6 +888,9 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
             record.approvalStatus !== IndicatorApprovalStatus.CannotTest),
         name: record.id,
       }),
+      // Chỉ tiêu phụ không hiện checkbox (đánh giá ở chỉ tiêu cha)
+      renderCell: (_checked, record, _index, originNode) =>
+        record.parentIndicatorId ? null : originNode,
     };
   }, [selectedIndicatorIds, canEvaluate]);
 

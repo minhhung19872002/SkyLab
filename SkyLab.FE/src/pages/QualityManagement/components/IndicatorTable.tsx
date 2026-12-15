@@ -73,6 +73,7 @@ interface ProcessedIndicator extends QualityManagementIndicatorDto {
   _isLastSubIndicator: boolean; // Last sub-indicator trong group (để vẽ tree line đúng)
   _isFirstSubIndicator: boolean; // First sub-indicator trong group
   _rowKey: string; // Unique row key
+  _parentRowId?: string; // id dòng cha (chỉ có ở chỉ tiêu phụ nằm dưới cha, orphan thì không)
 }
 
 // Helper: tạo composite key từ indicatorId + methodId
@@ -167,6 +168,7 @@ const processIndicatorsWithHierarchy = (
         _isFirstSubIndicator: idx === 0,
         _isLastSubIndicator: idx === children.length - 1,
         _rowKey: `${parent.id}_sub_${idx}`,
+        _parentRowId: parent.id,
       });
     });
   });
@@ -294,6 +296,7 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
   const getColumns = (
     hasPendingIndicators: boolean,
     hasApprovedIndicators = false,
+    processedIndicators: ProcessedIndicator[] = [],
   ): ColumnsType<ProcessedIndicator> => {
     const cols: ColumnsType<ProcessedIndicator> = [];
 
@@ -306,7 +309,63 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           key: "checkbox",
           width: 50,
           render: (_, record) => {
-            if (record._isParentWithChildren) return null;
+            // Chỉ tiêu phụ không có checkbox — chọn ở chỉ tiêu cha
+            if (record._parentRowId) return null;
+
+            if (record._isParentWithChildren) {
+              // Cha chỉ là dòng nhóm, KHÔNG đưa id cha vào selection:
+              // tick cha = chọn hết con chờ duyệt (ưu tiên), không có con chờ duyệt
+              // thì chọn hết con đã duyệt (để trả lại KQ). Số đếm vẫn tính theo con.
+              const children = processedIndicators.filter(
+                (ind) => ind._parentRowId === record.id && ind.isInQualityScope,
+              );
+              const pendingSubIds = children
+                .filter(
+                  (ind) =>
+                    ind.approvalStatus ===
+                    QualityIndicatorApprovalStatus.PendingApproval,
+                )
+                .map((ind) => ind.id);
+              const approvedSubIds = canReject
+                ? children
+                    .filter(
+                      (ind) =>
+                        ind.approvalStatus ===
+                        QualityIndicatorApprovalStatus.Approved,
+                    )
+                    .map((ind) => ind.id)
+                : [];
+
+              const usePending = pendingSubIds.length > 0;
+              const subIds = usePending ? pendingSubIds : approvedSubIds;
+              if (subIds.length === 0) return null;
+
+              const selected = usePending
+                ? selectedPendingIds
+                : selectedApprovedIds;
+              const onSelect = usePending
+                ? onPendingSelectChange
+                : onApprovedSelectChange;
+              const selectedCount = subIds.filter((id) =>
+                selected.includes(id),
+              ).length;
+
+              return (
+                <Checkbox
+                  checked={selectedCount === subIds.length}
+                  indeterminate={
+                    selectedCount > 0 && selectedCount < subIds.length
+                  }
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      onSelect([...new Set([...selected, ...subIds])]);
+                    } else {
+                      onSelect(selected.filter((id) => !subIds.includes(id)));
+                    }
+                  }}
+                />
+              );
+            }
 
             const isPending =
               record.approvalStatus ===
@@ -817,7 +876,11 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
                 bodyStyle={{ padding: 0 }}
               >
                 <Table
-                  columns={getColumns(pendingCount > 0, approvedCount > 0)}
+                  columns={getColumns(
+                    pendingCount > 0,
+                    approvedCount > 0,
+                    processedIndicators,
+                  )}
                   dataSource={processedIndicators}
                   rowKey="_rowKey"
                   rowClassName={getRowClassName}

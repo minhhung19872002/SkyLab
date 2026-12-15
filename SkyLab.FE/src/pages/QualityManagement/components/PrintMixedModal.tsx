@@ -73,6 +73,7 @@ interface ProcessedIndicator extends QualityManagementIndicatorDto {
   _isSubIndicator: boolean;
   _isLastSubIndicator: boolean;
   _rowKey: string;
+  _parentRowId?: string; // id dòng cha (chỉ tiêu phụ mồ côi thì không có)
 }
 
 const makeGroupKey = (indicatorId: string, methodId: string | null | undefined) =>
@@ -154,6 +155,7 @@ const processIndicatorsWithHierarchy = (
         _isSubIndicator: true,
         _isLastSubIndicator: idx === children.length - 1,
         _rowKey: child.id,
+        _parentRowId: parent.id,
       });
     });
   });
@@ -852,6 +854,22 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
                     },
                     children: (() => {
                       const processedIndicators = processIndicatorsWithHierarchy(sampleGroup.indicators);
+                      const selectedIdSet = new Set(selectedIndicatorIds);
+                      // id cha -> id các chỉ tiêu phụ in được (dòng cha chỉ là dòng nhóm)
+                      const childIdsByParent = new Map<string, string[]>();
+                      processedIndicators.forEach((row) => {
+                        if (!row._isParentWithChildren) return;
+                        childIdsByParent.set(
+                          row.id,
+                          processedIndicators
+                            .filter(
+                              (r) =>
+                                r._parentRowId === row.id &&
+                                sampleGroup.allIndicatorIds.includes(r.id),
+                            )
+                            .map((r) => r.id),
+                        );
+                      });
 
                       return (
                         <Card
@@ -894,17 +912,49 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
                               return "";
                             }}
                             rowSelection={{
-                              selectedRowKeys: selectedIndicatorIds,
+                              // Chỉ tiêu phụ không có checkbox: tick cha = chọn cha + hết con.
+                              // Cha hiện tick khi đủ con; id cha đi kèm con như "Chọn tất cả" (đếm giữ nguyên).
+                              selectedRowKeys: [
+                                ...selectedIndicatorIds.filter((id) => !childIdsByParent.has(id)),
+                                ...[...childIdsByParent.entries()]
+                                  .filter(([, ids]) => ids.length > 0 && ids.every((id) => selectedIdSet.has(id)))
+                                  .map(([parentId]) => parentId),
+                              ],
                               onChange: (keys) => {
+                                const keySet = new Set(keys as string[]);
+                                const nextIds = new Set(
+                                  (keys as string[]).filter((k) => !childIdsByParent.has(k)),
+                                );
+                                childIdsByParent.forEach((ids, parentId) => {
+                                  const wasChecked =
+                                    ids.length > 0 && ids.every((id) => selectedIdSet.has(id));
+                                  const nowChecked = keySet.has(parentId);
+                                  if (nowChecked && !wasChecked) ids.forEach((id) => nextIds.add(id));
+                                  if (!nowChecked && wasChecked) ids.forEach((id) => nextIds.delete(id));
+                                  if (ids.length > 0 && ids.every((id) => nextIds.has(id))) {
+                                    nextIds.add(parentId);
+                                  }
+                                });
                                 const otherIds = selectedIndicatorIds.filter(
                                   (id) => !sampleGroup.allIndicatorIds.includes(id),
                                 );
-                                setSelectedIndicatorIds([...otherIds, ...(keys as string[])]);
+                                setSelectedIndicatorIds([
+                                  ...otherIds,
+                                  ...sampleGroup.allIndicatorIds.filter((id) => nextIds.has(id)),
+                                ]);
                               },
                               type: "checkbox",
-                              getCheckboxProps: (record: ProcessedIndicator) => ({
-                                disabled: record._isParentWithChildren,
-                              }),
+                              getCheckboxProps: (record: ProcessedIndicator) => {
+                                const childIds = childIdsByParent.get(record.id);
+                                if (!record._isParentWithChildren || !childIds) return {};
+                                const selectedCount = childIds.filter((id) => selectedIdSet.has(id)).length;
+                                return {
+                                  disabled: childIds.length === 0,
+                                  indeterminate: selectedCount > 0 && selectedCount < childIds.length,
+                                };
+                              },
+                              renderCell: (_checked, record, _index, originNode) =>
+                                record._parentRowId ? null : originNode,
                             }}
                           />
                         </Card>

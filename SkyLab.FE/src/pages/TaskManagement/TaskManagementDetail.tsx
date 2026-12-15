@@ -66,6 +66,7 @@ import EvaluationIndicatorTable from "./components/EvaluationIndicatorTable";
 import SupporterModal from "./components/SupporterModal";
 import SampleImagesDisplay from "./components/SampleImagesDisplay";
 import NoteModal, { NoteSaveInput } from "./components/NoteModal";
+import { getIndicatorSelectionMode, isIndicatorSelectable } from "./utils";
 import { PATH_ROUTES, STORAGE_KEYS } from "../../constants";
 import { useMultipleActionPermissions } from "../../hooks/useActionPermission";
 import { getApiErrorMessage } from "../../utils/errorHandler";
@@ -1669,32 +1670,18 @@ const TaskManagementDetail: React.FC = () => {
     canAssignTesting;
 
   // Global select all - compute selectable IDs across all samples (respects filter)
+  // Bỏ chỉ tiêu cha có con: cha chỉ là dòng gom nhóm, selection chỉ chứa chỉ tiêu phụ (khớp IndicatorTable)
   const allGlobalSelectableIds = useMemo(() => {
     const result: Record<string, string[]> = {};
     filteredSampleList.forEach((sample) => {
-      const selectionMode =
-        sample.sampleStatus === "notStarted" ||
-        sample.sampleStatus === "assigned" ||
-        sample.sampleStatus === "pendingApproval"
-          ? "assignment"
-          : "approval";
+      const selectionMode = getIndicatorSelectionMode(sample.sampleStatus);
 
       const selectableIds = sample.indicators
-        .filter((ind) => {
-          if (selectionMode === "assignment") {
-            return (
-              ind.approvalStatus ===
-                IndicatorApprovalStatus.AcceptedForTesting ||
-              ind.approvalStatus === IndicatorApprovalStatus.Entered ||
-              ind.approvalStatus === IndicatorApprovalStatus.MethodChanged
-            );
-          }
-          return (
-            ind.approvalStatus !== IndicatorApprovalStatus.Approved &&
-            ind.approvalStatus !== IndicatorApprovalStatus.CustomerCancelled &&
-            ind.approvalStatus !== IndicatorApprovalStatus.Pending
-          );
-        })
+        .filter(
+          (ind) =>
+            !isParentWithChildren(ind) &&
+            isIndicatorSelectable(ind, selectionMode),
+        )
         .map((ind) => ind.id);
 
       if (selectableIds.length > 0) {
@@ -1702,7 +1689,7 @@ const TaskManagementDetail: React.FC = () => {
       }
     });
     return result;
-  }, [filteredSampleList]);
+  }, [filteredSampleList, isParentWithChildren]);
 
   const totalGlobalSelectable = Object.values(allGlobalSelectableIds).flat().length;
   const totalGlobalSelected = Object.values(selectedIndicators).flat().length;
@@ -1773,21 +1760,41 @@ const TaskManagementDetail: React.FC = () => {
       const allSelectedIds = Object.values(selectedIndicators).flat();
       if (allSelectedIds.length === 0) return;
 
-      // Collect parent IDs + their sub-indicators (same parent + same old method)
-      const idsToUpdate = new Set<string>();
+      // PP đặt theo nhóm: selection chỉ chứa chỉ tiêu phụ (cha không có checkbox riêng)
+      // → suy ra chỉ tiêu cha (cùng mẫu + cùng PP cũ), rồi cập nhật cha + toàn bộ con của nhóm
+      const allIndicators = task?.indicators ?? [];
+      const rootIds = new Set<string>();
       for (const id of allSelectedIds) {
-        const ind = task?.indicators?.find((i) => i.id === id);
-        if (!ind || ind.parentIndicatorId) continue; // skip sub-indicators
-        idsToUpdate.add(id);
-        task?.indicators
-          ?.filter(
+        const ind = allIndicators.find((i) => i.id === id);
+        if (!ind) continue;
+        if (!ind.parentIndicatorId) {
+          rootIds.add(ind.id);
+          continue;
+        }
+        const parent = allIndicators.find(
+          (i) =>
+            !i.parentIndicatorId &&
+            i.indicatorId === ind.parentIndicatorId &&
+            i.methodId === ind.methodId &&
+            i.sampleId === ind.sampleId,
+        );
+        // Sub mồ côi (không có cha trong task) → đổi riêng chính nó
+        rootIds.add(parent?.id ?? ind.id);
+      }
+
+      const idsToUpdate = new Set<string>(rootIds);
+      rootIds.forEach((rootId) => {
+        const root = allIndicators.find((i) => i.id === rootId);
+        if (!root || root.parentIndicatorId) return;
+        allIndicators
+          .filter(
             (i) =>
-              i.parentIndicatorId === ind.indicatorId &&
-              i.methodId === ind.methodId &&
-              i.sampleId === ind.sampleId,
+              i.parentIndicatorId === root.indicatorId &&
+              i.methodId === root.methodId &&
+              i.sampleId === root.sampleId,
           )
           .forEach((s) => idsToUpdate.add(s.id));
-      }
+      });
 
       if (idsToUpdate.size === 0) return;
 
@@ -1819,10 +1826,12 @@ const TaskManagementDetail: React.FC = () => {
 
         await reloadData();
 
-        const parentCount = allSelectedIds.filter(
-          (id) => !task?.indicators?.find((i) => i.id === id)?.parentIndicatorId,
-        ).length;
-        message.success(`Đã cập nhật phương pháp cho ${parentCount} chỉ tiêu`);
+        // Đếm giống số trên nút: không tính dòng cha gom nhóm
+        const updatedCount = Array.from(idsToUpdate).filter((id) => {
+          const ind = allIndicators.find((i) => i.id === id);
+          return !ind || !isParentWithChildren(ind);
+        }).length;
+        message.success(`Đã cập nhật phương pháp cho ${updatedCount} chỉ tiêu`);
         setMethodSelectModalOpen(false);
         methodSelectForm.resetFields();
         setSelectedIndicators({});

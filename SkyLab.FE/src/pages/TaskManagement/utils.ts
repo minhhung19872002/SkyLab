@@ -1,7 +1,10 @@
 import dayjs from "dayjs";
 import {
+  IndicatorApprovalStatus,
   LaboratoryTaskDto,
+  LaboratoryTaskIndicatorDto,
   LaboratoryTaskStatus,
+  SampleStatus,
 } from "../../types/laboratoryTask";
 import { TestRequestStatus } from "../../types/testRequest";
 
@@ -35,4 +38,40 @@ export const isTaskNearDeadline = (
     .startOf("day")
     .diff(dayjs().startOf("day"), "day");
   return daysRemaining <= DEADLINE_WARNING_DAYS;
+};
+
+export type IndicatorSelectionMode = "approval" | "assignment";
+
+/**
+ * notStarted/assigned/pendingApproval → chọn để giao việc (cho phép giao chỉ tiêu chưa assign
+ * ngay cả khi mẫu có chỉ tiêu đang chờ duyệt); còn lại → chọn để duyệt/từ chối.
+ */
+export const getIndicatorSelectionMode = (
+  sampleStatus?: SampleStatus,
+): IndicatorSelectionMode =>
+  sampleStatus === "notStarted" ||
+  sampleStatus === "assigned" ||
+  sampleStatus === "pendingApproval"
+    ? "assignment"
+    : "approval";
+
+/** Chỉ tiêu có được tick chọn cho thao tác hàng loạt không (theo trạng thái) */
+export const isIndicatorSelectable = (
+  indicator: Pick<LaboratoryTaskIndicatorDto, "approvalStatus">,
+  mode: IndicatorSelectionMode,
+): boolean => {
+  const status = indicator.approvalStatus;
+  if (mode === "assignment") {
+    // AcceptedForTesting, Entered, MethodChanged (đã đổi PP, cần giao lại KTV)
+    return (
+      status === IndicatorApprovalStatus.AcceptedForTesting ||
+      status === IndicatorApprovalStatus.Entered ||
+      status === IndicatorApprovalStatus.MethodChanged
+    );
+  }
+  return (
+    status !== IndicatorApprovalStatus.Approved &&
+    status !== IndicatorApprovalStatus.CustomerCancelled &&
+    status !== IndicatorApprovalStatus.Pending
+  );
 };

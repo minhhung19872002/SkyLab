@@ -73,15 +73,17 @@ const RoleManagementList: React.FC = () => {
           </Space>
         }
       >
-        {isAllBranches && (
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="Đang xem nhóm quyền của tất cả chi nhánh (chỉ xem). Chọn một chi nhánh cụ thể để thêm, sửa hoặc xoá nhóm quyền."
-          />
-        )}
+        {/* Alert nằm trong Row: CSS list-card chỉ thêm padding ngang cho Row đầu tiên của card body */}
         <Row gutter={[16, 16]} align="middle">
+          {isAllBranches && (
+            <Col span={24}>
+              <Alert
+                type="info"
+                showIcon
+                message="Đang xem nhóm quyền của tất cả chi nhánh (chỉ xem). Chọn một chi nhánh cụ thể để thêm, sửa hoặc xoá nhóm quyền."
+              />
+            </Col>
+          )}
           <Col xs={24} sm={12} md={8}>
             <Input.Search
               placeholder="Tìm kiếm theo tên nhóm..."

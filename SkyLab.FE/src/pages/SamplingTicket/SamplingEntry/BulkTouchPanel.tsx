@@ -95,7 +95,9 @@ export interface BulkTouchFooterProps {
 /** Thanh đáy màn nhập nhiều (mobile: dính đáy, iPad: chân hộp thoại) */
 export const BulkTouchFooter: React.FC<BulkTouchFooterProps> = ({ count, canEdit, onCancel, onApply }) => (
   <div className={`sampling-touch-actions${onCancel ? " is-row" : ""}`}>
-    <div className="sampling-touch-note">Sau khi lưu, bạn vẫn sửa riêng từng mẫu được.</div>
+    <div className="sampling-touch-note">
+      Thông tin sẽ ghi đè cho tất cả mẫu đã chọn. Sau khi lưu, bạn vẫn sửa riêng từng mẫu được.
+    </div>
     {onCancel && (
       <Button size="large" className="sampling-btn-touch" onClick={onCancel}>
         Hủy

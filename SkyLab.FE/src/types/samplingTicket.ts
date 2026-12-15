@@ -70,6 +70,13 @@ export interface SamplingTicketItemDto {
   specimenTypeName?: string;
   quantity?: string;
   condition?: string;
+  /** Số mẫu lấy + các mã: đọc thẳng từ mẫu của phiếu thử nghiệm */
+  takenSampleCount?: number | null;
+  orchardCode?: string | null;
+  packingHouseCode?: string | null;
+  truckPlateNumber?: string | null;
+  trailerNumber?: string | null;
+  containerNumber?: string | null;
   isTaken: boolean;
   takenAt?: string;
   takenByName?: string;
@@ -138,6 +145,13 @@ export interface ConfirmSamplingItemInput {
   specimenTypeId?: string;
   quantity: string;
   condition: string;
+  takenSampleCount: number | null;
+  /** Các mã: ghi đè vào mẫu của phiếu thử nghiệm, chuỗi rỗng = xoá */
+  orchardCode: string;
+  packingHouseCode: string;
+  truckPlateNumber: string;
+  trailerNumber: string;
+  containerNumber: string;
   images: SamplingImageInput[];
 }
 

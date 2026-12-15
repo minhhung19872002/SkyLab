@@ -31,13 +31,24 @@ const toInput = (itemId: string, d: SampleDraft): ConfirmSamplingItemInput => ({
   specimenTypeId: d.specimenTypeId,
   quantity: d.quantity.trim(),
   condition: d.condition.trim(),
+  takenSampleCount: d.takenSampleCount,
+  // Ghi ngược vào mẫu của PTN: chuỗi rỗng = xoá giá trị cũ
+  orchardCode: d.orchardCode.trim(),
+  packingHouseCode: d.packingHouseCode.trim(),
+  truckPlateNumber: d.truckPlateNumber.trim(),
+  trailerNumber: d.trailerNumber.trim(),
+  containerNumber: d.containerNumber.trim(),
   images: d.images,
 });
+
+/** Câu thông báo do BA chốt khi lưu chung nhiều mẫu */
+const BULK_OVERWRITE_CONFIRM =
+  "Thông tin của các mẫu sẽ bị thay đổi cho toàn bộ mẫu đã chọn nếu bạn thay đổi thông tin. Bạn có chắc chắn muốn thay đổi thông tin?";
 
 const SamplingEntryPage: React.FC = () => {
   const { id = "" } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const isRail = useMediaQuery(RAIL_QUERY);
   const isTouchTablet = useMediaQuery(TOUCH_TABLET_QUERY);
@@ -239,6 +250,18 @@ const SamplingEntryPage: React.FC = () => {
       message.warning("Vui lòng nhập đủ thông tin và tối thiểu 1 hình ảnh");
       return;
     }
+    // Thông tin nhập chung ghi đè toàn bộ mẫu đã chọn → hỏi lại trước khi lưu (nút Lưu vẫn loading tới khi đóng hộp thoại)
+    const agreed = await new Promise<boolean>((resolve) => {
+      modal.confirm({
+        title: "Ghi đè thông tin mẫu",
+        content: BULK_OVERWRITE_CONFIRM,
+        okText: "Đồng ý",
+        cancelText: "Huỷ",
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    });
+    if (!agreed) return;
     try {
       const t = await samplingTicketService.confirmItems(id, {
         takenAt: currentTakenAt(),
@@ -262,7 +285,7 @@ const SamplingEntryPage: React.FC = () => {
       message.error(apiErrorMessage(err, "Xác nhận lấy mẫu thất bại"));
       refreshSilently();
     }
-  }, [id, applyTicket, currentTakenAt, message, touch, refreshSilently]);
+  }, [id, applyTicket, currentTakenAt, message, modal, touch, refreshSilently]);
 
   const handleComplete = useCallback(async () => {
     try {

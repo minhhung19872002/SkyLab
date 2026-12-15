@@ -1,7 +1,15 @@
 import React from "react";
 import { Col, Form, Input, Row, Select, Typography } from "antd";
 import SamplingImagePicker from "../shared/SamplingImagePicker";
-import { SampleDraft, SpecimenTypeOption, draftErrors } from "./utils";
+import FormNumericInput from "../../TestRequest/TestRequestForm/components/FormNumericInput";
+import {
+  EXTRA_CODE_MAX_LENGTH,
+  MAX_TAKEN_SAMPLE_COUNT,
+  SAMPLE_EXTRA_CODE_FIELDS,
+  SampleDraft,
+  SpecimenTypeOption,
+  draftErrors,
+} from "./utils";
 
 const { Text } = Typography;
 
@@ -17,7 +25,10 @@ export interface SampleEntryFieldsProps {
   onChange: (patch: Partial<SampleDraft>) => void;
 }
 
-/** Bộ trường nhập 1 mẫu: Nền mẫu, Lượng mẫu, Tình trạng mẫu (bắt buộc) + hình ảnh (tối thiểu 1) */
+/**
+ * Bộ trường nhập 1 mẫu: Nền mẫu, Lượng mẫu, Tình trạng mẫu, Số mẫu lấy (bắt buộc),
+ * 5 mã của mẫu (không bắt buộc) + hình ảnh (tối thiểu 1)
+ */
 const SampleEntryFields: React.FC<SampleEntryFieldsProps> = ({
   draft,
   specimenTypes,
@@ -89,6 +100,49 @@ const SampleEntryFields: React.FC<SampleEntryFieldsProps> = ({
     </Form.Item>
   );
 
+  /** Số mẫu lấy (bắt buộc) + 5 mã của mẫu — đồng bộ với mẫu của phiếu yêu cầu thử nghiệm */
+  const takenCountItem = (
+    <Form.Item
+      label="Số mẫu lấy"
+      required
+      validateStatus={err?.takenSampleCount ? "error" : undefined}
+      help={
+        err?.takenSampleCount
+          ? draft.takenSampleCount == null
+            ? "Vui lòng nhập số mẫu lấy"
+            : "Số mẫu lấy phải lớn hơn 0"
+          : undefined
+      }
+    >
+      <FormNumericInput
+        value={draft.takenSampleCount}
+        onChange={(v) => onChange({ takenSampleCount: v })}
+        decimalScale={0}
+        isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= MAX_TAKEN_SAMPLE_COUNT}
+        inputMode="numeric"
+        placeholder="Chỉ nhập số nguyên"
+        style={{ width: "100%" }}
+      />
+    </Form.Item>
+  );
+
+  const extraItems = [
+    { key: "takenSampleCount", node: takenCountItem },
+    ...SAMPLE_EXTRA_CODE_FIELDS.map(({ field, label, placeholder }) => ({
+      key: field,
+      node: (
+        <Form.Item label={label}>
+          <Input
+            placeholder={placeholder}
+            maxLength={EXTRA_CODE_MAX_LENGTH}
+            value={draft[field]}
+            onChange={(e) => onChange({ [field]: e.target.value })}
+          />
+        </Form.Item>
+      ),
+    })),
+  ];
+
   const imageError = err?.images && (
     <Text type="danger" style={{ display: "block", marginTop: 6, fontSize: 13 }}>
       {imageHint}
@@ -111,6 +165,13 @@ const SampleEntryFields: React.FC<SampleEntryFieldsProps> = ({
               </Col>
             </Row>
             {conditionItem}
+            <Row gutter={12}>
+              {extraItems.map((it) => (
+                <Col key={it.key} xs={24} sm={12}>
+                  {it.node}
+                </Col>
+              ))}
+            </Row>
           </Form>
         </section>
         <section className="sampling-touch-card">
@@ -146,6 +207,11 @@ const SampleEntryFields: React.FC<SampleEntryFieldsProps> = ({
         <Col xs={24} md={8}>
           {conditionItem}
         </Col>
+        {extraItems.map((it) => (
+          <Col key={it.key} xs={24} md={8}>
+            {it.node}
+          </Col>
+        ))}
       </Row>
       <div>
         <div style={{ marginBottom: 8 }}>

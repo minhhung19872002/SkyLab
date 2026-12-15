@@ -2,6 +2,7 @@ import React from "react";
 import { Col, Image, Row, Space, Typography } from "antd";
 import { SamplingTicketItemDto } from "../../../types/samplingTicket";
 import { imageUrl } from "../shared/utils";
+import { sampleExtraInfoEntries } from "./utils";
 
 const { Text } = Typography;
 
@@ -31,6 +32,14 @@ const TakenSampleSummary: React.FC<TakenSampleSummaryProps> = ({ item: it, image
       </Text>
       <div>{it.condition || "—"}</div>
     </Col>
+    {sampleExtraInfoEntries(it).map((e) => (
+      <Col key={e.key} xs={12} md={8}>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          {e.label}
+        </Text>
+        <div style={{ wordBreak: "break-word" }}>{e.value}</div>
+      </Col>
+    ))}
     <Col span={24}>
       <Image.PreviewGroup>
         <Space wrap size={8}>

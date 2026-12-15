@@ -125,6 +125,12 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
                 .OrderBy(x => x.SortOrder).ThenBy(x => x.CreationTime));
         var imagesByItem = images.ToLookup(x => x.SamplingTicketItemId);
 
+        // Số mẫu lấy + các mã chỉ lưu ở mẫu của phiếu thử nghiệm → đọc thẳng từ đó
+        var sampleIds = items.Select(i => i.TestRequestSampleId).Distinct().ToList();
+        var samples = (await AsyncExecuter.ToListAsync(
+                (await _sampleRepository.GetQueryableAsync()).Where(s => sampleIds.Contains(s.Id))))
+            .ToDictionary(s => s.Id);
+
         dto.Items = items.Select(i => new SamplingTicketItemDto
         {
             Id = i.Id,
@@ -141,6 +147,16 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             TakenByName = i.TakenByName,
             Images = imagesByItem[i.Id].Select(MapImage).ToList(),
         }).ToList();
+        foreach (var itemDto in dto.Items)
+        {
+            if (!samples.TryGetValue(itemDto.TestRequestSampleId, out var sample)) continue;
+            itemDto.TakenSampleCount = sample.TakenSampleCount;
+            itemDto.OrchardCode = sample.OrchardCode;
+            itemDto.PackingHouseCode = sample.PackingHouseCode;
+            itemDto.TruckPlateNumber = sample.TruckPlateNumber;
+            itemDto.TrailerNumber = sample.TrailerNumber;
+            itemDto.ContainerNumber = sample.ContainerNumber;
+        }
 
         var logs = await AsyncExecuter.ToListAsync(
             (await _logRepository.GetQueryableAsync())
@@ -418,6 +434,8 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
                 throw new UserFriendlyException($"Mẫu {item.SampleCode}: vui lòng nhập Lượng mẫu.");
             if (string.IsNullOrEmpty(condition))
                 throw new UserFriendlyException($"Mẫu {item.SampleCode}: vui lòng nhập Tình trạng mẫu.");
+            if (entry.TakenSampleCount is not >= 1)
+                throw new UserFriendlyException($"Mẫu {item.SampleCode}: vui lòng nhập Số mẫu lấy (số nguyên lớn hơn 0).");
 
             var inputImages = (entry.Images ?? new List<SamplingImageInput>())
                 .Where(x => !string.IsNullOrWhiteSpace(x.FileId))
@@ -471,6 +489,8 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
                 sample.SpecimenTypeName = specimenType.Name;
                 sample.SampleQuantity = quantity;
                 sample.StatusText = condition;
+                // Số mẫu lấy + các mã: ghi đè theo đúng giá trị gửi lên (ô trống = xoá)
+                sample.ApplyExtraInfo(entry, isNew: false);
                 await _sampleRepository.UpdateAsync(sample);
             }
         }

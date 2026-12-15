@@ -4,6 +4,7 @@ import { DownOutlined, UpOutlined } from "../../../components/common/Icon";
 import { SamplingTicketDisplayStatus, SamplingTicketItemDto } from "../../../types/samplingTicket";
 import SamplingStatusTag from "../shared/SamplingStatusTag";
 import { fmtDateTime, imageUrl } from "../shared/utils";
+import { sampleExtraInfoEntries } from "../SamplingEntry/utils";
 
 const { Text } = Typography;
 
@@ -100,6 +101,13 @@ const SampleResultList: React.FC<SampleResultListProps> = ({ items, ticketStatus
                 <Col xs={12} md={6}>
                   <Field label="Tình trạng mẫu">{it.condition}</Field>
                 </Col>
+                {sampleExtraInfoEntries(it).map((e) => (
+                  <Col key={e.key} xs={12} md={6}>
+                    <Field label={e.label}>
+                      <span style={{ wordBreak: "break-word" }}>{e.value}</span>
+                    </Field>
+                  </Col>
+                ))}
                 <Col span={24}>
                   <Field label="Tên mẫu">{it.sampleName}</Field>
                 </Col>

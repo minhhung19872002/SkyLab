@@ -99,7 +99,8 @@ const BulkEntryPanel: React.FC<BulkEntryPanelProps> = ({
               {selectedIds.length > 0 ? `Xác nhận đã lấy ${selectedIds.length} mẫu` : "Xác nhận đã lấy mẫu"}
             </AsyncButton>
             <Text type="secondary" style={{ display: "block", marginTop: 6, fontSize: 12 }}>
-              Thông tin trên được áp dụng cho tất cả mẫu đã chọn. Sau khi lưu vẫn sửa riêng từng mẫu được.
+              Thông tin trên sẽ ghi đè cho tất cả mẫu đã chọn (ô để trống sẽ xoá giá trị cũ). Sau khi lưu vẫn
+              sửa riêng từng mẫu được.
             </Text>
           </div>
         </div>

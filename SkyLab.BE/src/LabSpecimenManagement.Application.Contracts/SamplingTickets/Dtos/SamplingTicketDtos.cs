@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using LabSpecimenManagement.TestRequests;
 using Volo.Abp.Application.Dtos;
 
 namespace LabSpecimenManagement.SamplingTickets.Dtos;
@@ -66,6 +67,15 @@ public class SamplingTicketItemDto : EntityDto<Guid>
     public string? SpecimenTypeName { get; set; }
     public string? Quantity { get; set; }
     public string? Condition { get; set; }
+
+    // Thông tin thêm: đọc thẳng từ mẫu của phiếu thử nghiệm (1 nguồn dữ liệu, 2 bên luôn khớp)
+    public int? TakenSampleCount { get; set; }
+    public string? OrchardCode { get; set; }
+    public string? PackingHouseCode { get; set; }
+    public string? TruckPlateNumber { get; set; }
+    public string? TrailerNumber { get; set; }
+    public string? ContainerNumber { get; set; }
+
     public bool IsTaken { get; set; }
     public DateTime? TakenAt { get; set; }
     public string? TakenByName { get; set; }
@@ -158,7 +168,7 @@ public class SamplingImageInput
     public long FileSize { get; set; }
 }
 
-public class ConfirmSamplingItemInput
+public class ConfirmSamplingItemInput : ISampleExtraInfo
 {
     [Required]
     public Guid ItemId { get; set; }
@@ -173,6 +183,26 @@ public class ConfirmSamplingItemInput
     [Required]
     [StringLength(SamplingTicketConsts.MaxConditionLength)]
     public string Condition { get; set; } = string.Empty;
+
+    /// <summary>Số mẫu lấy (bắt buộc, ≥ 1). Ghi ngược vào mẫu của phiếu thử nghiệm.</summary>
+    [Range(1, int.MaxValue)]
+    public int? TakenSampleCount { get; set; }
+
+    // Các mã: ghi đè vào mẫu của phiếu thử nghiệm, để trống = xoá
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? OrchardCode { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? PackingHouseCode { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? TruckPlateNumber { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? TrailerNumber { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? ContainerNumber { get; set; }
 
     public List<SamplingImageInput> Images { get; set; } = new();
 }

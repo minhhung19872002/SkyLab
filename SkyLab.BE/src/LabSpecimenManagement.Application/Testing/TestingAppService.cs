@@ -2512,6 +2512,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                     // LEFT JOIN master chỉ tiêu — master bị xóa mềm thì dòng vẫn hiển thị, tên lấy từ snapshot
                     join mi in masterIndicatorQuery on si.IndicatorId equals mi.Id into miJoin
                     from mi in miJoin.DefaultIfEmpty()
+                    // Chỉ tiêu cha (nếu là chỉ tiêu phụ) — tên dự phòng khi dòng cha không có trong danh sách
+                    join pmi in masterIndicatorQuery on mi.ParentIndicatorId equals (Guid?)pmi.Id into pmiJoin
+                    from pmi in pmiJoin.DefaultIfEmpty()
                     join tm in testMethodQuery on li.MethodId equals tm.Id into tmJoin
                     from tm in tmJoin.DefaultIfEmpty()
                     join qi in qualityIndicatorQuery on li.Id equals qi.LaboratoryTaskIndicatorId into qiJoin
@@ -2543,6 +2546,10 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                         IndicatorFormattedName = si.IndicatorFormattedName != null && si.IndicatorFormattedName != ""
                             ? si.IndicatorFormattedName
                             : (mi != null ? mi.FormattedName : null),
+                        MasterIndicatorId = si.IndicatorId,
+                        ParentIndicatorId = mi != null ? mi.ParentIndicatorId : null,
+                        ParentIndicatorName = pmi != null ? pmi.Name : null,
+                        ParentIndicatorFormattedName = pmi != null ? pmi.FormattedName : null,
                         MethodId = li.MethodId,
                         MethodName = !string.IsNullOrWhiteSpace(li.SubContractMethodName)
                             ? li.SubContractMethodName
@@ -2562,6 +2569,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
                         // Assignment info (user IDs - resolve names later)
                         TechnicalManagerIds = lt.TechnicalManagerIds,
+                        AssignedById = li.AssignedById,
                         TechnicianId = li.TechnicianId,
                         EntryDate = li.EntryDate,
                         QlktApprovalDate = li.ApprovalDate,
@@ -2637,15 +2645,13 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             query = query.Where(x => input.LaboratoryIds.Contains(x.LaboratoryId));
         }
 
+        // Chọn chỉ tiêu cha thì hiện kèm chỉ tiêu phụ
         if (input.IndicatorIds != null && input.IndicatorIds.Any())
         {
-            var indicatorIdSet = input.IndicatorIds.ToHashSet();
-            var matchingSampleIndicatorIds = sampleIndicatorQuery
-                .Where(si => indicatorIdSet.Contains(si.IndicatorId))
-                .Select(si => si.Id)
-                .ToHashSet();
-
-            query = query.Where(x => matchingSampleIndicatorIds.Contains(x.TestRequestSampleIndicatorId));
+            var indicatorIds = input.IndicatorIds.ToList();
+            query = query.Where(x =>
+                indicatorIds.Contains(x.MasterIndicatorId) ||
+                (x.ParentIndicatorId.HasValue && indicatorIds.Contains(x.ParentIndicatorId.Value)));
         }
 
         if (input.TechnicianIds != null && input.TechnicianIds.Any())
@@ -2704,7 +2710,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         // Resolve user names
         var userIds = items
-            .SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId))
+            .SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId).Append(x.AssignedById))
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
             .Distinct()
@@ -2736,13 +2742,18 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             LaboratoryTaskIndicatorId = x.LaboratoryTaskIndicatorId,
             IndicatorName = x.IndicatorName,
             IndicatorFormattedName = x.IndicatorFormattedName,
+            MasterIndicatorId = x.MasterIndicatorId,
+            MethodId = x.MethodId,
+            ParentIndicatorId = x.ParentIndicatorId,
+            ParentIndicatorName = x.ParentIndicatorName,
+            ParentIndicatorFormattedName = x.ParentIndicatorFormattedName,
             MethodName = x.MethodName,
             MethodFormattedName = x.MethodFormattedName,
             Unit = x.Unit,
             TransferDate = x.TransferDate,
             TestDate = x.TestDate,
             Result = x.Result,
-            TechnicalManagerName = userNameMap.JoinNames(x.TechnicalManagerIds),
+            TechnicalManagerName = userNameMap.TechnicalManagerNameOf(x.AssignedById, x.TechnicalManagerIds),
             TechnicianName = x.TechnicianId.HasValue && userNameMap.ContainsKey(x.TechnicianId.Value)
                 ? userNameMap[x.TechnicianId.Value] : null,
             EntryDate = x.EntryDate,
@@ -2761,7 +2772,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             IsReportPublished = false
         }).ToList();
 
-        return new PagedResultDto<QualityManagement.SampleAssignmentLogDto>(totalContractCount, dtos);
+        return new PagedResultDto<QualityManagement.SampleAssignmentLogDto>(totalContractCount, QualityManagement.SampleLogSubIndicatorGrouping.Apply(dtos));
     }
 
     /// <summary>
@@ -2802,6 +2813,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                         // Ngày nhận mẫu = ngày in phiếu thử nghiệm (BM05)
                         TransferDate = tr.FormPrintedDate,
                         TestRequestSampleIndicatorId = si.Id,
+                        MasterIndicatorId = si.IndicatorId,
+                        ParentIndicatorId = mi != null ? mi.ParentIndicatorId : null,
                         TechnicianId = li.TechnicianId,
                         IndicatorApprovalStatus = li.ApprovalStatus,
                         MethodId = li.MethodId,
@@ -2867,15 +2880,13 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             query = query.Where(x => input.LaboratoryIds.Contains(x.LaboratoryId));
         }
 
+        // Chọn chỉ tiêu cha thì tính cả chỉ tiêu phụ (giống GetSampleAssignmentLogAsync)
         if (input.IndicatorIds != null && input.IndicatorIds.Any())
         {
-            var indicatorIdSet = input.IndicatorIds.ToHashSet();
-            var matchingSampleIndicatorIds = sampleIndicatorQuery
-                .Where(si => indicatorIdSet.Contains(si.IndicatorId))
-                .Select(si => si.Id)
-                .ToHashSet();
-
-            query = query.Where(x => matchingSampleIndicatorIds.Contains(x.TestRequestSampleIndicatorId));
+            var indicatorIds = input.IndicatorIds.ToList();
+            query = query.Where(x =>
+                indicatorIds.Contains(x.MasterIndicatorId) ||
+                (x.ParentIndicatorId.HasValue && indicatorIds.Contains(x.ParentIndicatorId.Value)));
         }
 
         if (input.TechnicianIds != null && input.TechnicianIds.Any())

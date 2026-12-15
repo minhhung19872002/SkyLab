@@ -196,16 +196,22 @@ internal static class SampleLogExcelExporter
     private static readonly string[] Headers =
     {
         "Số hợp đồng", "Mã số mẫu", "Tên mẫu", "Lượng mẫu gửi", "Tình trạng mẫu", "Ngày nhận mẫu",
-        "Ngày YC xong", "Thời gian TN", "Tên chỉ tiêu", "Phương pháp", "ĐVT", "Kết quả",
+        "Ngày YC xong", "Thời gian TN", "Tên chỉ tiêu", "Chỉ tiêu phụ", "Phương pháp", "ĐVT", "Kết quả",
         "QL kỹ thuật", "Kỹ thuật viên", "Ngày nhập", "Ngày QL duyệt", "Tình trạng",
     };
 
     private static readonly double[] ColumnWidths =
     {
-        14, 14, 28, 14, 16, 13, 13, 13, 34, 28, 10, 18, 22, 22, 13, 13, 20,
+        14, 14, 28, 14, 16, 13, 13, 13, 26, 20, 28, 10, 18, 22, 22, 13, 13, 20,
     };
 
-    private const int ColumnCount = 17;
+    private const int ColumnCount = 18;
+
+    /// <summary>Cột "Tên chỉ tiêu" (chỉ tiêu cha / chỉ tiêu thường) và cột chỉ tiêu phụ ngay sau nó.</summary>
+    private const int IndicatorColumn = 9;
+    private const int SubIndicatorColumn = IndicatorColumn + 1;
+
+    private static bool IsSubIndicator(SampleAssignmentLogDto item) => item.ParentIndicatorId.HasValue;
 
     /// <summary>Giá trị cell theo thứ tự cột của Headers.</summary>
     private static object?[] CellValues(SampleLogExportRow row)
@@ -221,7 +227,11 @@ internal static class SampleLogExcelExporter
             row.TransferDate,
             row.RequestCompletionDate,
             row.TestDate,
-            HtmlCell(item.IndicatorFormattedName, item.IndicatorName),
+            // Chỉ tiêu phụ: cột trái = tên chỉ tiêu cha, cột phải = tên chỉ tiêu phụ
+            IsSubIndicator(item)
+                ? HtmlCell(item.ParentIndicatorFormattedName, item.ParentIndicatorName)
+                : HtmlCell(item.IndicatorFormattedName, item.IndicatorName),
+            IsSubIndicator(item) ? HtmlCell(item.IndicatorFormattedName, item.IndicatorName) : null,
             HtmlCell(item.MethodFormattedName, item.MethodName),
             HtmlCell(item.Unit, null),
             PlainText(item.Result),
@@ -310,6 +320,8 @@ internal static class SampleLogExcelExporter
 
         const int headerRow = 8;
         WriteHeader(ws, headerRow);
+        // Giống màn hình: tiêu đề "Tên chỉ tiêu" trải 2 cột (chỉ tiêu | chỉ tiêu phụ)
+        ws.Range(headerRow, IndicatorColumn, headerRow, SubIndicatorColumn).Merge();
         ws.Row(headerRow).Height = 30;
 
         var firstDataRow = headerRow + 1;
@@ -395,10 +407,43 @@ internal static class SampleLogExcelExporter
         MergeRuns(ws, rows, firstDataRow, 6, ContractSample, r => DateKey(r.TransferDate));
         MergeRuns(ws, rows, firstDataRow, 7, ContractSample, r => DateKey(r.RequestCompletionDate));
         MergeRuns(ws, rows, firstDataRow, 8, ContractSample, r => DateKey(r.TestDate));
-        MergeRuns(ws, rows, firstDataRow, 13, Contract, r => r.Item.TechnicalManagerName ?? "");
-        MergeRuns(ws, rows, firstDataRow, 14, Contract, r => r.Item.TechnicianName ?? "");
-        MergeRuns(ws, rows, firstDataRow, 15, ContractSample, r => DateKey(r.EntryDate));
-        MergeRuns(ws, rows, firstDataRow, 16, ContractSample, r => DateKey(r.QlktApprovalDate));
+        MergeIndicatorCells(ws, rows, firstDataRow);
+        MergeRuns(ws, rows, firstDataRow, 14, Contract, r => r.Item.TechnicalManagerName ?? "");
+        MergeRuns(ws, rows, firstDataRow, 15, Contract, r => r.Item.TechnicianName ?? "");
+        MergeRuns(ws, rows, firstDataRow, 16, ContractSample, r => DateKey(r.EntryDate));
+        MergeRuns(ws, rows, firstDataRow, 17, ContractSample, r => DateKey(r.QlktApprovalDate));
+    }
+
+    /// <summary>
+    /// Cột "Tên chỉ tiêu" 2 ô giống màn hình: chỉ tiêu thường gộp ngang 2 ô;
+    /// chỉ tiêu cha gộp dọc qua các dòng chỉ tiêu phụ liên tiếp cùng nhóm (SubIndicatorGroup do BE ghép).
+    /// </summary>
+    private static void MergeIndicatorCells(IXLWorksheet ws, List<SampleLogExportRow> rows, int firstDataRow)
+    {
+        string? ParentKey(SampleLogExportRow r) => IsSubIndicator(r.Item)
+            ? $"{r.Item.SampleId}|{r.Item.SubIndicatorGroup}"
+            : null;
+
+        var start = 0;
+        while (start < rows.Count)
+        {
+            var key = ParentKey(rows[start]);
+            if (key == null)
+            {
+                ws.Range(firstDataRow + start, IndicatorColumn, firstDataRow + start, SubIndicatorColumn).Merge();
+                start++;
+                continue;
+            }
+
+            var end = start;
+            while (end + 1 < rows.Count && ParentKey(rows[end + 1]) == key)
+                end++;
+
+            if (end > start)
+                ws.Range(firstDataRow + start, IndicatorColumn, firstDataRow + end, IndicatorColumn).Merge();
+
+            start = end + 1;
+        }
     }
 
     /// <summary>Gộp các dòng liên tiếp cùng nhóm (boundaryKey) và cùng giá trị (valueKey).</summary>

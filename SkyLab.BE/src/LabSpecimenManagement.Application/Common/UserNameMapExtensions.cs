@@ -17,6 +17,18 @@ public static class UserNameMapExtensions
         return names.Count == 0 ? null : string.Join(", ", names);
     }
 
+    /// <summary>
+    /// Cột "QL kỹ thuật" của Sổ nhận mẫu giao việc: QLKT giao KTV gần nhất;
+    /// dữ liệu cũ chưa lưu người giao → danh sách QLKT của phiếu giao Lab.
+    /// </summary>
+    public static string? TechnicalManagerNameOf(
+        this IReadOnlyDictionary<Guid, string> userNames,
+        Guid? assignedById,
+        IEnumerable<Guid>? technicalManagerIds)
+        => assignedById.HasValue && userNames.TryGetValue(assignedById.Value, out var assignerName)
+            ? assignerName
+            : userNames.JoinNames(technicalManagerIds);
+
     /// <summary>Tên các user theo map id → danh sách user (vd. task → QLKT), nối bằng ", ".</summary>
     public static string? JoinNamesOf<TKey>(
         this IReadOnlyDictionary<Guid, string> userNames,

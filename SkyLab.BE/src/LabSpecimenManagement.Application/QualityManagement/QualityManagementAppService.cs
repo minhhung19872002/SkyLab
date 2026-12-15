@@ -2858,6 +2858,9 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     // LEFT JOIN master chỉ tiêu — master bị xóa mềm thì dòng vẫn hiển thị, tên lấy từ snapshot
                     join mi in masterIndicatorQuery on si.IndicatorId equals mi.Id into miJoin
                     from mi in miJoin.DefaultIfEmpty()
+                    // Chỉ tiêu cha (nếu là chỉ tiêu phụ) — tên dự phòng khi dòng cha không có trong danh sách
+                    join pmi in masterIndicatorQuery on mi.ParentIndicatorId equals (Guid?)pmi.Id into pmiJoin
+                    from pmi in pmiJoin.DefaultIfEmpty()
                     // LEFT JOIN với LaboratoryTaskIndicator (có thể chưa gửi KTN)
                     join li in labIndicatorQuery on si.Id equals li.TestRequestSampleIndicatorId into liJoin
                     from li in liJoin.DefaultIfEmpty()
@@ -2922,6 +2925,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
                         // Assignment info
                         TechnicalManagerIds = lt != null ? lt.TechnicalManagerIds : null,
+                        AssignedById = li != null ? li.AssignedById : null,
                         TechnicianName = technician != null ? (technician.Name ?? technician.UserName) : null,
                         EntryDate = li != null ? li.EntryDate : null,
                         QlktApprovalDate = li != null ? li.ApprovalDate : null,
@@ -2940,6 +2944,9 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
                         // Lọc chỉ tiêu / phương pháp (phương pháp: theo PTN nếu đã gửi, ngược lại theo phiếu YC)
                         IndicatorId = si.IndicatorId,
+                        ParentIndicatorId = mi != null ? mi.ParentIndicatorId : null,
+                        ParentIndicatorName = pmi != null ? pmi.Name : null,
+                        ParentIndicatorFormattedName = pmi != null ? pmi.FormattedName : null,
                         FilterMethodId = li != null ? li.MethodId : si.TestMethodId
                     };
 
@@ -2975,10 +2982,13 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             query = query.Where(x => x.LaboratoryId.HasValue && input.LaboratoryIds.Contains(x.LaboratoryId.Value));
         }
 
+        // Chọn chỉ tiêu cha thì hiện kèm chỉ tiêu phụ
         if (input.IndicatorIds is { Count: > 0 })
         {
             var indicatorIds = input.IndicatorIds.ToList();
-            query = query.Where(x => indicatorIds.Contains(x.IndicatorId));
+            query = query.Where(x =>
+                indicatorIds.Contains(x.IndicatorId) ||
+                (x.ParentIndicatorId.HasValue && indicatorIds.Contains(x.ParentIndicatorId.Value)));
         }
 
         if (input.MethodIds is { Count: > 0 })
@@ -3031,9 +3041,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
         var items = GetItemsByContractPagination(allItems, input.SkipCount, input.MaxResultCount);
         var technicalManagerNames = await _userNameProvider.GetUserNamesAsync(items
-            .Where(x => x.TechnicalManagerIds != null)
-            .SelectMany(x => x.TechnicalManagerIds!)
-            .Select(id => (Guid?)id));
+            .SelectMany(x => (x.TechnicalManagerIds ?? new List<Guid>()).Select(id => (Guid?)id).Append(x.AssignedById)));
 
         // Map to DTOs
         var dtos = items.Select(x => new SampleAssignmentLogDto
@@ -3054,13 +3062,18 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             LaboratoryTaskIndicatorId = x.LaboratoryTaskIndicatorId,
             IndicatorName = x.IndicatorName,
             IndicatorFormattedName = x.IndicatorFormattedName,
+            MasterIndicatorId = x.IndicatorId,
+            MethodId = x.FilterMethodId,
+            ParentIndicatorId = x.ParentIndicatorId,
+            ParentIndicatorName = x.ParentIndicatorName,
+            ParentIndicatorFormattedName = x.ParentIndicatorFormattedName,
             MethodName = x.MethodName,
             MethodFormattedName = x.MethodFormattedName,
             Unit = x.Unit,
             TransferDate = x.TransferDate,
             TestDate = x.TestDate,
             Result = x.Result,
-            TechnicalManagerName = technicalManagerNames.JoinNames(x.TechnicalManagerIds),
+            TechnicalManagerName = technicalManagerNames.TechnicalManagerNameOf(x.AssignedById, x.TechnicalManagerIds),
             TechnicianName = x.TechnicianName,
             EntryDate = x.EntryDate,
             QlktApprovalDate = x.QlktApprovalDate,
@@ -3083,7 +3096,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             IsReportPublished = x.IsReportPublished
         }).ToList();
 
-        return new PagedResultDto<SampleAssignmentLogDto>(totalContractCount, dtos);
+        return new PagedResultDto<SampleAssignmentLogDto>(totalContractCount, SampleLogSubIndicatorGrouping.Apply(dtos));
     }
 
     public async Task<QLCLSampleAssignmentLogStatisticsDto> GetSampleAssignmentLogStatisticsAsync()

@@ -59,6 +59,12 @@ public class LaboratoryTaskIndicator : Entity<Guid>, IMultiBranch
     public DateTime? AssignedDate { get; set; }
 
     /// <summary>
+    /// QLKT giao việc gần nhất (lần đầu giao hoặc lần đổi KTV gần nhất).
+    /// Null với dữ liệu cũ (trước khi có trường này) → màn hình hiện danh sách QLKT của phiếu giao Lab.
+    /// </summary>
+    public Guid? AssignedById { get; set; }
+
+    /// <summary>
     /// Ngày thử nghiệm - Test Date (ngày KTV bắt đầu thử nghiệm/check-in)
     /// </summary>
     public DateTime? TestDate { get; set; }

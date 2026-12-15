@@ -109,6 +109,33 @@ public class SampleAssignmentLogDto
     public string? IndicatorFormattedName { get; set; }
 
     /// <summary>
+    /// ID chỉ tiêu trong danh mục (master) — dùng ghép chỉ tiêu phụ với chỉ tiêu cha
+    /// </summary>
+    public Guid MasterIndicatorId { get; set; }
+
+    /// <summary>
+    /// Phương pháp (PTN nếu đã gửi, ngược lại theo phiếu YC) — dùng ghép chỉ tiêu phụ với chỉ tiêu cha
+    /// </summary>
+    public Guid? MethodId { get; set; }
+
+    /// <summary>
+    /// Có giá trị = dòng này là chỉ tiêu phụ; FE gộp ô tên cha qua các dòng con liền nhau
+    /// </summary>
+    public Guid? ParentIndicatorId { get; set; }
+
+    /// <summary>Tên chỉ tiêu cha (chỉ có ở dòng chỉ tiêu phụ)</summary>
+    public string? ParentIndicatorName { get; set; }
+
+    /// <summary>Tên chỉ tiêu cha có định dạng (HTML)</summary>
+    public string? ParentIndicatorFormattedName { get; set; }
+
+    /// <summary>
+    /// Nhóm chỉ tiêu phụ (chỉ có ở dòng con): các dòng cùng giá trị gộp chung 1 ô tên cha.
+    /// Tách riêng từng lần thêm khi 1 mẫu có cùng chỉ tiêu cha + phương pháp nhiều lần.
+    /// </summary>
+    public int? SubIndicatorGroup { get; set; }
+
+    /// <summary>
     /// Phương pháp - Method Name
     /// </summary>
     public string? MethodName { get; set; }

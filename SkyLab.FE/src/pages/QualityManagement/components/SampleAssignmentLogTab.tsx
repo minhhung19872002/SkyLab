@@ -22,6 +22,11 @@ import {
   nearestDeadlineByGroup,
 } from "../../../utils/requestDeadline";
 import { DeadlineGroupText, SampleLogColorLegend } from "./SampleLogDeadline";
+import {
+  buildIndicatorColumns,
+  calcParentIndicatorSpans,
+  type ParentIndicatorSpanFields,
+} from "./SampleLogIndicatorColumns";
 
 import "../../../styles/ListCard.css";
 import "./SampleAssignmentLogTab.css";
@@ -39,7 +44,7 @@ const getDateKey = (date?: string): string => {
 };
 
 // Process data to add rowSpan info for contract, sample-level columns, date columns, and personnel columns
-interface ProcessedLogItem extends SampleAssignmentLogDto {
+interface ProcessedLogItem extends SampleAssignmentLogDto, ParentIndicatorSpanFields {
   contractRowSpan: number;
   sampleRowSpan: number;
   transferDateRowSpan: number;
@@ -155,6 +160,7 @@ const processDataForRowSpan = (
   const technicianSpans = calculateFieldSpansWithinContract(
     (item) => item.technicianName || "",
   );
+  const parentIndicatorSpans = calcParentIndicatorSpans(data);
 
   // Process each row within its contract group
   for (const group of contractGroups) {
@@ -220,6 +226,7 @@ const processDataForRowSpan = (
         technicianRowSpan: technicianSpans[idx],
         entryDateRowSpan: entryDateSpan,
         qlktApprovalDateRowSpan: qlktApprovalDateSpan,
+        _parentIndicatorRowSpan: parentIndicatorSpans[idx],
         _deadlineDays: deadlineDays[idx],
         _contractDeadlineDays: contractDeadlines.get(currentItem.contractNumber || ""),
         _sampleDeadlineDays: sampleDeadlines.get(String(currentItem.sampleId)),
@@ -515,18 +522,12 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
           return <EllipsisTooltip title={formatted}>{formatted}</EllipsisTooltip>;
         },
       },
-      {
-        title: "Tên chỉ tiêu",
-        dataIndex: "indicatorName",
-        key: "indicatorName",
-        width: 180,
-        render: (text: string, record) =>
-          record.indicatorFormattedName ? (
-            <EllipsisTooltip title={text || "-"} html={record.indicatorFormattedName} />
-          ) : (
-            text || "-"
-          ),
-      },
+      ...buildIndicatorColumns<ProcessedLogItem>({
+        mergedCellProps: (record, rowSpan) => ({
+          rowSpan,
+          className: isCellHovered(record._rowIndex, rowSpan) ? "cell-hover" : undefined,
+        }),
+      }),
       {
         title: "Phương pháp",
         dataIndex: "methodName",
@@ -772,7 +773,7 @@ const SampleAssignmentLogTab: React.FC<SampleAssignmentLogTabProps> = ({ onRegis
         })}
         pagination={false}
         sticky={{ offsetHeader: headerHeight }}
-        scroll={{ x: 2200 }}
+        scroll={{ x: 2340 }}
         size="small"
         bordered
       />

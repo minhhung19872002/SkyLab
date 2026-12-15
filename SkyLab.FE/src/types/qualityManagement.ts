@@ -421,6 +421,15 @@ export interface SampleAssignmentLogDto {
   laboratoryTaskIndicatorId: string;
   indicatorName?: string;
   indicatorFormattedName?: string;
+  /** Id chỉ tiêu danh mục (Indicator), dùng nhóm chỉ tiêu phụ theo cha */
+  masterIndicatorId?: string;
+  methodId?: string;
+  /** Có giá trị = dòng chỉ tiêu phụ (dòng riêng của chỉ tiêu cha đã bị ẩn) */
+  parentIndicatorId?: string;
+  parentIndicatorName?: string;
+  parentIndicatorFormattedName?: string;
+  /** Các dòng chỉ tiêu phụ cùng giá trị gộp chung 1 ô tên cha */
+  subIndicatorGroup?: number;
   methodName?: string;
   methodFormattedName?: string;
   unit?: string;

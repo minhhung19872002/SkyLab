@@ -483,6 +483,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid?>("ApprovedById")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("AssignedById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("AssignedDate")
                         .HasColumnType("timestamp without time zone");
 
@@ -894,6 +897,46 @@ namespace LabSpecimenManagement.Migrations
                     b.HasIndex("LaboratoryTaskId", "SampleId", "ImageType");
 
                     b.ToTable("AppSampleTestingImages", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.TechnicianAssignmentHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AssignedDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid>("LaboratoryTaskIndicatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("NewTechnicianId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("OldTechnicianId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("LaboratoryTaskIndicatorId");
+
+                    b.ToTable("AppTechnicianAssignmentHistories", (string)null);
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.MasterData.Customer", b =>

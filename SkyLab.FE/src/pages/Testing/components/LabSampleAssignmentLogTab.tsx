@@ -23,6 +23,12 @@ import {
   DeadlineGroupText,
   SampleLogColorLegend,
 } from '../../QualityManagement/components/SampleLogDeadline';
+import {
+  buildIndicatorColumns,
+  calcParentIndicatorSpans,
+  SUB_INDICATOR_COLUMN_KEY,
+  type ParentIndicatorSpanFields,
+} from '../../QualityManagement/components/SampleLogIndicatorColumns';
 
 import { useHeaderHeight } from '../../../hooks';
 import ResultFilterControl from './ResultFilterControl';
@@ -43,7 +49,7 @@ const getDateKey = (date?: string): string => {
 };
 
 // Process data to add rowSpan info for contract, sample-level columns, date columns, and personnel columns
-interface ProcessedLogItem extends SampleAssignmentLogDto {
+interface ProcessedLogItem extends SampleAssignmentLogDto, ParentIndicatorSpanFields {
   contractRowSpan: number;
   sampleRowSpan: number;
   requestCompletionDateRowSpan: number;
@@ -146,6 +152,7 @@ const processDataForRowSpan = (data: SampleAssignmentLogDto[]): ProcessedLogItem
   const technicianSpans = calculateFieldSpansWithinContract(
     (item) => item.technicianName || ''
   );
+  const parentIndicatorSpans = calcParentIndicatorSpans(data);
 
   const deadlineDays = data.map((item) => getSampleLogDeadlineDays(item, isLabRowDone(item)));
   const contractDeadlines = nearestDeadlineByGroup(
@@ -217,7 +224,8 @@ const processDataForRowSpan = (data: SampleAssignmentLogDto[]): ProcessedLogItem
         technicianRowSpan: technicianSpans[idx],
         entryDateRowSpan: entryDateSpan,
         qlktApprovalDateRowSpan: qlktApprovalDateSpan,
-        _rowKey: `${currentItem.indicatorId}_${idx}`,
+        _parentIndicatorRowSpan: parentIndicatorSpans[idx],
+        _rowKey:`${currentItem.indicatorId}_${idx}`,
         _rowIndex: idx,
         _contractGroupStart: group.start,
         _contractGroupEnd: group.end,
@@ -295,6 +303,7 @@ const DEFAULT_COLUMN_WIDTHS: Record<string, number> = {
   requestCompletionDate: 100,
   testDate: 100,
   indicatorName: 180,
+  [SUB_INDICATOR_COLUMN_KEY]: 140,
   methodName: 150,
   unit: 80,
   result: 100,
@@ -603,14 +612,7 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({
           );
         },
       }),
-      withResize('indicatorName', {
-        title: 'Tên chỉ tiêu',
-        dataIndex: 'indicatorName',
-        key: 'indicatorName',
-        render: (text: string, record: ProcessedLogItem) => (
-          <EllipsisTooltip title={text || '-'} html={record.indicatorFormattedName || text || '-'} />
-        ),
-      }),
+      ...buildIndicatorColumns<ProcessedLogItem>({ mergedCellProps, decorate: withResize }),
       withResize('methodName', {
         title: 'Phương pháp',
         dataIndex: 'methodName',
@@ -697,7 +699,11 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({
   }, [mergedCellProps, columnWidths]);
 
   const filteredColumns = useMemo(
-    () => columns.filter((col) => visibleColumns.includes(col.key as string)),
+    () =>
+      columns.filter((col) =>
+        // Cột chỉ tiêu phụ ẩn/hiện theo cột "Tên chỉ tiêu" (tiêu đề gộp chung)
+        visibleColumns.includes(col.key === SUB_INDICATOR_COLUMN_KEY ? 'indicatorName' : (col.key as string)),
+      ),
     [columns, visibleColumns]
   );
 

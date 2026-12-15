@@ -58,6 +58,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     private readonly IRepository<IndicatorImage, Guid> _indicatorImageRepository;
     private readonly IRepository<SampleIndicatorNote, Guid> _sampleIndicatorNoteRepository;
     private readonly IRepository<MethodChangeHistory, Guid> _methodChangeHistoryRepository;
+    private IRepository<TechnicianAssignmentHistory, Guid> TechnicianAssignmentHistoryRepository =>
+        LazyServiceProvider.LazyGetRequiredService<IRepository<TechnicianAssignmentHistory, Guid>>();
     private readonly IRepository<Note, Guid> _noteRepository;
     private readonly IRepository<Department, Guid> _departmentRepository;
     private readonly IRepository<LaboratoryDepartmentSupporter, Guid> _departmentSupporterRepository;
@@ -821,6 +823,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         }
 
         // Apply assignments - chỉ xử lý các chỉ tiêu hợp lệ
+        var assignmentHistories = new List<TechnicianAssignmentHistory>();
         foreach (var assignment in validAssignments)
         {
             var taskIndicator = indicatorsForSample.FirstOrDefault(ti => ti.Id == assignment.IndicatorId);
@@ -831,6 +834,18 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 {
                     taskIndicator.AssignedDate = DateTime.Now;
                 }
+                // Giao lần đầu / đổi KTV → ghi người giao (cột QL kỹ thuật) + log. Lưu lại cùng KTV thì giữ nguyên.
+                if (taskIndicator.TechnicianId != assignment.TechnicianId)
+                {
+                    assignmentHistories.Add(new TechnicianAssignmentHistory(
+                        GuidGenerator.Create(),
+                        taskIndicator.Id,
+                        taskIndicator.TechnicianId,
+                        assignment.TechnicianId,
+                        CurrentUser.Id,
+                        DateTime.Now));
+                    taskIndicator.AssignedById = CurrentUser.Id;
+                }
                 var methodChanged = taskIndicator.MethodId != assignment.MethodId;
                 taskIndicator.MethodId = assignment.MethodId;
                 taskIndicator.TechnicianId = assignment.TechnicianId;
@@ -840,6 +855,11 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 }
                 await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator);
             }
+        }
+
+        if (assignmentHistories.Count > 0)
+        {
+            await TechnicianAssignmentHistoryRepository.InsertManyAsync(assignmentHistories);
         }
 
         // Update task status based on all indicators
@@ -3166,6 +3186,9 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                     // Left join: chỉ tiêu master bị xóa mềm vẫn giữ dòng, tên lấy từ snapshot
                     join mi in masterIndicatorQuery on si.IndicatorId equals mi.Id into miJoin
                     from mi in miJoin.DefaultIfEmpty()
+                    // Chỉ tiêu cha (nếu là chỉ tiêu phụ) — tên dự phòng khi dòng cha không có trong danh sách
+                    join pmi in masterIndicatorQuery on mi.ParentIndicatorId equals (Guid?)pmi.Id into pmiJoin
+                    from pmi in pmiJoin.DefaultIfEmpty()
                     join tm in testMethodQuery on li.MethodId equals tm.Id into tmJoin
                     from tm in tmJoin.DefaultIfEmpty()
                     join qi in qualityIndicatorQuery on li.Id equals qi.LaboratoryTaskIndicatorId into qiJoin
@@ -3194,6 +3217,10 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                         // Snapshot trước, thiếu mới lấy master
                         IndicatorName = si.IndicatorName ?? (mi != null ? mi.Name : null),
                         IndicatorFormattedName = si.IndicatorFormattedName ?? (mi != null ? mi.FormattedName : null),
+                        MasterIndicatorId = si.IndicatorId,
+                        ParentIndicatorId = mi != null ? mi.ParentIndicatorId : null,
+                        ParentIndicatorName = pmi != null ? pmi.Name : null,
+                        ParentIndicatorFormattedName = pmi != null ? pmi.FormattedName : null,
                         MethodId = li.MethodId,
                         MethodName = li.MethodName ?? (tm != null ? tm.Name : null),
                         MethodFormattedName = li.MethodFormattedName ?? (tm != null ? tm.FormattedName : null),
@@ -3205,6 +3232,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
                         // Assignment info
                         TechnicalManagerIds = lt.TechnicalManagerIds,
+                        AssignedById = li.AssignedById,
                         TechnicianId = li.TechnicianId,
                         EntryDate = li.EntryDate,
                         QlktApprovalDate = li.ApprovalDate,
@@ -3277,15 +3305,13 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             query = query.Where(x => input.LaboratoryIds.Contains(x.LaboratoryId));
         }
 
-        // Filter by IndicatorIds (multi-select)
+        // Filter by IndicatorIds (multi-select) — chọn chỉ tiêu cha thì hiện kèm chỉ tiêu phụ
         if (input.IndicatorIds != null && input.IndicatorIds.Count > 0)
         {
-            var indicatorIdSet = input.IndicatorIds.ToHashSet();
-            var matchingSampleIndicatorIds = sampleIndicatorQuery
-                .Where(si => indicatorIdSet.Contains(si.IndicatorId))
-                .Select(si => si.Id)
-                .ToHashSet();
-            query = query.Where(x => matchingSampleIndicatorIds.Contains(x.TestRequestSampleIndicatorId));
+            var indicatorIds = input.IndicatorIds.ToList();
+            query = query.Where(x =>
+                indicatorIds.Contains(x.MasterIndicatorId) ||
+                (x.ParentIndicatorId.HasValue && indicatorIds.Contains(x.ParentIndicatorId.Value)));
         }
 
         // Filter by TechnicianIds (multi-select)
@@ -3339,7 +3365,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         // Resolve user names
         var userIds = items
-            .SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId))
+            .SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId).Append(x.AssignedById))
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
             .Distinct()
@@ -3372,13 +3398,18 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             IndicatorId = x.IndicatorId,
             IndicatorName = x.IndicatorName,
             IndicatorFormattedName = x.IndicatorFormattedName,
+            MasterIndicatorId = x.MasterIndicatorId,
+            MethodId = x.MethodId,
+            ParentIndicatorId = x.ParentIndicatorId,
+            ParentIndicatorName = x.ParentIndicatorName,
+            ParentIndicatorFormattedName = x.ParentIndicatorFormattedName,
             MethodName = x.MethodName,
             MethodFormattedName = x.MethodFormattedName,
             Unit = x.Unit,
             TransferDate = x.TransferDate,
             TestDate = x.TestDate,
             Result = x.Result,
-            TechnicalManagerName = userNameMap.JoinNames(x.TechnicalManagerIds),
+            TechnicalManagerName = userNameMap.TechnicalManagerNameOf(x.AssignedById, x.TechnicalManagerIds),
             TechnicianName = x.TechnicianId.HasValue && userNameMap.ContainsKey(x.TechnicianId.Value)
                 ? userNameMap[x.TechnicianId.Value] : null,
             EntryDate = x.EntryDate,
@@ -3397,7 +3428,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             IsReportPublished = false
         }).ToList();
 
-        return new PagedResultDto<SampleAssignmentLogDto>(totalContractCount, dtos);
+        return new PagedResultDto<SampleAssignmentLogDto>(totalContractCount, SampleLogSubIndicatorGrouping.Apply(dtos));
     }
 
     /// <summary>

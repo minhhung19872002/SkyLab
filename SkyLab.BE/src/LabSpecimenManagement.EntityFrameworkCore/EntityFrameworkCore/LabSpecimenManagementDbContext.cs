@@ -101,6 +101,7 @@ public partial class LabSpecimenManagementDbContext :
     public DbSet<IndicatorRejectionHistory> IndicatorRejectionHistories { get; set; }
     public DbSet<RejectionHistoryImage> RejectionHistoryImages { get; set; }
     public DbSet<MethodChangeHistory> MethodChangeHistories { get; set; }
+    public DbSet<TechnicianAssignmentHistory> TechnicianAssignmentHistories { get; set; }
     public DbSet<SampleTestingImage> SampleTestingImages { get; set; }
     public DbSet<IndicatorImage> IndicatorImages { get; set; }
 
@@ -1074,6 +1075,14 @@ public partial class LabSpecimenManagementDbContext :
                 .WithMany(x => x.MethodChangeHistories)
                 .HasForeignKey(x => x.IndicatorId)
                 .IsRequired();
+        });
+
+        builder.Entity<TechnicianAssignmentHistory>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "TechnicianAssignmentHistories", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.HasIndex(x => x.LaboratoryTaskIndicatorId);
         });
 
         // ============ SAMPLE TESTING IMAGE CONFIGURATION ============

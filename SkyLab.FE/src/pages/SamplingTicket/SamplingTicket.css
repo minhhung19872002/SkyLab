@@ -986,6 +986,19 @@ h3.sampling-touch-card-title {
 .sampling-touch-form .ant-form-item-label > label {
   font-weight: 500;
 }
+/* antd size="large" ép label cao 40px (đè cả height:auto của layout dọc) → chữ căn giữa
+   khung 40px, cách ô nhập rất xa. Trả về cao theo chữ + khoảng cách 6px. */
+.sampling-touch-form.ant-form .ant-form-item .ant-form-item-label {
+  padding-bottom: 6px;
+}
+.sampling-touch-form.ant-form .ant-form-item .ant-form-item-label > label {
+  height: auto;
+}
+/* MainLayout.css (mobile) ép row-gap 16px cho Row ngoài → cộng dồn với margin-bottom của trường
+   (Nền mẫu ↔ Lượng mẫu 32px, còn lại 16px). Khoảng cách giữa các trường đã do margin-bottom lo. */
+.sampling-touch-form .ant-row {
+  row-gap: 0 !important;
+}
 
 /* Lưới ảnh 4:3 (3 cột mobile, 4 cột iPad) */
 .sampling-photo-grid {

@@ -102,8 +102,13 @@ const SampleEntryFields: React.FC<SampleEntryFieldsProps> = ({
           <h3 className="sampling-touch-card-title">{infoTitle}</h3>
           <Form layout="vertical" component="div" disabled={disabled} size="large" className="sampling-touch-form">
             <Row gutter={12}>
-              <Col span={12}>{specimenItem}</Col>
-              <Col span={12}>{quantityItem}</Col>
+              {/* Điện thoại: mỗi trường 1 hàng (cuộn dọc); iPad: 2 cột */}
+              <Col xs={24} sm={12}>
+                {specimenItem}
+              </Col>
+              <Col xs={24} sm={12}>
+                {quantityItem}
+              </Col>
             </Row>
             {conditionItem}
           </Form>

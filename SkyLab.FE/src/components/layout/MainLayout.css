@@ -1171,8 +1171,10 @@
 }
 
 @media (max-width: 767px) {
-  /* Increase row gap in forms on mobile */
-  .ant-row {
+  /* Increase row gap in forms on mobile.
+     Bỏ .ant-form-item-row (Row bên trong mỗi Form.Item, chứa nhãn + ô nhập): nếu dính row-gap
+     thì nhãn bị đẩy cách ô nhập thêm 16px. Khoảng nhãn–ô nhập để antd lo (padding 8px). */
+  .ant-row:not(.ant-form-item-row) {
     row-gap: 16px !important;
   }
 

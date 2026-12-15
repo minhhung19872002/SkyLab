@@ -1628,8 +1628,12 @@ h3.sampling-touch-card-title {
 .sampling-detail .list-card .sampling-detail-col > .list-card {
   margin-bottom: 0;
 }
-.sampling-detail .sampling-detail-side .detail-item > .ant-typography-secondary:first-child {
-  flex-basis: 110px;
+/* Chỉ áp khi label/value nằm ngang (≥576px). Ở mobile .detail-item là flex column → flex-basis
+   thành CHIỀU CAO của label → khoảng trống to giữa label và giá trị. */
+@media (min-width: 576px) {
+  .sampling-detail .sampling-detail-side .detail-item > .ant-typography-secondary:first-child {
+    flex-basis: 110px;
+  }
 }
 @media (max-width: 1199px) {
   .sampling-detail-cols {
@@ -1643,8 +1647,10 @@ h3.sampling-touch-card-title {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 24px;
 }
-.sampling-detail .detail-grid-2 .detail-item > .ant-typography-secondary:first-child {
-  flex-basis: 130px;
+@media (min-width: 576px) {
+  .sampling-detail .detail-grid-2 .detail-item > .ant-typography-secondary:first-child {
+    flex-basis: 130px;
+  }
 }
 @media (max-width: 767px) {
   .sampling-detail .detail-grid-2 {

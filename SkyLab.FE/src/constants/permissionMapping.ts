@@ -453,7 +453,8 @@ export const ACTION_PERMISSION_MAP = {
     assignTesting: PERMISSIONS.Tests.Assign,
     addSupporter: PERMISSIONS.LaboratoryTasks.Edit,
     editMethod: PERMISSIONS.Tests.Edit,
-    approveResult: PERMISSIONS.TestResults.Review,
+    // Khớp checkbox "Duyệt kết quả" (nhóm Quản lý công việc) ở BE PermissionGroupConfigs
+    approveResult: PERMISSIONS.Tests.Review,
   },
   testing: {
     viewList: PERMISSIONS.Tests.Default,

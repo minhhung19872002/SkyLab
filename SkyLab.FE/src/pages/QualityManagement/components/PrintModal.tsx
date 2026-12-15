@@ -228,11 +228,16 @@ const PrintModal: React.FC<PrintModalProps> = ({
     // Separate parents and sub-indicators
     const parents = indicators.filter((ind) => !ind.parentIndicatorId);
     const subs = indicators.filter((ind) => ind.parentIndicatorId);
+    // Key phải kèm sampleId: nhiều mẫu cùng chỉ tiêu cha → không gom chỉ tiêu phụ của mẫu khác
+    const parentKeyOf = (p: QualityManagementIndicatorDto) =>
+      `${p.sampleId}|${makeGroupKey(p.indicatorId, p.methodId)}`;
+    const subParentKeyOf = (s: QualityManagementIndicatorDto) =>
+      `${s.sampleId}|${makeGroupKey(s.parentIndicatorId!, s.methodId)}`;
 
-    // Group sub-indicators by parentKey (parentIndicatorId + methodId)
+    // Group sub-indicators by parentKey (sampleId + parentIndicatorId + methodId)
     const subsByParentKey: Record<string, QualityManagementIndicatorDto[]> = {};
     subs.forEach((sub) => {
-      const parentKey = makeGroupKey(sub.parentIndicatorId!, sub.methodId);
+      const parentKey = subParentKeyOf(sub);
       if (!subsByParentKey[parentKey]) {
         subsByParentKey[parentKey] = [];
       }
@@ -255,18 +260,24 @@ const PrintModal: React.FC<PrintModalProps> = ({
     // 2. Include sub-indicators whose parent has ALL subs approved
     // 3. Include standalone approved indicators (no parent, no children)
     const result: QualityManagementIndicatorDto[] = [];
+    const addedIds = new Set<string>();
 
     // Add parent indicators that have ALL subs approved
     parents.forEach((parent) => {
-      const parentKey = makeGroupKey(parent.indicatorId, parent.methodId);
+      const parentKey = parentKeyOf(parent);
       const hasSubIndicators = subsByParentKey[parentKey]?.length > 0;
 
       if (hasSubIndicators) {
         // Parent has sub-indicators -> only include if ALL subs are approved
         if (fullyApprovedParentKeys.has(parentKey)) {
           result.push(parent);
-          // Also add all its sub-indicators
-          subsByParentKey[parentKey].forEach((sub) => result.push(sub));
+          // Also add all its sub-indicators — 1 mẫu có thể có nhiều chỉ tiêu cha trùng key → mỗi sub chỉ thêm 1 lần
+          subsByParentKey[parentKey].forEach((sub) => {
+            if (!addedIds.has(sub.id)) {
+              addedIds.add(sub.id);
+              result.push(sub);
+            }
+          });
         }
         // If not all subs approved -> don't include parent or any subs
       } else {
@@ -279,10 +290,8 @@ const PrintModal: React.FC<PrintModalProps> = ({
 
     // Add orphan sub-indicators (parent not in list) that are approved
     subs.forEach((sub) => {
-      const parentKey = makeGroupKey(sub.parentIndicatorId!, sub.methodId);
-      const parentExists = parents.some(
-        (p) => makeGroupKey(p.indicatorId, p.methodId) === parentKey,
-      );
+      const parentKey = subParentKeyOf(sub);
+      const parentExists = parents.some((p) => parentKeyOf(p) === parentKey);
       if (
         !parentExists &&
         sub.approvalStatus === QualityIndicatorApprovalStatus.Approved

@@ -206,10 +206,15 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
   const approvedIndicatorsWithParents = useMemo(() => {
     const parents = indicators.filter((ind) => !ind.parentIndicatorId);
     const subs = indicators.filter((ind) => ind.parentIndicatorId);
+    // Key phải kèm sampleId: nhiều mẫu cùng chỉ tiêu cha → không gom chỉ tiêu phụ của mẫu khác
+    const parentKeyOf = (p: QualityManagementIndicatorDto) =>
+      `${p.sampleId}|${makeGroupKey(p.indicatorId, p.methodId)}`;
+    const subParentKeyOf = (s: QualityManagementIndicatorDto) =>
+      `${s.sampleId}|${makeGroupKey(s.parentIndicatorId!, s.methodId)}`;
 
     const subsByParentKey: Record<string, QualityManagementIndicatorDto[]> = {};
     subs.forEach((sub) => {
-      const parentKey = makeGroupKey(sub.parentIndicatorId!, sub.methodId);
+      const parentKey = subParentKeyOf(sub);
       if (!subsByParentKey[parentKey]) subsByParentKey[parentKey] = [];
       subsByParentKey[parentKey].push(sub);
     });
@@ -222,15 +227,22 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
     });
 
     const result: QualityManagementIndicatorDto[] = [];
+    const addedIds = new Set<string>();
 
     parents.forEach((parent) => {
-      const parentKey = makeGroupKey(parent.indicatorId, parent.methodId);
+      const parentKey = parentKeyOf(parent);
       const hasSubIndicators = subsByParentKey[parentKey]?.length > 0;
 
       if (hasSubIndicators) {
         if (fullyApprovedParentKeys.has(parentKey)) {
           result.push(parent);
-          subsByParentKey[parentKey].forEach((sub) => result.push(sub));
+          // 1 mẫu có thể có nhiều chỉ tiêu cha trùng key → chỉ thêm mỗi chỉ tiêu phụ 1 lần
+          subsByParentKey[parentKey].forEach((sub) => {
+            if (!addedIds.has(sub.id)) {
+              addedIds.add(sub.id);
+              result.push(sub);
+            }
+          });
         }
       } else {
         if (parent.approvalStatus === QualityIndicatorApprovalStatus.Approved) {
@@ -240,10 +252,8 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
     });
 
     subs.forEach((sub) => {
-      const parentKey = makeGroupKey(sub.parentIndicatorId!, sub.methodId);
-      const parentExists = parents.some(
-        (p) => makeGroupKey(p.indicatorId, p.methodId) === parentKey,
-      );
+      const parentKey = subParentKeyOf(sub);
+      const parentExists = parents.some((p) => parentKeyOf(p) === parentKey);
       if (!parentExists && sub.approvalStatus === QualityIndicatorApprovalStatus.Approved) {
         if (!result.some((r) => r.id === sub.id)) result.push(sub);
       }

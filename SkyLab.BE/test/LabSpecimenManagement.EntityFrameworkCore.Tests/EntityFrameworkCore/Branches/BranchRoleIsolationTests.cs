@@ -317,6 +317,48 @@ public class BranchRoleIsolationTests : LabSpecimenManagementEntityFrameworkCore
         }
     }
 
+    /// <summary>Bug QC #3: quản trị hệ thống tạo nhóm ở CN B, chuyển sang CN A vẫn thấy; nhóm dùng chung cũ hiện ở mọi CN.</summary>
+    [Fact]
+    public async Task System_Admin_Sees_Only_Roles_Of_Selected_Branch()
+    {
+        var s = await CreateScenarioAsync();
+        var legacy = await CreateRoleAsync("Quyền của CHI NHÁNH TEST " + Suffix(), null);
+        var newName = "TEST_Nhóm quyền CN B " + Suffix();
+        await _splitter.SplitAsync();
+
+        RoleDto created;
+        using (InBranch(s.B.Id))
+        {
+            created = await _roleAppService.CreateAsync(new CreateRoleInput { Name = newName });
+            created.BranchId.ShouldBe(s.B.Id);
+            (await _roleAppService.GetListAsync(AllRoles())).Items.ShouldContain(r => r.Id == created.Id);
+        }
+
+        using (InBranch(s.A.Id))
+        {
+            var list = await _roleAppService.GetListAsync(AllRoles());
+            list.Items.ShouldNotContain(r => r.Id == created.Id);
+            list.Items.ShouldAllBe(r => r.BranchId == s.A.Id || r.BranchId == null);
+            (await _roleAppService.GetListAsync(AllRoles(newName))).Items.ShouldBeEmpty();
+            await Should.ThrowAsync<AbpAuthorizationException>(() => _roleAppService.GetAsync(created.Id));
+            await Should.ThrowAsync<AbpAuthorizationException>(() => _roleAppService.DeleteAsync(created.Id));
+
+            // Nhóm dùng chung cũ đã tách: mỗi CN chỉ thấy đúng bản của mình
+            var legacyCopies = list.Items.Where(r => r.Name == legacy.Name).ToList();
+            legacyCopies.Count.ShouldBe(1);
+            legacyCopies[0].BranchId.ShouldBe(s.A.Id);
+        }
+
+        (await FindRoleAsync(legacy.Id)).ShouldBeNull();
+        (await FindRoleAsync(created.Id)).ShouldNotBeNull();
+
+        using (InAllBranches())
+        {
+            (await _roleAppService.GetListAsync(AllRoles())).Items
+                .Single(r => r.Id == created.Id).BranchName.ShouldBe(s.B.Name);
+        }
+    }
+
     [Fact]
     public async Task All_Branches_Mode_Is_Read_Only()
     {

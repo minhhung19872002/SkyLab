@@ -4059,6 +4059,8 @@ public partial class TestRequestAppService :
 
         // Map to DTO
         var result = new List<QualityManagementIndicatorDto>();
+        // Cache tên chỉ tiêu cha theo (mẫu, chỉ tiêu cha) - nhiều chỉ tiêu phụ cùng cha
+        var parentNameCache = new Dictionary<(Guid SampleId, Guid ParentId), (string? Name, string? FormattedName)>();
         foreach (var indicator in indicators)
         {
             // Get LaboratoryTaskIndicator to access sample, indicator, method info
@@ -4094,9 +4096,30 @@ public partial class TestRequestAppService :
                 methodFormattedName = MasterDataSnapshotService.Pick(labIndicator.MethodFormattedName, method?.FormattedName);
             }
 
+            // Chỉ tiêu cha (để FE In KQ chỉ cho chọn ở cấp cha): snapshot dòng cha trong mẫu trước, master làm fallback
+            var parentIndicatorId = masterIndicator?.ParentIndicatorId;
+            (string? Name, string? FormattedName) parentName = (null, null);
+            if (parentIndicatorId.HasValue)
+            {
+                var cacheKey = (sample.Id, parentIndicatorId.Value);
+                if (!parentNameCache.TryGetValue(cacheKey, out parentName))
+                {
+                    var parentSampleIndicator = await _sampleIndicatorRepository.FirstOrDefaultAsync(x =>
+                        x.TestRequestSampleId == sample.Id && x.IndicatorId == parentIndicatorId.Value);
+                    var parentMaster = await Snapshot.FindIncludingDeletedAsync<Indicator>(parentIndicatorId);
+                    parentName = (
+                        MasterDataSnapshotService.Pick(parentSampleIndicator?.IndicatorName, parentMaster?.Name),
+                        MasterDataSnapshotService.Pick(parentSampleIndicator?.IndicatorFormattedName, parentMaster?.FormattedName));
+                    parentNameCache[cacheKey] = parentName;
+                }
+            }
+
             result.Add(new QualityManagementIndicatorDto
             {
                 Id = indicator.Id,
+                ParentIndicatorId = parentIndicatorId,
+                ParentIndicatorName = parentName.Name,
+                ParentIndicatorFormattedName = parentName.FormattedName,
                 LaboratoryTaskIndicatorId = indicator.LaboratoryTaskIndicatorId,
                 LaboratoryId = labTask.LaboratoryId,
                 LaboratoryName = laboratoryName,

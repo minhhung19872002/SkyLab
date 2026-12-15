@@ -226,6 +226,16 @@ public class QualityManagementIndicatorDto
     public Guid? ParentIndicatorId { get; set; }
 
     /// <summary>
+    /// Tên chỉ tiêu cha (chỉ điền ở API approved-indicators của phiếu YC - để FE dựng dòng cha khi In KQ)
+    /// </summary>
+    public string? ParentIndicatorName { get; set; }
+
+    /// <summary>
+    /// Tên định dạng chỉ tiêu cha (chỉ điền ở API approved-indicators của phiếu YC)
+    /// </summary>
+    public string? ParentIndicatorFormattedName { get; set; }
+
+    /// <summary>
     /// Tên QLKT phụ trách task hiện tại của chỉ tiêu
     /// </summary>
     public string? TechnicalManagerName { get; set; }

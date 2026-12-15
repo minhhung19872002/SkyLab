@@ -61,12 +61,21 @@ export interface PrintModalProps {
   onSuccess?: () => void;
 }
 
+// Đơn vị chọn để in: 1 chỉ tiêu cha (gồm các chỉ tiêu phụ) hoặc 1 chỉ tiêu thường.
+// key = rowKey của dòng có checkbox; ids = id gửi API (id chỉ tiêu phụ / chỉ tiêu thường, không gồm cha).
+interface PrintUnit {
+  key: string;
+  ids: string[];
+}
+
 // Group indicators by sample within a lab
 interface SampleGroup {
   sampleId: string;
   sampleCode: string;
   sampleName: string;
   indicators: QualityManagementIndicatorDto[];
+  rows: ProcessedIndicator[];
+  units: PrintUnit[];
 }
 
 // Extended indicator with parent-child metadata for display
@@ -75,6 +84,8 @@ interface ProcessedIndicator extends QualityManagementIndicatorDto {
   _isSubIndicator: boolean;
   _isLastSubIndicator: boolean;
   _rowKey: string;
+  /** Id dòng cha mà chỉ tiêu phụ được gắn vào; null với cha/chỉ tiêu thường/chỉ tiêu phụ mồ côi */
+  _parentRowId: string | null;
 }
 
 // Helper: tạo composite key từ indicatorId + methodId
@@ -148,6 +159,7 @@ const processIndicatorsWithHierarchy = (
       _isSubIndicator: false,
       _isLastSubIndicator: false,
       _rowKey: parent.id,
+      _parentRowId: null,
     });
 
     children.forEach((child, idx) => {
@@ -157,6 +169,7 @@ const processIndicatorsWithHierarchy = (
         _isSubIndicator: true,
         _isLastSubIndicator: idx === children.length - 1,
         _rowKey: child.id, // Use actual id for selection to work with API
+        _parentRowId: parent.id,
       });
     });
   });
@@ -170,6 +183,7 @@ const processIndicatorsWithHierarchy = (
         _isSubIndicator: true,
         _isLastSubIndicator: true,
         _rowKey: ind.id, // Use actual id for selection to work with API
+        _parentRowId: null,
       });
     }
   });
@@ -177,11 +191,34 @@ const processIndicatorsWithHierarchy = (
   return result;
 };
 
+// Chỉ chọn ở cấp chỉ tiêu cha: cha có con → 1 unit gồm các con đã duyệt; chỉ tiêu thường / phụ mồ côi → unit của chính nó.
+const buildPrintUnits = (
+  rows: ProcessedIndicator[],
+  approvedIds: Set<string>,
+): PrintUnit[] => {
+  const units: PrintUnit[] = [];
+  rows.forEach((row) => {
+    if (row._isParentWithChildren) {
+      const ids = rows
+        .filter((r) => r._parentRowId === row.id && approvedIds.has(r.id))
+        .map((r) => r.id);
+      if (ids.length > 0) units.push({ key: row._rowKey, ids });
+    } else if (!row._parentRowId && approvedIds.has(row.id)) {
+      units.push({ key: row._rowKey, ids: [row.id] });
+    }
+  });
+  return units;
+};
+
+const isUnitSelected = (unit: PrintUnit, selectedIds: Set<string>) =>
+  unit.ids.every((id) => selectedIds.has(id));
+
 // Group indicators by laboratory, then by sample
 interface LabGroup {
   laboratoryId: string;
   laboratoryName: string;
   sampleGroups: SampleGroup[];
+  units: PrintUnit[];
   allIndicatorIds: string[];
 }
 
@@ -324,8 +361,8 @@ const PrintModal: React.FC<PrintModalProps> = ({
     const groups: Record<
       string,
       {
-        lab: Omit<LabGroup, "sampleGroups" | "allIndicatorIds">;
-        samples: Record<string, SampleGroup>;
+        lab: Omit<LabGroup, "sampleGroups" | "units" | "allIndicatorIds">;
+        samples: Record<string, Omit<SampleGroup, "rows" | "units">>;
       }
     > = {};
 
@@ -353,17 +390,34 @@ const PrintModal: React.FC<PrintModalProps> = ({
       groups[labId].samples[sampleId].indicators.push(indicator);
     });
 
+    const approvedIdSet = new Set(approvedIndicatorIds);
     return Object.values(groups).map(({ lab, samples }) => {
-      const sampleGroups = Object.values(samples);
-      // allIndicatorIds only includes approved indicators (for selection)
-      const allIndicatorIds = sampleGroups.flatMap((s) =>
-        s.indicators
-          .filter((i) => approvedIndicatorIds.includes(i.id))
-          .map((i) => i.id),
-      );
-      return { ...lab, sampleGroups, allIndicatorIds };
+      const sampleGroups: SampleGroup[] = Object.values(samples).map((s) => {
+        const rows = processIndicatorsWithHierarchy(s.indicators);
+        return { ...s, rows, units: buildPrintUnits(rows, approvedIdSet) };
+      });
+      const units = sampleGroups.flatMap((s) => s.units);
+      // allIndicatorIds = id gửi API (chỉ tiêu phụ + chỉ tiêu thường đã duyệt)
+      const allIndicatorIds = units.flatMap((u) => u.ids);
+      return { ...lab, sampleGroups, units, allIndicatorIds };
     });
   }, [approvedIndicatorsWithParents, approvedIndicatorIds]);
+
+  const selectedIdSet = useMemo(
+    () => new Set(selectedIndicatorIds),
+    [selectedIndicatorIds],
+  );
+
+  // Số chỉ tiêu đã chọn - đếm theo chỉ tiêu cha (cha có N con = 1)
+  const selectedUnitCount = useMemo(
+    () =>
+      labGroups.reduce(
+        (sum, lg) =>
+          sum + lg.units.filter((u) => isUnitSelected(u, selectedIdSet)).length,
+        0,
+      ),
+    [labGroups, selectedIdSet],
+  );
 
   // Load templates when modal opens
   useEffect(() => {
@@ -873,7 +927,7 @@ const PrintModal: React.FC<PrintModalProps> = ({
       title={
         <span>
           <PrinterOutlined style={{ marginRight: 8 }} />
-          In kết quả đơn
+          In kết quả
         </span>
       }
       open={visible}
@@ -901,7 +955,7 @@ const PrintModal: React.FC<PrintModalProps> = ({
               selectedTemplates.length === 0
             }
           >
-            In ({selectedIndicatorIds.length} chỉ tiêu)
+            In ({selectedUnitCount} chỉ tiêu)
           </Button>
         </Space>
       }
@@ -931,11 +985,11 @@ const PrintModal: React.FC<PrintModalProps> = ({
                 expandIconPosition="end"
                 style={{ background: "transparent", border: "none" }}
                 items={labGroups.map((labGroup, labIndex) => {
-                  const selectedInLab = labGroup.allIndicatorIds.filter((id) =>
-                    selectedIndicatorIds.includes(id),
+                  const selectedInLab = labGroup.units.filter((u) =>
+                    isUnitSelected(u, selectedIdSet),
                   ).length;
                   const allLabSelected =
-                    selectedInLab === labGroup.allIndicatorIds.length;
+                    selectedInLab === labGroup.units.length;
                   const someLabSelected = selectedInLab > 0 && !allLabSelected;
                   const isLastLab = labIndex === labGroups.length - 1;
 
@@ -976,8 +1030,7 @@ const PrintModal: React.FC<PrintModalProps> = ({
                           {labGroup.laboratoryName}
                         </Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>
-                          ({selectedInLab}/{labGroup.allIndicatorIds.length} chỉ
-                          tiêu)
+                          ({selectedInLab}/{labGroup.units.length} chỉ tiêu)
                         </Text>
                       </div>
                     ),
@@ -997,16 +1050,18 @@ const PrintModal: React.FC<PrintModalProps> = ({
                           style={{ background: "transparent", border: "none" }}
                           items={labGroup.sampleGroups.map(
                             (sampleGroup, sampleIndex) => {
-                              // Only include approved indicator IDs (exclude parents which have approvalStatus: 0)
-                              const sampleIndicatorIds = sampleGroup.indicators
-                                .filter((i) => approvedIndicatorIds.includes(i.id))
-                                .map((i) => i.id);
-                              const selectedInSample =
-                                sampleIndicatorIds.filter((id) =>
-                                  selectedIndicatorIds.includes(id),
-                                ).length;
+                              // id gửi API của mẫu (chỉ tiêu phụ + chỉ tiêu thường đã duyệt, không gồm cha)
+                              const sampleIndicatorIds = sampleGroup.units.flatMap(
+                                (u) => u.ids,
+                              );
+                              const unitKeySet = new Set(
+                                sampleGroup.units.map((u) => u.key),
+                              );
+                              const selectedInSample = sampleGroup.units.filter(
+                                (u) => isUnitSelected(u, selectedIdSet),
+                              ).length;
                               const allSampleSelected =
-                                selectedInSample === sampleIndicatorIds.length;
+                                selectedInSample === sampleGroup.units.length;
                               const someSampleSelected =
                                 selectedInSample > 0 && !allSampleSelected;
                               const isLastSample =
@@ -1075,8 +1130,7 @@ const PrintModal: React.FC<PrintModalProps> = ({
                                       : "none",
                                 },
                                 children: (() => {
-                                  // Process indicators with parent-child hierarchy
-                                  const processedIndicators = processIndicatorsWithHierarchy(sampleGroup.indicators);
+                                  const processedIndicators = sampleGroup.rows;
 
                                   return (
                                     <Card
@@ -1146,8 +1200,16 @@ const PrintModal: React.FC<PrintModalProps> = ({
                                           return "";
                                         }}
                                         rowSelection={{
-                                          selectedRowKeys: selectedIndicatorIds,
+                                          // Chỉ chọn ở cấp chỉ tiêu cha: tick cha = chọn hết chỉ tiêu phụ
+                                          selectedRowKeys: sampleGroup.units
+                                            .filter((u) =>
+                                              isUnitSelected(u, selectedIdSet),
+                                            )
+                                            .map((u) => u.key),
                                           onChange: (keys) => {
+                                            const keySet = new Set(
+                                              keys as string[],
+                                            );
                                             const otherIds =
                                               selectedIndicatorIds.filter(
                                                 (id) =>
@@ -1155,16 +1217,23 @@ const PrintModal: React.FC<PrintModalProps> = ({
                                                     id,
                                                   ),
                                               );
+                                            const pickedIds = sampleGroup.units
+                                              .filter((u) => keySet.has(u.key))
+                                              .flatMap((u) => u.ids);
                                             setSelectedIndicatorIds([
                                               ...otherIds,
-                                              ...(keys as string[]),
+                                              ...pickedIds,
                                             ]);
                                           },
                                           type: "checkbox",
                                           getCheckboxProps: (record: ProcessedIndicator) => ({
-                                            // Disable checkbox for parent indicators with children
-                                            disabled: record._isParentWithChildren,
+                                            disabled: !unitKeySet.has(record._rowKey),
                                           }),
+                                          // Dòng chỉ tiêu phụ không có checkbox
+                                          renderCell: (_checked, record, _index, originNode) =>
+                                            unitKeySet.has(record._rowKey)
+                                              ? originNode
+                                              : null,
                                         }}
                                       />
                                     </Card>

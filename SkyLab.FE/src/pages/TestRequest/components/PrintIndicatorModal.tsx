@@ -54,12 +54,30 @@ export interface PrintIndicatorModalProps {
   onSuccess?: () => void;
 }
 
+// Dòng hiển thị: chỉ tiêu thường / chỉ tiêu phụ / dòng cha dựng từ các chỉ tiêu phụ
+// (API chỉ trả chỉ tiêu đã duyệt nên không có dòng cha → dựng từ parentIndicatorId/parentIndicatorName)
+interface PrintRow extends QualityManagementIndicatorDto {
+  _isParentWithChildren: boolean;
+  _isSubIndicator: boolean;
+  _isLastSubIndicator: boolean;
+  _rowKey: string;
+}
+
+// Đơn vị chọn để in: 1 chỉ tiêu cha (gồm các chỉ tiêu phụ) hoặc 1 chỉ tiêu thường.
+// key = rowKey của dòng có checkbox; ids = id gửi API (không có id dòng cha).
+interface PrintUnit {
+  key: string;
+  ids: string[];
+}
+
 // Group indicators by sample within a lab
 interface SampleGroup {
   sampleId: string;
   sampleCode: string;
   sampleName: string;
   indicators: QualityManagementIndicatorDto[];
+  rows: PrintRow[];
+  units: PrintUnit[];
 }
 
 // Group indicators by laboratory, then by sample
@@ -67,8 +85,74 @@ interface LabGroup {
   laboratoryId: string;
   laboratoryName: string;
   sampleGroups: SampleGroup[];
+  units: PrintUnit[];
   allIndicatorIds: string[];
 }
+
+// Dựng dòng cha + chỉ tiêu phụ (gom theo chỉ tiêu cha + phương pháp, trong 1 mẫu), giữ thứ tự gốc
+const buildRowsAndUnits = (
+  sampleId: string,
+  indicators: QualityManagementIndicatorDto[],
+): { rows: PrintRow[]; units: PrintUnit[] } => {
+  const groupKeyOf = (ind: QualityManagementIndicatorDto) =>
+    `parent:${sampleId}:${ind.parentIndicatorId}:${ind.methodId || "no-method"}`;
+
+  const subsByGroup: Record<string, QualityManagementIndicatorDto[]> = {};
+  indicators.forEach((ind) => {
+    if (!ind.parentIndicatorId) return;
+    const key = groupKeyOf(ind);
+    (subsByGroup[key] ||= []).push(ind);
+  });
+
+  const rows: PrintRow[] = [];
+  const units: PrintUnit[] = [];
+  const emittedGroups = new Set<string>();
+
+  indicators.forEach((ind) => {
+    if (!ind.parentIndicatorId) {
+      rows.push({
+        ...ind,
+        _isParentWithChildren: false,
+        _isSubIndicator: false,
+        _isLastSubIndicator: false,
+        _rowKey: ind.id,
+      });
+      units.push({ key: ind.id, ids: [ind.id] });
+      return;
+    }
+
+    const key = groupKeyOf(ind);
+    if (emittedGroups.has(key)) return;
+    emittedGroups.add(key);
+
+    const children = subsByGroup[key];
+    rows.push({
+      ...children[0],
+      id: key,
+      indicatorName: ind.parentIndicatorName || "-",
+      indicatorFormattedName: ind.parentIndicatorFormattedName,
+      _isParentWithChildren: true,
+      _isSubIndicator: false,
+      _isLastSubIndicator: false,
+      _rowKey: key,
+    });
+    children.forEach((child, idx) => {
+      rows.push({
+        ...child,
+        _isParentWithChildren: false,
+        _isSubIndicator: true,
+        _isLastSubIndicator: idx === children.length - 1,
+        _rowKey: child.id,
+      });
+    });
+    units.push({ key, ids: children.map((c) => c.id) });
+  });
+
+  return { rows, units };
+};
+
+const isUnitSelected = (unit: PrintUnit, selectedIds: Set<string>) =>
+  unit.ids.every((id) => selectedIds.has(id));
 
 const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
   visible,
@@ -257,8 +341,8 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
     const groups: Record<
       string,
       {
-        lab: Omit<LabGroup, "sampleGroups" | "allIndicatorIds">;
-        samples: Record<string, SampleGroup>;
+        lab: Omit<LabGroup, "sampleGroups" | "units" | "allIndicatorIds">;
+        samples: Record<string, Omit<SampleGroup, "rows" | "units">>;
       }
     > = {};
 
@@ -287,13 +371,31 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
     });
 
     return Object.values(groups).map(({ lab, samples }) => {
-      const sampleGroups = Object.values(samples);
-      const allIndicatorIds = sampleGroups.flatMap((s) =>
-        s.indicators.map((i) => i.id),
-      );
-      return { ...lab, sampleGroups, allIndicatorIds };
+      const sampleGroups: SampleGroup[] = Object.values(samples).map((s) => ({
+        ...s,
+        ...buildRowsAndUnits(s.sampleId, s.indicators),
+      }));
+      const units = sampleGroups.flatMap((s) => s.units);
+      const allIndicatorIds = units.flatMap((u) => u.ids);
+      return { ...lab, sampleGroups, units, allIndicatorIds };
     });
   }, [approvedIndicators]);
+
+  const selectedIdSet = useMemo(
+    () => new Set(selectedIndicatorIds),
+    [selectedIndicatorIds],
+  );
+
+  // Số chỉ tiêu đã chọn - đếm theo chỉ tiêu cha (cha có N con = 1)
+  const selectedUnitCount = useMemo(
+    () =>
+      labGroups.reduce(
+        (sum, lg) =>
+          sum + lg.units.filter((u) => isUnitSelected(u, selectedIdSet)).length,
+        0,
+      ),
+    [labGroups, selectedIdSet],
+  );
 
   // Function to open all tabs - triggered by user click
   const handleOpenAllTabs = () => {
@@ -398,25 +500,41 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
     onCancel();
   };
 
-  const columns: ColumnsType<QualityManagementIndicatorDto> = [
+  const columns: ColumnsType<PrintRow> = [
     {
       title: "Tên chỉ tiêu",
       dataIndex: "indicatorName",
       key: "indicatorName",
       ellipsis: true,
-      render: (_: any, record: QualityManagementIndicatorDto) => (
-        <IndicatorName
-          name={record.indicatorName || ""}
-          formattedName={record.indicatorFormattedName}
-        />
-      ),
+      render: (_: any, record: PrintRow) => {
+        // Tree line for sub-indicators
+        const classNames = ["print-indicator-name-wrapper"];
+        if (record._isSubIndicator) {
+          classNames.push("has-tree-line");
+          if (record._isLastSubIndicator) classNames.push("is-last-sub");
+        }
+        return (
+          <div
+            className={classNames.join(" ")}
+            style={{
+              paddingLeft: record._isSubIndicator ? 24 : 0,
+              position: "relative",
+            }}
+          >
+            <IndicatorName
+              name={record.indicatorName || ""}
+              formattedName={record.indicatorFormattedName}
+            />
+          </div>
+        );
+      },
     },
     {
       title: "Phương pháp",
       dataIndex: "methodName",
       key: "methodName",
       ellipsis: true,
-      render: (_: any, record: QualityManagementIndicatorDto) => (
+      render: (_: any, record: PrintRow) => (
         <IndicatorName
           name={record.methodName || ""}
           formattedName={record.methodFormattedName}
@@ -428,20 +546,27 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
       dataIndex: "unit",
       key: "unit",
       width: 70,
-      render: (text: string) => text ? <IndicatorName name={text} /> : "-",
+      render: (text: string, record: PrintRow) => {
+        if (record._isParentWithChildren) return "-";
+        return text ? <IndicatorName name={text} /> : "-";
+      },
     },
     {
       title: "Kết quả",
       dataIndex: "result",
       key: "result",
       width: 100,
-      render: (text: string) => <Text strong>{text || "-"}</Text>,
+      render: (text: string, record: PrintRow) => {
+        if (record._isParentWithChildren) return "-";
+        return <Text strong>{text || "-"}</Text>;
+      },
     },
     {
       title: "Giới hạn",
       key: "limit",
       width: 100,
-      render: (_: any, record: QualityManagementIndicatorDto) => {
+      render: (_: any, record: PrintRow) => {
+        if (record._isParentWithChildren) return "-";
         if (record.comparisonOperator && record.allowedLimit) {
           return (
             <Text>
@@ -458,13 +583,17 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
       key: "standardName",
       width: 120,
       ellipsis: true,
-      render: (text: string) => text || "-",
+      render: (text: string, record: PrintRow) => {
+        if (record._isParentWithChildren) return "-";
+        return text || "-";
+      },
     },
     {
       title: "Kết luận",
       key: "conclusion",
       width: 100,
-      render: (_: any, record: QualityManagementIndicatorDto) => {
+      render: (_: any, record: PrintRow) => {
+        if (record._isParentWithChildren) return "-";
         const passFailStatus = evaluatePassFail(
           record.result,
           record.comparisonOperator,
@@ -575,7 +704,7 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
       title={
         <span>
           <PrinterOutlined style={{ marginRight: 8 }} />
-          In kết quả đơn
+          In kết quả
         </span>
       }
       open={visible}
@@ -604,7 +733,7 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
               selectedTemplates.length === 0
             }
           >
-            In ({selectedIndicatorIds.length} chỉ tiêu)
+            In ({selectedUnitCount} chỉ tiêu)
           </Button>
         </Space>
       }
@@ -621,6 +750,42 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
         <Row gutter={24}>
           {/* Left column - Indicators grouped by Lab > Sample */}
           <Col span={16} style={{ overflow: "hidden" }}>
+            <style>
+              {`
+                /* Tree line cho chỉ tiêu phụ trong modal In KQ */
+                .testrequest-print-modal .print-indicator-name-wrapper {
+                  position: relative;
+                }
+                .testrequest-print-modal .print-indicator-name-wrapper.has-tree-line::before {
+                  content: '';
+                  position: absolute;
+                  left: 0;
+                  top: -100%;
+                  bottom: -100%;
+                  width: 1px;
+                  background-color: #d9d9d9;
+                }
+                .testrequest-print-modal .print-indicator-name-wrapper.has-tree-line::after {
+                  content: '';
+                  position: absolute;
+                  left: 0;
+                  top: 50%;
+                  width: 16px;
+                  height: 1px;
+                  background-color: #d9d9d9;
+                }
+                .testrequest-print-modal .print-indicator-name-wrapper.has-tree-line.is-last-sub::before {
+                  bottom: 50%;
+                }
+                .testrequest-print-modal .print-parent-row > td {
+                  background-color: #f5f5f5 !important;
+                  font-weight: 500;
+                }
+                .testrequest-print-modal .print-sub-row > td {
+                  background-color: #fafafa !important;
+                }
+              `}
+            </style>
             <div
               style={{
                 maxHeight: "calc(100vh - 280px)",
@@ -634,11 +799,11 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
                 className="testrequest-print-lab-collapse"
                 style={{ background: "transparent", border: "none" }}
                 items={labGroups.map((labGroup, labIndex) => {
-                  const selectedInLab = labGroup.allIndicatorIds.filter((id) =>
-                    selectedIndicatorIds.includes(id),
+                  const selectedInLab = labGroup.units.filter((u) =>
+                    isUnitSelected(u, selectedIdSet),
                   ).length;
                   const allLabSelected =
-                    selectedInLab === labGroup.allIndicatorIds.length;
+                    selectedInLab === labGroup.units.length;
                   const someLabSelected = selectedInLab > 0 && !allLabSelected;
                   const isLastLab = labIndex === labGroups.length - 1;
 
@@ -679,8 +844,7 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
                           {labGroup.laboratoryName}
                         </Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>
-                          ({selectedInLab}/{labGroup.allIndicatorIds.length} chỉ
-                          tiêu)
+                          ({selectedInLab}/{labGroup.units.length} chỉ tiêu)
                         </Text>
                       </div>
                     ),
@@ -700,14 +864,17 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
                           style={{ background: "transparent", border: "none" }}
                           items={labGroup.sampleGroups.map(
                             (sampleGroup, sampleIndex) => {
-                              const sampleIndicatorIds =
-                                sampleGroup.indicators.map((i) => i.id);
-                              const selectedInSample =
-                                sampleIndicatorIds.filter((id) =>
-                                  selectedIndicatorIds.includes(id),
-                                ).length;
+                              const sampleIndicatorIds = sampleGroup.units.flatMap(
+                                (u) => u.ids,
+                              );
+                              const unitKeySet = new Set(
+                                sampleGroup.units.map((u) => u.key),
+                              );
+                              const selectedInSample = sampleGroup.units.filter(
+                                (u) => isUnitSelected(u, selectedIdSet),
+                              ).length;
                               const allSampleSelected =
-                                selectedInSample === sampleIndicatorIds.length;
+                                selectedInSample === sampleGroup.units.length;
                               const someSampleSelected =
                                 selectedInSample > 0 && !allSampleSelected;
                               const isLastSample =
@@ -770,7 +937,7 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
                                       }}
                                     >
                                       {selectedInSample}/
-                                      {sampleIndicatorIds.length}
+                                      {sampleGroup.units.length}
                                     </Text>
                                   </div>
                                 ),
@@ -797,17 +964,30 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
                                     bodyStyle={{ padding: 0 }}
                                   >
                                     <Table
-                                      dataSource={sampleGroup.indicators}
+                                      dataSource={sampleGroup.rows}
                                       columns={columns}
-                                      rowKey="id"
+                                      rowKey="_rowKey"
                                       size="small"
                                       pagination={false}
                                       scroll={{ x: "max-content" }}
                                       bordered
                                       style={{ maxWidth: "100%" }}
+                                      rowClassName={(record: PrintRow) => {
+                                        if (record._isParentWithChildren) return "print-parent-row";
+                                        if (record._isSubIndicator) return "print-sub-row";
+                                        return "";
+                                      }}
                                       rowSelection={{
-                                        selectedRowKeys: selectedIndicatorIds,
+                                        // Chỉ chọn ở cấp chỉ tiêu cha: tick cha = chọn hết chỉ tiêu phụ
+                                        selectedRowKeys: sampleGroup.units
+                                          .filter((u) =>
+                                            isUnitSelected(u, selectedIdSet),
+                                          )
+                                          .map((u) => u.key),
                                         onChange: (keys) => {
+                                          const keySet = new Set(
+                                            keys as string[],
+                                          );
                                           const otherIds =
                                             selectedIndicatorIds.filter(
                                               (id) =>
@@ -815,12 +995,23 @@ const PrintIndicatorModal: React.FC<PrintIndicatorModalProps> = ({
                                                   id,
                                                 ),
                                             );
+                                          const pickedIds = sampleGroup.units
+                                            .filter((u) => keySet.has(u.key))
+                                            .flatMap((u) => u.ids);
                                           setSelectedIndicatorIds([
                                             ...otherIds,
-                                            ...(keys as string[]),
+                                            ...pickedIds,
                                           ]);
                                         },
                                         type: "checkbox",
+                                        getCheckboxProps: (record: PrintRow) => ({
+                                          disabled: !unitKeySet.has(record._rowKey),
+                                        }),
+                                        // Dòng chỉ tiêu phụ không có checkbox
+                                        renderCell: (_checked, record, _index, originNode) =>
+                                          unitKeySet.has(record._rowKey)
+                                            ? originNode
+                                            : null,
                                       }}
                                     />
                                   </Card>

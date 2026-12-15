@@ -216,6 +216,8 @@ export interface QualityManagementIndicatorDto {
   freeTextNote?: string;  // Ghi chú tự do từ QLKT
   masterDataNotes?: string[];  // Danh sách nội dung Master Data Notes
   parentIndicatorId?: string;  // ID chỉ tiêu cha (null nếu là chỉ tiêu gốc)
+  parentIndicatorName?: string;  // Tên chỉ tiêu cha (chỉ có ở API approved-indicators của phiếu YC)
+  parentIndicatorFormattedName?: string;
   technicalManagerName?: string;
   technicianId?: string;
   technicianName?: string;

@@ -398,7 +398,13 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
                             select new { ti.ApprovalStatus, ti.TestDate, t.LaboratoryId };
 
         var filtered = await AsyncExecuter.ToListAsync(labIndicators);
-        labs = labs.Where(l => !l.IsDeleted || filtered.Any(x => x.LaboratoryId == l.Id)).ToList();
+        // Hiện mọi khoa phòng đang hoạt động của chi nhánh (kể cả 0/0) — cùng nguồn với dropdown "Chọn phòng lab" ở QLCL.
+        // Khoa phòng đã xóa mềm / ngừng hoạt động chỉ hiện nếu còn dữ liệu trong kỳ.
+        labs = labs
+            .Where(l => (!l.IsDeleted && l.IsActive) || filtered.Any(x => x.LaboratoryId == l.Id))
+            .OrderBy(l => l.SortOrder)
+            .ThenBy(l => deptDict.TryGetValue(l.DepartmentId, out var n) ? n : l.Code)
+            .ToList();
 
         // Technician count per department (nhóm quyền tách theo chi nhánh → mọi nhóm có tên hiển thị "LabTechnician")
         var techRoleIds = (await _identityRoleRepository.GetListAsync())
@@ -433,7 +439,6 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
                 TechnicianCount = techCountByDept.TryGetValue(lab.DepartmentId, out var count) ? count : 0,
             };
         })
-        .Where(dto => dto.InProgressCount > 0 || dto.PendingCount > 0 || dto.TechnicianCount > 0)
         .ToList();
     }
 

@@ -235,9 +235,8 @@ const StatisticsPage: React.FC = () => {
   const sampleMatrix = statisticsData?.sampleMatrix || [];
   const workloadByDepartment = statisticsData?.workloadByDepartment || [];
   const tatCompliance = statisticsData?.tatCompliance || [];
-  const VISIBLE_LABS = ["lab vi sinh", "lab hóa"];
-  const labStatistics: LabStatisticsDto[] = (statisticsData?.labStatistics || [])
-    .filter((l) => VISIBLE_LABS.includes(l.labName.toLowerCase()));
+  // BE đã trả đúng khoa phòng của chi nhánh đang chọn → hiện tất cả, không lọc theo tên.
+  const labStatistics: LabStatisticsDto[] = statisticsData?.labStatistics || [];
   const regionalBubbles = statisticsData?.regionalBubbles || [];
 
   const rawDeptWork: DepartmentWorkAssignmentDto[] =
@@ -448,25 +447,7 @@ const StatisticsPage: React.FC = () => {
               </div>
             </div>
           </Card>
-          {(labStatistics.length > 0
-            ? labStatistics
-            : [
-                {
-                  labId: "ph1",
-                  labName: "Lab vi sinh",
-                  inProgressCount: 0,
-                  pendingCount: 0,
-                  technicianCount: 0,
-                },
-                {
-                  labId: "ph2",
-                  labName: "Lab Hóa",
-                  inProgressCount: 0,
-                  pendingCount: 0,
-                  technicianCount: 0,
-                },
-              ]
-          ).map((lab) => (
+          {labStatistics.map((lab) => (
             <Card
               key={lab.labId}
               className="dashboard-stat-card"

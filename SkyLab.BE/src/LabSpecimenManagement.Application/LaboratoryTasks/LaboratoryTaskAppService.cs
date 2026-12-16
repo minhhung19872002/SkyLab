@@ -30,7 +30,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     private static readonly string[] QualityManagerRoleNames = { "QualityManager", "Quản lý chất lượng" };
 
     // Positions that are considered as technicians (for dropdown filtering)
-    private static readonly string[] TechnicianPositions = { "Nhân viên", "Thử nghiệm viên" };
+    private static readonly string[] TechnicianPositions = BranchConsts.TechnicianPositions;
 
     private UserBranchProfileProvider BranchProfiles => LazyServiceProvider.LazyGetRequiredService<UserBranchProfileProvider>();
 

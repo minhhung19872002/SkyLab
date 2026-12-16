@@ -28,7 +28,6 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
     private readonly IRepository<Department, Guid> _departmentRepository;
     private readonly IRepository<SpecimenType, Guid> _specimenTypeRepository;
     private readonly IIdentityUserRepository _identityUserRepository;
-    private readonly IIdentityRoleRepository _identityRoleRepository;
     private readonly IRepository<Receipt, Guid> _receiptRepository;
     private readonly IRepository<PaymentHistory, Guid> _paymentHistoryRepository;
 
@@ -44,7 +43,6 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         IRepository<Department, Guid> departmentRepository,
         IRepository<SpecimenType, Guid> specimenTypeRepository,
         IIdentityUserRepository identityUserRepository,
-        IIdentityRoleRepository identityRoleRepository,
         IRepository<Receipt, Guid> receiptRepository,
         IRepository<PaymentHistory, Guid> paymentHistoryRepository)
     {
@@ -57,7 +55,6 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         _departmentRepository = departmentRepository;
         _specimenTypeRepository = specimenTypeRepository;
         _identityUserRepository = identityUserRepository;
-        _identityRoleRepository = identityRoleRepository;
         _receiptRepository = receiptRepository;
         _paymentHistoryRepository = paymentHistoryRepository;
     }
@@ -406,23 +403,23 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
             .ThenBy(l => deptDict.TryGetValue(l.DepartmentId, out var n) ? n : l.Code)
             .ToList();
 
-        // Technician count per department (nhóm quyền tách theo chi nhánh → mọi nhóm có tên hiển thị "LabTechnician")
-        var techRoleIds = (await _identityRoleRepository.GetListAsync())
-            .Where(r => LabSpecimenManagement.Branches.BranchRoleNames.ToDisplayName(r.Name) == "LabTechnician")
-            .Select(r => r.Id)
-            .ToList();
-        var techCountByDept = new Dictionary<Guid, int>();
-        if (techRoleIds.Count > 0)
-        {
-            // Phòng ban + nhóm quyền theo từng dòng phân công chi nhánh (1 user có thể ở nhiều phòng ban của nhiều chi nhánh)
-            var assignmentRepository = LazyServiceProvider.LazyGetRequiredService<IRepository<LabSpecimenManagement.Branches.UserBranchAssignment, Guid>>();
-            var assignmentQuery = await assignmentRepository.WithDetailsAsync(a => a.Roles);
-            var techAssignments = await AsyncExecuter.ToListAsync(assignmentQuery
-                .Where(a => a.DepartmentId != null && a.Roles.Any(r => techRoleIds.Contains(r.RoleId))));
-            techCountByDept = techAssignments
-                .GroupBy(a => a.DepartmentId!.Value)
-                .ToDictionary(g => g.Key, g => g.Select(a => a.UserId).Distinct().Count());
-        }
+        // Số thử nghiệm viên theo phòng ban: cùng tiêu chí với dropdown QLKT giao việc — theo chức vụ trên dòng phân công
+        // chi nhánh (tên nhóm quyền do từng chi nhánh tự đặt nên không dùng được), chỉ tính user đang hoạt động.
+        // Phòng ban thuộc riêng 1 chi nhánh → group theo DepartmentId là đã tách theo chi nhánh.
+        var technicianPositions = LabSpecimenManagement.Branches.BranchConsts.TechnicianPositions;
+        var assignmentRepository = LazyServiceProvider.LazyGetRequiredService<IRepository<LabSpecimenManagement.Branches.UserBranchAssignment, Guid>>();
+        var assignmentQuery = await assignmentRepository.GetQueryableAsync();
+        var techAssignments = await AsyncExecuter.ToListAsync(assignmentQuery
+            .Where(a => a.DepartmentId != null && a.Position != null && technicianPositions.Contains(a.Position))
+            .Select(a => new { DepartmentId = a.DepartmentId!.Value, a.UserId }));
+        var activeTechIds = (await _identityUserRepository.GetListByIdsAsync(techAssignments.Select(a => a.UserId).Distinct()))
+            .Where(u => u.IsActive)
+            .Select(u => u.Id)
+            .ToHashSet();
+        var techCountByDept = techAssignments
+            .Where(a => activeTechIds.Contains(a.UserId))
+            .GroupBy(a => a.DepartmentId)
+            .ToDictionary(g => g.Key, g => g.Select(a => a.UserId).Distinct().Count());
 
         return labs.Select(lab =>
         {

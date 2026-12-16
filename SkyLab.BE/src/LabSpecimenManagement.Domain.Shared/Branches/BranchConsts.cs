@@ -58,4 +58,9 @@ public static class BranchConsts
     public const string DirectorDepartmentCode = "BGD";
 
     public const string DirectorField = "directorUserId";
+
+    /// <summary>
+    /// Chức vụ (dòng phân công chi nhánh) được coi là thử nghiệm viên: dropdown QLKT giao việc + đếm thử nghiệm viên ở Thống kê.
+    /// </summary>
+    public static readonly string[] TechnicianPositions = { "Nhân viên", "Thử nghiệm viên" };
 }

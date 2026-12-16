@@ -82,13 +82,17 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var filteredSampleIndicatorIds = sampleIndicatorQuery
             .Where(si => filteredSampleIds.Contains(si.TestRequestSampleId))
             .Select(si => si.Id).ToList();
-        var filteredIndicators = indicatorQuery.Where(i => filteredSampleIndicatorIds.Contains(i.TestRequestSampleIndicatorId));
+        var filteredIndicators = await AsyncExecuter.ToListAsync(indicatorQuery
+            .Where(i => filteredSampleIndicatorIds.Contains(i.TestRequestSampleIndicatorId))
+            .Select(i => new { i.TestRequestSampleIndicatorId, i.ApprovalStatus, i.CustomerConfirmationDate }));
+        var comboParentRowIds = await GetComboParentRowIdsAsync(filteredSampleIndicatorIds);
 
         // Calculate counts
         var totalRequests = await AsyncExecuter.CountAsync(filteredRequests);
         var completedRequests = await AsyncExecuter.CountAsync(filteredRequests.Where(x => x.Status == TestRequestStatus.Completed));
         var totalSamples = await AsyncExecuter.CountAsync(filteredSamples);
-        var totalTests = await AsyncExecuter.CountAsync(filteredIndicators);
+        var totalTests = filteredIndicators.Count(i => IsCountedIndicator(
+            comboParentRowIds, i.TestRequestSampleIndicatorId, i.ApprovalStatus, i.CustomerConfirmationDate));
 
         // Count reports (TestRequests with status Completed)
         var totalReports = completedRequests;
@@ -151,6 +155,54 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
             DepartmentWorkAssignments = departmentWorkAssignments,
             RegionalBubbles = regionalBubbles
         };
+    }
+
+    /// <summary>
+    /// Id các dòng chỉ tiêu (TestRequestSampleIndicator) là dòng cha của combo, trong các mẫu chứa <paramref name="sampleIndicatorIds"/>.
+    /// Cùng cách nhận diện với QLCV/QLTN/QLCL (<see cref="SubIndicatorParentMatcher"/>): cha ứng viên cùng mẫu + chỉ tiêu cha + PP,
+    /// nhiều ứng viên thì ưu tiên cùng nền mẫu. Lấy đủ mọi dòng của mẫu để tìm được chỉ tiêu phụ dù nó nằm ngoài kỳ/khoa phòng đang lọc.
+    /// </summary>
+    private async Task<HashSet<Guid>> GetComboParentRowIdsAsync(IEnumerable<Guid> sampleIndicatorIds)
+    {
+        var idList = sampleIndicatorIds.Distinct().ToList();
+        if (idList.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var sampleIndicatorQuery = await _sampleIndicatorRepository.GetQueryableAsync();
+        var sampleIds = sampleIndicatorQuery
+            .Where(si => idList.Contains(si.Id))
+            .Select(si => si.TestRequestSampleId)
+            .Distinct();
+        var rows = await AsyncExecuter.ToListAsync(sampleIndicatorQuery
+            .Where(si => sampleIds.Contains(si.TestRequestSampleId))
+            .Select(si => new { si.Id, si.TestRequestSampleId, si.IndicatorId, si.TestMethodId, si.SpecimenTypeId }));
+
+        var masterIndicatorById = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(rows.Select(r => r.IndicatorId));
+        return SubIndicatorParentMatcher.FindParentRowIdsWithSubs(rows
+            .Select(r => new SubIndicatorParentMatcher.Row(
+                r.Id,
+                r.TestRequestSampleId,
+                r.IndicatorId,
+                masterIndicatorById.TryGetValue(r.IndicatorId, out var master) ? master.ParentIndicatorId : null,
+                r.TestMethodId,
+                r.SpecimenTypeId))
+            .ToList());
+    }
+
+    /// <summary>
+    /// Dòng chỉ tiêu lab có được tính vào số đếm chỉ tiêu ở Thống kê không (khớp QLCV/QLTN/QLCL):
+    /// bỏ dòng cha của combo (đã đếm theo các chỉ tiêu phụ) và chỉ tiêu đã huỷ (KH huỷ / từ chối thử nghiệm đã được KH xác nhận).
+    /// </summary>
+    private static bool IsCountedIndicator(
+        HashSet<Guid> comboParentRowIds,
+        Guid testRequestSampleIndicatorId,
+        IndicatorApprovalStatus approvalStatus,
+        DateTime? customerConfirmationDate)
+    {
+        return !comboParentRowIds.Contains(testRequestSampleIndicatorId) &&
+               !LaboratoryTaskIndicator.IsExcludedFromCost(approvalStatus, customerConfirmationDate);
     }
 
     private async Task<List<SampleMatrixDto>> BuildSampleMatrixAsync(DateTime? fromDate, DateTime? toDate)
@@ -304,6 +356,23 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var indicatorQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
         var sampleIndicatorQuery = await _sampleIndicatorRepository.GetQueryableAsync();
 
+        // Phép thử = chỉ tiêu đã có kết quả, theo ngày yêu cầu của phiếu; lấy 1 lần cho cả 12 tháng
+        // rồi bỏ dòng cha combo + chỉ tiêu đã huỷ (khớp QLCV/QLTN/QLCL).
+        var trendStart = new DateTime(DateTime.Now.AddMonths(-11).Year, DateTime.Now.AddMonths(-11).Month, 1);
+        var trendEnd = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1).AddMonths(1);
+        var testRows = await AsyncExecuter.ToListAsync(
+            from ind in indicatorQuery
+            join si in sampleIndicatorQuery on ind.TestRequestSampleIndicatorId equals si.Id
+            join s in sampleQuery on si.TestRequestSampleId equals s.Id
+            join r in testRequestQuery on s.TestRequestId equals r.Id
+            where r.RequestDate >= trendStart && r.RequestDate < trendEnd && ind.Result != null
+            select new { r.RequestDate, ind.TestRequestSampleIndicatorId, ind.ApprovalStatus, ind.CustomerConfirmationDate });
+        var trendComboParentRowIds = await GetComboParentRowIdsAsync(testRows.Select(x => x.TestRequestSampleIndicatorId));
+        var countedTestDates = testRows
+            .Where(x => IsCountedIndicator(trendComboParentRowIds, x.TestRequestSampleIndicatorId, x.ApprovalStatus, x.CustomerConfirmationDate))
+            .Select(x => x.RequestDate)
+            .ToList();
+
         // Last 12 months
         for (int i = 11; i >= 0; i--)
         {
@@ -323,14 +392,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
                 sampleQuery.Where(s => requestIds.Contains(s.TestRequestId)));
 
             // Count tests (indicators with results)
-            var sampleIds = sampleQuery
-                .Where(s => requestIds.Contains(s.TestRequestId))
-                .Select(s => s.Id).ToList();
-            var sampleIndicatorIds = sampleIndicatorQuery
-                .Where(si => sampleIds.Contains(si.TestRequestSampleId))
-                .Select(si => si.Id).ToList();
-            var testCount = await AsyncExecuter.CountAsync(
-                indicatorQuery.Where(ind => sampleIndicatorIds.Contains(ind.TestRequestSampleIndicatorId) && ind.Result != null));
+            var testCount = countedTestDates.Count(d => d >= monthStart && d < monthEnd);
 
             // Count reports (completed test requests)
             var reportCount = await AsyncExecuter.CountAsync(
@@ -363,9 +425,13 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
                           && ti.IsSentToQuality
                           && ti.ApprovalDate != null
                           && t.RequestCompletionDate != null
-                    select new { ti.ApprovalDate, t.RequestCompletionDate };
+                    select new { ti.ApprovalDate, t.RequestCompletionDate, ti.TestRequestSampleIndicatorId, ti.ApprovalStatus, ti.CustomerConfirmationDate };
 
-        var data = await AsyncExecuter.ToListAsync(query);
+        var rows = await AsyncExecuter.ToListAsync(query);
+        var comboParentRowIds = await GetComboParentRowIdsAsync(rows.Select(x => x.TestRequestSampleIndicatorId));
+        var data = rows
+            .Where(x => IsCountedIndicator(comboParentRowIds, x.TestRequestSampleIndicatorId, x.ApprovalStatus, x.CustomerConfirmationDate))
+            .ToList();
 
         return new TATStatusDto
         {
@@ -392,9 +458,14 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
                             join t in taskQuery on ti.LaboratoryTaskId equals t.Id
                             where t.CreationTime >= dateFrom && t.CreationTime < dateTo
                                   && allLabIds.Contains(t.LaboratoryId)
-                            select new { ti.ApprovalStatus, ti.TestDate, t.LaboratoryId };
+                            select new { ti.ApprovalStatus, ti.TestDate, t.LaboratoryId, ti.TestRequestSampleIndicatorId, ti.CustomerConfirmationDate };
 
-        var filtered = await AsyncExecuter.ToListAsync(labIndicators);
+        // Bỏ dòng cha combo + chỉ tiêu đã huỷ cho khớp số chỉ tiêu ở QLCV/QLTN/QLCL
+        var labIndicatorRows = await AsyncExecuter.ToListAsync(labIndicators);
+        var comboParentRowIds = await GetComboParentRowIdsAsync(labIndicatorRows.Select(x => x.TestRequestSampleIndicatorId));
+        var filtered = labIndicatorRows
+            .Where(x => IsCountedIndicator(comboParentRowIds, x.TestRequestSampleIndicatorId, x.ApprovalStatus, x.CustomerConfirmationDate))
+            .ToList();
         // Hiện mọi khoa phòng đang hoạt động của chi nhánh (kể cả 0/0) — cùng nguồn với dropdown "Chọn phòng lab" ở QLCL.
         // Khoa phòng đã xóa mềm / ngừng hoạt động chỉ hiện nếu còn dữ liệu trong kỳ.
         labs = labs
@@ -453,7 +524,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var indicatorQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
 
         var allLabIds = labs.Select(l => l.Id).ToList();
-        var indicators = await AsyncExecuter.ToListAsync(
+        var indicatorRows = await AsyncExecuter.ToListAsync(
             from ti in indicatorQuery
             join t in taskQuery on ti.LaboratoryTaskId equals t.Id
             where t.CreationTime >= dateFrom && t.CreationTime < dateTo
@@ -463,8 +534,16 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
                 t.LaboratoryId,
                 ti.TechnicianId,
                 ti.ApprovalStatus,
-                ti.TestDate
+                ti.TestDate,
+                ti.TestRequestSampleIndicatorId,
+                ti.CustomerConfirmationDate
             });
+
+        // Bỏ dòng cha combo + chỉ tiêu đã huỷ cho khớp số chỉ tiêu ở QLCV/QLTN/QLCL
+        var comboParentRowIds = await GetComboParentRowIdsAsync(indicatorRows.Select(x => x.TestRequestSampleIndicatorId));
+        var indicators = indicatorRows
+            .Where(x => IsCountedIndicator(comboParentRowIds, x.TestRequestSampleIndicatorId, x.ApprovalStatus, x.CustomerConfirmationDate))
+            .ToList();
 
         labs = labs.Where(l => !l.IsDeleted || indicators.Any(x => x.LaboratoryId == l.Id)).ToList();
 
@@ -555,13 +634,29 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         // Indicators per request (through samples)
         var sampleIds = samples.Select(s => s.Id).ToList();
         var indicatorQuery = await _sampleIndicatorRepository.GetQueryableAsync();
-        var indicatorCounts = await AsyncExecuter.ToListAsync(
+        var sampleIndicators = await AsyncExecuter.ToListAsync(
             indicatorQuery
                 .Where(i => sampleIds.Contains(i.TestRequestSampleId))
-                .GroupBy(i => i.TestRequestSampleId)
-                .Select(g => new { SampleId = g.Key, Count = g.Count() }));
+                .Select(i => new { i.Id, i.TestRequestSampleId }));
 
-        var indicatorCountBySample = indicatorCounts.ToDictionary(x => x.SampleId, x => x.Count);
+        // Bỏ dòng cha combo + chỉ tiêu đã huỷ (mọi dòng lab của nó đều huỷ) cho khớp QLCV/QLTN/QLCL
+        var sampleIndicatorIds = sampleIndicators.Select(i => i.Id).ToList();
+        var comboParentRowIds = await GetComboParentRowIdsAsync(sampleIndicatorIds);
+        var labIndicatorQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
+        var labIndicatorsBySampleIndicator = (await AsyncExecuter.ToListAsync(labIndicatorQuery
+                .Where(li => sampleIndicatorIds.Contains(li.TestRequestSampleIndicatorId))
+                .Select(li => new { li.TestRequestSampleIndicatorId, li.ApprovalStatus, li.CustomerConfirmationDate })))
+            .ToLookup(li => li.TestRequestSampleIndicatorId);
+
+        var indicatorCountBySample = sampleIndicators
+            .Where(si =>
+            {
+                if (comboParentRowIds.Contains(si.Id)) return false;
+                var lis = labIndicatorsBySampleIndicator[si.Id].ToList();
+                return lis.Count == 0 || !lis.All(li => LaboratoryTaskIndicator.IsExcludedFromCost(li.ApprovalStatus, li.CustomerConfirmationDate));
+            })
+            .GroupBy(si => si.TestRequestSampleId)
+            .ToDictionary(g => g.Key, g => g.Count());
         var indicatorCountByRequest = samples
             .GroupBy(s => s.TestRequestId)
             .ToDictionary(

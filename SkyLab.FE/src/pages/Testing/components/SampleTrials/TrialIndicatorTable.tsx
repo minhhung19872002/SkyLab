@@ -362,7 +362,9 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
     if (row._isParentWithChildren) return "parent-indicator-row";
     const classes: string[] = row._isSubIndicator ? ["sub-indicator-row"] : [];
     const open = !FINISHED_STATUSES.has(row.testingStatus);
-    const overdue = open && !!row.assignedDate && dayjs().diff(dayjs(row.assignedDate), "day") > 1;
+    // Quá hạn = giao từ 2 ngày lịch trở lên (giống bảng cũ IndicatorEditTable: so theo đầu ngày)
+    const overdue =
+      open && !!row.assignedDate && dayjs().startOf("day").diff(dayjs(row.assignedDate).startOf("day"), "day") > 1;
     const noResult = open && !(row.trials ?? []).some((t) => t.result?.trim());
     if (overdue) classes.push("overdue-indicator-row");
     else if (noResult) classes.push("no-result-indicator-row");

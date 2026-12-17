@@ -3,6 +3,7 @@ import { Button, Popover, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { CheckOutlined, CloseOutlined, HistoryOutlined, TeamOutlined } from "../../../../components/common/Icon";
 import AsyncSubmitButton from "../../../../components/common/AsyncSubmitButton";
+import { MAX_RESULT_TAG_STYLE, shouldTagMaxResult } from "../../../../utils/sampleTrialMax";
 import { IndicatorName } from "../../../../components/common";
 import {
   LaboratoryTaskIndicatorDto,
@@ -81,6 +82,7 @@ const SampleTrialPanel: React.FC<SampleTrialPanelProps> = ({
     .filter((t) => t.status === SampleTrialStatus.Rejected && t.rejectionReason)
     .sort((a, b) => (b.rejectedDate ?? "").localeCompare(a.rejectedDate ?? ""))[0];
 
+  const tagMax = shouldTagMaxResult(trials);
   const columns: ColumnsType<SampleTrialDto> = [
     {
       title: "Mẫu thử",
@@ -113,15 +115,8 @@ const SampleTrialPanel: React.FC<SampleTrialPanelProps> = ({
       width: 140,
       render: (r: string | undefined, t) =>
         r?.trim() ? (
-          <span
-            style={
-              t.isMaxResult && trials.length > 1
-                ? { color: "#389e0d", fontWeight: 600, background: "#f6ffed", padding: "0 6px", borderRadius: 4 }
-                : undefined
-            }
-          >
-            {r}
-          </span>
+          // Tag KQ cao nhất cố định theo isMaxResult: đổi KQ hiển thị ở dropdown không dời tag
+          <span style={tagMax && t.isMaxResult ? MAX_RESULT_TAG_STYLE : undefined}>{r}</span>
         ) : (
           <Text type="secondary">—</Text>
         ),

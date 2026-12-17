@@ -4,6 +4,7 @@ import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
 import { HistoryOutlined, LockOutlined, RedoOutlined, SendOutlined } from "../../../../components/common/Icon";
 import AsyncSubmitButton from "../../../../components/common/AsyncSubmitButton";
+import { MAX_RESULT_TAG_STYLE, shouldTagMaxResult } from "../../../../utils/sampleTrialMax";
 import { IndicatorName } from "../../../../components/common";
 import { SampleTrialDto, SampleTrialStatus } from "../../../../types/laboratoryTask";
 import { TestingIndicatorDto } from "../../../../types/testing";
@@ -82,6 +83,7 @@ const TrialGrid: React.FC<TrialGridProps> = ({
     .filter((t) => t.status === SampleTrialStatus.Rejected && t.rejectionReason)
     .sort((a, b) => (b.rejectedDate ?? "").localeCompare(a.rejectedDate ?? ""))[0];
 
+  const tagMax = shouldTagMaxResult(trials);
   const columns: ColumnsType<SampleTrialDto> = [
     {
       title: "Mẫu thử",
@@ -110,15 +112,8 @@ const TrialGrid: React.FC<TrialGridProps> = ({
             onCommit={(v) => onSaveTrial(t.id, { result: v || undefined })}
           />
         ) : r?.trim() ? (
-          <span
-            style={
-              t.isMaxResult && trials.length > 1
-                ? { color: "#389e0d", fontWeight: 600, background: "#f6ffed", padding: "0 6px", borderRadius: 4 }
-                : undefined
-            }
-          >
-            {r}
-          </span>
+          // Tag KQ cao nhất cố định theo isMaxResult: đổi KQ hiển thị ở dropdown không dời tag
+          <span style={tagMax && t.isMaxResult ? MAX_RESULT_TAG_STYLE : undefined}>{r}</span>
         ) : (
           <Text type="secondary">—</Text>
         ),

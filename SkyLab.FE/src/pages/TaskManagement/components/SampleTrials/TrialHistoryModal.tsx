@@ -92,8 +92,8 @@ const pill = (on: boolean): React.CSSProperties => ({
 });
 
 export interface TrialHistoryModalProps {
-  /** Chỉ tiêu đang xem lịch sử; undefined = đóng */
-  indicator?: LaboratoryTaskIndicatorDto;
+  /** Chỉ tiêu đang xem lịch sử; undefined = đóng. Dùng chung QLCV + màn TNV nên chỉ cần id + tên */
+  indicator?: Pick<LaboratoryTaskIndicatorDto, "id" | "indicatorName" | "indicatorFormattedName">;
   sampleTitle?: string;
   onClose: () => void;
 }

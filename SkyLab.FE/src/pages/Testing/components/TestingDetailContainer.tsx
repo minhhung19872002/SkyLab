@@ -1,5 +1,5 @@
-import React, { useCallback } from "react";
-import { Button, Collapse, Alert, Spin, Card, Tooltip, Row, Col } from "antd";
+import React from "react";
+import { Button, Collapse, Alert, Spin, Card, Tooltip, Row, Col, Empty } from "antd";
 import type { FormInstance } from "antd";
 import {
   ArrowLeftOutlined,
@@ -7,265 +7,186 @@ import {
 } from "../../../components/common/Icon";
 import {
   TestingDetailDto,
+  TestingIndicatorDto,
   TestingSampleDto,
-  SaveIndicatorResultDto,
-  SampleTestingImageType,
   SampleTestingImageDto,
-  IndicatorImageDto,
 } from "../../../types/testing";
 import { TestRequestStatus } from "../../../types/testRequest";
 import { MethodLookupDto } from "../../../types/laboratoryTask";
-import IndicatorEditTable from "./IndicatorEditTable";
 import RejectionHistoryModal from "./RejectionHistoryModal";
 import CannotTestModal from "./CannotTestModal";
-import {
-  TestingDetailHeader,
-  TestingOverviewSection,
-  SamplePanelHeader,
-  SampleImagesRow,
-  TestingBulkMethodBar,
-} from "./sections";
+import { TestingDetailHeader, TestingOverviewSection } from "./sections";
+import TrialHistoryModal from "../../TaskManagement/components/SampleTrials/TrialHistoryModal";
+import TrialImagesModal from "../../TaskManagement/components/SampleTrials/TrialImagesModal";
+import TrialFilterBar, { TrialStatusFilter } from "./SampleTrials/TrialFilterBar";
+import TrialBulkBar from "./SampleTrials/TrialBulkBar";
+import { TrialSamplePanelContent, TrialSamplePanelHeader } from "./SampleTrials/TrialSamplePanel";
+import type { ResultOption } from "./SampleTrials/TrialInputs";
+import type { TrialValues } from "./SampleTrials/utils";
 
-const { Panel } = Collapse;
-
-const EMPTY_IDS: string[] = [];
-
-interface SamplePanelContentProps {
-  taskId: string;
-  sample: TestingSampleDto;
-  selectedIndicatorIds: string[];
-  isUrgent: boolean;
-  submitting: boolean;
-  resultOptions: ResultOption[];
-  getResultOptionsForIndicator?: (indicatorId: string, specimenTypeId?: string) => ResultOption[];
-  canPerformActions: boolean;
-  isTestRequestCancelled: boolean;
-  methods?: MethodLookupDto[];
-  savingIndicatorIds?: string[];
-  onMethodChange?: (indicatorId: string, methodId: string | null) => void;
-  onUnitChange?: (indicatorId: string, unit: string | null) => void;
-  onResultsChange: (sampleId: string, results: SaveIndicatorResultDto[]) => void;
-  onSelectionChange: (sampleId: string, indicatorIds: string[]) => void;
-  onImagesChange: (sampleId: string, imageType: SampleTestingImageType, images: SampleTestingImageDto[]) => void;
-  onShowRejectionHistory: (indicatorId: string, indicatorName: string) => void;
-  onSaveIndicator: (indicatorId: string, result?: SaveIndicatorResultDto) => void;
-  onSubmitIndicator: (indicatorId: string) => void;
-  onUploadIndicatorImages?: (indicatorId: string, files: File[]) => Promise<IndicatorImageDto[]>;
-  onDeleteIndicatorImage?: (imageId: string) => Promise<void>;
-  onShowCannotTestModal: (indicatorId: string, indicatorName: string) => void;
-  visibleColumns?: string[];
+export interface TrialHistoryTarget {
+  indicator: TestingIndicatorDto;
+  sampleTitle: string;
 }
 
-const SamplePanelContent = React.memo<SamplePanelContentProps>(function SamplePanelContent({
-  taskId, sample, selectedIndicatorIds, isUrgent, submitting, resultOptions,
-  getResultOptionsForIndicator, canPerformActions, isTestRequestCancelled,
-  methods, savingIndicatorIds, onMethodChange, onUnitChange,
-  onResultsChange, onSelectionChange, onImagesChange,
-  onShowRejectionHistory, onSaveIndicator, onSubmitIndicator,
-  onUploadIndicatorImages, onDeleteIndicatorImage, onShowCannotTestModal,
-  visibleColumns,
-}) {
-  const handleResultsChange = useCallback(
-    (results: SaveIndicatorResultDto[]) => onResultsChange(sample.sampleId, results),
-    [sample.sampleId, onResultsChange],
-  );
-  const handleSelectionChange = useCallback(
-    (ids: string[]) => onSelectionChange(sample.sampleId, ids),
-    [sample.sampleId, onSelectionChange],
-  );
-  return (
-    <>
-      <SampleImagesRow
-        taskId={taskId}
-        sample={sample}
-        onImagesChange={onImagesChange}
-        canUpload={canPerformActions}
-      />
-      <IndicatorEditTable
-        indicators={sample.indicators}
-        selectedIndicatorIds={selectedIndicatorIds}
-        isUrgent={isUrgent}
-        submitting={submitting}
-        resultOptions={resultOptions}
-        getResultOptionsForIndicator={getResultOptionsForIndicator}
-        canPerformActions={canPerformActions}
-        isTestRequestCancelled={isTestRequestCancelled}
-        methods={methods}
-        savingIndicatorIds={savingIndicatorIds}
-        onMethodChange={onMethodChange}
-        onUnitChange={onUnitChange}
-        onResultsChange={handleResultsChange}
-        onSelectionChange={handleSelectionChange}
-        onShowRejectionHistory={onShowRejectionHistory}
-        onSaveIndicator={onSaveIndicator}
-        onSubmitIndicator={onSubmitIndicator}
-        onUploadIndicatorImages={onUploadIndicatorImages}
-        onDeleteIndicatorImage={onDeleteIndicatorImage}
-        onShowCannotTestModal={onShowCannotTestModal}
-        visibleColumns={visibleColumns}
-      />
-    </>
-  );
-});
-
-interface ResultOption {
-  value: string;
-  label: string;
+export interface TrialImagesModalTarget {
+  sampleId: string;
+  sampleTitle: string;
+  indicatorCount: number;
+  trialCount: number;
+  canUpload: boolean;
 }
 
-interface TestingDetailContainerProps {
-  detail: TestingDetailDto;
+export interface TestingDetailContainerProps {
+  detail: TestingDetailDto | null;
   taskId: string;
   loading: boolean;
-  submitting: boolean;
   isUrgent: boolean;
   sortedSamples: TestingSampleDto[];
   activeKeys: string[];
-  selectedIndicators: Map<string, string[]>;
-  historyModal: {
-    visible: boolean;
-    indicatorId: string;
-    indicatorName: string;
-  };
-  cannotTestModal: {
-    visible: boolean;
-    indicatorId: string;
-    indicatorName: string;
-  };
-  resultOptions?: ResultOption[];
-  /** Function to get result options filtered by (indicatorId + specimenTypeId) */
-  getResultOptionsForIndicator?: (indicatorId: string, specimenTypeId?: string) => ResultOption[];
   /** Có quyền thực hiện thao tác (nhập/sửa/gửi kết quả) theo Permission Matrix */
-  canPerformActions?: boolean;
-  isTestRequestCancelled?: boolean;
+  canPerformActions: boolean;
+  isTestRequestCancelled: boolean;
   /** Danh sách phương pháp từ master data cho dropdown chọn PP */
-  methods?: MethodLookupDto[];
-  /** Các chỉ tiêu đang lưu PP/ĐVT */
-  savingIndicatorIds?: string[];
-  onMethodChange?: (indicatorId: string, methodId: string | null) => void;
-  onUnitChange?: (indicatorId: string, unit: string | null) => void;
+  methods: MethodLookupDto[];
+  /** Các chỉ tiêu đang lưu PP */
+  savingIndicatorIds: string[];
+  indicatorVisibleColumns: string[];
+  getResultOptionsForIndicator: (indicatorId: string, specimenTypeId?: string) => ResultOption[];
+  onIndicatorVisibleColumnsChange: (keys: string[]) => void;
   onBack: () => void;
   onCollapseChange: (keys: string[]) => void;
-  onSubmitResults: (sampleId: string) => void;
-  onResultsChange: (
-    sampleId: string,
-    results: SaveIndicatorResultDto[],
-  ) => void;
-  onSelectionChange: (sampleId: string, indicatorIds: string[]) => void;
-  onImagesChange: (
-    sampleId: string,
-    imageType: SampleTestingImageType,
-    images: SampleTestingImageDto[],
-  ) => void;
+  onMethodChange: (indicatorId: string, methodId: string | null) => void;
+  onUnitChange: (indicatorId: string, unit: string | null) => void;
+
+  // Lọc
+  /** Mẫu sau khi lọc — dùng cho Collapse (tổng quan vẫn dùng sortedSamples) */
+  filteredSamples: TestingSampleDto[];
+  indicatorFilter: string[];
+  indicatorFilterOptions: { value: string; label: string }[];
+  statusFilter: TrialStatusFilter;
+  shownIndicatorCount: number;
+  totalIndicatorCount: number;
+  onIndicatorFilterChange: (values: string[]) => void;
+  onStatusFilterChange: (value: TrialStatusFilter) => void;
+  onClearFilters: () => void;
+
+  // Chọn + thao tác mẫu thử
+  getSelectedTrialIds: (sampleId: string) => string[];
+  reopenedTrialIds: Set<string>;
+  selectableTrialCount: number;
+  isAllSelected: boolean;
+  selectedTrialCount: number;
+  selectedSampleCount: number;
+  selectedIndicatorCount: number;
+  dateEditableCount: number;
+  sendableCount: number;
+  reopenableCount: number;
+  notice?: string;
+  onCloseNotice: () => void;
+  onSelectTrials: (sampleId: string, trialIds: string[], checked: boolean) => void;
+  onToggleSelectAll: () => void;
+  onSaveTrial: (trialId: string, patch: Partial<TrialValues>) => void;
+  onSubmitTrials: (trialIds: string[]) => Promise<void>;
+  onReopenTrials: (trialIds: string[]) => void;
+  onSubmitSelected: () => Promise<void>;
+  onReopenSelected: () => void;
+  onBulkTestDate: (date: string) => void;
+
+  // Đổi PP hàng loạt
+  methodEditableCount: number;
+  methodSelectModalOpen: boolean;
+  bulkMethodLoading: boolean;
+  methodSelectForm: FormInstance;
+  onOpenMethodModal: () => void;
+  onCloseMethodModal: () => void;
+  onBulkMethodConfirm: () => void;
+
+  // Modal
+  historyModal: { visible: boolean; indicatorId: string; indicatorName: string };
+  cannotTestModal: { visible: boolean; indicatorId: string; indicatorName: string };
+  trialHistory?: TrialHistoryTarget;
+  imagesModal?: TrialImagesModalTarget;
   onShowRejectionHistory: (indicatorId: string, indicatorName: string) => void;
   onCloseHistoryModal: () => void;
   onShowCannotTestModal: (indicatorId: string, indicatorName: string) => void;
   onCloseCannotTestModal: () => void;
   onCannotTestSuccess: () => void;
-  onSaveIndicator: (
-    indicatorId: string,
-    result?: SaveIndicatorResultDto,
-  ) => void;
-  onSubmitIndicator: (indicatorId: string) => void;
-  onUploadIndicatorImages?: (
-    indicatorId: string,
-    files: File[],
-  ) => Promise<IndicatorImageDto[]>;
-  onDeleteIndicatorImage?: (imageId: string) => Promise<void>;
-  /** Callback khi chọn ngày thử nghiệm bulk cho các chỉ tiêu được select */
-  onBulkTestDateChange?: (
-    sampleId: string,
-    indicatorIds: string[],
-    date: string,
-  ) => void;
-  /** Danh sách key cột hiển thị cho bảng chỉ tiêu */
-  indicatorVisibleColumns?: string[];
-  /** Callback khi thay đổi cột hiển thị */
-  onIndicatorVisibleColumnsChange?: (keys: string[]) => void;
-  /** Danh sách mẫu sau khi lọc theo "Chọn chỉ tiêu" — dùng cho Collapse (overview vẫn dùng sortedSamples) */
-  filteredSamples?: TestingSampleDto[];
-  /** Bulk chọn phương pháp: filter + chọn tất cả toàn cục + modal */
-  indicatorFilter?: string[];
-  indicatorFilterOptions?: { value: string; label: string }[];
-  totalGlobalSelectable?: number;
-  totalGlobalSelected?: number;
-  /** Số chỉ tiêu gốc trong selection thực sự đổi được PP (canEdit, không Done/Cancelled) */
-  totalMethodEditableSelected?: number;
-  globalSelectedSampleCount?: number;
-  isGlobalAllSelected?: boolean;
-  isGlobalIndeterminate?: boolean;
-  methodSelectModalOpen?: boolean;
-  bulkMethodLoading?: boolean;
-  methodSelectForm?: FormInstance;
-  onIndicatorFilterChange?: (values: string[]) => void;
-  onGlobalSelectAll?: () => void;
-  onOpenMethodModal?: () => void;
-  onCloseMethodModal?: () => void;
-  onBulkMethodConfirm?: () => void;
-  onGlobalBulkTestDateChange?: (date: string) => void;
-  onGlobalSubmitResults?: () => Promise<void>;
-  globalSubmitting?: boolean;
-  hasGlobalSubmittableIndicators?: boolean;
+  onOpenTrialHistory: (indicator: TestingIndicatorDto) => void;
+  onCloseTrialHistory: () => void;
+  onOpenImages: (sampleId: string) => void;
+  onCloseImages: () => void;
+  onImagesChanged: (sampleId: string, images: SampleTestingImageDto[]) => void;
 }
 
 const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
   detail,
   taskId,
   loading,
-  submitting,
   isUrgent,
   sortedSamples,
   activeKeys,
-  selectedIndicators,
-  historyModal,
-  cannotTestModal,
-  resultOptions = [],
-  getResultOptionsForIndicator,
-  canPerformActions = false,
-  isTestRequestCancelled = false,
+  canPerformActions,
+  isTestRequestCancelled,
   methods,
   savingIndicatorIds,
-  onMethodChange,
-  onUnitChange,
+  indicatorVisibleColumns,
+  getResultOptionsForIndicator,
+  onIndicatorVisibleColumnsChange,
   onBack,
   onCollapseChange,
-  onSubmitResults,
-  onResultsChange,
-  onSelectionChange,
-  onImagesChange,
+  onMethodChange,
+  onUnitChange,
+  filteredSamples,
+  indicatorFilter,
+  indicatorFilterOptions,
+  statusFilter,
+  shownIndicatorCount,
+  totalIndicatorCount,
+  onIndicatorFilterChange,
+  onStatusFilterChange,
+  onClearFilters,
+  getSelectedTrialIds,
+  reopenedTrialIds,
+  selectableTrialCount,
+  isAllSelected,
+  selectedTrialCount,
+  selectedSampleCount,
+  selectedIndicatorCount,
+  dateEditableCount,
+  sendableCount,
+  reopenableCount,
+  notice,
+  onCloseNotice,
+  onSelectTrials,
+  onToggleSelectAll,
+  onSaveTrial,
+  onSubmitTrials,
+  onReopenTrials,
+  onSubmitSelected,
+  onReopenSelected,
+  onBulkTestDate,
+  methodEditableCount,
+  methodSelectModalOpen,
+  bulkMethodLoading,
+  methodSelectForm,
+  onOpenMethodModal,
+  onCloseMethodModal,
+  onBulkMethodConfirm,
+  historyModal,
+  cannotTestModal,
+  trialHistory,
+  imagesModal,
   onShowRejectionHistory,
   onCloseHistoryModal,
   onShowCannotTestModal,
   onCloseCannotTestModal,
   onCannotTestSuccess,
-  onSaveIndicator,
-  onSubmitIndicator,
-  onUploadIndicatorImages,
-  onDeleteIndicatorImage,
-  onBulkTestDateChange,
-  indicatorVisibleColumns,
-  onIndicatorVisibleColumnsChange,
-  filteredSamples,
-  indicatorFilter = [],
-  indicatorFilterOptions = [],
-  totalGlobalSelectable = 0,
-  totalGlobalSelected = 0,
-  totalMethodEditableSelected = 0,
-  globalSelectedSampleCount = 0,
-  isGlobalAllSelected = false,
-  isGlobalIndeterminate = false,
-  methodSelectModalOpen = false,
-  bulkMethodLoading = false,
-  methodSelectForm,
-  onIndicatorFilterChange,
-  onGlobalSelectAll,
-  onOpenMethodModal,
-  onCloseMethodModal,
-  onBulkMethodConfirm,
-  onGlobalBulkTestDateChange,
-  onGlobalSubmitResults,
-  globalSubmitting = false,
-  hasGlobalSubmittableIndicators = false,
+  onOpenTrialHistory,
+  onCloseTrialHistory,
+  onOpenImages,
+  onCloseImages,
+  onImagesChanged,
 }) => {
   if (loading) {
     return (
@@ -292,11 +213,7 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
       {/* Back Button */}
       <div style={{ marginBottom: 16 }}>
         <Tooltip title="Quay lại">
-          <Button
-            shape="circle"
-            icon={<ArrowLeftOutlined />}
-            onClick={onBack}
-          />
+          <Button shape="circle" icon={<ArrowLeftOutlined />} onClick={onBack} />
         </Tooltip>
       </div>
 
@@ -340,95 +257,107 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
           </Col>
         </Row>
 
-        {/* Bulk chọn phương pháp: filter chỉ tiêu + chọn tất cả + modal chọn PP */}
-        {canPerformActions &&
-          methodSelectForm &&
-          onIndicatorFilterChange &&
-          onGlobalSelectAll &&
-          onOpenMethodModal &&
-          onCloseMethodModal &&
-          onBulkMethodConfirm && (
-            <TestingBulkMethodBar
-              indicatorFilter={indicatorFilter}
-              indicatorFilterOptions={indicatorFilterOptions}
-              onIndicatorFilterChange={onIndicatorFilterChange}
-              totalGlobalSelectable={totalGlobalSelectable}
-              totalGlobalSelected={totalGlobalSelected}
-              totalMethodEditableSelected={totalMethodEditableSelected}
-              globalSelectedSampleCount={globalSelectedSampleCount}
-              isGlobalAllSelected={isGlobalAllSelected}
-              isGlobalIndeterminate={isGlobalIndeterminate}
-              onGlobalSelectAll={onGlobalSelectAll}
-              methods={methods ?? []}
-              methodSelectModalOpen={methodSelectModalOpen}
+        {/* Lọc + thao tác hàng loạt theo mẫu thử */}
+        <div
+          style={{
+            marginTop: 16,
+            marginBottom: 16,
+            padding: "10px 16px",
+            boxShadow: "0px 2px 8px 0px rgba(0, 0, 0, 0.08)",
+            borderRadius: 12,
+          }}
+        >
+          <TrialFilterBar
+            indicatorFilter={indicatorFilter}
+            indicatorFilterOptions={indicatorFilterOptions}
+            onIndicatorFilterChange={onIndicatorFilterChange}
+            statusFilter={statusFilter}
+            onStatusFilterChange={onStatusFilterChange}
+            shownIndicatorCount={shownIndicatorCount}
+            totalIndicatorCount={totalIndicatorCount}
+            onClearFilters={onClearFilters}
+          />
+          {canPerformActions && (
+            <TrialBulkBar
+              selectableTrialCount={selectableTrialCount}
+              allSelected={isAllSelected}
+              selectedTrialCount={selectedTrialCount}
+              selectedSampleCount={selectedSampleCount}
+              selectedIndicatorCount={selectedIndicatorCount}
+              onToggleSelectAll={onToggleSelectAll}
+              onBulkTestDate={onBulkTestDate}
+              dateEditableCount={dateEditableCount}
+              methods={methods}
+              methodEditableCount={methodEditableCount}
+              methodModalOpen={methodSelectModalOpen}
               bulkMethodLoading={bulkMethodLoading}
-              methodSelectForm={methodSelectForm}
+              methodForm={methodSelectForm}
               onOpenMethodModal={onOpenMethodModal}
               onCloseMethodModal={onCloseMethodModal}
               onConfirmMethod={onBulkMethodConfirm}
-              onGlobalBulkTestDateChange={onGlobalBulkTestDateChange}
-              onGlobalSubmitResults={onGlobalSubmitResults}
-              globalSubmitting={globalSubmitting}
-              hasGlobalSubmittableIndicators={hasGlobalSubmittableIndicators}
+              sendableCount={sendableCount}
+              reopenableCount={reopenableCount}
+              onSubmitSelected={onSubmitSelected}
+              onReopenSelected={onReopenSelected}
+              notice={notice}
+              onCloseNotice={onCloseNotice}
             />
           )}
+        </div>
 
         {/* Sample Panels */}
-        <Collapse
-          className="testing-detail-collapse"
-          activeKey={activeKeys}
-          onChange={(keys) => onCollapseChange(keys as string[])}
-          expandIconPosition="start"
-        >
-          {(filteredSamples ?? sortedSamples).map((sample) => (
-            <Panel
-              header={
-                <SamplePanelHeader
-                  sample={sample}
-                  selectedIndicatorIds={
-                    selectedIndicators.get(sample.sampleId) ?? EMPTY_IDS
-                  }
-                  submitting={submitting}
-                  canPerformActions={canPerformActions}
-                  onSubmitResults={onSubmitResults}
-                  onBulkTestDateChange={onBulkTestDateChange}
-                />
-              }
-              key={sample.sampleId}
-            >
-              <SamplePanelContent
-                taskId={taskId}
-                sample={sample}
-                selectedIndicatorIds={
-                  selectedIndicators.get(sample.sampleId) ?? EMPTY_IDS
-                }
-                isUrgent={isUrgent}
-                submitting={submitting}
-                resultOptions={resultOptions}
-                getResultOptionsForIndicator={getResultOptionsForIndicator}
-                canPerformActions={canPerformActions}
-                isTestRequestCancelled={isTestRequestCancelled}
-                methods={methods}
-                savingIndicatorIds={savingIndicatorIds}
-                onMethodChange={onMethodChange}
-                onUnitChange={onUnitChange}
-                onResultsChange={onResultsChange}
-                onSelectionChange={onSelectionChange}
-                onImagesChange={onImagesChange}
-                onShowRejectionHistory={onShowRejectionHistory}
-                onSaveIndicator={onSaveIndicator}
-                onSubmitIndicator={onSubmitIndicator}
-                onUploadIndicatorImages={onUploadIndicatorImages}
-                onDeleteIndicatorImage={onDeleteIndicatorImage}
-                onShowCannotTestModal={onShowCannotTestModal}
-                visibleColumns={indicatorVisibleColumns}
-              />
-            </Panel>
-          ))}
-        </Collapse>
+        {filteredSamples.length === 0 ? (
+          <Empty description="Không có chỉ tiêu phù hợp bộ lọc" />
+        ) : (
+          <Collapse
+            className="testing-detail-collapse"
+            activeKey={activeKeys}
+            onChange={(keys) => onCollapseChange(keys as string[])}
+            expandIconPosition="start"
+            items={filteredSamples.map((sample) => {
+              const selectedTrialIds = getSelectedTrialIds(sample.sampleId);
+              return {
+                key: sample.sampleId,
+                label: (
+                  <TrialSamplePanelHeader
+                    sample={sample}
+                    selectedTrialIds={selectedTrialIds}
+                    reopenedTrialIds={reopenedTrialIds}
+                    canPerformActions={canPerformActions}
+                    onOpenImages={onOpenImages}
+                    onSubmitTrials={onSubmitTrials}
+                  />
+                ),
+                children: (
+                  <TrialSamplePanelContent
+                    sample={sample}
+                    selectedTrialIds={selectedTrialIds}
+                    reopenedTrialIds={reopenedTrialIds}
+                    isUrgent={isUrgent}
+                    canPerformActions={canPerformActions}
+                    isTestRequestCancelled={isTestRequestCancelled}
+                    methods={methods}
+                    savingIndicatorIds={savingIndicatorIds}
+                    visibleColumns={indicatorVisibleColumns}
+                    getResultOptionsForIndicator={getResultOptionsForIndicator}
+                    onSelectTrials={onSelectTrials}
+                    onMethodChange={onMethodChange}
+                    onUnitChange={onUnitChange}
+                    onSaveTrial={onSaveTrial}
+                    onSubmitTrials={onSubmitTrials}
+                    onReopenTrials={onReopenTrials}
+                    onOpenHistory={onOpenTrialHistory}
+                    onShowRejectionHistory={onShowRejectionHistory}
+                    onShowCannotTestModal={onShowCannotTestModal}
+                  />
+                ),
+              };
+            })}
+          />
+        )}
       </Card>
 
-      {/* Rejection History Modal */}
+      {/* Lịch sử từ chối theo chỉ tiêu */}
       <RejectionHistoryModal
         visible={historyModal.visible}
         indicatorId={historyModal.indicatorId}
@@ -436,7 +365,7 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
         onClose={onCloseHistoryModal}
       />
 
-      {/* Cannot Test Modal */}
+      {/* Không thể thử nghiệm */}
       <CannotTestModal
         visible={cannotTestModal.visible}
         taskId={taskId}
@@ -444,6 +373,26 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
         indicatorName={cannotTestModal.indicatorName}
         onCancel={onCloseCannotTestModal}
         onSuccess={onCannotTestSuccess}
+      />
+
+      {/* Lịch sử thử nghiệm theo mẫu thử */}
+      <TrialHistoryModal
+        indicator={trialHistory?.indicator}
+        sampleTitle={trialHistory?.sampleTitle}
+        onClose={onCloseTrialHistory}
+      />
+
+      {/* Hình trước / sau TN theo mẫu thử */}
+      <TrialImagesModal
+        open={!!imagesModal}
+        taskId={taskId}
+        sampleId={imagesModal?.sampleId}
+        sampleTitle={imagesModal?.sampleTitle}
+        indicatorCount={imagesModal?.indicatorCount ?? 0}
+        trialCount={imagesModal?.trialCount ?? 0}
+        canUpload={imagesModal?.canUpload ?? false}
+        onClose={onCloseImages}
+        onChanged={onImagesChanged}
       />
     </div>
   );

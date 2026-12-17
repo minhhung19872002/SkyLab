@@ -2,6 +2,7 @@ import api from './api';
 import {
   TestingDetailDto,
   TestingIndicatorDto,
+  SaveSampleTrialResultItemDto,
   GetTestingListInput,
   PagedTestingResult,
   SaveResultsInput,
@@ -207,6 +208,30 @@ export const testingService = {
     const response = await api.put<TestingIndicatorDto[]>(
       `${BASE_URL}/${taskId}/indicators/bulk-method`,
       { indicatorIds, methodId }
+    );
+    return response.data;
+  },
+
+  /**
+   * Lưu KQ / ngày TN / ghi chú theo mẫu thử (ghi đè cả 3 giá trị mỗi dòng).
+   * Sửa KQ / ngày TN của mẫu thử đã gửi → BE đưa về chưa gửi. Trả về chỉ tiêu (kèm mẫu thử) bị ảnh hưởng.
+   */
+  saveTrialResults: async (
+    taskId: string,
+    items: SaveSampleTrialResultItemDto[]
+  ): Promise<TestingIndicatorDto[]> => {
+    const response = await api.post<TestingIndicatorDto[]>(
+      `${BASE_URL}/${taskId}/trials/save-results`,
+      { items }
+    );
+    return response.data;
+  },
+
+  /** Gửi KQ các mẫu thử cho QLKT duyệt (mẫu thử phải có KQ + ngày TN) */
+  submitTrialResults: async (taskId: string, trialIds: string[]): Promise<TestingIndicatorDto[]> => {
+    const response = await api.post<TestingIndicatorDto[]>(
+      `${BASE_URL}/${taskId}/trials/submit`,
+      { trialIds }
     );
     return response.data;
   },

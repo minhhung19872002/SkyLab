@@ -1,4 +1,4 @@
-import { IndicatorApprovalStatus } from './laboratoryTask';
+import { IndicatorApprovalStatus, SampleTrialDto } from './laboratoryTask';
 import { TestRequestStatus } from './testRequest';
 
 // Testing Status Enum (Task level - 6 statuses)
@@ -176,6 +176,7 @@ export interface TestingSampleDto {
   isReceived: boolean;                           // KTV đã nhận mẫu chưa
   receivedDate?: string;                         // Ngày nhận mẫu
   receivedByUserName?: string;                   // Tên KTV nhận mẫu
+  takenSampleCount?: number;                     // Số mẫu lấy (= số mẫu thử của mỗi chỉ tiêu)
 }
 
 // Testing Indicator DTO
@@ -219,6 +220,17 @@ export interface TestingIndicatorDto {
   upperOperator?: string;       // Ký hiệu cận trên (<, <=) - cho khoảng
   upperLimit?: string;          // Giá trị cận trên - cho khoảng
   parentIndicatorId?: string;   // ID chỉ tiêu cha (null nếu là chỉ tiêu gốc)
+  trials?: SampleTrialDto[];    // Mẫu thử của chỉ tiêu (dòng cha combo: rỗng)
+  selectedResultTrialId?: string; // Mẫu thử QLKT chọn làm KQ chỉ tiêu (null = lấy MAX)
+  maxResultTrialId?: string;    // Mẫu thử có KQ lớn nhất
+}
+
+// Lưu KQ theo mẫu thử: mỗi dòng ghi đè cả 3 giá trị
+export interface SaveSampleTrialResultItemDto {
+  trialId: string;
+  result?: string | null;
+  testDate?: string | null;
+  note?: string | null;
 }
 
 // Save Indicator Result DTO

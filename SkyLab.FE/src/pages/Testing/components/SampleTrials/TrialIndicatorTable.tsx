@@ -354,6 +354,8 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
   ];
 
   const visibleColumnDefs = columns.filter((c) => isIndicatorColumnVisible(String(c.key), visibleColumns));
+  // Bề rộng cuộn ngang = tổng cột đang hiện (+ cột mở rộng), tránh cột cố định phải che cột cuối khi ẩn bớt cột
+  const scrollX = visibleColumnDefs.reduce((sum, c) => sum + (typeof c.width === "number" ? c.width : 120), 48);
 
   const rowClassName = (row: ProcessedIndicator) => {
     if (row._isParentWithChildren) return "parent-indicator-row";
@@ -375,7 +377,7 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
       rowKey="id"
       size="small"
       pagination={false}
-      scroll={{ x: 1460 }}
+      scroll={{ x: scrollX }}
       rowClassName={rowClassName}
       expandable={{
         fixed: "left",

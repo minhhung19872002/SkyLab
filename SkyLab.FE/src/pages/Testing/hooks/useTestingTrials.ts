@@ -23,6 +23,7 @@ import {
   isTrialSelectable,
   isTrialSendable,
   replaceIndicators,
+  toDateOnly,
   TrialLocation,
   TrialValues,
 } from "../components/SampleTrials/utils";
@@ -31,7 +32,7 @@ const EMPTY_IDS: string[] = [];
 
 const pickValues = (trial: TrialValues): TrialValues => ({
   result: trial.result,
-  testDate: trial.testDate,
+  testDate: toDateOnly(trial.testDate),
   note: trial.note,
 });
 
@@ -254,7 +255,7 @@ export function useTestingTrials({
       const items = Array.from(entries, ([trialId, v]) => ({
         trialId,
         result: v.result?.trim() ? v.result : null,
-        testDate: v.testDate || null,
+        testDate: toDateOnly(v.testDate) ?? null,
         note: v.note?.trim() ? v.note : null,
       }));
 

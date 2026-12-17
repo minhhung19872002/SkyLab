@@ -322,12 +322,17 @@ const TestingDetail: React.FC = () => {
     [detail?.samples]
   );
 
-  // Options cho dropdown "Chọn chỉ tiêu" (chỉ tiêu gốc, dedup theo indicatorId)
+  // Options cho dropdown "Chọn chỉ tiêu" (chỉ tiêu gốc, dedup theo indicatorId).
+  // Sub mà task không có chỉ tiêu cha thì tự là 1 option (nếu không sẽ không lọc được)
   const indicatorFilterOptions = useMemo(() => {
+    const taskIndicatorIds = new Set(
+      sortedSamples.flatMap((sample) => sample.indicators.map((ind) => ind.indicatorId)),
+    );
     const seen = new Map<string, string>();
     sortedSamples.forEach((sample) => {
       sample.indicators.forEach((ind) => {
-        if (ind.indicatorId && ind.indicatorName && !ind.parentIndicatorId && !seen.has(ind.indicatorId)) {
+        const isRoot = !ind.parentIndicatorId || !taskIndicatorIds.has(ind.parentIndicatorId);
+        if (ind.indicatorId && ind.indicatorName && isRoot && !seen.has(ind.indicatorId)) {
           seen.set(ind.indicatorId, ind.indicatorName);
         }
       });

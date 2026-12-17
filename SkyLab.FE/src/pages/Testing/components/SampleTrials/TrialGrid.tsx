@@ -11,6 +11,7 @@ import { ResultOption, TrialNoteInput, TrialResultInput } from "./TrialInputs";
 import {
   formatDateOnly,
   formatDateTime,
+  toDateOnly,
   getTrialTnvState,
   isTrialInputEditable,
   isTrialLockedByQuality,
@@ -131,13 +132,15 @@ const TrialGrid: React.FC<TrialGridProps> = ({
           return formatDateOnly(d) || <Text type="secondary">—</Text>;
         }
         // Gửi lại sau khi bị từ chối / sau khi đã gửi: không chọn ngày quá khứ (như màn cũ)
-        const noPast = t.status === SampleTrialStatus.Rejected || t.status === SampleTrialStatus.Entered;
+        // (mẫu thử đang mở "Gửi lại KQ": sửa xong BE trả về Pending nhưng vẫn là lượt gửi lại)
+        const noPast =
+          t.status === SampleTrialStatus.Rejected || t.status === SampleTrialStatus.Entered || reopened(t);
         return (
           <DatePicker
             size="small"
             format="DD/MM/YYYY"
             placeholder="Chọn ngày"
-            value={d ? dayjs(d) : null}
+            value={d ? dayjs(toDateOnly(d)) : null}
             disabledDate={noPast ? (cur) => !!cur && cur.isBefore(dayjs(), "day") : undefined}
             onChange={(v) => onSaveTrial(t.id, { testDate: v ? v.format("YYYY-MM-DD") : undefined })}
             style={{ width: "100%" }}

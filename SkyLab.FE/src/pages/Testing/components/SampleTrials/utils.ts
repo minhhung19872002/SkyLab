@@ -325,4 +325,11 @@ export const rowTrials = (row: ProcessedIndicator): SampleTrialDto[] =>
     : row.trials ?? [];
 
 export const formatDateTime = (d?: string) => (d ? dayjs(d).format("DD/MM/YYYY HH:mm") : "");
-export const formatDateOnly = (d?: string) => (d ? dayjs(d).format("DD/MM/YYYY") : "");
+/**
+ * Ngày TN là ngày thuần (không giờ): BE trả kèm offset (vd 2026-12-16T00:00:00+07:00) → cắt lấy YYYY-MM-DD,
+ * tránh lệch ngày khi trình duyệt / server khác múi giờ.
+ */
+export const toDateOnly = (d?: string | null): string | undefined =>
+  d ? (/^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : d) : undefined;
+
+export const formatDateOnly = (d?: string) => (d ? dayjs(toDateOnly(d)).format("DD/MM/YYYY") : "");

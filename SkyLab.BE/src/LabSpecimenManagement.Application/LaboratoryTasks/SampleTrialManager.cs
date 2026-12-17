@@ -406,10 +406,15 @@ public class SampleTrialManager : ITransientDependency
     }
 
     /// <summary>
-    /// KQ chỉ tiêu: mẫu thử QLKT chọn (nếu có KQ) → ngược lại MAX khi mọi mẫu thử đã có KQ → ngược lại null.
+    /// KQ chỉ tiêu (BA): còn mẫu thử chưa có KQ → null (không hiển thị); đủ KQ → mẫu thử QLKT chọn, không chọn thì MAX.
     /// </summary>
     public static string? ResolveResult(IReadOnlyCollection<LaboratoryTaskIndicatorTrial> trials, Guid? selectedTrialId)
     {
+        if (trials.Count == 0 || trials.Any(t => string.IsNullOrWhiteSpace(t.Result)))
+        {
+            return null;
+        }
+
         if (selectedTrialId.HasValue)
         {
             var selected = trials.FirstOrDefault(t => t.Id == selectedTrialId.Value);

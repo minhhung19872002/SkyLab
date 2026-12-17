@@ -24,12 +24,11 @@ const ResultTrialSelect = React.memo<ResultTrialSelectProps>(function ResultTria
 }) {
   const [loading, setLoading] = useState(false);
   const trials = indicator.trials ?? [];
-  const withResult = trials.filter((t) => !!t.result?.trim());
+  const allHaveResult = trials.length > 0 && trials.every((t) => !!t.result?.trim());
 
-  // 1 mẫu thử hoặc chưa có KQ nào → chỉ hiện text
-  if (trials.length <= 1 || withResult.length === 0) {
-    return <Text>{indicator.result || "-"}</Text>;
-  }
+  // BA: còn mẫu thử chưa nhập KQ → không hiển thị KQ; 1 mẫu thử → chỉ hiện text
+  if (!allHaveResult) return <Text>-</Text>;
+  if (trials.length === 1) return <Text>{indicator.result || "-"}</Text>;
 
   const maxTrial = trials.find((t) => t.id === indicator.maxResultTrialId) ?? trials.find((t) => t.isMaxResult);
   const value = indicator.selectedResultTrialId ?? MAX_VALUE;
@@ -42,8 +41,7 @@ const ResultTrialSelect = React.memo<ResultTrialSelectProps>(function ResultTria
     },
     ...trials.map((t) => ({
       value: t.id,
-      label: `Mẫu thử ${t.trialNo}: ${t.result?.trim() ? t.result : "chưa có KQ"}`,
-      disabled: !t.result?.trim(),
+      label: `Mẫu thử ${t.trialNo}: ${t.result}`,
     })),
   ];
 

@@ -117,8 +117,10 @@ export const canBulkEditMethod = (ind: TestingIndicatorDto) =>
   ind.testingStatus !== IndicatorTestingStatus.Done &&
   ind.testingStatus !== IndicatorTestingStatus.Cancelled;
 
-/** KQ hiển thị ở dòng chỉ tiêu: mẫu thử QLKT chọn, không chọn thì lấy MAX */
+/** KQ hiển thị ở dòng chỉ tiêu (BA): còn mẫu thử chưa có KQ → không hiển thị; đủ KQ → mẫu thử QLKT chọn, không chọn thì MAX */
 export const getIndicatorResultTrial = (ind: TestingIndicatorDto): SampleTrialDto | undefined => {
+  const trials = ind.trials ?? [];
+  if (trials.length === 0 || trials.some((t) => !t.result?.trim())) return undefined;
   const trialId = ind.selectedResultTrialId ?? ind.maxResultTrialId;
   return trialId ? ind.trials?.find((t) => t.id === trialId) : undefined;
 };

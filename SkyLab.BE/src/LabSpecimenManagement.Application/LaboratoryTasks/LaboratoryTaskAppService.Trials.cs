@@ -520,9 +520,15 @@ public partial class LaboratoryTaskAppService
             throw new Common.Exceptions.InvalidOperationException("Chỉ tiêu đã duyệt / đã chốt, không thể đổi kết quả", "indicator");
         }
 
-        if (input.TrialId.HasValue && ctx.TrialsOf(indicatorId).All(t => t.Id != input.TrialId.Value))
+        var trials = ctx.TrialsOf(indicatorId);
+        if (input.TrialId.HasValue && trials.All(t => t.Id != input.TrialId.Value))
         {
             throw new ValidationException("trialId", "Mẫu thử không thuộc chỉ tiêu này");
+        }
+
+        if (input.TrialId.HasValue && trials.Any(t => string.IsNullOrWhiteSpace(t.Result)))
+        {
+            throw new Common.Exceptions.InvalidOperationException("Còn mẫu thử chưa có kết quả, chưa thể chọn kết quả hiển thị", "trialId");
         }
 
         indicator.SelectedResultTrialId = input.TrialId;

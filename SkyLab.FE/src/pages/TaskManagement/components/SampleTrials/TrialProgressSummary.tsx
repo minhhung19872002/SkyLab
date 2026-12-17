@@ -29,7 +29,7 @@ const TrialProgressSummary: React.FC<TrialProgressSummaryProps> = ({ trials }) =
                 }}
               />
               <span style={{ color: meta.color }}>
-                {meta.label}: {counts[p]}
+                {meta.label} {counts[p]}
               </span>
             </span>
           </Tooltip>

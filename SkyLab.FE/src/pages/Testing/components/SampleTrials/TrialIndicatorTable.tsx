@@ -257,7 +257,8 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
       render: (_, row) => {
         if (row._isParentWithChildren) return dash;
         const trial = getIndicatorResultTrial(row);
-        const value = trial ? trial.result : row.result;
+        // Có mẫu thử mà chưa đủ KQ → không hiển thị (BA)
+        const value = trial ? trial.result : (row.trials?.length ?? 0) > 0 ? undefined : row.result;
         if (!value?.trim()) return dash;
         if (!trial || (row.trials?.length ?? 0) <= 1) return <Text strong>{value}</Text>;
         return (

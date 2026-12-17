@@ -49,6 +49,11 @@ public class SampleTestingImage : CreationAuditedEntity<Guid>, IMultiBranch
     public SampleTestingImageType ImageType { get; set; }
 
     /// <summary>
+    /// Số thứ tự mẫu thử trong mẫu (1..Số mẫu lấy). Hình cũ trước khi tách mẫu thử = 1.
+    /// </summary>
+    public int TrialNo { get; set; } = 1;
+
+    /// <summary>
     /// Navigation property to LaboratoryTask
     /// </summary>
     public virtual LaboratoryTask LaboratoryTask { get; set; } = null!;

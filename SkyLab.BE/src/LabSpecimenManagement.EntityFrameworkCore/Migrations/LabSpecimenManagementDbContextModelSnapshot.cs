@@ -547,6 +547,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("SelectedResultTrialId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("StandardId")
                         .HasColumnType("uuid");
 
@@ -623,6 +626,203 @@ namespace LabSpecimenManagement.Migrations
                     b.HasIndex("TestRequestSampleIndicatorId");
 
                     b.ToTable("AppLaboratoryTaskIndicators", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovalDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("ApprovedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid?>("EnteredById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("EntryDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<bool>("IsRejectedByQuality")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("LaboratoryTaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LaboratoryTaskIndicatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("LastModificationTime");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("LastModifierId");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("RejectedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RejectedDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SubmitDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("SubmittedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("TestDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("TrialNo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("LaboratoryTaskId");
+
+                    b.HasIndex("LaboratoryTaskIndicatorId", "TrialNo")
+                        .IsUnique();
+
+                    b.ToTable("AppLaboratoryTaskIndicatorTrials", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrialAssignee", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AssignedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AssignedDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<Guid>("LaboratoryTaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LaboratoryTaskIndicatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TrialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("LaboratoryTaskId");
+
+                    b.HasIndex("LaboratoryTaskIndicatorId");
+
+                    b.HasIndex("TrialId", "UserId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "LaboratoryTaskId");
+
+                    b.ToTable("AppLaboratoryTaskIndicatorTrialAssignees", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrialEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<DateTime>("EventDate")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("EventType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("LaboratoryTaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("LaboratoryTaskIndicatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("TrialId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserIds")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("LaboratoryTaskIndicatorId");
+
+                    b.HasIndex("TrialId");
+
+                    b.ToTable("AppLaboratoryTaskIndicatorTrialEvents", (string)null);
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskSampleReceived", b =>
@@ -885,6 +1085,9 @@ namespace LabSpecimenManagement.Migrations
 
                     b.Property<Guid>("SampleId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("TrialNo")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -7833,6 +8036,33 @@ namespace LabSpecimenManagement.Migrations
                     b.Navigation("LaboratoryTask");
 
                     b.Navigation("TestRequestSampleIndicator");
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrial", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicator", null)
+                        .WithMany()
+                        .HasForeignKey("LaboratoryTaskIndicatorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrialAssignee", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrial", null)
+                        .WithMany()
+                        .HasForeignKey("TrialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrialEvent", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskIndicatorTrial", null)
+                        .WithMany()
+                        .HasForeignKey("TrialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.LaboratoryTasks.LaboratoryTaskSampleReceived", b =>

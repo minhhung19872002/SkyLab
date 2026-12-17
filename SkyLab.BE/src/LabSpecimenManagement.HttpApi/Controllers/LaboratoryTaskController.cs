@@ -337,6 +337,46 @@ public class LaboratoryTaskController : LabSpecimenManagementController
 
     #endregion
 
+    #region Mẫu thử
+
+    /// <summary>
+    /// Phân công hàng loạt người thực hiện cho mẫu thử
+    /// </summary>
+    [HttpPost("{taskId}/trials/assign")]
+    public virtual Task<LaboratoryTaskDto> AssignTrialsAsync(Guid taskId, [FromBody] AssignSampleTrialsDto input)
+    {
+        return _laboratoryTaskAppService.AssignTrialsAsync(taskId, input);
+    }
+
+    /// <summary>
+    /// Duyệt / từ chối mẫu thử
+    /// </summary>
+    [HttpPost("{taskId}/trials/approve")]
+    public virtual Task<LaboratoryTaskDto> ApproveTrialsAsync(Guid taskId, [FromBody] ApproveSampleTrialsDto input)
+    {
+        return _laboratoryTaskAppService.ApproveTrialsAsync(taskId, input);
+    }
+
+    /// <summary>
+    /// Chọn KQ hiển thị của chỉ tiêu (mẫu thử cụ thể / MAX)
+    /// </summary>
+    [HttpPut("indicators/{indicatorId}/result-trial")]
+    public virtual Task<LaboratoryTaskIndicatorDto> SelectResultTrialAsync(Guid indicatorId, [FromBody] SelectResultTrialDto input)
+    {
+        return _laboratoryTaskAppService.SelectResultTrialAsync(indicatorId, input);
+    }
+
+    /// <summary>
+    /// Lịch sử thử nghiệm của 1 chỉ tiêu × mẫu
+    /// </summary>
+    [HttpGet("indicators/{indicatorId}/trial-history")]
+    public virtual Task<SampleTrialHistoryDto> GetTrialHistoryAsync(Guid indicatorId)
+    {
+        return _laboratoryTaskAppService.GetTrialHistoryAsync(indicatorId);
+    }
+
+    #endregion
+
     #region Send to Quality Management
 
     /// <summary>

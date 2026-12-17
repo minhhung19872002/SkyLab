@@ -113,6 +113,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var currentUserId = CurrentUser.Id;
         var queryable = await _laboratoryTaskRepository.GetQueryableAsync();
         var indicatorQueryable = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
+        var trialAssigneeQueryable = await TrialAssigneeRepository.GetQueryableAsync();
 
         // Build the base query with indicator filtering
         var taskQuery = queryable.Select(task => new
@@ -173,14 +174,16 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         if (input.Tab == TestingTabType.MyAssignments && currentUserId.HasValue)
         {
             taskQuery = taskQuery.Where(x =>
-                x.Indicators.Any(i => i.TechnicianId == currentUserId.Value));
+                x.Indicators.Any(i => i.TechnicianId == currentUserId.Value) ||
+                trialAssigneeQueryable.Any(a => a.LaboratoryTaskId == x.Task.Id && a.UserId == currentUserId.Value));
         }
 
         // Apply technician filter (AND logic with current user if in MyAssignments tab)
         if (input.TechnicianIds != null && input.TechnicianIds.Any())
         {
             taskQuery = taskQuery.Where(x => x.Indicators.Any(i =>
-                i.TechnicianId.HasValue && input.TechnicianIds.Contains(i.TechnicianId.Value)));
+                i.TechnicianId.HasValue && input.TechnicianIds.Contains(i.TechnicianId.Value)) ||
+                trialAssigneeQueryable.Any(a => a.LaboratoryTaskId == x.Task.Id && input.TechnicianIds.Contains(a.UserId)));
         }
 
         // Apply laboratory filter
@@ -312,6 +315,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var currentUserId = CurrentUser.Id;
         var queryable = await _laboratoryTaskRepository.GetQueryableAsync();
         var indicatorQueryable = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
+        var trialAssigneeQueryable = await TrialAssigneeRepository.GetQueryableAsync();
 
         var taskQuery = queryable.Select(task => new
         {
@@ -353,7 +357,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         if (tab == TestingTabType.MyAssignments && currentUserId.HasValue)
         {
             taskQuery = taskQuery.Where(x =>
-                x.Indicators.Any(i => i.TechnicianId == currentUserId.Value));
+                x.Indicators.Any(i => i.TechnicianId == currentUserId.Value) ||
+                trialAssigneeQueryable.Any(a => a.LaboratoryTaskId == x.Task.Id && a.UserId == currentUserId.Value));
         }
 
         var allTasks = taskQuery.ToList();
@@ -387,67 +392,11 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
     public async Task SaveResultsAsync(Guid laboratoryTaskId, SaveResultsInput input)
     {
         var task = await _laboratoryTaskRepository.GetAsync(laboratoryTaskId);
-        var currentUserId = CurrentUser.Id;
 
-        foreach (var result in input.Results)
-        {
-            var indicator = await _laboratoryTaskIndicatorRepository.GetAsync(result.IndicatorId);
-
-            // Validate: Only assigned technician, technical manager, or supporter can edit
-            if (!await CanEditIndicatorAsync(indicator, task, currentUserId))
-            {
-                throw new ForbiddenAccessException("Bạn không có quyền chỉnh sửa chỉ tiêu này");
-            }
-
-            // Validate: Cannot edit if already approved
-            if (indicator.ApprovalStatus == IndicatorApprovalStatus.Approved)
-            {
-                throw new Common.Exceptions.InvalidOperationException("Không thể chỉnh sửa chỉ tiêu đã được phê duyệt", "indicator");
-            }
-
-            // Validate: Cannot edit if customer cancelled (đồng bộ với UpdateIndicatorMethod/UnitAsync)
-            if (indicator.ApprovalStatus == IndicatorApprovalStatus.CustomerCancelled)
-            {
-                throw new Common.Exceptions.InvalidOperationException("Không thể chỉnh sửa chỉ tiêu đã bị hủy", "indicator");
-            }
-
-            // Note: Result now accepts both numeric values, formulas (2^2, 10^-3),
-            // unicode superscript (2², 10⁻³), and text values (Đạt, Không đạt, Âm tính)
-            // Text values will be auto-created in master data when submitting for approval
-
-            // Update indicator
-            // MethodId/Unit KHÔNG còn được ghi ở đây — đổi PP/ĐVT đi qua endpoint riêng
-            // UpdateIndicatorMethodAsync / UpdateIndicatorUnitAsync (PUT indicators/{id}/method|unit)
-            indicator.Result = result.Result;
-
-            // Chỉ update FreeTextNote nếu có giá trị mới được truyền vào
-            // Nếu result.Note là null thì giữ nguyên FreeTextNote hiện tại
-            if (result.Note != null)
-            {
-                indicator.FreeTextNote = result.Note;
-            }
-
-            // Update TestDate if provided
-            if (result.TestDate.HasValue)
-            {
-                indicator.TestDate = result.TestDate;
-            }
-
-            // Auto-set entry date when result is entered or testDate is set
-            if ((!string.IsNullOrWhiteSpace(result.Result) || result.TestDate.HasValue) && !indicator.EntryDate.HasValue)
-            {
-                indicator.EntryDate = DateTime.Now;
-                indicator.EnteredById = currentUserId;
-            }
-
-            await _laboratoryTaskIndicatorRepository.UpdateAsync(indicator);
-        }
-
-        // Update task status
-        await UpdateTaskStatusAsync(task);
-
-        // Update TestRequest status to InProgress when KTV sets testDate
-        await TryUpdateTestRequestToInProgressAsync(task.TestRequestId);
+        // Note: Result nhận cả số, công thức (2^2, 10^-3), superscript (2², 10⁻³) và chữ (Đạt, Âm tính...);
+        // chữ được tạo vào danh mục khi gửi duyệt. MethodId/Unit đổi qua endpoint riêng (PUT indicators/{id}/method|unit).
+        // KQ / ngày TN ghi vào mẫu thử rồi tính lại chỉ tiêu (xem TestingAppService.Trials.cs).
+        await SaveLegacyResultsViaTrialsAsync(task, input);
     }
 
     /// <summary>
@@ -565,7 +514,10 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                 continue;
             }
 
-            if (!canEditAllTaskIndicators && indicator.TechnicianId != currentUserId.Value)
+            if (!canEditAllTaskIndicators &&
+                indicator.TechnicianId != currentUserId.Value &&
+                !await TrialAssigneeRepository.AnyAsync(a =>
+                    a.LaboratoryTaskIndicatorId == indicator.Id && a.UserId == currentUserId.Value))
             {
                 continue;
             }
@@ -665,46 +617,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
     public async Task SubmitForApprovalAsync(Guid laboratoryTaskId, SubmitForApprovalInput input)
     {
         var task = await _laboratoryTaskRepository.GetAsync(laboratoryTaskId);
-        var currentUserId = CurrentUser.Id;
 
-        foreach (var indicatorId in input.IndicatorIds)
-        {
-            var indicator = await _laboratoryTaskIndicatorRepository.GetAsync(indicatorId);
-
-            // Validate: Only assigned technician, technical manager, or supporter can submit
-            if (!await CanEditIndicatorAsync(indicator, task, currentUserId))
-            {
-                throw new ForbiddenAccessException("Bạn không có quyền gửi duyệt chỉ tiêu này");
-            }
-
-            // Validate: Must have result
-            if (string.IsNullOrWhiteSpace(indicator.Result))
-            {
-                throw new ValidationException("result", "Vui lòng nhập kết quả trước khi gửi duyệt");
-            }
-
-            // Validate: Cannot submit if already approved
-            if (indicator.ApprovalStatus == IndicatorApprovalStatus.Approved)
-            {
-                continue; // Skip already approved
-            }
-
-            // Update status to Entered (waiting for approval)
-            indicator.ApprovalStatus = IndicatorApprovalStatus.Entered;
-            indicator.EntryDate = indicator.EntryDate ?? DateTime.Now;
-            indicator.EnteredById = indicator.EnteredById ?? currentUserId;
-
-            // Set TestDate on first result entry (when technician starts testing)
-            if (!indicator.TestDate.HasValue)
-            {
-                indicator.TestDate = DateTime.Now;
-            }
-
-            await _laboratoryTaskIndicatorRepository.UpdateAsync(indicator);
-        }
-
-        // Update task status
-        await UpdateTaskStatusAsync(task);
+        // Gửi mọi mẫu thử của người dùng còn sửa được; chưa có ngày TN thì lấy hôm nay (như cũ)
+        await SubmitLegacyViaTrialsAsync(task, input.IndicatorIds, _ => null, requireTestDate: false);
     }
 
     public async Task<List<RejectionHistoryDto>> GetRejectionHistoryAsync(Guid indicatorId)
@@ -845,8 +760,10 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             return true;
         }
 
-        // Assigned technician can edit
-        if (indicator.TechnicianId == currentUserId.Value)
+        // Assigned technician can edit (được giao ≥1 mẫu thử của chỉ tiêu)
+        if (indicator.TechnicianId == currentUserId.Value ||
+            await TrialAssigneeRepository.AnyAsync(a =>
+                a.LaboratoryTaskIndicatorId == indicator.Id && a.UserId == currentUserId.Value))
         {
             return true;
         }
@@ -922,13 +839,18 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         // Filter out parent indicators with children for counting
         var filteredIndicators = await FilterIndicatorsForStatusCalculationAsync(indicators);
+        var trialAssignees = await TrialAssigneeRepository.GetListAsync(a => a.LaboratoryTaskId == task.Id);
 
         // Tab "MyAssignments": Show only current user's data
         if (tabType == TestingTabType.MyAssignments && currentUserId.HasValue)
         {
-            // Loại trừ CustomerCancelled khỏi danh sách (từ filtered indicators)
+            var myTrialIndicatorIds = trialAssignees
+                .Where(a => a.UserId == currentUserId.Value)
+                .Select(a => a.LaboratoryTaskIndicatorId)
+                .ToHashSet();
+            // Chỉ tiêu của tôi = được giao chỉ tiêu hoặc ≥1 mẫu thử; loại trừ CustomerCancelled
             var userIndicators = filteredIndicators.Where(i =>
-                i.TechnicianId == currentUserId.Value &&
+                (i.TechnicianId == currentUserId.Value || myTrialIndicatorIds.Contains(i.Id)) &&
                 i.ApprovalStatus != IndicatorApprovalStatus.CustomerCancelled).ToList();
 
             // TotalIndicatorCount = count of user's active indicators only
@@ -961,6 +883,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             var technicianIds = indicators
                 .Where(i => i.TechnicianId.HasValue)
                 .Select(i => i.TechnicianId)
+                .Concat(trialAssignees.Select(a => (Guid?)a.UserId))
                 .Distinct()
                 .ToList();
 
@@ -990,7 +913,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
     private async Task<TestingDetailDto> MapToDetailDtoAsync(LaboratoryTask task, TestingTabType? viewMode = null)
     {
-        var allTaskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(x => x.LaboratoryTaskId == task.Id);
+        // Mẫu thử là nguồn gốc của KQ / người thực hiện: nạp 1 lần (đồng bộ số mẫu thử theo Số mẫu lấy)
+        var trialCtx = await TrialManager.LoadAsync(task.Id);
+        var allTaskIndicators = trialCtx.Indicators;
         var currentUserId = CurrentUser.Id;
         var isAdmin = CurrentUser.IsInRole(AppConstants.RoleAdmin);
 
@@ -1021,8 +946,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         if (viewMode == TestingTabType.MyAssignments && currentUserId.HasValue && !isAdmin && !isQLKT && !isSupporter)
         {
-            // Chỉ KTV mới filter theo TechnicianId khi viewMode = MyAssignments
-            taskIndicators = allTaskIndicators.Where(i => i.TechnicianId == currentUserId.Value).ToList();
+            // Chỉ KTV mới lọc chỉ tiêu của mình khi viewMode = MyAssignments (được giao ≥1 mẫu thử)
+            var myIndicatorIds = GetMyIndicatorIds(trialCtx, currentUserId.Value);
+            taskIndicators = allTaskIndicators.Where(i => myIndicatorIds.Contains(i.Id)).ToList();
         }
         else
         {
@@ -1060,6 +986,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         // Collect all user IDs needed for this DTO (batch fetch)
         var allUserIds = task.TechnicalManagerIds.Select(id => (Guid?)id).ToList();
         allUserIds.AddRange(taskIndicators.Select(i => i.TechnicianId));
+        var visibleIndicatorIds = taskIndicators.Select(i => i.Id).ToHashSet();
+        var trialAssigneeIds = trialCtx.Assignees
+            .Where(a => visibleIndicatorIds.Contains(a.LaboratoryTaskIndicatorId))
+            .Select(a => a.UserId)
+            .ToList();
+        allUserIds.AddRange(trialAssigneeIds.Select(id => (Guid?)id));
         var userNames = await _userNameProvider.GetUserNamesAsync(allUserIds);
 
         // Get technical manager names (nhiều QLKT → nối ", ")
@@ -1069,6 +1001,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var technicianIds = taskIndicators
             .Where(i => i.TechnicianId.HasValue)
             .Select(i => i.TechnicianId!.Value)
+            .Concat(trialAssigneeIds)
             .Distinct()
             .ToList();
 
@@ -1093,24 +1026,25 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         // Group indicators by sample
         var sampleGroups = new Dictionary<Guid, TestingSampleDto>();
+        var trialDtos = await TrialManager.BuildDtosAsync(trialCtx, await IsTrialManagerAsync(task));
 
         foreach (var taskIndicator in taskIndicators)
         {
-            var sampleIndicator = await _sampleIndicatorRepository.FindAsync(taskIndicator.TestRequestSampleIndicatorId);
-            if (sampleIndicator == null) continue;
+            if (!trialCtx.SampleIndicatorByTaskIndicatorId.TryGetValue(taskIndicator.Id, out var sampleIndicator)) continue;
 
             var sampleId = sampleIndicator.TestRequestSampleId;
 
             if (!sampleGroups.ContainsKey(sampleId))
             {
-                var sample = await _sampleRepository.FindAsync(sampleId);
+                var sample = trialCtx.SampleByTaskIndicatorId.GetValueOrDefault(taskIndicator.Id);
                 var sampleDto = new TestingSampleDto
                 {
                     SampleId = sampleId,
                     SampleCode = sample?.SampleCode,
                     SampleName = sample?.SampleName,
                     SampleQuantity = sample?.SampleQuantity,
-                    StatusText = sample?.StatusText
+                    StatusText = sample?.StatusText,
+                    TakenSampleCount = sample?.TakenSampleCount
                 };
 
                 // Load sample images from TestRequest (readonly)
@@ -1140,6 +1074,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                         FilePath = i.FilePath,
                         FileSize = i.FileSize,
                         ImageType = i.ImageType,
+                        TrialNo = i.TrialNo,
                         CreationTime = i.CreationTime,
                         CreatorId = i.CreatorId
                     }).ToList();
@@ -1156,6 +1091,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                         FilePath = i.FilePath,
                         FileSize = i.FileSize,
                         ImageType = i.ImageType,
+                        TrialNo = i.TrialNo,
                         CreationTime = i.CreationTime,
                         CreatorId = i.CreatorId
                     }).ToList();
@@ -1174,8 +1110,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             }
 
             // Map indicator (logic build DTO dùng chung với các endpoint update method/unit)
-            sampleGroups[sampleId].Indicators.Add(
-                await MapIndicatorToDtoAsync(taskIndicator, sampleIndicator, task, userNames));
+            var indicatorDto = await MapIndicatorToDtoAsync(taskIndicator, sampleIndicator, task, userNames);
+            ApplyTrialsToIndicatorDto(indicatorDto, taskIndicator, trialDtos);
+            sampleGroups[sampleId].Indicators.Add(indicatorDto);
         }
 
         dto.Samples = sampleGroups.Values.ToList();
@@ -1366,8 +1303,6 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
     /// </summary>
     public async Task CheckInIndicatorsAsync(Guid laboratoryTaskId, CheckInIndicatorsInput input)
     {
-        var currentUserId = CurrentUser.Id;
-
         var task = await _laboratoryTaskRepository.GetAsync(laboratoryTaskId);
         if (task == null)
         {
@@ -1379,61 +1314,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             throw new ValidationException("indicatorIds", "Vui lòng chọn ít nhất 1 chỉ tiêu");
         }
 
-        foreach (var indicatorId in input.IndicatorIds)
-        {
-            var indicator = await _laboratoryTaskIndicatorRepository.GetAsync(indicatorId);
-            if (indicator == null) continue;
-
-            // Kiểm tra quyền
-            if (!await CanEditIndicatorAsync(indicator, task, currentUserId))
-            {
-                continue;
-            }
-
-            // Chỉ check-in indicators có status phù hợp cho thử nghiệm:
-            // - Pending: chưa đánh giá hoặc QLKT đã chấp nhận
-            // - Rejected: QLKT từ chối kết quả, cần thử nghiệm lại
-            // - MethodChanged: KH đã đồng ý đổi PP, sẵn sàng thử nghiệm
-            // - AcceptedForTesting: QLKT đã chấp nhận thử nghiệm
-            var canCheckInStatuses = new[]
-            {
-                IndicatorApprovalStatus.Pending,
-                IndicatorApprovalStatus.Rejected,
-                IndicatorApprovalStatus.MethodChanged,
-                IndicatorApprovalStatus.AcceptedForTesting
-            };
-
-            if (!canCheckInStatuses.Contains(indicator.ApprovalStatus))
-            {
-                continue;
-            }
-
-            // Nếu đang bị từ chối kết quả, reset ApprovalStatus về Pending để thử nghiệm lại
-            if (indicator.ApprovalStatus == IndicatorApprovalStatus.Rejected)
-            {
-                indicator.ApprovalStatus = IndicatorApprovalStatus.Pending;
-                // Clear SubmitDate khi thử nghiệm lại
-                indicator.SubmitDate = null;
-            }
-
-            // Nếu là MethodChanged hoặc AcceptedForTesting, chuyển về Pending để bắt đầu TN
-            if (indicator.ApprovalStatus == IndicatorApprovalStatus.MethodChanged ||
-                indicator.ApprovalStatus == IndicatorApprovalStatus.AcceptedForTesting)
-            {
-                indicator.ApprovalStatus = IndicatorApprovalStatus.Pending;
-            }
-
-            // Set TestDate = ngày hiện tại (bắt đầu thử nghiệm)
-            indicator.TestDate = DateTime.Now;
-
-            await _laboratoryTaskIndicatorRepository.UpdateAsync(indicator);
-        }
-
-        // Update task status
-        await UpdateTaskStatusAsync(task);
-
-        // Update TestRequest status to InProgress when KTV checks in
-        await TryUpdateTestRequestToInProgressAsync(task.TestRequestId);
+        // Đặt ngày TN = hôm nay cho mẫu thử của người dùng chưa có ngày TN
+        await CheckInLegacyViaTrialsAsync(task, input);
     }
 
     /// <summary>
@@ -1483,8 +1365,6 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
     /// </summary>
     public async Task SubmitResultsAsync(Guid laboratoryTaskId, SubmitResultsInput input)
     {
-        var currentUserId = CurrentUser.Id;
-
         var task = await _laboratoryTaskRepository.GetAsync(laboratoryTaskId);
         if (task == null)
         {
@@ -1496,126 +1376,15 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             throw new ValidationException("indicators", "Vui lòng chọn ít nhất 1 chỉ tiêu");
         }
 
-        var errors = new List<string>();
-        var submittedIndicators = new List<LaboratoryTaskIndicator>();
-
-        // Fetch TẤT CẢ indicators của task một lần để:
-        // 1. Tránh multiple queries
-        // 2. Dùng để tính task status sau khi update
-        // 3. Tránh EF tracking issues khi re-fetch
-        var allTaskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(x => x.LaboratoryTaskId == laboratoryTaskId);
-        var indicatorMap = allTaskIndicators.ToDictionary(i => i.Id);
-
-        // Collect unique text values để tránh race condition khi batch submit có nhiều indicator với cùng text result
-        var textValuesToCreate = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var inputIndicatorIds = input.Indicators.Select(i => i.IndicatorId).ToHashSet();
-
-        foreach (var indicatorId in inputIndicatorIds)
-        {
-            if (indicatorMap.TryGetValue(indicatorId, out var indicator))
-            {
-                // Collect text values cần tạo (không phải numeric/formula)
-                if (!string.IsNullOrWhiteSpace(indicator.Result) && !IsNumericOrFormulaValue(indicator.Result))
-                {
-                    textValuesToCreate.Add(indicator.Result.Trim());
-                }
-            }
-        }
-
-        // Pre-create all unique text values TRƯỚC khi process indicators
-        // Điều này tránh race condition khi có nhiều indicator với cùng text value
-        foreach (var textValue in textValuesToCreate)
-        {
-            await _testResultValueAppService.GetOrCreateByNameAsync(textValue);
-        }
-
-        foreach (var indicatorInput in input.Indicators)
-        {
-            if (!indicatorMap.TryGetValue(indicatorInput.IndicatorId, out var indicator))
-            {
-                continue;
-            }
-
-            // Kiểm tra quyền
-            if (!await CanEditIndicatorAsync(indicator, task, currentUserId))
-            {
-                continue;
-            }
-
-            // Chỉ submit nếu status phù hợp (Pending, Rejected, Entered (cho phép gửi lại), hoặc các status cho phép thử nghiệm)
-            var allowedStatuses = new[]
-            {
-                IndicatorApprovalStatus.Pending,
-                IndicatorApprovalStatus.Rejected,
-                IndicatorApprovalStatus.MethodChanged,
-                IndicatorApprovalStatus.AcceptedForTesting,
-                IndicatorApprovalStatus.Entered // Cho phép TNV gửi lại kết quả khi đang chờ phê duyệt
-            };
-
-            if (!allowedStatuses.Contains(indicator.ApprovalStatus))
-            {
-                continue;
-            }
-
-            // Kiểm tra đã nhập kết quả
-            if (string.IsNullOrWhiteSpace(indicator.Result))
-            {
-                errors.Add($"Chỉ tiêu chưa có kết quả");
-                continue;
-            }
-
-            // Validate TestDate - bắt buộc
-            if (indicatorInput.TestDate == default)
-            {
-                errors.Add($"Vui lòng chọn ngày thử nghiệm");
-                continue;
-            }
-
-            // Text values đã được tạo ở trên, không cần gọi GetOrCreateByNameAsync nữa
-
-            // Set TestDate từ input
-            indicator.TestDate = indicatorInput.TestDate;
-
-            // Set SubmitDate và ApprovalStatus = Entered
-            indicator.SubmitDate = DateTime.Now;
-            indicator.EntryDate ??= DateTime.Now;
-            indicator.EnteredById ??= currentUserId;
-            indicator.ApprovalStatus = IndicatorApprovalStatus.Entered;
-
-            await _laboratoryTaskIndicatorRepository.UpdateAsync(indicator, autoSave: false);
-            submittedIndicators.Add(indicator);
-        }
-
-        if (errors.Any())
-        {
-            throw new ValidationException("indicators", string.Join("; ", errors.Distinct()));
-        }
-
-        if (!submittedIndicators.Any())
-        {
-            throw new ValidationException("indicators", "Không có chỉ tiêu nào được gửi duyệt");
-        }
-
-        // TODO: EXTERNAL-CONSUMPTION — remove after BA confirms
-        await NotifyExternalConsumptionAsync(submittedIndicators, task.Id);
-
-        // Update task status (sử dụng TẤT CẢ indicators đã cached, không fetch lại từ DB)
-        // allTaskIndicators đã được update trong memory nên sẽ có ApprovalStatus mới
-        var newTaskStatus = await CalculateTaskStatusFromIndicatorsAsync(allTaskIndicators);
-        if (newTaskStatus.HasValue && task.Status != newTaskStatus.Value)
-        {
-            task.Status = newTaskStatus.Value;
-            await _laboratoryTaskRepository.UpdateAsync(task, autoSave: false);
-        }
-
-        // Update TestRequest status to InProgress when KTV submits results
-        await TryUpdateTestRequestToInProgressAsync(task.TestRequestId);
-
-        // Notify QLKT about submitted results (Case 1 & 6)
-        if (task.TechnicalManagerIds.Count > 0 && submittedIndicators.Any())
-        {
-            await NotifyTechnicalManagerOnSubmitAsync(task, submittedIndicators);
-        }
+        // Ngày TN gửi kèm áp cho mọi mẫu thử của người dùng trong chỉ tiêu; gửi KQ theo mẫu thử
+        var testDateByIndicator = input.Indicators
+            .GroupBy(i => i.IndicatorId)
+            .ToDictionary(g => g.Key, g => g.First().TestDate);
+        await SubmitLegacyViaTrialsAsync(
+            task,
+            testDateByIndicator.Keys,
+            id => testDateByIndicator.TryGetValue(id, out var date) && date != default ? date : null,
+            requireTestDate: true);
     }
 
     /// <summary>
@@ -1844,26 +1613,38 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var task = await _laboratoryTaskRepository.GetAsync(laboratoryTaskId);
         var currentUserId = CurrentUser.Id;
 
-        // Validate: Chỉ KTV được assign hoặc QLKT được upload
+        // Validate: QLKT / người hỗ trợ, hoặc TNV được giao chỉ tiêu / mẫu thử của phiếu được upload
         var taskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(x => x.LaboratoryTaskId == laboratoryTaskId);
-        var hasPermission = (currentUserId.HasValue && task.TechnicalManagerIds.Contains(currentUserId.Value)) ||
-                           taskIndicators.Any(i => i.TechnicianId == currentUserId);
+        var hasPermission = currentUserId.HasValue &&
+                            (await IsTrialManagerAsync(task) ||
+                             taskIndicators.Any(i => i.TechnicianId == currentUserId) ||
+                             await TrialAssigneeRepository.AnyAsync(a =>
+                                 a.LaboratoryTaskId == laboratoryTaskId && a.UserId == currentUserId.Value));
 
         if (!hasPermission)
         {
             throw new ForbiddenAccessException("Bạn không có quyền upload hình ảnh cho mẫu này");
         }
 
-        // Validate: Max 5 images per type
+        // Validate: số thứ tự mẫu thử nằm trong Số mẫu lấy của mẫu
+        var sample = await _sampleRepository.FindAsync(input.SampleId);
+        var trialCount = SampleTrialManager.GetTargetTrialCount(sample);
+        if (input.TrialNo < 1 || input.TrialNo > trialCount)
+        {
+            throw new ValidationException("trialNo", $"Mẫu thử không hợp lệ (mẫu có {trialCount} mẫu thử)");
+        }
+
+        // Validate: Max 5 images per type (theo từng mẫu thử)
         var existingImages = await _sampleTestingImageRepository.GetListAsync(x =>
             x.LaboratoryTaskId == laboratoryTaskId &&
             x.SampleId == input.SampleId &&
-            x.ImageType == input.ImageType);
+            x.ImageType == input.ImageType &&
+            x.TrialNo == input.TrialNo);
 
         if (existingImages.Count >= 5)
         {
             var imageTypeName = input.ImageType == SampleTestingImageType.BeforeTesting ? "trước thử nghiệm" : "sau thử nghiệm";
-            throw new ValidationException("images", $"Đã đạt tối đa 5 hình ảnh {imageTypeName}");
+            throw new ValidationException("images", $"Đã đạt tối đa 5 hình ảnh {imageTypeName} cho mẫu thử này");
         }
 
         var image = new SampleTestingImage(
@@ -1875,7 +1656,10 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             filePath,
             fileSize,
             input.ImageType
-        );
+        )
+        {
+            TrialNo = input.TrialNo
+        };
 
         await _sampleTestingImageRepository.InsertAsync(image);
 
@@ -1888,6 +1672,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             FilePath = image.FilePath,
             FileSize = image.FileSize,
             ImageType = image.ImageType,
+            TrialNo = image.TrialNo,
             CreationTime = image.CreationTime,
             CreatorId = image.CreatorId
         };
@@ -1903,8 +1688,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var task = await _laboratoryTaskRepository.GetAsync(image.LaboratoryTaskId);
         var currentUserId = CurrentUser.Id;
 
-        // Validate: Chỉ người tạo hoặc QLKT được xóa
-        if (image.CreatorId != currentUserId && !(currentUserId.HasValue && task.TechnicalManagerIds.Contains(currentUserId.Value)))
+        // Validate: Chỉ người tạo hoặc QLKT / người hỗ trợ được xóa
+        if (image.CreatorId != currentUserId && !await IsTrialManagerAsync(task))
         {
             throw new ForbiddenAccessException("Bạn không có quyền xóa hình ảnh này");
         }
@@ -1918,14 +1703,16 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
     public async Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(
         Guid laboratoryTaskId,
         Guid sampleId,
-        SampleTestingImageType? imageType = null)
+        SampleTestingImageType? imageType = null,
+        int? trialNo = null)
     {
         var images = await _sampleTestingImageRepository.GetListAsync(x =>
             x.LaboratoryTaskId == laboratoryTaskId &&
             x.SampleId == sampleId &&
-            (!imageType.HasValue || x.ImageType == imageType.Value));
+            (!imageType.HasValue || x.ImageType == imageType.Value) &&
+            (!trialNo.HasValue || x.TrialNo == trialNo.Value));
 
-        return images.OrderBy(x => x.CreationTime).Select(x => new SampleTestingImageDto
+        return images.OrderBy(x => x.TrialNo).ThenBy(x => x.CreationTime).Select(x => new SampleTestingImageDto
         {
             Id = x.Id,
             SampleId = x.SampleId,
@@ -1934,6 +1721,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             FilePath = x.FilePath,
             FileSize = x.FileSize,
             ImageType = x.ImageType,
+            TrialNo = x.TrialNo,
             CreationTime = x.CreationTime,
             CreatorId = x.CreatorId
         }).ToList();
@@ -1966,8 +1754,11 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         // Validate: Chỉ KTV được assign cho indicator này hoặc QLKT mới được upload
-        var hasPermission = (currentUserId.HasValue && task.TechnicalManagerIds.Contains(currentUserId.Value)) ||
-                           indicator.TechnicianId == currentUserId;
+        var hasPermission = currentUserId.HasValue &&
+                            (task.TechnicalManagerIds.Contains(currentUserId.Value) ||
+                             indicator.TechnicianId == currentUserId ||
+                             await TrialAssigneeRepository.AnyAsync(a =>
+                                 a.LaboratoryTaskIndicatorId == indicator.Id && a.UserId == currentUserId.Value));
 
         if (!hasPermission)
         {
@@ -2098,7 +1889,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         // Kiểm tra quyền: phải là KTV được giao việc hoặc supporter
-        var isAssignedTechnician = taskIndicators.Any(ti => ti.TechnicianId == currentUserId);
+        var isAssignedTechnician = taskIndicators.Any(ti => ti.TechnicianId == currentUserId) ||
+                                   (currentUserId.HasValue && await TrialAssigneeRepository.AnyAsync(a =>
+                                       a.LaboratoryTaskId == laboratoryTaskId && a.UserId == currentUserId.Value));
         var supporters = await _supporterRepository.GetListAsync(x => x.LaboratoryTaskId == laboratoryTaskId);
         var isSupporter = supporters.Any(s => s.UserId == currentUserId);
 
@@ -2625,8 +2418,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         if (input.TechnicianIds != null && input.TechnicianIds.Any())
         {
-            var technicianIdSet = input.TechnicianIds.ToHashSet();
-            query = query.Where(x => x.TechnicianId.HasValue && technicianIdSet.Contains(x.TechnicianId.Value));
+            // TNV = người được gán chỉ tiêu (dữ liệu cũ) hoặc được phân công ít nhất 1 mẫu thử
+            var technicianIdSet = input.TechnicianIds.ToList();
+            var trialAssigneeQuery = await TrialAssigneeRepository.GetQueryableAsync();
+            query = query.Where(x =>
+                (x.TechnicianId.HasValue && technicianIdSet.Contains(x.TechnicianId.Value)) ||
+                trialAssigneeQuery.Any(a => a.LaboratoryTaskIndicatorId == x.LaboratoryTaskIndicatorId && technicianIdSet.Contains(a.UserId)));
         }
 
         if (input.Results != null && input.Results.Any())
@@ -2677,9 +2474,13 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         var items = GetItemsByContractPagination(allItems, input.SkipCount, input.MaxResultCount);
 
+        // TNV theo phân công mẫu thử
+        var trialAssigneeIds = await TrialAssigneeLookup.GetAssigneeIdsAsync(items.Select(x => x.LaboratoryTaskIndicatorId));
+
         // Resolve user names
         var userIds = items
             .SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId).Append(x.AssignedById))
+            .Concat(trialAssigneeIds.Values.SelectMany(ids => ids).Select(id => (Guid?)id))
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
             .Distinct()
@@ -2723,8 +2524,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             TestDate = x.TestDate,
             Result = x.Result,
             TechnicalManagerName = userNameMap.TechnicalManagerNameOf(x.AssignedById, x.TechnicalManagerIds),
-            TechnicianName = x.TechnicianId.HasValue && userNameMap.ContainsKey(x.TechnicianId.Value)
-                ? userNameMap[x.TechnicianId.Value] : null,
+            TechnicianName = SampleTrialAssigneeLookup.ResolveTechnicianNames(
+                x.LaboratoryTaskIndicatorId, x.TechnicianId, trialAssigneeIds, userNameMap),
             EntryDate = x.EntryDate,
             QlktApprovalDate = x.QlktApprovalDate,
             IndicatorApprovalStatus = x.IndicatorApprovalStatus,
@@ -2771,6 +2572,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                     select new
                     {
                         Result = li.Result,
+                        LaboratoryTaskIndicatorId = li.Id,
                         LaboratoryTaskId = lt.Id,
                         LaboratoryId = lt.LaboratoryId,
                         ContractNumber = tr.ContractNumber,
@@ -2860,8 +2662,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         if (input.TechnicianIds != null && input.TechnicianIds.Any())
         {
-            var technicianIdSet = input.TechnicianIds.ToHashSet();
-            query = query.Where(x => x.TechnicianId.HasValue && technicianIdSet.Contains(x.TechnicianId.Value));
+            // TNV = người được gán chỉ tiêu (dữ liệu cũ) hoặc được phân công ít nhất 1 mẫu thử
+            var technicianIdSet = input.TechnicianIds.ToList();
+            var trialAssigneeQuery = await TrialAssigneeRepository.GetQueryableAsync();
+            query = query.Where(x =>
+                (x.TechnicianId.HasValue && technicianIdSet.Contains(x.TechnicianId.Value)) ||
+                trialAssigneeQuery.Any(a => a.LaboratoryTaskIndicatorId == x.LaboratoryTaskIndicatorId && technicianIdSet.Contains(a.UserId)));
         }
 
         var allItems = query.ToList();
@@ -2920,6 +2726,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                     from qi in qiJoin.DefaultIfEmpty()
                     select new
                     {
+                        LaboratoryTaskIndicatorId = li.Id,
                         LaboratoryTaskId = lt.Id,
                         LaboratoryId = lt.LaboratoryId,
                         IndicatorApprovalStatus = li.ApprovalStatus,
@@ -2965,7 +2772,10 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         // Statistics reflect the current user's own assigned indicators only
         if (currentUserId.HasValue)
         {
-            query = query.Where(x => x.TechnicianId == currentUserId.Value);
+            var trialAssigneeQuery = await TrialAssigneeRepository.GetQueryableAsync();
+            query = query.Where(x =>
+                x.TechnicianId == currentUserId.Value ||
+                trialAssigneeQuery.Any(a => a.LaboratoryTaskIndicatorId == x.LaboratoryTaskIndicatorId && a.UserId == currentUserId.Value));
         }
 
         // Materialize and compute display status

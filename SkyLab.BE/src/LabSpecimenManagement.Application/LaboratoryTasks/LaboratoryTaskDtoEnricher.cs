@@ -28,6 +28,7 @@ public class LaboratoryTaskDtoEnricher : ITransientDependency
     private readonly IRepository<Note, Guid> _noteRepository;
     private readonly IRepository<SpecimenType, Guid> _specimenTypeRepository;
     private readonly IUserNameProvider _userNameProvider;
+    private readonly SampleTrialAssigneeLookup _trialAssigneeLookup;
 
     public LaboratoryTaskDtoEnricher(
         IRepository<TestRequest, Guid> testRequestRepository,
@@ -41,7 +42,8 @@ public class LaboratoryTaskDtoEnricher : ITransientDependency
         IRepository<TestMethod, Guid> testMethodRepository,
         IRepository<Note, Guid> noteRepository,
         IRepository<SpecimenType, Guid> specimenTypeRepository,
-        IUserNameProvider userNameProvider)
+        IUserNameProvider userNameProvider,
+        SampleTrialAssigneeLookup trialAssigneeLookup)
     {
         _testRequestRepository = testRequestRepository;
         _laboratoryRepository = laboratoryRepository;
@@ -55,6 +57,7 @@ public class LaboratoryTaskDtoEnricher : ITransientDependency
         _noteRepository = noteRepository;
         _specimenTypeRepository = specimenTypeRepository;
         _userNameProvider = userNameProvider;
+        _trialAssigneeLookup = trialAssigneeLookup;
     }
 
     /// <summary>
@@ -127,7 +130,11 @@ public class LaboratoryTaskDtoEnricher : ITransientDependency
         var testMethods = await LoadTestMethodsAsync(testMethodIds);
 
         // Get technician names
-        var technicianIds = taskIndicators.Where(i => i.TechnicianId.HasValue).Select(i => i.TechnicianId).ToList();
+        // TNV = người được phân công mẫu thử (dữ liệu cũ: TechnicianId)
+        var trialAssigneeIds = await _trialAssigneeLookup.GetAssigneeIdsAsync(taskIndicators.Select(i => i.Id));
+        var technicianIds = taskIndicators.Where(i => i.TechnicianId.HasValue).Select(i => i.TechnicianId)
+            .Concat(trialAssigneeIds.Values.SelectMany(ids => ids).Select(id => (Guid?)id))
+            .ToList();
         var technicianNames = await _userNameProvider.GetUserNamesAsync(technicianIds);
 
         // Batch load Master Data Notes
@@ -219,10 +226,8 @@ public class LaboratoryTaskDtoEnricher : ITransientDependency
             dto.SubContractCost = taskIndicator.SubContractCost;
 
             // Set technician name
-            if (taskIndicator.TechnicianId.HasValue && technicianNames.TryGetValue(taskIndicator.TechnicianId.Value, out var techName))
-            {
-                dto.TechnicianName = techName;
-            }
+            dto.TechnicianName = SampleTrialAssigneeLookup.ResolveTechnicianNames(
+                taskIndicator.Id, taskIndicator.TechnicianId, trialAssigneeIds, technicianNames);
 
             // Set Master Data Note Contents
             if (!string.IsNullOrEmpty(taskIndicator.MasterDataNoteIds))

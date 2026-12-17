@@ -774,6 +774,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                         lti.Unit,
                         lti.Result,
                         lt.TechnicalManagerIds,
+                        TaskIndicatorId = lti.Id,
                         lti.TechnicianId,
                         lti.EntryDate,
                         lti.ApprovalDate,
@@ -786,8 +787,13 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
 
         var raw = await AsyncExecuter.ToListAsync(query);
 
+        // TNV theo phân công mẫu thử
+        var trialAssigneeIds = await LazyServiceProvider.LazyGetRequiredService<SampleTrialAssigneeLookup>()
+            .GetAssigneeIdsAsync(raw.Select(x => x.TaskIndicatorId));
+
         var userNames = await LazyServiceProvider.LazyGetRequiredService<IUserNameProvider>()
-            .GetUserNamesAsync(raw.SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId)));
+            .GetUserNamesAsync(raw.SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId))
+                .Concat(trialAssigneeIds.Values.SelectMany(ids => ids).Select(id => (Guid?)id)));
         string? UserName(Guid? id) => id.HasValue ? userNames.GetValueOrDefault(id.Value) : null;
 
         return raw.Select(x => new SampleReceiptLogRow
@@ -806,7 +812,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
             Unit = x.Unit,
             Result = x.Result,
             TechnicalManagerName = userNames.JoinNames(x.TechnicalManagerIds),
-            TechnicianName = UserName(x.TechnicianId),
+            TechnicianName = SampleTrialAssigneeLookup.ResolveTechnicianNames(x.TaskIndicatorId, x.TechnicianId, trialAssigneeIds, userNames),
             EntryDate = x.EntryDate,
             ApprovalDate = x.ApprovalDate,
             Status = SampleReceiptLogSheet.GetStatusLabel(LaboratoryTaskAppService.MapQLKTDisplayStatus(
@@ -1132,12 +1138,19 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                         IsReportPublished      = qi != null && qi.IsPrinted,
                         TechnicianId           = li != null ? (Guid?)li.TechnicianId : null,
                         MethodId               = li != null ? (Guid?)li.MethodId      : null,
+                        TaskIndicatorId        = li != null ? (Guid?)li.Id            : null,
                     };
 
         var rawData = await AsyncExecuter.ToListAsync(query);
         var technicalManagerNames = await LazyServiceProvider.LazyGetRequiredService<IUserNameProvider>()
             .GetUserNamesAsync(rawData.Where(x => x.TechnicalManagerIds != null)
                 .SelectMany(x => x.TechnicalManagerIds!).Select(id => (Guid?)id));
+
+        // TNV theo phân công mẫu thử
+        var trialAssigneeIds = await LazyServiceProvider.LazyGetRequiredService<SampleTrialAssigneeLookup>()
+            .GetAssigneeIdsAsync(rawData.Where(x => x.TaskIndicatorId.HasValue).Select(x => x.TaskIndicatorId!.Value));
+        var trialAssigneeNames = await LazyServiceProvider.LazyGetRequiredService<IUserNameProvider>()
+            .GetUserNamesAsync(trialAssigneeIds.Values.SelectMany(ids => ids).Select(id => (Guid?)id));
 
         var taskDateRanges = rawData
             .Where(x => x.LaboratoryTaskId.HasValue && x.TestDate.HasValue)
@@ -1181,7 +1194,9 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                 DVT            = StripHtml(x.Unit ?? ""),
                 KetQua         = x.Result ?? "",
                 QLKyThuat      = technicalManagerNames.JoinNames(x.TechnicalManagerIds) ?? "",
-                KyThuat        = x.TechnicianName ?? "",
+                KyThuat        = (x.TaskIndicatorId.HasValue && trialAssigneeIds.ContainsKey(x.TaskIndicatorId.Value)
+                                    ? SampleTrialAssigneeLookup.ResolveTechnicianNames(x.TaskIndicatorId.Value, null, trialAssigneeIds, trialAssigneeNames)
+                                    : x.TechnicianName) ?? "",
                 NgayNhap       = x.EntryDate.HasValue    ? x.EntryDate.Value.ToString("dd/MM/yyyy")    : "",
                 NgayQLDuyet    = x.ApprovalDate.HasValue ? x.ApprovalDate.Value.ToString("dd/MM/yyyy") : "",
                 TinhTrang      = GetStatusLabel(status),

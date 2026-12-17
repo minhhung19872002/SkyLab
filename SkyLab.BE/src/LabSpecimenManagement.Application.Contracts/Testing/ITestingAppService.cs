@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.QualityManagement;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
@@ -66,6 +67,16 @@ public interface ITestingAppService : IApplicationService
     Task SubmitResultsAsync(Guid laboratoryTaskId, SubmitResultsInput input);
 
     /// <summary>
+    /// Lưu KQ / ngày TN / ghi chú theo mẫu thử. Trả về các chỉ tiêu bị ảnh hưởng (đã tính lại KQ).
+    /// </summary>
+    Task<List<TestingIndicatorDto>> SaveTrialResultsAsync(Guid laboratoryTaskId, SaveSampleTrialResultsDto input);
+
+    /// <summary>
+    /// Gửi KQ các mẫu thử cho QLKT duyệt. Trả về các chỉ tiêu bị ảnh hưởng.
+    /// </summary>
+    Task<List<TestingIndicatorDto>> SubmitTrialResultsAsync(Guid laboratoryTaskId, SubmitSampleTrialsDto input);
+
+    /// <summary>
     /// Upload sample testing image (before/after testing)
     /// </summary>
     Task<SampleTestingImageDto> UploadSampleTestingImageAsync(Guid laboratoryTaskId, UploadSampleTestingImageInput input, string fileId, string fileName, string filePath, long fileSize);
@@ -78,7 +89,7 @@ public interface ITestingAppService : IApplicationService
     /// <summary>
     /// Get sample testing images
     /// </summary>
-    Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(Guid laboratoryTaskId, Guid sampleId, SampleTestingImageType? imageType = null);
+    Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(Guid laboratoryTaskId, Guid sampleId, SampleTestingImageType? imageType = null, int? trialNo = null);
 
     /// <summary>
     /// Upload indicator image

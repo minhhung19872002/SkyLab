@@ -75,6 +75,9 @@ public class TechnicianWorkDto
     public int RejectedCount { get; set; }
     public int ApprovedCount { get; set; }
     public int TotalCount { get; set; }
+
+    /// <summary>Số mẫu thử được phân công (chỉ tiêu tính 1 lần nếu được phân công ≥1 mẫu thử)</summary>
+    public int TrialCount { get; set; }
 }
 
 public class DepartmentWorkAssignmentDto

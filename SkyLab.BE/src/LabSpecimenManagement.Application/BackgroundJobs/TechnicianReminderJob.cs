@@ -8,6 +8,7 @@ using LabSpecimenManagement.TestRequests;
 using Microsoft.Extensions.Logging;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Linq;
 using Volo.Abp.Uow;
 
 namespace LabSpecimenManagement.BackgroundJobs;
@@ -23,6 +24,9 @@ public class TechnicianReminderJob : ITransientDependency
     private readonly IRepository<LaboratoryTask, Guid> _laboratoryTaskRepository;
     private readonly IRepository<LaboratoryTaskIndicator, Guid> _laboratoryTaskIndicatorRepository;
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;
+    private readonly IRepository<LaboratoryTaskIndicatorTrial, Guid> _trialRepository;
+    private readonly IRepository<LaboratoryTaskIndicatorTrialAssignee, Guid> _trialAssigneeRepository;
+    private readonly IAsyncQueryableExecuter AsyncExecuter;
     private readonly INotificationCreator _notificationCreator;
     private readonly ILogger<TechnicianReminderJob> _logger;
 
@@ -30,19 +34,25 @@ public class TechnicianReminderJob : ITransientDependency
         IRepository<LaboratoryTask, Guid> laboratoryTaskRepository,
         IRepository<LaboratoryTaskIndicator, Guid> laboratoryTaskIndicatorRepository,
         IRepository<TestRequest, Guid> testRequestRepository,
+        IRepository<LaboratoryTaskIndicatorTrial, Guid> trialRepository,
+        IRepository<LaboratoryTaskIndicatorTrialAssignee, Guid> trialAssigneeRepository,
+        IAsyncQueryableExecuter asyncExecuter,
         INotificationCreator notificationCreator,
         ILogger<TechnicianReminderJob> logger)
     {
         _laboratoryTaskRepository = laboratoryTaskRepository;
         _laboratoryTaskIndicatorRepository = laboratoryTaskIndicatorRepository;
         _testRequestRepository = testRequestRepository;
+        _trialRepository = trialRepository;
+        _trialAssigneeRepository = trialAssigneeRepository;
+        AsyncExecuter = asyncExecuter;
         _notificationCreator = notificationCreator;
         _logger = logger;
     }
 
     /// <summary>
     /// Case 3 KTV: Gửi thông báo nhắc nhở chỉ tiêu chưa thực hiện >= 2 ngày
-    /// - Điều kiện: AssignedDate >= 2 ngày trước VÀ ApprovalStatus = Pending (chưa nhập kết quả)
+    /// - Điều kiện: được phân công mẫu thử >= 2 ngày trước VÀ mẫu thử chưa gửi KQ (dữ liệu cũ: TechnicianId + AssignedDate)
     /// - Spam hàng ngày cho đến khi tất cả chỉ tiêu không còn trạng thái "Cần làm"
     /// - Gửi riêng biệt cho từng hợp đồng
     /// </summary>
@@ -56,27 +66,45 @@ public class TechnicianReminderJob : ITransientDependency
 
         try
         {
-            // Lấy tất cả LaboratoryTaskIndicator:
-            // - Đã được gán KTV (TechnicianId != null)
-            // - Đã gán >= 2 ngày (AssignedDate <= threshold)
-            // - Chưa nhập kết quả (ApprovalStatus = Pending)
-            var allIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
-                ti => ti.TechnicianId.HasValue &&
+            // Nguồn 1 — mẫu thử: TNV được phân công mẫu thử >= 2 ngày, mẫu thử chưa gửi KQ
+            var assigneeQueryable = await _trialAssigneeRepository.GetQueryableAsync();
+            var trialQueryable = await _trialRepository.GetQueryableAsync();
+            var indicatorQueryable = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
+            var trialPending = await AsyncExecuter.ToListAsync(
+                from a in assigneeQueryable
+                join t in trialQueryable on a.TrialId equals t.Id
+                join ti in indicatorQueryable on a.LaboratoryTaskIndicatorId equals ti.Id
+                where a.AssignedDate.Date <= threshold &&
+                      t.Status == SampleTrialStatus.Pending &&
+                      ti.ApprovalStatus == IndicatorApprovalStatus.Pending
+                select new { a.UserId, ti.LaboratoryTaskId, IndicatorId = ti.Id });
+
+            // Nguồn 2 — dữ liệu cũ: chỉ tiêu gán KTV trực tiếp, chưa có phân công mẫu thử
+            var legacyPending = await AsyncExecuter.ToListAsync(
+                from ti in indicatorQueryable
+                where ti.TechnicianId.HasValue &&
                       ti.AssignedDate.HasValue &&
                       ti.AssignedDate.Value.Date <= threshold &&
-                      ti.ApprovalStatus == IndicatorApprovalStatus.Pending);
+                      ti.ApprovalStatus == IndicatorApprovalStatus.Pending &&
+                      !assigneeQueryable.Any(a => a.LaboratoryTaskIndicatorId == ti.Id)
+                select new { UserId = ti.TechnicianId!.Value, ti.LaboratoryTaskId, IndicatorId = ti.Id });
 
-            _logger.LogInformation("Found {Count} pending indicators that need reminder (assigned >= 2 days ago)", allIndicators.Count);
+            var pendingItems = trialPending.Concat(legacyPending)
+                .Select(x => (x.UserId, x.LaboratoryTaskId, x.IndicatorId))
+                .Distinct()
+                .ToList();
 
-            if (!allIndicators.Any())
+            _logger.LogInformation("Found {Count} pending (KTV × indicator) items that need reminder (assigned >= 2 days ago)", pendingItems.Count);
+
+            if (!pendingItems.Any())
             {
                 _logger.LogInformation("TechnicianReminderJob: No pending indicators found, skipping...");
                 return;
             }
 
-            // Group by TechnicianId and TestRequestId (gửi riêng biệt cho từng hợp đồng)
-            var indicatorsByTechnicianAndContract = allIndicators
-                .GroupBy(ti => new { ti.TechnicianId!.Value, ti.LaboratoryTaskId })
+            // Group by KTV and LaboratoryTask (gửi riêng biệt cho từng hợp đồng)
+            var indicatorsByTechnicianAndContract = pendingItems
+                .GroupBy(x => new { Value = x.UserId, x.LaboratoryTaskId })
                 .ToList();
 
             // Get all LaboratoryTasks to map to TestRequestId
@@ -85,7 +113,7 @@ public class TechnicianReminderJob : ITransientDependency
             var taskDict = tasks.ToDictionary(t => t.Id);
 
             // Regroup by TechnicianId and TestRequestId
-            var groupedNotifications = new Dictionary<(Guid TechnicianId, Guid TestRequestId), List<LaboratoryTaskIndicator>>();
+            var groupedNotifications = new Dictionary<(Guid TechnicianId, Guid TestRequestId), List<(Guid UserId, Guid LaboratoryTaskId, Guid IndicatorId)>>();
 
             foreach (var group in indicatorsByTechnicianAndContract)
             {
@@ -95,7 +123,7 @@ public class TechnicianReminderJob : ITransientDependency
                 var key = (group.Key.Value, task.TestRequestId);
                 if (!groupedNotifications.ContainsKey(key))
                 {
-                    groupedNotifications[key] = new List<LaboratoryTaskIndicator>();
+                    groupedNotifications[key] = new List<(Guid UserId, Guid LaboratoryTaskId, Guid IndicatorId)>();
                 }
                 groupedNotifications[key].AddRange(group);
             }
@@ -113,7 +141,7 @@ public class TechnicianReminderJob : ITransientDependency
                     var contractNumber = testRequest?.ContractNumber ?? "";
 
                     // Get the first laboratoryTaskId for navigation (since indicators may span multiple tasks)
-                    var laboratoryTaskId = pendingIndicators.FirstOrDefault()?.LaboratoryTaskId ?? Guid.Empty;
+                    var laboratoryTaskId = pendingIndicators.Count > 0 ? pendingIndicators[0].LaboratoryTaskId : Guid.Empty;
 
                     await _notificationCreator.NotifyPendingIndicatorReminderAsync(
                         technicianId,

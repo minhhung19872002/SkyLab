@@ -127,4 +127,7 @@ public class UploadSampleTestingImageInput
     /// Loại hình ảnh (Before/After)
     /// </summary>
     public SampleTestingImageType ImageType { get; set; }
+
+    /// <summary>Số thứ tự mẫu thử trong mẫu (mặc định 1)</summary>
+    public int TrialNo { get; set; } = 1;
 }

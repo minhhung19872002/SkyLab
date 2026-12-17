@@ -3,7 +3,7 @@ import { Card, Row, Col, Typography, Tooltip } from "antd";
 import { TestingDetailDto, TestingSampleDto } from "../../../../types/testing";
 import { formatDateVN } from "../../../../utils/formatters";
 import { ColumnVisibilitySelector } from "../../../../components/common";
-import { INDICATOR_COLUMN_OPTIONS } from "../IndicatorEditTable";
+import { INDICATOR_COLUMN_OPTIONS } from "../SampleTrials/utils";
 
 const { Title, Text } = Typography;
 const MAX_SAMPLES_SHOWN = 2;

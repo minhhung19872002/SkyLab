@@ -477,7 +477,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         // Số thử nghiệm viên theo phòng ban: cùng tiêu chí với dropdown QLKT giao việc — theo chức vụ trên dòng phân công
         // chi nhánh (tên nhóm quyền do từng chi nhánh tự đặt nên không dùng được), chỉ tính user đang hoạt động.
         // Phòng ban thuộc riêng 1 chi nhánh → group theo DepartmentId là đã tách theo chi nhánh.
-        var technicianPositions = LabSpecimenManagement.Branches.BranchConsts.TechnicianPositions;
+        var technicianPositions = LabSpecimenManagement.Branches.BranchConsts.TechnicianPositions.ToList(); // List (không dùng array): C# 14 bind array.Contains sang ReadOnlySpan → EF Core không dịch được
         var assignmentRepository = LazyServiceProvider.LazyGetRequiredService<IRepository<LabSpecimenManagement.Branches.UserBranchAssignment, Guid>>();
         var assignmentQuery = await assignmentRepository.GetQueryableAsync();
         var techAssignments = await AsyncExecuter.ToListAsync(assignmentQuery
@@ -532,6 +532,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
             select new
             {
                 t.LaboratoryId,
+                TaskIndicatorId = ti.Id,
                 ti.TechnicianId,
                 ti.ApprovalStatus,
                 ti.TestDate,
@@ -547,9 +548,51 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
 
         labs = labs.Where(l => !l.IsDeleted || indicators.Any(x => x.LaboratoryId == l.Id)).ToList();
 
-        var techIds = indicators
-            .Where(x => x.TechnicianId.HasValue)
-            .Select(x => x.TechnicianId!.Value)
+        // Phân công theo mẫu thử: 1 người tính 1 chỉ tiêu nếu được phân công ≥1 mẫu thử, kèm số mẫu thử.
+        // Chỉ tiêu chưa có phân công mẫu thử (chưa sinh mẫu thử) thì dùng TechnicianId như cũ.
+        var trialQuery = await LazyServiceProvider.LazyGetRequiredService<IRepository<LaboratoryTaskIndicatorTrial, Guid>>().GetQueryableAsync();
+        var trialAssigneeQuery = await LazyServiceProvider.LazyGetRequiredService<IRepository<LaboratoryTaskIndicatorTrialAssignee, Guid>>().GetQueryableAsync();
+        var trialCountByIndicator = new Dictionary<Guid, int>();
+        var assigneesByIndicator = new Dictionary<Guid, List<(Guid UserId, Guid TrialId)>>();
+        foreach (var chunk in indicators.Select(x => x.TaskIndicatorId).Distinct().Chunk(2000))
+        {
+            var chunkIds = chunk.ToList();
+            var trialCounts = await AsyncExecuter.ToListAsync(trialQuery
+                .Where(tr => chunkIds.Contains(tr.LaboratoryTaskIndicatorId))
+                .GroupBy(tr => tr.LaboratoryTaskIndicatorId)
+                .Select(g => new { IndicatorId = g.Key, Count = g.Count() }));
+            foreach (var c in trialCounts) trialCountByIndicator[c.IndicatorId] = c.Count;
+
+            var assigneeRows = await AsyncExecuter.ToListAsync(trialAssigneeQuery
+                .Where(a => chunkIds.Contains(a.LaboratoryTaskIndicatorId))
+                .Select(a => new { a.LaboratoryTaskIndicatorId, a.UserId, a.TrialId }));
+            foreach (var g in assigneeRows.GroupBy(a => a.LaboratoryTaskIndicatorId))
+                assigneesByIndicator[g.Key] = g.Select(a => (a.UserId, a.TrialId)).ToList();
+        }
+
+        // Mỗi dòng = (chỉ tiêu, người, số mẫu thử của người đó); UserId = Guid.Empty → chưa phân công
+        var workRows = indicators
+            .SelectMany(x => assigneesByIndicator.TryGetValue(x.TaskIndicatorId, out var assignees) && assignees.Count > 0
+                ? assignees.GroupBy(a => a.UserId).Select(g => new
+                {
+                    Indicator = x,
+                    UserId = g.Key,
+                    Trials = g.Select(a => a.TrialId).Distinct().Count()
+                })
+                : new[]
+                {
+                    new
+                    {
+                        Indicator = x,
+                        UserId = x.TechnicianId ?? Guid.Empty,
+                        Trials = trialCountByIndicator.TryGetValue(x.TaskIndicatorId, out var trialCount) ? trialCount : 1
+                    }
+                })
+            .ToList();
+
+        var techIds = workRows
+            .Where(x => x.UserId != Guid.Empty)
+            .Select(x => x.UserId)
             .Distinct()
             .ToList();
 
@@ -566,15 +609,17 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         {
             var labInds = indicators.Where(x => x.LaboratoryId == lab.Id).ToList();
 
-            var grouped = labInds
-                .GroupBy(x => x.TechnicianId ?? Guid.Empty)
+            var grouped = workRows
+                .Where(x => x.Indicator.LaboratoryId == lab.Id)
+                .GroupBy(x => x.UserId)
                 .Select(g =>
                 {
                     var techName = g.Key == Guid.Empty
                         ? "Chưa phân công"
                         : techUsers.TryGetValue(g.Key, out var name) ? name : "Không xác định";
 
-                    var items = g.ToList();
+                    var items = g.Select(x => x.Indicator).ToList();
+                    var trialTotal = g.Sum(x => x.Trials);
                     return new TechnicianWorkDto
                     {
                         TechnicianId = g.Key,
@@ -591,7 +636,8 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
                             x.ApprovalStatus == IndicatorApprovalStatus.Rejected),
                         ApprovedCount = items.Count(x =>
                             x.ApprovalStatus == IndicatorApprovalStatus.Approved),
-                        TotalCount = items.Count
+                        TotalCount = items.Count,
+                        TrialCount = trialTotal
                     };
                 })
                 .OrderByDescending(x => x.TotalCount)

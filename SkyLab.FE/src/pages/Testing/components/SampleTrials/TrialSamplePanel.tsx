@@ -1,0 +1,115 @@
+import React from "react";
+import { Button, Space, Tag, Typography } from "antd";
+import { PictureOutlined, SendOutlined } from "../../../../components/common/Icon";
+import AsyncSubmitButton from "../../../../components/common/AsyncSubmitButton";
+import { SampleTrialDto } from "../../../../types/laboratoryTask";
+import { TestingSampleDto } from "../../../../types/testing";
+import SampleImagesDisplay from "../SampleImagesDisplay";
+import TrialIndicatorTable, { TrialIndicatorTableProps } from "./TrialIndicatorTable";
+import { getTrialTnvState, isTrialSendable, sampleTrials } from "./utils";
+
+const { Text } = Typography;
+
+/** Trạng thái tổng của mẫu theo các mẫu thử */
+const sampleStateTag = (trials: SampleTrialDto[]) => {
+  if (trials.length === 0) return null;
+  const states = trials.map(getTrialTnvState);
+  if (states.every((s) => s === "ok")) return <Tag color="success">Đã duyệt KQ</Tag>;
+  if (states.includes("rej")) return <Tag color="error">Có KQ bị từ chối</Tag>;
+  if (states.every((s) => s === "sent" || s === "ok")) return <Tag color="orange">Đã gửi KQ</Tag>;
+  if (states.some((s) => s !== "todo")) return <Tag color="processing">Đang thử nghiệm</Tag>;
+  return <Tag>Chưa thử nghiệm</Tag>;
+};
+
+export interface TrialSamplePanelHeaderProps {
+  sample: TestingSampleDto;
+  selectedTrialIds: string[];
+  reopenedTrialIds: Set<string>;
+  canPerformActions: boolean;
+  onOpenImages: (sampleId: string) => void;
+  /** Handler tự try/catch, không ném lỗi */
+  onSubmitTrials: (trialIds: string[]) => Promise<void>;
+}
+
+export const TrialSamplePanelHeader = React.memo<TrialSamplePanelHeaderProps>(function TrialSamplePanelHeader({
+  sample,
+  selectedTrialIds,
+  reopenedTrialIds,
+  canPerformActions,
+  onOpenImages,
+  onSubmitTrials,
+}) {
+  const trials = sampleTrials(sample);
+  const selectedSet = new Set(selectedTrialIds);
+  const sendableSelected = trials
+    .filter((t) => selectedSet.has(t.id) && isTrialSendable(t, canPerformActions, reopenedTrialIds.has(t.id)))
+    .map((t) => t.id);
+  const imageCount = (sample.beforeTestingImages?.length ?? 0) + (sample.afterTestingImages?.length ?? 0);
+
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, width: "100%" }}>
+      <Space wrap size={8}>
+        <Tag
+          style={{
+            margin: 0,
+            borderRadius: 100,
+            padding: "0 10px",
+            background: "#fff",
+            borderColor: "#d9d9d9",
+            color: "#1677ff",
+          }}
+        >
+          {sample.sampleCode || "-"}
+        </Tag>
+        {sample.sampleName && <Text>{sample.sampleName}</Text>}
+        <Text type="secondary" style={{ fontWeight: 400 }}>
+          ({sample.indicators.length} chỉ tiêu - {trials.length} mẫu thử)
+        </Text>
+        {sampleStateTag(trials)}
+      </Space>
+      <Space size={8} onClick={(e) => e.stopPropagation()}>
+        <Button size="small" icon={<PictureOutlined />} onClick={() => onOpenImages(sample.sampleId)}>
+          Hình trước / sau TN{imageCount > 0 ? ` (${imageCount})` : ""}
+        </Button>
+        {canPerformActions && sendableSelected.length > 0 && (
+          <AsyncSubmitButton
+            size="small"
+            icon={<SendOutlined />}
+            label={`Gửi KQ (${sendableSelected.length})`}
+            onSubmit={() => onSubmitTrials(sendableSelected)}
+          />
+        )}
+      </Space>
+    </div>
+  );
+});
+
+/** Thân panel của 1 mẫu: thông tin mẫu + hình mẫu từ phiếu + bảng chỉ tiêu / mẫu thử */
+export const TrialSamplePanelContent = React.memo<TrialIndicatorTableProps>(function TrialSamplePanelContent(props) {
+  const { sample } = props;
+  const hasInfo = sample.sampleQuantity || sample.statusText || sample.sampleImages?.length > 0;
+  return (
+    <>
+      {hasInfo && (
+        <div style={{ padding: "4px 12px 12px", display: "flex", gap: 32, alignItems: "flex-start", flexWrap: "wrap" }}>
+          {sample.sampleImages?.length > 0 && <SampleImagesDisplay images={sample.sampleImages} title="Hình mẫu" />}
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {sample.sampleQuantity && (
+              <Text>
+                <Text type="secondary">Lượng mẫu gửi: </Text>
+                {sample.sampleQuantity}
+              </Text>
+            )}
+            {sample.statusText && (
+              <Text>
+                <Text type="secondary">Tình trạng mẫu: </Text>
+                {sample.statusText}
+              </Text>
+            )}
+          </div>
+        </div>
+      )}
+      <TrialIndicatorTable {...props} />
+    </>
+  );
+});

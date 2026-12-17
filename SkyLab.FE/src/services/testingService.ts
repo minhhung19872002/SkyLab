@@ -2,6 +2,7 @@ import api from './api';
 import {
   TestingDetailDto,
   TestingIndicatorDto,
+  SaveSampleTrialResultItemDto,
   GetTestingListInput,
   PagedTestingResult,
   SaveResultsInput,
@@ -212,6 +213,30 @@ export const testingService = {
   },
 
   /**
+   * Lưu KQ / ngày TN / ghi chú theo mẫu thử (ghi đè cả 3 giá trị mỗi dòng).
+   * Sửa KQ / ngày TN của mẫu thử đã gửi → BE đưa về chưa gửi. Trả về chỉ tiêu (kèm mẫu thử) bị ảnh hưởng.
+   */
+  saveTrialResults: async (
+    taskId: string,
+    items: SaveSampleTrialResultItemDto[]
+  ): Promise<TestingIndicatorDto[]> => {
+    const response = await api.post<TestingIndicatorDto[]>(
+      `${BASE_URL}/${taskId}/trials/save-results`,
+      { items }
+    );
+    return response.data;
+  },
+
+  /** Gửi KQ các mẫu thử cho QLKT duyệt (mẫu thử phải có KQ + ngày TN) */
+  submitTrialResults: async (taskId: string, trialIds: string[]): Promise<TestingIndicatorDto[]> => {
+    const response = await api.post<TestingIndicatorDto[]>(
+      `${BASE_URL}/${taskId}/trials/submit`,
+      { trialIds }
+    );
+    return response.data;
+  },
+
+  /**
    * KTV cập nhật đơn vị tính cho 1 chỉ tiêu (BE chặn chỉ tiêu đã duyệt/đã hủy)
    */
   updateIndicatorUnit: async (indicatorId: string, unit: string | null): Promise<TestingIndicatorDto> => {
@@ -261,7 +286,8 @@ export const testingService = {
     taskId: string,
     sampleId: string,
     imageType: SampleTestingImageType,
-    file: File
+    file: File,
+    trialNo: number = 1
   ): Promise<SampleTestingImageDto> => {
     const formData = new FormData();
     formData.append('file', file);
@@ -269,7 +295,7 @@ export const testingService = {
       `${BASE_URL}/${taskId}/samples/${sampleId}/images`,
       formData,
       {
-        params: { imageType },
+        params: { imageType, trialNo },
         headers: { 'Content-Type': 'multipart/form-data' }
       }
     );
@@ -283,7 +309,8 @@ export const testingService = {
     taskId: string,
     sampleId: string,
     imageType: SampleTestingImageType,
-    files: File[]
+    files: File[],
+    trialNo: number = 1
   ): Promise<SampleTestingImageDto[]> => {
     const formData = new FormData();
     files.forEach(file => formData.append('files', file));
@@ -291,7 +318,7 @@ export const testingService = {
       `${BASE_URL}/${taskId}/samples/${sampleId}/images/batch`,
       formData,
       {
-        params: { imageType },
+        params: { imageType, trialNo },
         headers: { 'Content-Type': 'multipart/form-data' }
       }
     );
@@ -311,10 +338,12 @@ export const testingService = {
   getSampleTestingImages: async (
     taskId: string,
     sampleId: string,
-    imageType?: SampleTestingImageType
+    imageType?: SampleTestingImageType,
+    trialNo?: number
   ): Promise<SampleTestingImageDto[]> => {
     const params: Record<string, any> = {};
     if (imageType !== undefined) params.imageType = imageType;
+    if (trialNo !== undefined) params.trialNo = trialNo;
     const response = await api.get<SampleTestingImageDto[]>(
       `${BASE_URL}/${taskId}/samples/${sampleId}/images`,
       { params }

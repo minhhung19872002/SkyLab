@@ -27,6 +27,9 @@ namespace LabSpecimenManagement.QualityManagement;
 [Authorize]
 public partial class QualityManagementAppService : ApplicationService, IQualityManagementAppService
 {
+    private SampleTrialManager TrialManager => LazyServiceProvider.LazyGetRequiredService<SampleTrialManager>();
+    private SampleTrialAssigneeLookup TrialAssigneeLookup => LazyServiceProvider.LazyGetRequiredService<SampleTrialAssigneeLookup>();
+
     private readonly IRepository<QualityManagementTask, Guid> _taskRepository;
     private readonly IRepository<QualityManagementIndicator, Guid> _indicatorRepository;
     private readonly IRepository<QualityIndicatorStatusHistory, Guid> _historyRepository;
@@ -442,6 +445,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         labIndicator.IsSentToQuality = false; // Reset để QLKT có thể gửi lại sau khi KTV sửa
         labIndicator.IsRejectedByQuality = true;
         await _laboratoryTaskIndicatorRepository.UpdateAsync(labIndicator);
+        // Mọi mẫu thử của chỉ tiêu cũng bị từ chối (QLCL) → QLKT xử lý lại
+        await TrialManager.RejectByQualityAsync(labIndicator.Id, reason);
 
         // Add to rejection history
         await _rejectionHistoryRepository.InsertAsync(new IndicatorRejectionHistory(
@@ -640,6 +645,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 labIndicator.IsSentToQuality = false;
                 labIndicator.IsRejectedByQuality = true;
                 await _laboratoryTaskIndicatorRepository.UpdateAsync(labIndicator);
+                await TrialManager.RejectByQualityAsync(labIndicator.Id, reason);
 
                 // Add to rejection history
                 await _rejectionHistoryRepository.InsertAsync(new IndicatorRejectionHistory(
@@ -2300,6 +2306,13 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             .SelectMany(x => x.LaboratoryTask!.TechnicalManagerIds)
             .Select(id => (Guid?)id));
 
+        // TNV theo phân công mẫu thử
+        var trialAssigneeIds = await TrialAssigneeLookup.GetAssigneeIdsAsync(rawItems
+            .Where(x => x.LaboratoryTaskIndicator != null)
+            .Select(x => x.LaboratoryTaskIndicator!.Id));
+        var trialAssigneeNames = await _userNameProvider.GetUserNamesAsync(
+            trialAssigneeIds.Values.SelectMany(ids => ids).Select(id => (Guid?)id));
+
         var labIndicatorIds = rawItems
             .Where(x => x.LaboratoryTaskIndicator != null)
             .Select(x => x.LaboratoryTaskIndicator!.Id)
@@ -2408,11 +2421,13 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     ? technicalManagerNames.JoinNames(x.LaboratoryTask.TechnicalManagerIds)
                     : null;
 
-                var technicianName = x.Technician != null
-                    ? string.IsNullOrWhiteSpace($"{x.Technician.Surname} {x.Technician.Name}".Trim())
-                        ? x.Technician.UserName
-                        : $"{x.Technician.Surname} {x.Technician.Name}".Trim()
-                    : null;
+                var technicianName = labIndicator != null && trialAssigneeIds.ContainsKey(labIndicator.Id)
+                    ? SampleTrialAssigneeLookup.ResolveTechnicianNames(labIndicator.Id, null, trialAssigneeIds, trialAssigneeNames)
+                    : x.Technician != null
+                        ? string.IsNullOrWhiteSpace($"{x.Technician.Surname} {x.Technician.Name}".Trim())
+                            ? x.Technician.UserName
+                            : $"{x.Technician.Surname} {x.Technician.Name}".Trim()
+                        : null;
 
                 var testingStatus = labIndicator != null
                     ? DetermineTestingStatus(labIndicator.ApprovalStatus, labIndicator.TestDate, labIndicator.Result)
@@ -3010,6 +3025,13 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var technicalManagerNames = await _userNameProvider.GetUserNamesAsync(items
             .SelectMany(x => (x.TechnicalManagerIds ?? new List<Guid>()).Select(id => (Guid?)id).Append(x.AssignedById)));
 
+        // TNV theo phân công mẫu thử
+        var trialAssigneeIds = await TrialAssigneeLookup.GetAssigneeIdsAsync(items
+            .Where(x => x.LaboratoryTaskIndicatorId.HasValue)
+            .Select(x => x.LaboratoryTaskIndicatorId!.Value));
+        var trialAssigneeNames = await _userNameProvider.GetUserNamesAsync(
+            trialAssigneeIds.Values.SelectMany(ids => ids).Select(id => (Guid?)id));
+
         // Map to DTOs
         var dtos = items.Select(x => new SampleAssignmentLogDto
         {
@@ -3041,7 +3063,9 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             TestDate = x.TestDate,
             Result = x.Result,
             TechnicalManagerName = technicalManagerNames.TechnicalManagerNameOf(x.AssignedById, x.TechnicalManagerIds),
-            TechnicianName = x.TechnicianName,
+            TechnicianName = x.LaboratoryTaskIndicatorId.HasValue && trialAssigneeIds.ContainsKey(x.LaboratoryTaskIndicatorId.Value)
+                ? SampleTrialAssigneeLookup.ResolveTechnicianNames(x.LaboratoryTaskIndicatorId.Value, null, trialAssigneeIds, trialAssigneeNames)
+                : x.TechnicianName,
             EntryDate = x.EntryDate,
             QlktApprovalDate = x.QlktApprovalDate,
             IndicatorApprovalStatus = x.IndicatorApprovalStatus,

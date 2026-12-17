@@ -183,6 +183,125 @@ export interface LaboratoryTaskIndicatorDto {
   supplementaryRequestDate?: string;    // Ngày yêu cầu bổ sung
   supplementaryRequestedById?: string;  // ID người yêu cầu bổ sung (QLKT)
   supplementaryRequestedByName?: string; // Tên người yêu cầu bổ sung
+
+  // Mẫu thử (tách theo Số mẫu lấy) — dòng cha combo không có mẫu thử
+  takenSampleCount?: number;
+  trials?: SampleTrialDto[];
+  selectedResultTrialId?: string;  // Mẫu thử được chọn hiển thị KQ (null = MAX)
+  maxResultTrialId?: string;       // Mẫu thử có KQ MAX
+}
+
+// ============= Mẫu thử (Sample Trial) =============
+
+export enum SampleTrialStatus {
+  Pending = 0,   // Chưa gửi KQ
+  Entered = 1,   // TNV đã gửi KQ, chờ QLKT duyệt
+  Approved = 2,  // QLKT đã duyệt
+  Rejected = 3,  // Bị từ chối (QLKT, hoặc QLCL nếu isRejectedByQuality)
+}
+
+/** Trạng thái thực hiện hiển thị ở QLCV (cột "Thực hiện") */
+export enum SampleTrialProgress {
+  NotAssigned = 0,  // Chưa phân công
+  NotStarted = 1,   // Chưa TN
+  InProgress = 2,   // Đang TN
+  Submitted = 3,    // Gửi KQ
+}
+
+export enum SampleTrialEventType {
+  Assigned = 0,
+  Unassigned = 1,
+  Submitted = 2,
+  Approved = 3,
+  Rejected = 4,
+  QualityRejected = 5,
+}
+
+export enum SampleTrialAssignMode {
+  Add = 0,
+  Replace = 1,
+  Remove = 2,
+}
+
+export interface SampleTrialAssigneeDto {
+  userId: string;
+  userName?: string;
+  assignedDate: string;
+}
+
+export interface SampleTrialDto {
+  id: string;
+  laboratoryTaskIndicatorId: string;
+  trialNo: number;
+  code: string;
+  status: SampleTrialStatus;
+  progress: SampleTrialProgress;
+  result?: string;
+  note?: string;
+  testDate?: string;
+  entryDate?: string;
+  submitDate?: string;
+  submittedById?: string;
+  submittedByName?: string;
+  approvalDate?: string;
+  approvedById?: string;
+  approvedByName?: string;
+  rejectionReason?: string;
+  rejectedDate?: string;
+  rejectedByName?: string;
+  isRejectedByQuality: boolean;
+  isMaxResult: boolean;
+  assignees: SampleTrialAssigneeDto[];
+  isMine: boolean;
+  canEdit: boolean;
+  canSubmit: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+}
+
+export interface AssignSampleTrialsInput {
+  trialIds: string[];
+  userIds: string[];
+  mode: SampleTrialAssignMode;
+  reason?: string;
+}
+
+export interface ApproveSampleTrialsInput {
+  trialIds: string[];
+  approve: boolean;
+  comment?: string;
+  /** LaboratoryTaskIndicatorId → StandardId */
+  standardIds?: Record<string, string | null>;
+}
+
+export interface SampleTrialEventDto {
+  id: string;
+  eventType: SampleTrialEventType;
+  eventDate: string;
+  actorId?: string;
+  actorName?: string;
+  result?: string;
+  comment?: string;
+  userIds: string[];
+  userNames: string[];
+}
+
+export interface SampleTrialHistoryItemDto {
+  trialId: string;
+  trialNo: number;
+  code: string;
+  status: SampleTrialStatus;
+  isRejectedByQuality: boolean;
+  assignees: SampleTrialAssigneeDto[];
+  events: SampleTrialEventDto[];  // mới nhất trước
+}
+
+export interface SampleTrialHistoryDto {
+  laboratoryTaskIndicatorId: string;
+  indicatorName?: string;
+  sampleCode?: string;
+  sampleName?: string;
+  trials: SampleTrialHistoryItemDto[];
 }
 
 // Method Change History DTO

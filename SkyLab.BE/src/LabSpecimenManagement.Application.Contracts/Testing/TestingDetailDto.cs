@@ -133,6 +133,9 @@ public class TestingSampleDto
     /// </summary>
     public string? StatusText { get; set; }
 
+    /// <summary>Số mẫu lấy (null = 1) = số mẫu thử của mỗi chỉ tiêu</summary>
+    public int? TakenSampleCount { get; set; }
+
     /// <summary>
     /// Hình ảnh mẫu từ TestRequest (readonly)
     /// </summary>
@@ -193,6 +196,9 @@ public class SampleTestingImageDto
     public string FilePath { get; set; } = null!;
     public long FileSize { get; set; }
     public SampleTestingImageType ImageType { get; set; }
+
+    /// <summary>Số thứ tự mẫu thử trong mẫu (1..Số mẫu lấy)</summary>
+    public int TrialNo { get; set; } = 1;
     public DateTime CreationTime { get; set; }
     public Guid? CreatorId { get; set; }
 }
@@ -342,6 +348,15 @@ public class TestingIndicatorDto
     /// Danh sách hình ảnh của chỉ tiêu (max 5)
     /// </summary>
     public List<IndicatorImageDto> Images { get; set; } = new();
+
+    /// <summary>Các mẫu thử của chỉ tiêu (đủ mọi mẫu thử; TNV chỉ sửa / gửi mẫu thử có CanEdit)</summary>
+    public List<LabSpecimenManagement.LaboratoryTasks.SampleTrialDto> Trials { get; set; } = new();
+
+    /// <summary>Mẫu thử QLKT chọn làm KQ (null = MAX)</summary>
+    public Guid? SelectedResultTrialId { get; set; }
+
+    /// <summary>Mẫu thử có KQ MAX (null khi chưa đủ KQ)</summary>
+    public Guid? MaxResultTrialId { get; set; }
 
     /// <summary>
     /// ID tiêu chuẩn so sánh - Standard ID (set by QLKT)

@@ -191,6 +191,30 @@ public interface ILaboratoryTaskAppService : IApplicationService
 
     #endregion
 
+    #region Mẫu thử
+
+    /// <summary>
+    /// Phân công hàng loạt người thực hiện cho mẫu thử (thêm / thay / gỡ)
+    /// </summary>
+    Task<LaboratoryTaskDto> AssignTrialsAsync(Guid taskId, AssignSampleTrialsDto input);
+
+    /// <summary>
+    /// QLKT duyệt / từ chối mẫu thử (duyệt mẫu thử QLCL trả lại = gửi lại QLCL)
+    /// </summary>
+    Task<LaboratoryTaskDto> ApproveTrialsAsync(Guid taskId, ApproveSampleTrialsDto input);
+
+    /// <summary>
+    /// Chọn KQ hiển thị của chỉ tiêu: 1 mẫu thử, hoặc null = MAX
+    /// </summary>
+    Task<LaboratoryTaskIndicatorDto> SelectResultTrialAsync(Guid indicatorId, SelectResultTrialDto input);
+
+    /// <summary>
+    /// Lịch sử thử nghiệm (mẫu thử + sự kiện) của 1 chỉ tiêu × mẫu
+    /// </summary>
+    Task<SampleTrialHistoryDto> GetTrialHistoryAsync(Guid indicatorId);
+
+    #endregion
+
     #region Send to Quality Management
 
     /// <summary>

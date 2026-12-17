@@ -447,6 +447,20 @@ public class LaboratoryTaskIndicatorDto
     /// </summary>
     public List<IndicatorImageDto> Images { get; set; } = new();
 
+    // ====== Mẫu thử ======
+
+    /// <summary>Số mẫu lấy của mẫu (null = 1)</summary>
+    public int? TakenSampleCount { get; set; }
+
+    /// <summary>Các mẫu thử của chỉ tiêu (rỗng với dòng cha combo có chỉ tiêu phụ)</summary>
+    public List<SampleTrialDto> Trials { get; set; } = new();
+
+    /// <summary>Mẫu thử QLKT chọn làm KQ (null = MAX)</summary>
+    public Guid? SelectedResultTrialId { get; set; }
+
+    /// <summary>Mẫu thử có KQ MAX (null khi chưa đủ KQ)</summary>
+    public Guid? MaxResultTrialId { get; set; }
+
     // ====== Workflow Redesign - Testing Rejection Fields ======
 
     /// <summary>

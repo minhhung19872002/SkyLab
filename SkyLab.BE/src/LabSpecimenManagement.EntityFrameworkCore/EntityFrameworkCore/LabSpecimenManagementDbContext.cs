@@ -102,6 +102,9 @@ public partial class LabSpecimenManagementDbContext :
     public DbSet<RejectionHistoryImage> RejectionHistoryImages { get; set; }
     public DbSet<MethodChangeHistory> MethodChangeHistories { get; set; }
     public DbSet<TechnicianAssignmentHistory> TechnicianAssignmentHistories { get; set; }
+    public DbSet<LaboratoryTaskIndicatorTrial> LaboratoryTaskIndicatorTrials { get; set; }
+    public DbSet<LaboratoryTaskIndicatorTrialAssignee> LaboratoryTaskIndicatorTrialAssignees { get; set; }
+    public DbSet<LaboratoryTaskIndicatorTrialEvent> LaboratoryTaskIndicatorTrialEvents { get; set; }
     public DbSet<SampleTestingImage> SampleTestingImages { get; set; }
     public DbSet<IndicatorImage> IndicatorImages { get; set; }
 
@@ -1083,6 +1086,63 @@ public partial class LabSpecimenManagementDbContext :
             b.ConfigureByConvention();
 
             b.HasIndex(x => x.LaboratoryTaskIndicatorId);
+        });
+
+        // ============ MẪU THỬ (chỉ tiêu × mẫu tách theo Số mẫu lấy) ============
+
+        builder.Entity<LaboratoryTaskIndicatorTrial>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "LaboratoryTaskIndicatorTrials", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Result).HasMaxLength(500);
+            b.Property(x => x.Note).HasMaxLength(2000);
+            b.Property(x => x.RejectionReason).HasMaxLength(1000);
+
+            b.HasIndex(x => x.LaboratoryTaskId);
+            b.HasIndex(x => new { x.LaboratoryTaskIndicatorId, x.TrialNo }).IsUnique();
+
+            b.HasOne<LaboratoryTaskIndicator>()
+                .WithMany()
+                .HasForeignKey(x => x.LaboratoryTaskIndicatorId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<LaboratoryTaskIndicatorTrialAssignee>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "LaboratoryTaskIndicatorTrialAssignees", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.HasIndex(x => new { x.TrialId, x.UserId }).IsUnique();
+            b.HasIndex(x => new { x.UserId, x.LaboratoryTaskId });
+            b.HasIndex(x => x.LaboratoryTaskIndicatorId);
+            b.HasIndex(x => x.LaboratoryTaskId);
+
+            b.HasOne<LaboratoryTaskIndicatorTrial>()
+                .WithMany()
+                .HasForeignKey(x => x.TrialId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<LaboratoryTaskIndicatorTrialEvent>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "LaboratoryTaskIndicatorTrialEvents", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Result).HasMaxLength(500);
+            b.Property(x => x.Comment).HasMaxLength(2000);
+            b.Property(x => x.UserIds).HasMaxLength(4000);
+
+            b.HasIndex(x => x.TrialId);
+            b.HasIndex(x => x.LaboratoryTaskIndicatorId);
+
+            b.HasOne<LaboratoryTaskIndicatorTrial>()
+                .WithMany()
+                .HasForeignKey(x => x.TrialId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // ============ SAMPLE TESTING IMAGE CONFIGURATION ============

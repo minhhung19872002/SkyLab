@@ -31,7 +31,8 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
 
     private ICurrentBranch CurrentBranch => LazyServiceProvider.LazyGetRequiredService<ICurrentBranch>();
     private NotificationBranchResolver BranchResolver => LazyServiceProvider.LazyGetRequiredService<NotificationBranchResolver>();
-    private IRepository<Branch, Guid> BranchRepository => LazyServiceProvider.LazyGetRequiredService<IRepository<Branch, Guid>>();
+    private IRepository<LaboratoryTaskIndicatorTrialAssignee, Guid> TrialAssigneeRepository => LazyServiceProvider.LazyGetRequiredService<IRepository<LaboratoryTaskIndicatorTrialAssignee, Guid>>();
+    private IRepository<Branch, Guid> BranchRepository =>LazyServiceProvider.LazyGetRequiredService<IRepository<Branch, Guid>>();
 
     public NotificationAppService(
         IRepository<Notification, Guid> notificationRepository,
@@ -115,9 +116,12 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
                 .Distinct()
                 .ToArray();
 
+            // KTV = người được gán chỉ tiêu (dữ liệu cũ) hoặc được phân công ít nhất 1 mẫu thử
+            var trialAssigneeQueryable = await TrialAssigneeRepository.GetQueryableAsync();
             var taskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(ti =>
                 taskIds.Contains(ti.LaboratoryTaskId) &&
-                ti.TechnicianId == currentUserId &&
+                (ti.TechnicianId == currentUserId ||
+                 trialAssigneeQueryable.Any(a => a.LaboratoryTaskIndicatorId == ti.Id && a.UserId == currentUserId)) &&
                 ti.ApprovalStatus != IndicatorApprovalStatus.CustomerCancelled &&
                 ti.ApprovalStatus != IndicatorApprovalStatus.CannotTest);
 

@@ -233,6 +233,11 @@ public class LaboratoryTaskIndicator : Entity<Guid>, IMultiBranch
     public string? MasterDataNoteIds { get; set; }
 
     /// <summary>
+    /// Mẫu thử QLKT chọn làm kết quả của chỉ tiêu (dropdown ở QLCV). null = lấy MAX các mẫu thử.
+    /// </summary>
+    public Guid? SelectedResultTrialId { get; set; }
+
+    /// <summary>
     /// Navigation property to LaboratoryTask
     /// </summary>
     public virtual LaboratoryTask LaboratoryTask { get; set; } = null!;

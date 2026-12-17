@@ -30,6 +30,7 @@ import {
   MethodLookupDto,
   UserLookupDto,
   SampleStatus,
+  SampleTrialProgress,
   UpdateSubContractMethodInput,
 } from "../../../types/laboratoryTask";
 import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
@@ -40,6 +41,17 @@ import {
 } from "../../../services/masterDataService";
 import { getIndicatorSelectionMode, isIndicatorSelectable } from "../utils";
 import { buildSubParentIndex } from "../../../utils/subIndicatorParent";
+import AsyncSubmitButton from "../../../components/common/AsyncSubmitButton";
+import ResultTrialSelect from "./SampleTrials/ResultTrialSelect";
+import TrialProgressSummary from "./SampleTrials/TrialProgressSummary";
+import SampleTrialPanel, { SampleTrialPanelProps } from "./SampleTrials/SampleTrialPanel";
+import {
+  getLatestTrialApprovalDate,
+  isTrialApprovable,
+  isTrialRejectable,
+  isTrialResendable,
+  isTrialSelectable,
+} from "./SampleTrials/utils";
 import "./IndicatorTable.css";
 
 const { Text } = Typography;
@@ -69,6 +81,28 @@ interface IndicatorWithPosition extends LaboratoryTaskIndicatorDto {
   _isFirstSub?: boolean;
   _isLastSub?: boolean;
   _isParentWithSubs?: boolean;
+}
+
+/**
+ * Chế độ mẫu thử (QLCV): mỗi chỉ tiêu tách thành N mẫu thử theo "Số mẫu lấy".
+ * Bật → cột Kết quả chọn mẫu thử hiển thị, cột "Thực hiện" tóm tắt tiến độ, dòng mở rộng là
+ * danh sách mẫu thử, checkbox chọn theo mẫu thử, duyệt / từ chối theo mẫu thử.
+ */
+export interface IndicatorTrialModeProps
+  extends Pick<
+    SampleTrialPanelProps,
+    | "canAssign"
+    | "canApprove"
+    | "selectedTrialIds"
+    | "onSelectTrials"
+    | "onAssignUser"
+    | "onApproveTrials"
+    | "onRejectTrials"
+    | "onOpenBulkAssign"
+    | "onOpenHistory"
+  > {
+  /** Chọn mẫu thử có KQ hiển thị ở dòng chỉ tiêu (null = MAX). Handler tự try/catch */
+  onSelectResultTrial: (indicatorId: string, trialId: string | null) => Promise<void>;
 }
 
 interface IndicatorTableProps {
@@ -120,6 +154,8 @@ interface IndicatorTableProps {
   forceDisableAll?: boolean;
   // Danh sách chỉ tiêu đang lưu phương pháp xuống DB
   savingMethodIndicatorIds?: string[];
+  /** Bật chế độ mẫu thử (QLCV). Không truyền = hành vi cũ */
+  trialMode?: IndicatorTrialModeProps;
 }
 
 const IndicatorTable: React.FC<IndicatorTableProps> = ({
@@ -146,8 +182,16 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
   onStandardChange,
   forceDisableAll = false,
   savingMethodIndicatorIds = [],
+  trialMode,
 }) => {
   const selectionMode = getIndicatorSelectionMode(sampleStatus);
+  const trialPerms = useMemo(
+    () => ({
+      canAssign: !!trialMode?.canAssign && !forceDisableAll,
+      canApprove: !!trialMode?.canApprove && !forceDisableAll,
+    }),
+    [trialMode?.canAssign, trialMode?.canApprove, forceDisableAll],
+  );
 
   // State for standards
   const [standardsWithIndicators, setStandardsWithIndicators] = useState<
@@ -364,6 +408,76 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
     });
   }, [indicators, hasSubIndicatorsInList, subToParentMapping]);
 
+  /**
+   * Cột Trạng thái ở chế độ mẫu thử: tag theo tiến độ mẫu thử + nút Từ chối / Duyệt / Gửi QLCL
+   * áp lên các mẫu thử đủ điều kiện của dòng (đã qua các nhánh Hủy bỏ / KH hủy / Chờ mẫu chung).
+   */
+  const renderTrialModeStatus = (
+    record: IndicatorWithPosition,
+    statusTag: React.ReactNode,
+    extraAction: React.ReactNode,
+  ) => {
+    if (!trialMode) return null;
+    const trials = record.trials ?? [];
+    const status = record.approvalStatus;
+
+    let tag = statusTag;
+    const nobodyAssigned = trials.every((t) => t.assignees.length === 0);
+    if (
+      nobodyAssigned &&
+      (status === IndicatorApprovalStatus.Pending ||
+        status === IndicatorApprovalStatus.AcceptedForTesting ||
+        status === IndicatorApprovalStatus.MethodChanged)
+    ) {
+      tag = <StatusTag color="orange">Chưa phân công</StatusTag>;
+    } else if (
+      trials.some((t) => t.progress === SampleTrialProgress.InProgress) &&
+      status !== IndicatorApprovalStatus.Entered &&
+      status !== IndicatorApprovalStatus.Approved
+    ) {
+      tag = <StatusTag color={INDICATOR_TESTING_COLOR}>{INDICATOR_TESTING_LABEL}</StatusTag>;
+    }
+
+    const canAct = trialPerms.canApprove;
+    const rejectIds = canAct ? trials.filter(isTrialRejectable).map((t) => t.id) : [];
+    const approveIds = canAct ? trials.filter(isTrialApprovable).map((t) => t.id) : [];
+    const resendIds = canAct ? trials.filter(isTrialResendable).map((t) => t.id) : [];
+    const multi = trials.length > 1;
+    const withCount = (label: string, n: number) => (multi ? `${label} (${n})` : label);
+
+    return (
+      <Space size={4} wrap>
+        {tag}
+        {rejectIds.length > 0 && (
+          <Button
+            danger
+            size="small"
+            icon={<CloseOutlined />}
+            onClick={() => trialMode.onRejectTrials(rejectIds)}
+          >
+            {withCount("Từ chối", rejectIds.length)}
+          </Button>
+        )}
+        {approveIds.length > 0 && (
+          <AsyncSubmitButton
+            size="small"
+            icon={<CheckOutlined />}
+            label={withCount("Duyệt", approveIds.length)}
+            onSubmit={() => trialMode.onApproveTrials(approveIds)}
+          />
+        )}
+        {resendIds.length > 0 && (
+          <AsyncSubmitButton
+            size="small"
+            label={withCount("Gửi QLCL", resendIds.length)}
+            onSubmit={() => trialMode.onApproveTrials(resendIds)}
+          />
+        )}
+        {extraAction}
+      </Space>
+    );
+  };
+
   const columns = [
     {
       title: "Tên chỉ tiêu",
@@ -539,6 +653,20 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
       render: (value: string, record: IndicatorWithPosition) => {
         // Hide for parent indicators that have sub-indicators
         if (record._isParentWithSubs) return null;
+
+        if (trialMode && (record.trials?.length ?? 0) > 0) {
+          return (
+            <ResultTrialSelect
+              indicator={record}
+              disabled={
+                !trialPerms.canApprove ||
+                record.approvalStatus === IndicatorApprovalStatus.Approved ||
+                !!record.isSentToQuality
+              }
+              onChange={trialMode.onSelectResultTrial}
+            />
+          );
+        }
 
         return <Text>{value || "-"}</Text>;
       },
@@ -843,7 +971,16 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         return null;
       },
     },
-    {
+    trialMode
+      ? {
+          title: "Thực hiện",
+          key: "trialProgress",
+          width: 180,
+          // Dòng cha combo không có mẫu thử (mẫu thử nằm ở chỉ tiêu phụ)
+          render: (_: unknown, record: IndicatorWithPosition) =>
+            record._isParentWithSubs ? null : <TrialProgressSummary trials={record.trials} />,
+        }
+      : {
       title: "Thử nghiệm viên",
       dataIndex: "technicianId",
       key: "technicianId",
@@ -932,18 +1069,23 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         );
       },
     },
-    {
-      title: "Ngày nhập",
-      dataIndex: "entryDate",
-      key: "entryDate",
-      width: 100,
-      render: (date: string, record: IndicatorWithPosition) => {
-        // Hide for parent indicators that have sub-indicators
-        if (record._isParentWithSubs) return null;
+    // Chế độ mẫu thử: ngày nhập nằm ở từng mẫu thử → bỏ cột
+    ...(trialMode
+      ? []
+      : [
+          {
+            title: "Ngày nhập",
+            dataIndex: "entryDate",
+            key: "entryDate",
+            width: 100,
+            render: (date: string, record: IndicatorWithPosition) => {
+              // Hide for parent indicators that have sub-indicators
+              if (record._isParentWithSubs) return null;
 
-        return formatDate(date);
-      },
-    },
+              return formatDate(date);
+            },
+          },
+        ]),
     {
       title: "Ngày duyệt",
       dataIndex: "approvalDate",
@@ -953,7 +1095,8 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         // Hide for parent indicators that have sub-indicators
         if (record._isParentWithSubs) return null;
 
-        return formatDate(date);
+        // Chế độ mẫu thử: ngày duyệt mẫu thử mới nhất
+        return formatDate(trialMode ? getLatestTrialApprovalDate(record) : date);
       },
     },
     {
@@ -1027,6 +1170,10 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
               {updateSubContractButton}
             </Space>
           );
+        }
+
+        if (trialMode) {
+          return renderTrialModeStatus(record, statusTag, updateSubContractButton);
         }
 
         // Kiểm tra indicator đã được giao việc (lưu vào DB) chưa
@@ -1184,9 +1331,70 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
     return result;
   }, [sortedIndicators, subToParentMapping, selectionMode]);
 
+  // Chế độ mẫu thử: mỗi dòng ↔ các mẫu thử chọn được của dòng (cha combo = gộp mẫu thử của con)
+  const selectableTrialIdsByRow = useMemo(() => {
+    const result: Record<string, string[]> = {};
+    if (!trialMode) return result;
+    sortedIndicators.forEach((ind) => {
+      result[ind.id] = (ind.trials ?? [])
+        .filter((t) => isTrialSelectable(ind, t, trialPerms))
+        .map((t) => t.id);
+    });
+    sortedIndicators.forEach((ind) => {
+      const parentId = ind.parentIndicatorId ? subToParentMapping[ind.id] : "";
+      if (parentId && result[parentId]) result[parentId].push(...(result[ind.id] ?? []));
+    });
+    return result;
+  }, [trialMode, sortedIndicators, subToParentMapping, trialPerms]);
+
+  const trialRowSelection: TableRowSelection<IndicatorWithPosition> | undefined =
+    useMemo(() => {
+      if (!trialMode || !showCheckbox) return undefined;
+      const selectedSet = new Set(trialMode.selectedTrialIds);
+      // Chỉ tiêu phụ có cha trong bảng: ẩn checkbox, chọn qua dòng cha
+      const isHiddenSub = (r: IndicatorWithPosition) =>
+        !!r.parentIndicatorId && !!subToParentMapping[r.id];
+      const rowIds = (r: IndicatorWithPosition) =>
+        isHiddenSub(r) ? [] : (selectableTrialIdsByRow[r.id] ?? []);
+
+      const checkedKeys = sortedIndicators
+        .filter((r) => {
+          const ids = rowIds(r);
+          return ids.length > 0 && ids.every((id) => selectedSet.has(id));
+        })
+        .map((r) => r.id);
+
+      return {
+        selectedRowKeys: checkedKeys,
+        onSelect: (record: IndicatorWithPosition, selected: boolean) => {
+          trialMode.onSelectTrials(rowIds(record), selected);
+        },
+        onSelectAll: (selected: boolean) => {
+          trialMode.onSelectTrials(sortedIndicators.flatMap(rowIds), selected);
+        },
+        getCheckboxProps: (record: IndicatorWithPosition) => {
+          const ids = rowIds(record);
+          const n = ids.filter((id) => selectedSet.has(id)).length;
+          return {
+            disabled: ids.length === 0,
+            indeterminate: n > 0 && n < ids.length,
+            name: record.id,
+          };
+        },
+        renderCell: (_checked, record, _index, originNode) =>
+          isHiddenSub(record) ? null : originNode,
+      };
+    }, [
+      trialMode,
+      showCheckbox,
+      sortedIndicators,
+      selectableTrialIdsByRow,
+      subToParentMapping,
+    ]);
+
   const rowSelection: TableRowSelection<IndicatorWithPosition> | undefined =
     useMemo(() => {
-      if (!showCheckbox || !onSelectionChange) return undefined;
+      if (trialMode || !showCheckbox || !onSelectionChange) return undefined;
 
       const selectedSet = new Set(
         selectedIndicatorIds.filter((id) => !(id in selectableSubIdsByParent)),
@@ -1235,6 +1443,7 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           record.parentIndicatorId && subToParentMapping[record.id] ? null : originNode,
       };
     }, [
+      trialMode,
       showCheckbox,
       selectedIndicatorIds,
       onSelectionChange,
@@ -1253,7 +1462,31 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         size="small"
         scroll={{ x: 2170 }}
         loading={loading}
-        rowSelection={rowSelection}
+        rowSelection={trialRowSelection ?? rowSelection}
+        expandable={
+          trialMode
+            ? {
+                rowExpandable: (record: IndicatorWithPosition) =>
+                  !record._isParentWithSubs && (record.trials?.length ?? 0) > 0,
+                expandedRowRender: (record: IndicatorWithPosition) => (
+                  <SampleTrialPanel
+                    indicator={record}
+                    technicians={technicians}
+                    canAssign={trialMode.canAssign}
+                    canApprove={trialMode.canApprove}
+                    disabled={forceDisableAll}
+                    selectedTrialIds={trialMode.selectedTrialIds}
+                    onSelectTrials={trialMode.onSelectTrials}
+                    onAssignUser={trialMode.onAssignUser}
+                    onApproveTrials={trialMode.onApproveTrials}
+                    onRejectTrials={trialMode.onRejectTrials}
+                    onOpenBulkAssign={trialMode.onOpenBulkAssign}
+                    onOpenHistory={trialMode.onOpenHistory}
+                  />
+                ),
+              }
+            : undefined
+        }
         rowClassName={(record: IndicatorWithPosition) =>
           record.parentIndicatorId ? "sub-indicator-row" : ""
         }

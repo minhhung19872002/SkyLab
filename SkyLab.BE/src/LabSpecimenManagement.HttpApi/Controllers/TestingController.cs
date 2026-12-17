@@ -1,4 +1,5 @@
 using LabSpecimenManagement.Common.Exceptions;
+using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.QualityManagement;
 using LabSpecimenManagement.Testing;
@@ -175,6 +176,26 @@ public class TestingController : LabSpecimenManagementController
     }
 
     /// <summary>
+    /// Lưu KQ / ngày TN / ghi chú theo mẫu thử
+    /// </summary>
+    [HttpPost("{id}/trials/save-results")]
+    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
+    public virtual Task<List<TestingIndicatorDto>> SaveTrialResultsAsync(Guid id, [FromBody] SaveSampleTrialResultsDto input)
+    {
+        return _testingAppService.SaveTrialResultsAsync(id, input);
+    }
+
+    /// <summary>
+    /// Gửi KQ mẫu thử cho QLKT duyệt
+    /// </summary>
+    [HttpPost("{id}/trials/submit")]
+    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
+    public virtual Task<List<TestingIndicatorDto>> SubmitTrialResultsAsync(Guid id, [FromBody] SubmitSampleTrialsDto input)
+    {
+        return _testingAppService.SubmitTrialResultsAsync(id, input);
+    }
+
+    /// <summary>
     /// Upload sample testing image (before/after testing) - single file
     /// </summary>
     [HttpPost("{id}/samples/{sampleId}/images")]
@@ -183,7 +204,8 @@ public class TestingController : LabSpecimenManagementController
         Guid id,
         Guid sampleId,
         [FromQuery] SampleTestingImageType imageType,
-        IFormFile file)
+        IFormFile file,
+        [FromQuery] int trialNo = 1)
     {
         if (file == null || file.Length == 0)
         {
@@ -220,7 +242,8 @@ public class TestingController : LabSpecimenManagementController
         var input = new UploadSampleTestingImageInput
         {
             SampleId = sampleId,
-            ImageType = imageType
+            ImageType = imageType,
+            TrialNo = trialNo
         };
 
         return await _testingAppService.UploadSampleTestingImageAsync(
@@ -242,7 +265,8 @@ public class TestingController : LabSpecimenManagementController
         Guid id,
         Guid sampleId,
         [FromQuery] SampleTestingImageType imageType,
-        List<IFormFile> files)
+        List<IFormFile> files,
+        [FromQuery] int trialNo = 1)
     {
         if (files == null || !files.Any())
         {
@@ -288,7 +312,8 @@ public class TestingController : LabSpecimenManagementController
             var input = new UploadSampleTestingImageInput
             {
                 SampleId = sampleId,
-                ImageType = imageType
+                ImageType = imageType,
+                TrialNo = trialNo
             };
 
             try
@@ -330,9 +355,10 @@ public class TestingController : LabSpecimenManagementController
     public virtual async Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(
         Guid id,
         Guid sampleId,
-        [FromQuery] SampleTestingImageType? imageType = null)
+        [FromQuery] SampleTestingImageType? imageType = null,
+        [FromQuery] int? trialNo = null)
     {
-        return await _testingAppService.GetSampleTestingImagesAsync(id, sampleId, imageType);
+        return await _testingAppService.GetSampleTestingImagesAsync(id, sampleId, imageType, trialNo);
     }
 
     #region Indicator Image Endpoints

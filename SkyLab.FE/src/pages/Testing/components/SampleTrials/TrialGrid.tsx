@@ -35,7 +35,7 @@ export const TrialStateTag: React.FC<{ trial: SampleTrialDto }> = ({ trial }) =>
         border: `1px solid ${meta.border}`,
         padding: "0 8px",
         borderRadius: 10,
-        fontSize: 12,
+        fontSize: 13,
         whiteSpace: "nowrap",
       }}
     >
@@ -93,7 +93,7 @@ const TrialGrid: React.FC<TrialGridProps> = ({
         <div>
           <Text strong>{code}</Text>
           {t.assignees.length > 0 && (
-            <div style={{ fontSize: 12, color: t.isMine ? "#0958d9" : "#8c8c8c" }}>
+            <div style={{ fontSize: 13, color: t.isMine ? "#0958d9" : "#8c8c8c" }}>
               {t.assignees.map((a) => a.userName).join(", ")}
             </div>
           )}
@@ -243,7 +243,7 @@ const TrialGrid: React.FC<TrialGridProps> = ({
           <Text type="danger" strong>
             {latestRejected.isRejectedByQuality ? "QLCL từ chối" : "Từ chối KQ"} · {latestRejected.code}
           </Text>{" "}
-          <Text type="secondary" style={{ fontSize: 12 }}>
+          <Text type="secondary" style={{ fontSize: 13 }}>
             {[
               latestRejected.isRejectedByQuality ? null : latestRejected.rejectedByName,
               formatDateTime(latestRejected.rejectedDate),

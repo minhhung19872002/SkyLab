@@ -47,7 +47,7 @@ export interface SampleTrialPanelProps {
 
 const RejectionComment: React.FC<{ trial: SampleTrialDto }> = ({ trial }) => (
   <div style={{ maxWidth: 320 }}>
-    <div style={{ fontSize: 12, color: "#8c8c8c", marginBottom: 4 }}>
+    <div style={{ fontSize: 13, color: "#8c8c8c", marginBottom: 4 }}>
       {[trial.isRejectedByQuality ? "QLCL" : trial.rejectedByName, formatDateTime(trial.rejectedDate)]
         .filter(Boolean)
         .join(" - ")}
@@ -128,7 +128,7 @@ const SampleTrialPanel: React.FC<SampleTrialPanelProps> = ({
       render: (_, t) => {
         const meta = TRIAL_PROGRESS_META[t.progress];
         return (
-          <span style={{ color: meta.color, background: meta.bg, padding: "0 8px", borderRadius: 4, fontSize: 12, whiteSpace: "nowrap" }}>
+          <span style={{ color: meta.color, background: meta.bg, padding: "0 8px", borderRadius: 4, fontSize: 13, whiteSpace: "nowrap" }}>
             {meta.label}
           </span>
         );
@@ -245,7 +245,7 @@ const SampleTrialPanel: React.FC<SampleTrialPanelProps> = ({
           <Text type="danger" strong>
             {latestRejected.isRejectedByQuality ? "QLCL từ chối" : "Từ chối KQ"} · {latestRejected.code}
           </Text>{" "}
-          <Text type="secondary" style={{ fontSize: 12 }}>
+          <Text type="secondary" style={{ fontSize: 13 }}>
             {[latestRejected.isRejectedByQuality ? null : latestRejected.rejectedByName, formatDateTime(latestRejected.rejectedDate)]
               .filter(Boolean)
               .join(" - ")}

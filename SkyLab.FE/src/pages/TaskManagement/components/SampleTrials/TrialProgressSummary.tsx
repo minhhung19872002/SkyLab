@@ -17,7 +17,7 @@ const TrialProgressSummary: React.FC<TrialProgressSummaryProps> = ({ trials }) =
         const meta = TRIAL_PROGRESS_META[p];
         return (
           <Tooltip key={p} title={`${counts[p]}/${trials.length} mẫu thử ${meta.label.toLowerCase()}`}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, whiteSpace: "nowrap" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, whiteSpace: "nowrap" }}>
               <i
                 style={{
                   width: 8,

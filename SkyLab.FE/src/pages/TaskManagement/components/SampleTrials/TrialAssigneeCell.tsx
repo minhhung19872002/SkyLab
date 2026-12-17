@@ -30,7 +30,7 @@ const chipStyle: React.CSSProperties = {
   borderRadius: 11,
   background: "#e6f4ff",
   color: "#0958d9",
-  fontSize: 12,
+  fontSize: 13,
 };
 
 /**
@@ -109,7 +109,7 @@ const TrialAssigneeCell = React.memo<TrialAssigneeCellProps>(function TrialAssig
       </div>
       {pendingRemoveId && (
         <div style={{ marginTop: 8, padding: 8, background: "#fff7e6", borderRadius: 6 }}>
-          <div style={{ fontSize: 12, marginBottom: 4 }}>
+          <div style={{ fontSize: 13, marginBottom: 4 }}>
             Gỡ <b>{pendingName}</b> khỏi mẫu thử đã có kết quả — lý do (bắt buộc)
           </div>
           <Input.TextArea
@@ -122,7 +122,7 @@ const TrialAssigneeCell = React.memo<TrialAssigneeCellProps>(function TrialAssig
               if (e.target.value.trim()) setReasonError(false);
             }}
           />
-          {reasonError && <div style={{ color: "#ff4d4f", fontSize: 12 }}>Vui lòng nhập lý do</div>}
+          {reasonError && <div style={{ color: "#ff4d4f", fontSize: 13 }}>Vui lòng nhập lý do</div>}
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
             <Button size="small" disabled={!!busyUserId} onClick={() => setPendingRemoveId(null)}>
               Hủy
@@ -145,7 +145,7 @@ const TrialAssigneeCell = React.memo<TrialAssigneeCellProps>(function TrialAssig
           </div>
         </div>
       )}
-      <div style={{ marginTop: 8, fontSize: 12, color: "#8c8c8c" }}>
+      <div style={{ marginTop: 8, fontSize: 13, color: "#8c8c8c" }}>
         Tích để giao thêm, bỏ tích để gỡ. Gỡ người ở mẫu thử đã có kết quả cần ghi lý do.
       </div>
     </div>

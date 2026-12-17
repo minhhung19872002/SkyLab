@@ -286,7 +286,7 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
                   background: TNV_STATE_META[s].bg,
                   padding: "0 6px",
                   borderRadius: 4,
-                  fontSize: 12,
+                  fontSize: 13,
                   whiteSpace: "nowrap",
                 }}
               >

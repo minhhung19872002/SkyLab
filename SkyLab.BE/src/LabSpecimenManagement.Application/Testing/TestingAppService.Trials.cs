@@ -438,7 +438,7 @@ public partial class TestingAppService
             trial.RejectedById = null;
             trial.RejectedDate = null;
             trial.IsRejectedByQuality = false;
-            events.Add(TrialManager.NewEvent(trial, SampleTrialEventType.Submitted));
+            events.Add(TrialManager.NewEvent(trial, SampleTrialEventType.Submitted, string.IsNullOrWhiteSpace(trial.Note) ? null : trial.Note));
         }
 
         var indicators = trials

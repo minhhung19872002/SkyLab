@@ -14,10 +14,8 @@ import {
   Modal,
   Alert,
   Form,
-  Input,
   Radio,
   Select,
-  Popover,
   Tooltip,
   Checkbox,
 } from "antd";
@@ -28,9 +26,12 @@ import {
   CheckOutlined,
   CloseOutlined,
   EditOutlined,
+  PictureOutlined,
+  SendOutlined,
   SwapOutlined,
-  UserOutlined,
+  TeamOutlined,
 } from "../../components/common/Icon";
+import AsyncSubmitButton from "../../components/common/AsyncSubmitButton";
 import { laboratoryTaskService } from "../../services/laboratoryTaskService";
 import { formatDate, formatDateVN } from "../../utils/formatters";
 import { testingService } from "../../services/testingService";
@@ -52,8 +53,9 @@ import {
   SampleStatus,
   SampleStatusLabels,
   SampleStatusColors,
-  AssignIndicatorInput,
   UpdateSubContractMethodInput,
+  SampleTrialDto,
+  SampleTrialAssignMode,
 } from "../../types/laboratoryTask";
 import { TestRequestStatus } from "../../types/testRequest";
 import {
@@ -61,17 +63,30 @@ import {
   SampleTestingImageType,
   SampleAttachmentDto,
 } from "../../types/testing";
-import IndicatorTable from "./components/IndicatorTable";
+import IndicatorTable, { IndicatorTrialModeProps } from "./components/IndicatorTable";
 import EvaluationIndicatorTable from "./components/EvaluationIndicatorTable";
 import SupporterModal from "./components/SupporterModal";
 import SampleImagesDisplay from "./components/SampleImagesDisplay";
 import NoteModal, { NoteSaveInput } from "./components/NoteModal";
-import { getIndicatorSelectionMode, isIndicatorSelectable } from "./utils";
+import BulkAssignModal, {
+  BulkAssignScopeSample,
+} from "./components/SampleTrials/BulkAssignModal";
+import TrialRejectModal from "./components/SampleTrials/TrialRejectModal";
+import TrialHistoryModal from "./components/SampleTrials/TrialHistoryModal";
+import TrialImagesModal from "./components/SampleTrials/TrialImagesModal";
+import {
+  isTrialApprovable,
+  isTrialAssignable,
+  isTrialRejectable,
+  isTrialResendable,
+  isTrialSelectable,
+  mergeIndicatorKeepTrials,
+  TrialSelectionPermissions,
+} from "./components/SampleTrials/utils";
 import { buildSubParentIndex } from "../../utils/subIndicatorParent";
 import { PATH_ROUTES, STORAGE_KEYS } from "../../constants";
 import { useMultipleActionPermissions } from "../../hooks/useActionPermission";
 import { getApiErrorMessage } from "../../utils/errorHandler";
-import { IndicatorName } from "../../components/common";
 
 const { Title, Text } = Typography;
 
@@ -92,6 +107,16 @@ const groupBy = <T, K extends keyof T>(
     {} as Record<string, T[]>,
   );
 };
+
+const sampleTitleOf = (s: {
+  sampleCode?: string | null;
+  sampleName?: string | null;
+  specimenTypeName?: string | null;
+}) => [s.sampleCode, s.sampleName, s.specimenTypeName].filter(Boolean).join(" - ");
+
+// Số mẫu thử của mẫu = số mẫu thử nhiều nhất trong các chỉ tiêu
+const getSampleTrialCount = (indicators: LaboratoryTaskIndicatorDto[]) =>
+  indicators.reduce((max, ind) => Math.max(max, ind.trials?.length ?? 0), 0);
 
 const TaskManagementDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -131,10 +156,38 @@ const TaskManagementDetail: React.FC = () => {
   // Supporter modal state
   const [supporterModalOpen, setSupporterModalOpen] = useState(false);
 
-  // Bulk selection state - per sample
-  const [selectedIndicators, setSelectedIndicators] = useState<
-    Record<string, string[]>
-  >({});
+  // Chọn theo mẫu thử (tab Danh sách mẫu) + các popup mẫu thử
+  const [selectedTrialIds, setSelectedTrialIds] = useState<string[]>([]);
+  const [bulkAssignTrialIds, setBulkAssignTrialIds] = useState<string[] | null>(null);
+  const [rejectTrialIds, setRejectTrialIds] = useState<string[] | null>(null);
+  const [historyIndicator, setHistoryIndicator] = useState<LaboratoryTaskIndicatorDto>();
+  const [imagesSampleId, setImagesSampleId] = useState<string | null>(null);
+
+  // trialId → mẫu thử + chỉ tiêu chứa nó
+  const trialEntryById = useMemo(() => {
+    const map = new Map<
+      string,
+      { indicator: LaboratoryTaskIndicatorDto; trial: SampleTrialDto }
+    >();
+    task?.indicators?.forEach((indicator) =>
+      indicator.trials?.forEach((trial) => map.set(trial.id, { indicator, trial })),
+    );
+    return map;
+  }, [task?.indicators]);
+
+  // Chỉ tiêu có ≥1 mẫu thử đang chọn, gom theo mẫu (Ghi chú / Chọn phương pháp vẫn làm theo chỉ tiêu)
+  const selectedIndicators = useMemo(() => {
+    const result: Record<string, string[]> = {};
+    const seen = new Set<string>();
+    selectedTrialIds.forEach((trialId) => {
+      const indicator = trialEntryById.get(trialId)?.indicator;
+      if (!indicator || seen.has(indicator.id)) return;
+      seen.add(indicator.id);
+      if (!result[indicator.sampleId]) result[indicator.sampleId] = [];
+      result[indicator.sampleId].push(indicator.id);
+    });
+    return result;
+  }, [selectedTrialIds, trialEntryById]);
 
   // Indicator filter state
   const [indicatorFilter, setIndicatorFilter] = useState<string[]>([]);
@@ -150,13 +203,6 @@ const TaskManagementDetail: React.FC = () => {
   // Bulk method select modal state
   const [methodSelectModalOpen, setMethodSelectModalOpen] = useState(false);
   const [methodSelectForm] = Form.useForm();
-
-  // Bulk reject modal state
-  const [rejectModalOpen, setRejectModalOpen] = useState(false);
-  const [rejectingSampleId, setRejectingSampleId] = useState<string | null>(
-    null,
-  );
-  const [rejectForm] = Form.useForm();
 
   // Note modal state
   const [noteModal, setNoteModal] = useState<{
@@ -679,8 +725,8 @@ const TaskManagementDetail: React.FC = () => {
         if (!prev?.indicators) return prev;
         return {
           ...prev,
-          indicators: prev.indicators.map(
-            (ind) => updatedById.get(ind.id) ?? ind,
+          indicators: prev.indicators.map((ind) =>
+            mergeIndicatorKeepTrials(ind, updatedById.get(ind.id)),
           ),
         };
       });
@@ -797,234 +843,6 @@ const TaskManagementDetail: React.FC = () => {
         technicianId,
       },
     }));
-  };
-
-  // State for reassign confirmation modal
-  const [reassignModalOpen, setReassignModalOpen] = useState(false);
-  const [reassignInfo, setReassignInfo] = useState<{
-    sampleId: string;
-    assignments: AssignIndicatorInput[];
-    reassignedIndicators: Array<{
-      indicatorName: string;
-      indicatorFormattedName?: string;
-      currentTechnicianName: string;
-      newTechnicianName: string;
-    }>;
-  } | null>(null);
-
-  const handleAssignSample = async (sampleId: string) => {
-    if (!task) return;
-
-    const sample = sampleList.find((s) => s.sampleId === sampleId);
-    if (!sample) return;
-
-    // Get selected indicators for this sample
-    const selectedIds = selectedIndicators[sampleId] || [];
-    if (selectedIds.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu để giao việc");
-      return;
-    }
-
-    // Filter only selected indicators (excluding Approved and CustomerCancelled)
-    const selectedIndicatorsList = sample.indicators.filter(
-      (ind) =>
-        selectedIds.includes(ind.id) &&
-        ind.approvalStatus !== IndicatorApprovalStatus.Approved &&
-        ind.approvalStatus !== IndicatorApprovalStatus.CustomerCancelled,
-    );
-
-    if (selectedIndicatorsList.length === 0) {
-      message.warning("Không có chỉ tiêu nào đủ điều kiện để giao việc");
-      return;
-    }
-
-    // Build assignments from local changes + server data
-    const assignments: AssignIndicatorInput[] = selectedIndicatorsList.map(
-      (ind) => {
-        const localChange = indicatorChanges[ind.id];
-        return {
-          indicatorId: ind.id,
-          methodId: localChange?.methodId || ind.methodId,
-          technicianId: localChange?.technicianId || ind.technicianId,
-        };
-      },
-    );
-
-    // Validate - check which indicators are missing method or technician
-    const missingMethod: string[] = [];
-    const missingTechnician: string[] = [];
-
-    for (const assignment of assignments) {
-      const indicator = selectedIndicatorsList.find(
-        (ind) => ind.id === assignment.indicatorId,
-      );
-      const indicatorName = indicator?.indicatorName || "-";
-
-      if (!assignment.methodId) {
-        missingMethod.push(indicatorName);
-      }
-      if (!assignment.technicianId) {
-        missingTechnician.push(indicatorName);
-      }
-    }
-
-    if (missingMethod.length > 0 || missingTechnician.length > 0) {
-      let errorMsg = "";
-      if (missingTechnician.length > 0) {
-        errorMsg = `Chỉ tiêu chưa chọn TNV: ${missingTechnician.join(", ")}`;
-      }
-      if (missingMethod.length > 0) {
-        if (errorMsg) errorMsg += ". ";
-        errorMsg += `Chỉ tiêu chưa chọn phương pháp: ${missingMethod.join(
-          ", ",
-        )}`;
-      }
-      message.error(errorMsg);
-      return;
-    }
-
-    // Check if any indicator is being reassigned to a different technician
-    const reassignedIndicators: Array<{
-      indicatorName: string;
-      indicatorFormattedName?: string;
-      currentTechnicianName: string;
-      newTechnicianName: string;
-    }> = [];
-
-    for (const assignment of assignments) {
-      // Lấy indicator từ task.indicators (giá trị gốc từ server, không bị merge)
-      const originalIndicator = task.indicators?.find(
-        (ind) => ind.id === assignment.indicatorId,
-      );
-      const indicator = selectedIndicatorsList.find(
-        (ind) => ind.id === assignment.indicatorId,
-      );
-
-      // Chỉ check reassign nếu indicator đã được giao việc (có assignedDate) và có KTV
-      // Sử dụng originalIndicator để lấy giá trị gốc từ server
-      if (
-        originalIndicator &&
-        originalIndicator.assignedDate &&
-        originalIndicator.technicianId
-      ) {
-        // Indicator đã được giao việc trước đó
-        const newTechnicianId = assignment.technicianId;
-        if (
-          newTechnicianId &&
-          newTechnicianId !== originalIndicator.technicianId
-        ) {
-          // Đang giao lại cho người khác
-          const newTechnician = technicians.find(
-            (t) => t.id === newTechnicianId,
-          );
-          // Lấy tên KTV hiện tại từ server hoặc từ danh sách technicians
-          const currentTechnician = technicians.find(
-            (t) => t.id === originalIndicator.technicianId,
-          );
-          const currentTechnicianName =
-            originalIndicator.technicianName ||
-            currentTechnician?.displayName ||
-            currentTechnician?.userName ||
-            "-";
-          reassignedIndicators.push({
-            indicatorName: indicator?.indicatorName || "-",
-            indicatorFormattedName: indicator?.indicatorFormattedName,
-            currentTechnicianName,
-            newTechnicianName:
-              newTechnician?.displayName || newTechnician?.userName || "-",
-          });
-        }
-      }
-    }
-
-    // If there are reassigned indicators, show confirmation modal
-    if (reassignedIndicators.length > 0) {
-      setReassignInfo({
-        sampleId,
-        assignments,
-        reassignedIndicators,
-      });
-      setReassignModalOpen(true);
-      return;
-    }
-
-    // No reassignment, proceed directly
-    await executeAssignment(sampleId, assignments);
-  };
-
-  const executeAssignment = async (
-    sampleId: string,
-    assignments: AssignIndicatorInput[],
-  ) => {
-    if (!task) return;
-
-    setActionLoading(true);
-    try {
-      await laboratoryTaskService.assignSampleIndicators(
-        task.id,
-        sampleId,
-        assignments,
-      );
-
-      // Optimistic update: cập nhật indicators ngay lập tức
-      const now = new Date().toISOString();
-      setTask((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          indicators: prev.indicators?.map((ind) => {
-            const assignment = assignments.find(
-              (a) => a.indicatorId === ind.id,
-            );
-            if (assignment) {
-              const technician = technicians.find(
-                (t) => t.id === assignment.technicianId,
-              );
-              const method = methods.find((m) => m.id === assignment.methodId);
-              return {
-                ...ind,
-                methodId: assignment.methodId,
-                technicianId: assignment.technicianId,
-                technicianName:
-                  technician?.displayName ||
-                  technician?.userName ||
-                  ind.technicianName,
-                methodName: method?.name || ind.methodName,
-                assignedDate: now,
-              };
-            }
-            return ind;
-          }),
-        };
-      });
-
-      // Reload full data from server (avoid duplicating BE logic)
-      await reloadData();
-
-      message.success("Giao việc thành công");
-      setIndicatorChanges({});
-      // Clear selection after successful assignment
-      setSelectedIndicators((prev) => ({ ...prev, [sampleId]: [] }));
-    } catch (error: any) {
-      console.error("Failed to assign:", error);
-      message.error(getApiErrorMessage(error, "Không thể giao việc"));
-      // Reload để sync lại với server nếu có lỗi
-      await loadTask();
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleConfirmReassign = async () => {
-    if (!reassignInfo) return;
-    setReassignModalOpen(false);
-    await executeAssignment(reassignInfo.sampleId, reassignInfo.assignments);
-    setReassignInfo(null);
-  };
-
-  const handleCancelReassign = () => {
-    setReassignModalOpen(false);
-    setReassignInfo(null);
   };
 
   const handleApprove = async (
@@ -1234,201 +1052,7 @@ const TaskManagementDetail: React.FC = () => {
       initialFreeTextNote: "",
       selectedIndicatorsMasterData: [],
     });
-    setSelectedIndicators({});
-  };
-
-  // Handle selection change for bulk operations
-  const handleSelectionChange = (sampleId: string, ids: string[]) => {
-    setSelectedIndicators((prev) => ({
-      ...prev,
-      [sampleId]: ids,
-    }));
-  };
-
-  // Handle quick assign technician to selected indicators
-  const handleQuickAssignTechnician = (
-    sampleId: string,
-    technicianId: string,
-  ) => {
-    const selectedIds = selectedIndicators[sampleId] || [];
-    if (selectedIds.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu");
-      return;
-    }
-
-    // Update local indicator changes for all selected indicators
-    const newChanges: Record<string, Partial<LaboratoryTaskIndicatorDto>> = {};
-    selectedIds.forEach((indicatorId) => {
-      newChanges[indicatorId] = {
-        ...indicatorChanges[indicatorId],
-        technicianId,
-      };
-    });
-
-    setIndicatorChanges((prev) => ({
-      ...prev,
-      ...newChanges,
-    }));
-
-    const technician = technicians.find((t) => t.id === technicianId);
-    // technicianName available for future use
-    void (technician?.displayName || technician?.userName || "KTV");
-  };
-
-  // Handle bulk approve
-  const handleBulkApprove = async (sampleId: string) => {
-    if (!task) return;
-
-    const ids = selectedIndicators[sampleId] || [];
-    if (ids.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu");
-      return;
-    }
-
-    // Filter indicators eligible for approval (Entered or QLCL-rejected)
-    const sample = sampleList.find((s) => s.sampleId === sampleId);
-    const validIds = ids.filter((id) => {
-      const ind = sample?.indicators.find((i) => i.id === id);
-      return ind?.approvalStatus === IndicatorApprovalStatus.Entered ||
-        (ind?.approvalStatus === IndicatorApprovalStatus.Rejected && ind?.isRejectedByQuality);
-    });
-
-    if (validIds.length === 0) {
-      message.warning(
-        "Không có chỉ tiêu nào đủ điều kiện duyệt",
-      );
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      // Lấy standardIds cho các indicator được chọn
-      const standardIdsMap: Record<string, string | null> = {};
-      validIds.forEach((id) => {
-        const indicator = sample?.indicators.find((i) => i.id === id);
-        // Ưu tiên local state, fallback to DB value
-        standardIdsMap[id] =
-          standardSelections[id] !== undefined
-            ? standardSelections[id]
-            : indicator?.standardId || null;
-      });
-
-      await laboratoryTaskService.bulkApproveIndicators(task.id, {
-        indicatorIds: validIds,
-        approve: true,
-        standardIds: standardIdsMap,
-      });
-
-      // Optimistic update: cập nhật indicators ngay lập tức
-      updateIndicatorsOptimistically(validIds, {
-        approvalStatus: IndicatorApprovalStatus.Approved,
-      });
-
-      // Reload full data from server (avoid duplicating BE logic for task status)
-      await reloadData();
-
-      message.success(`Đã duyệt ${validIds.length} chỉ tiêu`);
-      // Xóa standard selections cho các indicator đã xử lý
-      setStandardSelections((prev) => {
-        const newSelections = { ...prev };
-        validIds.forEach((id) => delete newSelections[id]);
-        return newSelections;
-      });
-      setSelectedIndicators((prev) => ({ ...prev, [sampleId]: [] }));
-    } catch (error: any) {
-      console.error("Failed to bulk approve:", error);
-      message.error(getApiErrorMessage(error, "Không thể duyệt chỉ tiêu"));
-      // Reload để sync lại với server nếu có lỗi
-      await loadTask();
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // Open reject modal
-  const openRejectModal = (sampleId: string) => {
-    const ids = selectedIndicators[sampleId] || [];
-    if (ids.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu");
-      return;
-    }
-    setRejectingSampleId(sampleId);
-    setRejectModalOpen(true);
-  };
-
-  // Handle bulk reject
-  const handleBulkReject = async () => {
-    if (!task || !rejectingSampleId) return;
-
-    try {
-      const values = await rejectForm.validateFields();
-      const isGlobal = rejectingSampleId === "__global__";
-      const ids = isGlobal
-        ? Object.values(selectedIndicators).flat()
-        : selectedIndicators[rejectingSampleId] || [];
-
-      // Filter only indicators with Entered or Rejected status
-      const validIds = ids.filter((id) => {
-        const ind = task.indicators?.find((i) => i.id === id);
-        return (
-          ind?.approvalStatus === IndicatorApprovalStatus.Entered ||
-          ind?.approvalStatus === IndicatorApprovalStatus.Rejected
-        );
-      });
-
-      if (validIds.length === 0) {
-        message.warning("Không có chỉ tiêu nào đủ điều kiện từ chối");
-        return;
-      }
-
-      setActionLoading(true);
-      const standardIdsMap: Record<string, string | null> = {};
-      validIds.forEach((id) => {
-        const indicator = task.indicators?.find((i) => i.id === id);
-        standardIdsMap[id] =
-          standardSelections[id] !== undefined
-            ? standardSelections[id]
-            : indicator?.standardId || null;
-      });
-
-      await laboratoryTaskService.bulkApproveIndicators(task.id, {
-        indicatorIds: validIds,
-        approve: false,
-        rejectionReason: values.reason,
-        standardIds: standardIdsMap,
-      });
-
-      updateIndicatorsOptimistically(validIds, {
-        approvalStatus: IndicatorApprovalStatus.Rejected,
-        rejectionReason: values.reason,
-      });
-
-      await reloadData();
-
-      message.success(`Đã từ chối ${validIds.length} chỉ tiêu`);
-      setStandardSelections((prev) => {
-        const newSelections = { ...prev };
-        validIds.forEach((id) => delete newSelections[id]);
-        return newSelections;
-      });
-      if (isGlobal) {
-        setSelectedIndicators({});
-      } else {
-        setSelectedIndicators((prev) => ({ ...prev, [rejectingSampleId]: [] }));
-      }
-      setRejectModalOpen(false);
-      setRejectingSampleId(null);
-      rejectForm.resetFields();
-    } catch (error: any) {
-      if (error.errorFields) {
-        return;
-      }
-      console.error("Failed to bulk reject:", error);
-      message.error(getApiErrorMessage(error, "Không thể từ chối chỉ tiêu"));
-      await loadTask();
-    } finally {
-      setActionLoading(false);
-    }
+    setSelectedTrialIds([]);
   };
 
   // ============= Shared Sample Handlers =============
@@ -1565,33 +1189,24 @@ const TaskManagementDetail: React.FC = () => {
     loadSampleImages();
   }, [task, id, indicatorsBySample]);
 
-  // Handle before testing images change
-  const handleBeforeImagesChange = (
-    sampleId: string,
-    images: SampleTestingImageDto[],
-  ) => {
-    setSampleImages((prev) => ({
-      ...prev,
-      [sampleId]: {
-        ...prev[sampleId],
-        beforeTesting: images,
-      },
-    }));
-  };
-
-  // Handle after testing images change
-  const handleAfterImagesChange = (
-    sampleId: string,
-    images: SampleTestingImageDto[],
-  ) => {
-    setSampleImages((prev) => ({
-      ...prev,
-      [sampleId]: {
-        ...prev[sampleId],
-        afterTesting: images,
-      },
-    }));
-  };
+  // Popup "Hình ảnh": cập nhật lại hình trước / sau TN của mẫu sau khi upload / xoá
+  const handleTrialImagesChanged = useCallback(
+    (sampleId: string, images: SampleTestingImageDto[]) => {
+      setSampleImages((prev) => ({
+        ...prev,
+        [sampleId]: {
+          sampleAttachments: prev[sampleId]?.sampleAttachments ?? [],
+          beforeTesting: images.filter(
+            (i) => i.imageType === SampleTestingImageType.BeforeTesting,
+          ),
+          afterTesting: images.filter(
+            (i) => i.imageType === SampleTestingImageType.AfterTesting,
+          ),
+        },
+      }));
+    },
+    [],
+  );
 
   // Check if task is in evaluation phase (UnderEvaluation or WaitingCustomerResponse)
   // During this phase, cannot assign/edit in Sample List tab
@@ -1657,60 +1272,289 @@ const TaskManagementDetail: React.FC = () => {
     !isFullyWaitingSharedSample &&
     canAssignTesting;
 
-  // Global select all - compute selectable IDs across all samples (respects filter)
-  // Bỏ chỉ tiêu cha có con: cha chỉ là dòng gom nhóm, selection chỉ chứa chỉ tiêu phụ (khớp IndicatorTable)
-  const allGlobalSelectableIds = useMemo(() => {
-    const result: Record<string, string[]> = {};
-    filteredSampleList.forEach((sample) => {
-      const selectionMode = getIndicatorSelectionMode(sample.sampleStatus);
+  // ============= Mẫu thử (tab Danh sách mẫu) =============
+  // QLKT phân công / duyệt theo từng mẫu thử. Cờ canApprove / canReject của từng mẫu thử do BE tính.
+  const trialPerms = useMemo<TrialSelectionPermissions>(
+    () => ({
+      canAssign: !!canAssignToIndicator,
+      canApprove: canApproveResult && !isTestRequestCancelled,
+    }),
+    [canAssignToIndicator, canApproveResult, isTestRequestCancelled],
+  );
 
-      const selectableIds = sample.indicators
-        .filter(
-          (ind) =>
-            !isParentWithChildren(ind) &&
-            isIndicatorSelectable(ind, selectionMode),
-        )
-        .map((ind) => ind.id);
-
-      if (selectableIds.length > 0) {
-        result[sample.sampleId] = selectableIds;
-      }
+  // Sau reload / đổi trạng thái: bỏ khỏi selection các mẫu thử không còn chọn được
+  useEffect(() => {
+    setSelectedTrialIds((prev) => {
+      const next = prev.filter((trialId) => {
+        const entry = trialEntryById.get(trialId);
+        return !!entry && isTrialSelectable(entry.indicator, entry.trial, trialPerms);
+      });
+      return next.length === prev.length ? prev : next;
     });
-    return result;
-  }, [filteredSampleList, isParentWithChildren]);
+  }, [trialEntryById, trialPerms]);
 
-  const totalGlobalSelectable = Object.values(allGlobalSelectableIds).flat().length;
-  const totalGlobalSelected = Object.values(selectedIndicators).flat().length;
-  const globalSelectedSampleCount = Object.entries(selectedIndicators).filter(
-    ([, ids]) => ids.length > 0,
-  ).length;
+  // Toàn bộ mẫu thử chọn được trong các mẫu đang hiển thị (theo bộ lọc chỉ tiêu).
+  // Dòng cha combo không có mẫu thử — mẫu thử nằm ở chỉ tiêu phụ.
+  const allGlobalSelectableTrialIds = useMemo(() => {
+    const ids: string[] = [];
+    filteredSampleList.forEach((sample) =>
+      sample.indicators.forEach((ind) => {
+        if (isParentWithChildren(ind)) return;
+        (ind.trials ?? []).forEach((trial) => {
+          if (isTrialSelectable(ind, trial, trialPerms)) ids.push(trial.id);
+        });
+      }),
+    );
+    return ids;
+  }, [filteredSampleList, isParentWithChildren, trialPerms]);
 
+  const selectedTrialSet = new Set(selectedTrialIds);
+  const totalGlobalSelectable = allGlobalSelectableTrialIds.length;
+  const totalGlobalSelected = selectedTrialIds.length;
+  const totalGlobalSelectedIndicators = Object.values(selectedIndicators).flat().length;
+  const globalSelectedSampleCount = Object.keys(selectedIndicators).length;
   const isGlobalAllSelected =
-    totalGlobalSelectable > 0 && totalGlobalSelected === totalGlobalSelectable;
-  const isGlobalIndeterminate =
-    totalGlobalSelected > 0 && totalGlobalSelected < totalGlobalSelectable;
+    totalGlobalSelectable > 0 &&
+    allGlobalSelectableTrialIds.every((trialId) => selectedTrialSet.has(trialId));
+  const isGlobalIndeterminate = totalGlobalSelected > 0 && !isGlobalAllSelected;
 
   const handleGlobalSelectAll = () => {
-    if (isGlobalAllSelected) {
-      setSelectedIndicators({});
-    } else {
-      setSelectedIndicators(allGlobalSelectableIds);
+    setSelectedTrialIds(isGlobalAllSelected ? [] : allGlobalSelectableTrialIds);
+  };
+
+  const handleSelectTrials = useCallback((trialIds: string[], checked: boolean) => {
+    if (trialIds.length === 0) return;
+    setSelectedTrialIds((prev) => {
+      if (checked) return Array.from(new Set([...prev, ...trialIds]));
+      const removed = new Set(trialIds);
+      return prev.filter((trialId) => !removed.has(trialId));
+    });
+  }, []);
+
+  // Lọc mẫu thử theo thao tác — dùng cho số đếm trên nút và dữ liệu gửi API
+  const pickTrialIds = useCallback(
+    (trialIds: string[], action: "assign" | "approve" | "resend" | "reject") =>
+      trialIds.filter((trialId) => {
+        const entry = trialEntryById.get(trialId);
+        if (!entry) return false;
+        if (action === "assign") {
+          return trialPerms.canAssign && isTrialAssignable(entry.indicator, entry.trial);
+        }
+        if (!trialPerms.canApprove) return false;
+        if (action === "approve") return isTrialApprovable(entry.trial);
+        if (action === "resend") return isTrialResendable(entry.trial);
+        return isTrialRejectable(entry.trial);
+      }),
+    [trialEntryById, trialPerms],
+  );
+
+  const globalAssignIds = pickTrialIds(selectedTrialIds, "assign");
+  const globalApproveIds = pickTrialIds(selectedTrialIds, "approve");
+  const globalResendIds = pickTrialIds(selectedTrialIds, "resend");
+  const globalRejectIds = pickTrialIds(selectedTrialIds, "reject");
+
+  // Tiêu chuẩn gửi kèm khi duyệt: ưu tiên lựa chọn trên màn hình, rồi tới giá trị đã lưu
+  const buildTrialStandardIds = useCallback(
+    (trialIds: string[]) => {
+      const result: Record<string, string | null> = {};
+      trialIds.forEach((trialId) => {
+        const indicator = trialEntryById.get(trialId)?.indicator;
+        if (!indicator || indicator.id in result) return;
+        result[indicator.id] =
+          standardSelections[indicator.id] !== undefined
+            ? standardSelections[indicator.id]
+            : indicator.standardId || null;
+      });
+      return result;
+    },
+    [trialEntryById, standardSelections],
+  );
+
+  const taskId = task?.id;
+
+  // Nút "+" / "×" người thực hiện ở từng mẫu thử. Trả true khi thành công.
+  const handleAssignTrialUser = useCallback(
+    async (trialId: string, userId: string, add: boolean, reason?: string): Promise<boolean> => {
+      if (!taskId) return false;
+      try {
+        const result = await laboratoryTaskService.assignTrials(taskId, {
+          trialIds: [trialId],
+          userIds: [userId],
+          mode: add ? SampleTrialAssignMode.Add : SampleTrialAssignMode.Remove,
+          reason,
+        });
+        setTask(result);
+        return true;
+      } catch (error) {
+        message.error(
+          getApiErrorMessage(error, add ? "Không thể phân công" : "Không thể gỡ người thực hiện"),
+        );
+        return false;
+      }
+    },
+    [taskId],
+  );
+
+  const handleOpenBulkAssign = useCallback(
+    (trialIds: string[]) => {
+      const ids = pickTrialIds(trialIds, "assign");
+      if (ids.length === 0) {
+        message.warning("Không có mẫu thử nào phân công được");
+        return;
+      }
+      setBulkAssignTrialIds(ids);
+    },
+    [pickTrialIds],
+  );
+
+  // Phạm vi popup "Phân công hàng loạt": gom theo mẫu → chỉ tiêu → mẫu thử
+  const bulkAssignScope = useMemo<BulkAssignScopeSample[]>(() => {
+    if (!bulkAssignTrialIds) return [];
+    const wanted = new Set(bulkAssignTrialIds);
+    return sampleList
+      .map((sample) => ({
+        sampleId: sample.sampleId,
+        title: sampleTitleOf(sample),
+        rows: sample.indicators
+          .map((indicator) => ({
+            indicator,
+            trials: (indicator.trials ?? []).filter((t) => wanted.has(t.id)),
+          }))
+          .filter((row) => row.trials.length > 0),
+      }))
+      .filter((sample) => sample.rows.length > 0);
+  }, [bulkAssignTrialIds, sampleList]);
+
+  const handleBulkAssignSave = async (
+    trialIds: string[],
+    userIds: string[],
+    mode: SampleTrialAssignMode.Add | SampleTrialAssignMode.Replace,
+    reason?: string,
+  ) => {
+    if (!taskId) return;
+    try {
+      const result = await laboratoryTaskService.assignTrials(taskId, {
+        trialIds,
+        userIds,
+        mode,
+        reason,
+      });
+      setTask(result);
+      setBulkAssignTrialIds(null);
+      handleSelectTrials(trialIds, false);
+      message.success(`Đã phân công ${trialIds.length} mẫu thử`);
+    } catch (error) {
+      message.error(getApiErrorMessage(error, "Không thể phân công"));
     }
   };
 
-  const handleGlobalQuickAssignTechnician = (technicianId: string) => {
-    const allSelectedIds = Object.values(selectedIndicators).flat();
-    if (allSelectedIds.length === 0) return;
+  // Duyệt mẫu thử (tự gửi QLCL); duyệt mẫu thử QLCL trả về = "Gửi QLCL" lại
+  const handleApproveTrials = useCallback(
+    async (trialIds: string[]) => {
+      if (!taskId || trialIds.length === 0) return;
+      const standardIds = buildTrialStandardIds(trialIds);
+      const isResend = trialIds.every(
+        (trialId) => trialEntryById.get(trialId)?.trial.isRejectedByQuality,
+      );
+      try {
+        const result = await laboratoryTaskService.approveTrials(taskId, {
+          trialIds,
+          approve: true,
+          standardIds,
+        });
+        setTask(result);
+        setStandardSelections((prev) => {
+          const next = { ...prev };
+          Object.keys(standardIds).forEach((indicatorId) => delete next[indicatorId]);
+          return next;
+        });
+        handleSelectTrials(trialIds, false);
+        message.success(
+          isResend
+            ? `Đã gửi lại QLCL ${trialIds.length} mẫu thử`
+            : `Đã duyệt ${trialIds.length} mẫu thử`,
+        );
+      } catch (error) {
+        message.error(getApiErrorMessage(error, "Không thể duyệt mẫu thử"));
+        await reloadData();
+      }
+    },
+    [taskId, buildTrialStandardIds, trialEntryById, handleSelectTrials, reloadData],
+  );
 
-    const newChanges: Record<string, Partial<LaboratoryTaskIndicatorDto>> = {};
-    allSelectedIds.forEach((indicatorId) => {
-      newChanges[indicatorId] = {
-        ...indicatorChanges[indicatorId],
-        technicianId,
-      };
-    });
-    setIndicatorChanges((prev) => ({ ...prev, ...newChanges }));
+  const handleOpenRejectTrials = useCallback((trialIds: string[]) => {
+    if (trialIds.length > 0) setRejectTrialIds(trialIds);
+  }, []);
+
+  const handleConfirmRejectTrials = async (reason: string) => {
+    if (!taskId || !rejectTrialIds?.length) return;
+    const trialIds = rejectTrialIds;
+    try {
+      const result = await laboratoryTaskService.approveTrials(taskId, {
+        trialIds,
+        approve: false,
+        comment: reason,
+      });
+      setTask(result);
+      handleSelectTrials(trialIds, false);
+      setRejectTrialIds(null);
+      message.success(`Đã từ chối ${trialIds.length} mẫu thử`);
+    } catch (error) {
+      message.error(getApiErrorMessage(error, "Không thể từ chối mẫu thử"));
+    }
   };
+
+  const rejectTrialCodes = (rejectTrialIds ?? [])
+    .map((trialId) => trialEntryById.get(trialId)?.trial.code)
+    .filter((code): code is string => !!code);
+
+  // Chọn mẫu thử hiển thị KQ của chỉ tiêu (null = MAX)
+  const handleSelectResultTrial = useCallback(
+    async (indicatorId: string, trialId: string | null) => {
+      try {
+        await laboratoryTaskService.selectResultTrial(indicatorId, trialId);
+        await reloadData();
+      } catch (error) {
+        message.error(getApiErrorMessage(error, "Không thể chọn kết quả mẫu thử"));
+      }
+    },
+    [reloadData],
+  );
+
+  const handleOpenTrialHistory = useCallback(
+    (indicator: LaboratoryTaskIndicatorDto) => setHistoryIndicator(indicator),
+    [],
+  );
+
+  const trialModeProps = useMemo<IndicatorTrialModeProps>(
+    () => ({
+      canAssign: trialPerms.canAssign,
+      canApprove: trialPerms.canApprove,
+      selectedTrialIds,
+      onSelectTrials: handleSelectTrials,
+      onAssignUser: handleAssignTrialUser,
+      onApproveTrials: handleApproveTrials,
+      onRejectTrials: handleOpenRejectTrials,
+      onOpenBulkAssign: handleOpenBulkAssign,
+      onOpenHistory: handleOpenTrialHistory,
+      onSelectResultTrial: handleSelectResultTrial,
+    }),
+    [
+      trialPerms,
+      selectedTrialIds,
+      handleSelectTrials,
+      handleAssignTrialUser,
+      handleApproveTrials,
+      handleOpenRejectTrials,
+      handleOpenBulkAssign,
+      handleOpenTrialHistory,
+      handleSelectResultTrial,
+    ],
+  );
+
+  const imagesSample = imagesSampleId
+    ? sampleList.find((s) => s.sampleId === imagesSampleId)
+    : undefined;
 
   const handleGlobalBulkNoteModal = () => {
     const allSelectedIds = Object.values(selectedIndicators).flat();
@@ -1795,7 +1639,9 @@ const TaskManagementDetail: React.FC = () => {
             if (!prev?.indicators) return prev;
             return {
               ...prev,
-              indicators: prev.indicators.map((ind) => updatedById.get(ind.id) ?? ind),
+              indicators: prev.indicators.map((ind) =>
+                mergeIndicatorKeepTrials(ind, updatedById.get(ind.id)),
+              ),
             };
           });
         }
@@ -1810,7 +1656,7 @@ const TaskManagementDetail: React.FC = () => {
         message.success(`Đã cập nhật phương pháp cho ${updatedCount} chỉ tiêu`);
         setMethodSelectModalOpen(false);
         methodSelectForm.resetFields();
-        setSelectedIndicators({});
+        setSelectedTrialIds([]);
       } catch (error: any) {
         message.error(getApiErrorMessage(error, "Không thể cập nhật phương pháp"));
         await loadTask();
@@ -1820,91 +1666,6 @@ const TaskManagementDetail: React.FC = () => {
     } catch {
       // Form validation error
     }
-  };
-
-  const handleGlobalAssign = async () => {
-    const samplesWithSelections = Object.entries(selectedIndicators).filter(
-      ([, ids]) => ids.length > 0,
-    );
-
-    if (samplesWithSelections.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu để giao việc");
-      return;
-    }
-
-    for (const [sampleId] of samplesWithSelections) {
-      await handleAssignSample(sampleId);
-    }
-    setSelectedIndicators({});
-  };
-
-  const handleGlobalBulkApprove = async () => {
-    if (!task) return;
-
-    const allSelectedIds = Object.values(selectedIndicators).flat();
-    if (allSelectedIds.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu");
-      return;
-    }
-
-    const validIds = allSelectedIds.filter((id) => {
-      const ind = task.indicators?.find((i) => i.id === id);
-      return ind?.approvalStatus === IndicatorApprovalStatus.Entered ||
-        (ind?.approvalStatus === IndicatorApprovalStatus.Rejected && ind?.isRejectedByQuality);
-    });
-
-    if (validIds.length === 0) {
-      message.warning("Không có chỉ tiêu nào đủ điều kiện duyệt");
-      return;
-    }
-
-    setActionLoading(true);
-    try {
-      const standardIdsMap: Record<string, string | null> = {};
-      validIds.forEach((id) => {
-        const indicator = task.indicators?.find((i) => i.id === id);
-        standardIdsMap[id] =
-          standardSelections[id] !== undefined
-            ? standardSelections[id]
-            : indicator?.standardId || null;
-      });
-
-      await laboratoryTaskService.bulkApproveIndicators(task.id, {
-        indicatorIds: validIds,
-        approve: true,
-        standardIds: standardIdsMap,
-      });
-
-      updateIndicatorsOptimistically(validIds, {
-        approvalStatus: IndicatorApprovalStatus.Approved,
-      });
-
-      await reloadData();
-
-      message.success(`Đã duyệt ${validIds.length} chỉ tiêu`);
-      setStandardSelections((prev) => {
-        const newSelections = { ...prev };
-        validIds.forEach((id) => delete newSelections[id]);
-        return newSelections;
-      });
-      setSelectedIndicators({});
-    } catch (error: any) {
-      console.error("Failed to global bulk approve:", error);
-      message.error(getApiErrorMessage(error, "Không thể duyệt chỉ tiêu"));
-      await loadTask();
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleGlobalReject = () => {
-    const allSelectedIds = Object.values(selectedIndicators).flat();
-    if (allSelectedIds.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu");
-      return;
-    }
-    setRejectingSampleId("__global__");
-    setRejectModalOpen(true);
   };
 
   // Check if can upload images
@@ -1972,22 +1733,20 @@ const TaskManagementDetail: React.FC = () => {
     return (selectedIndicators[sampleId] || []).length;
   };
 
-  // Get count of selected indicators that need approval (Entered status only)
-  const getApprovalCount = (sampleId: string) => {
-    const ids = selectedIndicators[sampleId] || [];
-    const sample = sampleList.find((s) => s.sampleId === sampleId);
-    return ids.filter((id) => {
-      const ind = sample?.indicators.find((i) => i.id === id);
-      return ind?.approvalStatus === IndicatorApprovalStatus.Entered ||
-        (ind?.approvalStatus === IndicatorApprovalStatus.Rejected && ind?.isRejectedByQuality);
-    }).length;
-  };
-
   // Generate Collapse items
   const collapseItems = filteredSampleList.map((sample) => {
     const selectedCount = getSampleSelectedCount(sample.sampleId);
-    const approvalCount = getApprovalCount(sample.sampleId); // Chỉ đếm chỉ tiêu cần phê duyệt (Entered)
+    const sampleTrialIds = selectedTrialIds.filter(
+      (trialId) => trialEntryById.get(trialId)?.indicator.sampleId === sample.sampleId,
+    );
+    const assignIds = pickTrialIds(sampleTrialIds, "assign");
+    const approveIds = pickTrialIds(sampleTrialIds, "approve");
+    const resendIds = pickTrialIds(sampleTrialIds, "resend");
+    const rejectIds = pickTrialIds(sampleTrialIds, "reject");
     const sampleImagesData = sampleImages[sample.sampleId];
+    const imageCount =
+      (sampleImagesData?.beforeTesting.length ?? 0) +
+      (sampleImagesData?.afterTesting.length ?? 0);
 
     return {
       key: sample.sampleId,
@@ -2021,165 +1780,71 @@ const TaskManagementDetail: React.FC = () => {
             )}
           </Col>
           <Col>
-            <Space>
-              {/* Bulk approve/reject buttons - only show when pendingApproval VÀ có quyền approveResult VÀ không trong giai đoạn đánh giá
-                  Note: Cho phép duyệt khi SentToQuality vì có thể có mẫu chưa được duyệt */}
-              {!isInEvaluationPhase &&
-                (task?.status === LaboratoryTaskStatus.SentToQuality ||
-                  !isCompletedPhase) &&
-                (sample.sampleStatus === "pendingApproval" ||
-                  (sample.sampleStatus === "rejected" &&
-                    sample.indicators.some((i) => i.isRejectedByQuality))) &&
-                canApproveResult && (
-                  <>
-                    <Button
-                      danger
-                      size="small"
-                      icon={<CloseOutlined />}
-                      loading={actionLoading}
-                      disabled={approvalCount === 0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openRejectModal(sample.sampleId);
-                      }}
-                    >
-                      Từ chối{approvalCount > 0 ? ` (${approvalCount})` : ""}
-                    </Button>
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<CheckOutlined />}
-                      loading={actionLoading}
-                      disabled={approvalCount === 0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleBulkApprove(sample.sampleId);
-                      }}
-                    >
-                      Duyệt{approvalCount > 0 ? ` (${approvalCount})` : ""}
-                    </Button>
-                  </>
-                )}
-              {/* Quick Technician Selector - show when has selected indicators VÀ có quyền assignTesting VÀ sample chưa approved */}
-              {canAssignToIndicator &&
-                selectedCount > 0 &&
-                !sample.isApproved && (
-                  <Popover
-                    content={
-                      <div
-                        style={{ width: 250 }}
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <div style={{ marginBottom: 8, fontWeight: 500 }}>
-                          Chọn TNV cho {selectedCount} chỉ tiêu
-                        </div>
-                        <Select
-                          style={{ width: "100%" }}
-                          placeholder="Chọn thử nghiệm viên..."
-                          showSearch
-                          optionFilterProp="label"
-                          options={technicians.map((t) => ({
-                            value: t.id,
-                            label: t.displayName || t.userName,
-                          }))}
-                          onChange={(value) => {
-                            if (value) {
-                              handleQuickAssignTechnician(
-                                sample.sampleId,
-                                value,
-                              );
-                            }
-                          }}
-                        />
-                        <div
-                          style={{ marginTop: 8, fontSize: 12, color: "#888" }}
-                        >
-                          Danh sách KTV thuộc{" "}
-                          {task?.laboratoryName || "khoa phòng"}
-                        </div>
-                      </div>
-                    }
-                    trigger="click"
-                    placement="bottomRight"
-                  >
-                    <Button
-                      size="small"
-                      icon={<UserOutlined />}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Chọn TNV ({selectedCount})
-                    </Button>
-                  </Popover>
-                )}
-              {/* Bulk note button - show when has selected indicators, not in completed/cancelled phase */}
-              {selectedCount > 0 && !sample.isApproved && !isCompletedPhase && (
+            {/* Chặn click lan lên header Collapse (không đóng/mở panel khi bấm nút) */}
+            <div onClick={(e) => e.stopPropagation()}>
+              <Space wrap>
                 <Button
                   size="small"
-                  icon={<EditOutlined />}
-                  loading={actionLoading}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleOpenBulkNoteModal(sample.sampleId);
-                  }}
+                  icon={<PictureOutlined />}
+                  onClick={() => setImagesSampleId(sample.sampleId)}
                 >
-                  Ghi chú ({selectedCount})
+                  Hình ảnh{imageCount > 0 ? ` (${imageCount})` : ""}
                 </Button>
-              )}
-              {/* Assign button - show when sample has notStarted indicators VÀ có quyền assignTesting VÀ không trong giai đoạn đánh giá/hoàn thành */}
-              {canAssignToIndicator && sample.sampleStatus === "notStarted" && (
-                <Button
-                  type="primary"
-                  size="small"
-                  loading={actionLoading}
-                  disabled={selectedCount === 0}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleAssignSample(sample.sampleId);
-                  }}
-                >
-                  Giao việc{selectedCount > 0 ? ` (${selectedCount})` : ""}
-                </Button>
-              )}
-              {/* Re-assign button - show when assigned but not approved, hide when customerCancelled VÀ có quyền assignTesting VÀ không trong giai đoạn đánh giá/hoàn thành */}
-              {canAssignToIndicator &&
-                sample.sampleStatus !== "notStarted" &&
-                sample.sampleStatus !== "customerCancelled" &&
-                !sample.isApproved && (
+                {trialPerms.canAssign && !sample.isApproved && (
                   <Button
                     size="small"
-                    loading={actionLoading}
-                    disabled={selectedCount === 0}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleAssignSample(sample.sampleId);
-                    }}
+                    icon={<TeamOutlined />}
+                    disabled={assignIds.length === 0}
+                    onClick={() => handleOpenBulkAssign(assignIds)}
                   >
-                    Giao việc lại
-                    {selectedCount > 0 ? ` (${selectedCount})` : ""}
+                    Phân công{assignIds.length > 0 ? ` (${assignIds.length})` : ""}
                   </Button>
                 )}
-            </Space>
+                {selectedCount > 0 && !sample.isApproved && !isCompletedPhase && (
+                  <Button
+                    size="small"
+                    icon={<EditOutlined />}
+                    loading={actionLoading}
+                    onClick={() => handleOpenBulkNoteModal(sample.sampleId)}
+                  >
+                    Ghi chú ({selectedCount})
+                  </Button>
+                )}
+                {rejectIds.length > 0 && (
+                  <Button
+                    danger
+                    size="small"
+                    icon={<CloseOutlined />}
+                    onClick={() => handleOpenRejectTrials(rejectIds)}
+                  >
+                    Từ chối ({rejectIds.length})
+                  </Button>
+                )}
+                {approveIds.length > 0 && (
+                  <AsyncSubmitButton
+                    size="small"
+                    icon={<CheckOutlined />}
+                    label={`Duyệt (${approveIds.length})`}
+                    onSubmit={() => handleApproveTrials(approveIds)}
+                  />
+                )}
+                {resendIds.length > 0 && (
+                  <AsyncSubmitButton
+                    size="small"
+                    icon={<SendOutlined />}
+                    label={`Gửi QLCL (${resendIds.length})`}
+                    onSubmit={() => handleApproveTrials(resendIds)}
+                  />
+                )}
+              </Space>
+            </div>
           </Col>
         </Row>
       ),
       children: (
         <>
-          {/* Sample Images Display with upload support */}
-          <SampleImagesDisplay
-            taskId={id}
-            sampleId={sample.sampleId}
-            sampleImages={sampleImagesData?.sampleAttachments}
-            beforeTestingImages={sampleImagesData?.beforeTesting}
-            afterTestingImages={sampleImagesData?.afterTesting}
-            canUpload={canUploadImages}
-            maxImages={5}
-            onBeforeImagesChange={(images) =>
-              handleBeforeImagesChange(sample.sampleId, images)
-            }
-            onAfterImagesChange={(images) =>
-              handleAfterImagesChange(sample.sampleId, images)
-            }
-          />
+          {/* Hình mẫu từ phiếu yêu cầu (chỉ xem). Hình trước / sau TN quản lý theo mẫu thử ở popup "Hình ảnh". */}
+          <SampleImagesDisplay sampleImages={sampleImagesData?.sampleAttachments} />
           <IndicatorTable
             indicators={sample.indicators}
             methods={methods}
@@ -2199,10 +1864,7 @@ const TaskManagementDetail: React.FC = () => {
             savingMethodIndicatorIds={savingMethodIndicatorIds}
             loading={actionLoading}
             showCheckbox={true}
-            selectedIndicatorIds={selectedIndicators[sample.sampleId] || []}
-            onSelectionChange={(ids) =>
-              handleSelectionChange(sample.sampleId, ids)
-            }
+            trialMode={trialModeProps}
             standardSelections={standardSelections}
             onStandardChange={handleStandardChange}
             forceDisableAll={isTestRequestCancelled}
@@ -2540,13 +2202,13 @@ const TaskManagementDetail: React.FC = () => {
                   value={indicatorFilter}
                   onChange={(values) => {
                     setIndicatorFilter(values);
-                    setSelectedIndicators({});
+                    setSelectedTrialIds([]);
                   }}
                   optionFilterProp="label"
                   maxTagCount="responsive"
                 />
               </div>
-              {(canAssignToIndicator || canApproveResult) && totalGlobalSelectable > 0 && (
+              {(trialPerms.canAssign || trialPerms.canApprove) && totalGlobalSelectable > 0 && (
                 <div
                   style={{
                     marginBottom: 8,
@@ -2565,131 +2227,80 @@ const TaskManagementDetail: React.FC = () => {
                           indeterminate={isGlobalIndeterminate}
                         >
                           Chọn tất cả (Đã chọn {globalSelectedSampleCount} mẫu -{" "}
-                          {totalGlobalSelected} chỉ tiêu)
+                          {totalGlobalSelected} mẫu thử)
                         </Checkbox>
                       </div>
                     </Col>
                     <Col>
-                      <Space>
-                        {canAssignToIndicator && (
+                      <Space wrap>
+                        {trialPerms.canAssign && (
                           <Button
                             size="small"
                             icon={<SwapOutlined />}
-                            disabled={totalGlobalSelected === 0}
+                            disabled={totalGlobalSelectedIndicators === 0}
                             loading={actionLoading}
                             onClick={() => setMethodSelectModalOpen(true)}
                           >
                             Chọn phương pháp
-                            {totalGlobalSelected > 0
-                              ? ` (${totalGlobalSelected})`
+                            {totalGlobalSelectedIndicators > 0
+                              ? ` (${totalGlobalSelectedIndicators})`
                               : ""}
                           </Button>
                         )}
-                        {canAssignToIndicator && (
-                          <Popover
-                            content={
-                              <div
-                                style={{ width: 250 }}
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <div style={{ marginBottom: 8, fontWeight: 500 }}>
-                                  Chọn TNV cho {totalGlobalSelected} chỉ tiêu
-                                </div>
-                                <Select
-                                  style={{ width: "100%" }}
-                                  placeholder="Chọn thử nghiệm viên..."
-                                  showSearch
-                                  optionFilterProp="label"
-                                  options={technicians.map((t) => ({
-                                    value: t.id,
-                                    label: t.displayName || t.userName,
-                                  }))}
-                                  onChange={(value) => {
-                                    if (value)
-                                      handleGlobalQuickAssignTechnician(value);
-                                  }}
-                                />
-                                <div
-                                  style={{
-                                    marginTop: 8,
-                                    fontSize: 12,
-                                    color: "#888",
-                                  }}
-                                >
-                                  Danh sách KTV thuộc{" "}
-                                  {task?.laboratoryName || "khoa phòng"}
-                                </div>
-                              </div>
-                            }
-                            trigger="click"
-                            placement="bottomRight"
+                        {trialPerms.canAssign && (
+                          <Button
+                            size="small"
+                            icon={<TeamOutlined />}
+                            disabled={globalAssignIds.length === 0}
+                            onClick={() => handleOpenBulkAssign(globalAssignIds)}
                           >
-                            <Button
-                              size="small"
-                              icon={<UserOutlined />}
-                              disabled={totalGlobalSelected === 0}
-                            >
-                              Chọn TNV
-                              {totalGlobalSelected > 0
-                                ? ` (${totalGlobalSelected})`
-                                : ""}
-                            </Button>
-                          </Popover>
+                            Phân công
+                            {globalAssignIds.length > 0
+                              ? ` (${globalAssignIds.length})`
+                              : ""}
+                          </Button>
                         )}
                         <Button
                           size="small"
                           icon={<EditOutlined />}
-                          disabled={totalGlobalSelected === 0}
+                          disabled={totalGlobalSelectedIndicators === 0}
                           loading={actionLoading}
                           onClick={handleGlobalBulkNoteModal}
                         >
                           Ghi chú
-                          {totalGlobalSelected > 0
-                            ? ` (${totalGlobalSelected})`
+                          {totalGlobalSelectedIndicators > 0
+                            ? ` (${totalGlobalSelectedIndicators})`
                             : ""}
                         </Button>
-                        {canAssignToIndicator && (
-                          <Button
-                            type="primary"
-                            size="small"
-                            disabled={totalGlobalSelected === 0}
-                            loading={actionLoading}
-                            onClick={handleGlobalAssign}
-                          >
-                            Giao việc
-                            {totalGlobalSelected > 0
-                              ? ` (${totalGlobalSelected})`
-                              : ""}
-                          </Button>
-                        )}
-                        {canApproveResult && (
+                        {trialPerms.canApprove && (
                           <>
                             <Button
                               danger
                               size="small"
                               icon={<CloseOutlined />}
-                              disabled={totalGlobalSelected === 0}
-                              loading={actionLoading}
-                              onClick={handleGlobalReject}
+                              disabled={globalRejectIds.length === 0}
+                              onClick={() => handleOpenRejectTrials(globalRejectIds)}
                             >
                               Từ chối KQ
-                              {totalGlobalSelected > 0
-                                ? ` (${totalGlobalSelected})`
+                              {globalRejectIds.length > 0
+                                ? ` (${globalRejectIds.length})`
                                 : ""}
                             </Button>
-                            <Button
-                              type="primary"
+                            <AsyncSubmitButton
                               size="small"
                               icon={<CheckOutlined />}
-                              disabled={totalGlobalSelected === 0}
-                              loading={actionLoading}
-                              onClick={handleGlobalBulkApprove}
-                            >
-                              Duyệt KQ
-                              {totalGlobalSelected > 0
-                                ? ` (${totalGlobalSelected})`
-                                : ""}
-                            </Button>
+                              disabled={globalApproveIds.length === 0}
+                              label={`Duyệt KQ${globalApproveIds.length > 0 ? ` (${globalApproveIds.length})` : ""}`}
+                              onSubmit={() => handleApproveTrials(globalApproveIds)}
+                            />
+                            {globalResendIds.length > 0 && (
+                              <AsyncSubmitButton
+                                size="small"
+                                icon={<SendOutlined />}
+                                label={`Gửi QLCL (${globalResendIds.length})`}
+                                onSubmit={() => handleApproveTrials(globalResendIds)}
+                              />
+                            )}
                           </>
                         )}
                       </Space>
@@ -2765,39 +2376,9 @@ const TaskManagementDetail: React.FC = () => {
         selectedIndicatorsMasterData={noteModal.selectedIndicatorsMasterData}
       />
 
-      {/* Bulk Reject Modal */}
-      <Modal
-        title="Lý do từ chối"
-        open={rejectModalOpen}
-        onOk={handleBulkReject}
-        onCancel={() => {
-          setRejectModalOpen(false);
-          setRejectingSampleId(null);
-          rejectForm.resetFields();
-        }}
-        okText="Xác nhận từ chối"
-        cancelText="Hủy"
-        okButtonProps={{ danger: true, loading: actionLoading }}
-        width={500}
-        centered
-      >
-        <Form form={rejectForm} layout="vertical">
-          <Form.Item
-            name="reason"
-            label="Lý do từ chối"
-            rules={[{ required: true, message: "Vui lòng nhập lý do từ chối" }]}
-          >
-            <Input.TextArea
-              rows={3}
-              placeholder="Nhập lý do từ chối kết quả..."
-            />
-          </Form.Item>
-        </Form>
-      </Modal>
-
       {/* Bulk Method Select Modal */}
       <Modal
-        title={`Chọn phương pháp cho ${totalGlobalSelected} chỉ tiêu`}
+        title={`Chọn phương pháp cho ${totalGlobalSelectedIndicators} chỉ tiêu`}
         open={methodSelectModalOpen}
         onOk={handleGlobalBulkMethodSelect}
         onCancel={() => {
@@ -2828,54 +2409,40 @@ const TaskManagementDetail: React.FC = () => {
         </Form>
       </Modal>
 
-      {/* Reassign Confirmation Modal */}
-      <Modal
-        title="Xác nhận giao việc lại"
-        open={reassignModalOpen}
-        onOk={handleConfirmReassign}
-        onCancel={handleCancelReassign}
-        okText="Xác nhận giao việc lại"
-        cancelText="Hủy"
-        okButtonProps={{ loading: actionLoading }}
-        width={600}
-        centered
-      >
-        <Alert
-          message="Một số chỉ tiêu đã được giao việc cho KTV khác"
-          description="Bạn có chắc chắn muốn giao lại các chỉ tiêu sau cho KTV mới?"
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-        />
-        <div style={{ maxHeight: 300, overflowY: "auto" }}>
-          {reassignInfo?.reassignedIndicators.map((item, index) => (
-            <div
-              key={index}
-              style={{
-                padding: "8px 12px",
-                marginBottom: 8,
-                backgroundColor: "#fafafa",
-                borderRadius: 4,
-                border: "1px solid #d9d9d9",
-              }}
-            >
-              <div>
-                <IndicatorName
-                  name={item.indicatorName}
-                  formattedName={item.indicatorFormattedName}
-                  style={{ fontWeight: 600 }}
-                />
-              </div>
-              <div style={{ marginTop: 4 }}>
-                <Text type="secondary">KTV hiện tại: </Text>
-                <Text>{item.currentTechnicianName}</Text>
-                <Text type="secondary"> → KTV mới: </Text>
-                <Text type="success">{item.newTechnicianName}</Text>
-              </div>
-            </div>
-          ))}
-        </div>
-      </Modal>
+      {/* Popup mẫu thử */}
+      <BulkAssignModal
+        open={bulkAssignTrialIds !== null}
+        scope={bulkAssignScope}
+        technicians={technicians}
+        onCancel={() => setBulkAssignTrialIds(null)}
+        onSave={handleBulkAssignSave}
+      />
+      <TrialRejectModal
+        open={rejectTrialIds !== null}
+        trialCodes={rejectTrialCodes}
+        onCancel={() => setRejectTrialIds(null)}
+        onConfirm={handleConfirmRejectTrials}
+      />
+      <TrialHistoryModal
+        indicator={historyIndicator}
+        sampleTitle={historyIndicator ? sampleTitleOf(historyIndicator) : undefined}
+        onClose={() => setHistoryIndicator(undefined)}
+      />
+      <TrialImagesModal
+        open={!!imagesSample}
+        taskId={task.id}
+        sampleId={imagesSample?.sampleId}
+        sampleTitle={imagesSample ? sampleTitleOf(imagesSample) : undefined}
+        indicatorCount={
+          imagesSample
+            ? imagesSample.indicators.filter((ind) => !isParentWithChildren(ind)).length
+            : 0
+        }
+        trialCount={imagesSample ? getSampleTrialCount(imagesSample.indicators) : 0}
+        canUpload={canUploadImages}
+        onClose={() => setImagesSampleId(null)}
+        onChanged={handleTrialImagesChanged}
+      />
     </div>
   );
 };

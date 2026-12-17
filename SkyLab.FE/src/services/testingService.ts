@@ -261,7 +261,8 @@ export const testingService = {
     taskId: string,
     sampleId: string,
     imageType: SampleTestingImageType,
-    file: File
+    file: File,
+    trialNo: number = 1
   ): Promise<SampleTestingImageDto> => {
     const formData = new FormData();
     formData.append('file', file);
@@ -269,7 +270,7 @@ export const testingService = {
       `${BASE_URL}/${taskId}/samples/${sampleId}/images`,
       formData,
       {
-        params: { imageType },
+        params: { imageType, trialNo },
         headers: { 'Content-Type': 'multipart/form-data' }
       }
     );
@@ -283,7 +284,8 @@ export const testingService = {
     taskId: string,
     sampleId: string,
     imageType: SampleTestingImageType,
-    files: File[]
+    files: File[],
+    trialNo: number = 1
   ): Promise<SampleTestingImageDto[]> => {
     const formData = new FormData();
     files.forEach(file => formData.append('files', file));
@@ -291,7 +293,7 @@ export const testingService = {
       `${BASE_URL}/${taskId}/samples/${sampleId}/images/batch`,
       formData,
       {
-        params: { imageType },
+        params: { imageType, trialNo },
         headers: { 'Content-Type': 'multipart/form-data' }
       }
     );
@@ -311,10 +313,12 @@ export const testingService = {
   getSampleTestingImages: async (
     taskId: string,
     sampleId: string,
-    imageType?: SampleTestingImageType
+    imageType?: SampleTestingImageType,
+    trialNo?: number
   ): Promise<SampleTestingImageDto[]> => {
     const params: Record<string, any> = {};
     if (imageType !== undefined) params.imageType = imageType;
+    if (trialNo !== undefined) params.trialNo = trialNo;
     const response = await api.get<SampleTestingImageDto[]>(
       `${BASE_URL}/${taskId}/samples/${sampleId}/images`,
       { params }

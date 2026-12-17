@@ -24,7 +24,10 @@ import {
   RejectIndicatorsForTestingInput,
   LaboratoryDepartmentSupporterDto,
   AddDepartmentSupportersInput,
-  TaskStatusStatisticsDto
+  TaskStatusStatisticsDto,
+  AssignSampleTrialsInput,
+  ApproveSampleTrialsInput,
+  SampleTrialHistoryDto
 } from '../types/laboratoryTask';
 import { SampleAssignmentLogStatisticsDto } from '../types/qualityManagement';
 
@@ -635,6 +638,43 @@ export const laboratoryTaskService = {
     const response = await api.get<SampleAssignmentLogStatisticsDto>(
       `${BASE_URL}/sample-assignment-log/statistics`
     );
+    return response.data;
+  },
+
+  // ============= Mẫu thử (Sample Trials) =============
+
+  /**
+   * Phân công người thực hiện cho mẫu thử (thêm / thay / gỡ)
+   */
+  assignTrials: async (taskId: string, input: AssignSampleTrialsInput): Promise<LaboratoryTaskDto> => {
+    const response = await api.post<LaboratoryTaskDto>(`${BASE_URL}/${taskId}/trials/assign`, input);
+    return response.data;
+  },
+
+  /**
+   * QLKT duyệt / từ chối mẫu thử. Duyệt mẫu thử bị QLCL trả lại = Gửi QLCL lại.
+   */
+  approveTrials: async (taskId: string, input: ApproveSampleTrialsInput): Promise<LaboratoryTaskDto> => {
+    const response = await api.post<LaboratoryTaskDto>(`${BASE_URL}/${taskId}/trials/approve`, input);
+    return response.data;
+  },
+
+  /**
+   * Chọn mẫu thử hiển thị KQ của chỉ tiêu (null = MAX)
+   */
+  selectResultTrial: async (indicatorId: string, trialId: string | null): Promise<LaboratoryTaskIndicatorDto> => {
+    const response = await api.put<LaboratoryTaskIndicatorDto>(
+      `${BASE_URL}/indicators/${indicatorId}/result-trial`,
+      { trialId }
+    );
+    return response.data;
+  },
+
+  /**
+   * Lịch sử thử nghiệm các mẫu thử của 1 chỉ tiêu × mẫu
+   */
+  getTrialHistory: async (indicatorId: string): Promise<SampleTrialHistoryDto> => {
+    const response = await api.get<SampleTrialHistoryDto>(`${BASE_URL}/indicators/${indicatorId}/trial-history`);
     return response.data;
   },
 };

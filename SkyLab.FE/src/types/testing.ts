@@ -134,6 +134,7 @@ export interface SampleTestingImageDto {
   filePath: string;
   fileSize: number;
   imageType: SampleTestingImageType;
+  trialNo?: number;  // Mẫu thử (1..Số mẫu lấy), mặc định 1
   creationTime: string;
   creatorId?: string;
 }

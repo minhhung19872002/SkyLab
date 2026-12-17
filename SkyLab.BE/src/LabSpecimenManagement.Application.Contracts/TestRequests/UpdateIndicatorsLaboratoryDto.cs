@@ -16,7 +16,7 @@ public class UpdateIndicatorLaboratoryDto
     public Guid SampleIndicatorId { get; set; }
 
     /// <summary>
-    /// Khoa phòng thực hiện
+    /// Phòng thực hiện
     /// </summary>
     [Required]
     public Guid LaboratoryId { get; set; }

@@ -9,7 +9,7 @@ public class QuickCreateIndicatorsFromTestRequestDto
 {
     public Guid? IndicatorGroupId { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn khoa phòng thực hiện")]
+    [Required(ErrorMessage = "Vui lòng chọn phòng thực hiện")]
     public Guid LaboratoryId { get; set; }
 
     public Guid? TestRequestId { get; set; }

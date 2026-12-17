@@ -24,7 +24,7 @@ public class TestRequestSampleIndicator : Entity<Guid>, IMultiBranch
     public Guid IndicatorId { get; set; }
 
     /// <summary>
-    /// Laboratory ID - Khoa phòng thực hiện (Foreign Key)
+    /// Laboratory ID - Phòng thực hiện (Foreign Key)
     /// </summary>
     public Guid? LaboratoryId { get; set; }
 
@@ -65,7 +65,7 @@ public class TestRequestSampleIndicator : Entity<Guid>, IMultiBranch
     public DateTime? RequestDate { get; set; }
 
     /// <summary>
-    /// Đã gửi khoa phòng
+    /// Đã gửi phòng
     /// </summary>
     public bool SentToDepartment { get; set; }
 
@@ -122,7 +122,7 @@ public class TestRequestSampleIndicator : Entity<Guid>, IMultiBranch
     public string? TestMethodFormattedUnit { get; set; }
 
     /// <summary>
-    /// Snapshot tên khoa phòng thực hiện (tên phòng ban của Laboratory)
+    /// Snapshot tên phòng thực hiện (tên phòng ban của Laboratory)
     /// </summary>
     public string? LaboratoryName { get; set; }
 

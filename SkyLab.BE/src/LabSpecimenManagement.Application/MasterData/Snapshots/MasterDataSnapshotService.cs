@@ -98,7 +98,7 @@ public class MasterDataSnapshotService : ITransientDependency
     }
 
     /// <summary>
-    /// Tên khoa phòng (= tên Department của Laboratory) theo LaboratoryId, BAO GỒM bản ghi đã xóa mềm.
+    /// Tên phòng (= tên Department của Laboratory) theo LaboratoryId, BAO GỒM bản ghi đã xóa mềm.
     /// </summary>
     public async Task<Dictionary<Guid, string>> GetLaboratoryNamesIncludingDeletedAsync(IEnumerable<Guid?> laboratoryIds)
     {
@@ -111,7 +111,7 @@ public class MasterDataSnapshotService : ITransientDependency
     }
 
     /// <summary>
-    /// Tên khoa phòng theo LaboratoryId, BAO GỒM bản ghi đã xóa mềm.
+    /// Tên phòng theo LaboratoryId, BAO GỒM bản ghi đã xóa mềm.
     /// </summary>
     public async Task<Dictionary<Guid, string>> GetLaboratoryNamesIncludingDeletedAsync(IEnumerable<Guid> laboratoryIds)
     {
@@ -123,7 +123,7 @@ public class MasterDataSnapshotService : ITransientDependency
     #region Ghi snapshot vào chứng từ
 
     /// <summary>
-    /// Ghi snapshot cho chỉ tiêu của mẫu (chỉ tiêu, nhóm, phương pháp, khoa phòng, loại mẫu).
+    /// Ghi snapshot cho chỉ tiêu của mẫu (chỉ tiêu, nhóm, phương pháp, phòng, loại mẫu).
     /// overwrite = false: chỉ điền phần đang trống (dùng khi tạo mới).
     /// overwrite = true: ghi đè theo FK hiện tại (dùng cho các dòng vừa đổi FK).
     /// </summary>
@@ -229,7 +229,7 @@ public class MasterDataSnapshotService : ITransientDependency
         => SnapshotAsync(new[] { sample }, overwrite);
 
     /// <summary>
-    /// Ghi snapshot tên khoa phòng cho task phòng thí nghiệm.
+    /// Ghi snapshot tên phòng cho task phòng thí nghiệm.
     /// </summary>
     public async Task SnapshotAsync(IEnumerable<LaboratoryTask> tasks, bool overwrite = false)
     {

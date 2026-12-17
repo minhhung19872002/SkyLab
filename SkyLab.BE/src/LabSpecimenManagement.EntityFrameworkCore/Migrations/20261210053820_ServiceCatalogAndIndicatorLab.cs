@@ -89,7 +89,7 @@ $$;");
                 nullable: false,
                 defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
 
-            // Khoa phòng chuyển từ nhóm chỉ tiêu xuống từng chỉ tiêu (nhóm thành tuỳ chọn)
+            // Phòng chuyển từ nhóm chỉ tiêu xuống từng chỉ tiêu (nhóm thành tuỳ chọn)
             migrationBuilder.Sql(@"
 UPDATE ""AppIndicators"" i
 SET ""LaboratoryId"" = g.""LaboratoryId""

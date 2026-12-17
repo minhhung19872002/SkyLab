@@ -235,7 +235,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                           </Select.Option>
                         ),
                       )}
-                    {/* Phòng ban đang gán không còn trong danh sách (đã xóa) → hiện tên khoa phòng, không cho chọn lại */}
+                    {/* Phòng ban đang gán không còn trong danh sách (đã xóa) → hiện tên phòng, không cho chọn lại */}
                     {currentDepartmentId &&
                       departments.length > 0 &&
                       !departments.some((d) => d.id === currentDepartmentId) && (

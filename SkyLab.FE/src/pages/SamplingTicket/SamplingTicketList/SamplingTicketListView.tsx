@@ -83,7 +83,7 @@ export interface SamplingTicketListViewProps {
   onCalendarOpenDay: (d: Dayjs) => void;
 }
 
-/** Tab Danh sách / Lịch — cùng kiểu tab các trang khác (Quản lý công việc khoa phòng, Nhân viên...) */
+/** Tab Danh sách / Lịch — cùng kiểu tab các trang khác (Quản lý công việc phòng, Nhân viên...) */
 const ViewTabs: React.FC<{ view: ListViewMode; onChange: (v: ListViewMode) => void }> = ({ view, onChange }) => (
   <>
     <div className="statistics-detail-tabs sampling-view-tabs">

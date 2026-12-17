@@ -6,14 +6,14 @@ using System.Threading.Tasks;
 namespace LabSpecimenManagement.TestRequests;
 
 /// <summary>
-/// Chỉ tiêu phụ luôn đi theo khoa phòng của chỉ tiêu cha (cùng mẫu + cùng phương pháp)
+/// Chỉ tiêu phụ luôn đi theo phòng của chỉ tiêu cha (cùng mẫu + cùng phương pháp)
 /// </summary>
 public partial class TestRequestAppService
 {
     /// <summary>
-    /// Gán LaboratoryId của chỉ tiêu phụ (trong <paramref name="candidates"/>) = khoa phòng của chỉ tiêu cha
+    /// Gán LaboratoryId của chỉ tiêu phụ (trong <paramref name="candidates"/>) = phòng của chỉ tiêu cha
     /// cùng mẫu + cùng phương pháp (ưu tiên cùng nền mẫu) tìm trong <paramref name="pool"/>.
-    /// Cha chưa có khoa phòng → giữ nguyên.
+    /// Cha chưa có phòng → giữ nguyên.
     /// </summary>
     private async Task AlignSubIndicatorLabsToParentAsync(
         IReadOnlyCollection<TestRequestSampleIndicator> candidates,

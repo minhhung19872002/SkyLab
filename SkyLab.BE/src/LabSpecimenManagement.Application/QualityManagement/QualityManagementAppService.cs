@@ -1333,7 +1333,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             // Get laboratory from LaboratoryTaskIndicator
             var labTaskIndicator = await _laboratoryTaskIndicatorRepository.GetAsync(indicator.LaboratoryTaskIndicatorId);
             var labTask = await _laboratoryTaskRepository.GetAsync(labTaskIndicator.LaboratoryTaskId);
-            // Tên khoa phòng: snapshot trên task trước, thiếu mới tra master (gồm cả đã xóa mềm)
+            // Tên phòng: snapshot trên task trước, thiếu mới tra master (gồm cả đã xóa mềm)
             var labName = labTask.LaboratoryName;
             if (string.IsNullOrWhiteSpace(labName))
             {
@@ -1544,7 +1544,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 testRequest.Id);
         }
 
-        // CC: Notify all technical managers (QLKT) cho các khoa phòng được gán ở phiếu yêu cầu
+        // CC: Notify all technical managers (QLKT) cho các phòng được gán ở phiếu yêu cầu
         var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => lt.TestRequestId == testRequest.Id);
         var technicalManagerIds = labTasks
             .SelectMany(lt => lt.TechnicalManagerIds)
@@ -1591,7 +1591,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 testRequest.Id);
         }
 
-        // CC: Notify all technical managers (QLKT) cho các khoa phòng được gán ở phiếu yêu cầu
+        // CC: Notify all technical managers (QLKT) cho các phòng được gán ở phiếu yêu cầu
         var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => lt.TestRequestId == testRequest.Id);
         var technicalManagerIds = labTasks
             .SelectMany(lt => lt.TechnicalManagerIds)
@@ -1711,7 +1711,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         var allLabTasks = await _laboratoryTaskRepository.GetListAsync(lt => testRequestIds.Contains(lt.TestRequestId));
         var labTasksByRequest = allLabTasks.ToLookup(lt => lt.TestRequestId);
 
-        // Tên khoa phòng: snapshot trên task trước, thiếu mới tra master (gồm cả đã xóa mềm).
+        // Tên phòng: snapshot trên task trước, thiếu mới tra master (gồm cả đã xóa mềm).
         // Tra master cho tất cả lab để giữ thứ tự hiển thị như bản gốc (thứ tự bản ghi Laboratory).
         var masterLabNames = await Snapshot.GetLaboratoryNamesIncludingDeletedAsync(
             allLabTasks.Select(lt => lt.LaboratoryId));
@@ -2027,7 +2027,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             ?? throw new AbpEntityNotFoundException(typeof(TestRequestSampleIndicator), labIndicator.TestRequestSampleIndicatorId);
         var sample = sampleById.GetValueOrDefault(sampleIndicator.TestRequestSampleId)
             ?? throw new AbpEntityNotFoundException(typeof(TestRequestSample), sampleIndicator.TestRequestSampleId);
-        // Master (chỉ tiêu, khoa phòng) không throw: snapshot trước, master gồm cả đã xóa mềm sau
+        // Master (chỉ tiêu, phòng) không throw: snapshot trước, master gồm cả đã xóa mềm sau
         var masterIndicator = masterIndicatorById.GetValueOrDefault(sampleIndicator.IndicatorId);
 
         var labTask = labTaskById.GetValueOrDefault(labIndicator.LaboratoryTaskId)

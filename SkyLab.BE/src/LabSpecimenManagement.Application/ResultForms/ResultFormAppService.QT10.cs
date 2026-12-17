@@ -311,7 +311,7 @@ public partial class ResultFormAppService
                 SampleId = sample.Id,
                 SampleCode = sample.SampleCode ?? "",
                 SampleName = sample.SampleName ?? "",
-                // Trong 1 mẫu: chỉ tiêu đi theo thứ tự khoa phòng, cùng khoa giữ thứ tự chỉ tiêu (OrderBy ổn định)
+                // Trong 1 mẫu: chỉ tiêu đi theo thứ tự phòng, cùng khoa giữ thứ tự chỉ tiêu (OrderBy ổn định)
                 Items = items.OrderBy(i => i.LabSortOrder).ToList()
             });
         }

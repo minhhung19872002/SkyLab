@@ -15,7 +15,7 @@ public class GetLaboratoryTaskListDto : PagedAndSortedResultRequestDto
     public string? Search { get; set; }
 
     /// <summary>
-    /// Lọc theo khoa phòng - Laboratory ID
+    /// Lọc theo phòng - Laboratory ID
     /// </summary>
     public Guid? LaboratoryId { get; set; }
 

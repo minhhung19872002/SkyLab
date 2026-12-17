@@ -270,7 +270,7 @@ const TaskManagementDetail: React.FC = () => {
   // Kiểm tra quyền xem chi tiết task:
   // - Có quyền viewDetail từ Permission Matrix (QLKT, Admin)
   // - Hoặc là supporter của task
-  // - Hoặc là department supporter của khoa phòng
+  // - Hoặc là department supporter của phòng
   // - Hoặc là QLKT sở hữu task (isCurrentUserTechnicalManager)
   const isCurrentUserDeptSupporter =
     task?.isCurrentUserDepartmentSupporter || false;
@@ -2059,7 +2059,7 @@ const TaskManagementDetail: React.FC = () => {
             <Col xs={24} sm={12}>
               <div style={{ display: "flex", gap: 12 }}>
                 <Text type="secondary" style={{ minWidth: 90, flexShrink: 0 }}>
-                  Khoa phòng:
+                  Phòng:
                 </Text>
                 <Text>{task.laboratoryName || "-"}</Text>
               </div>

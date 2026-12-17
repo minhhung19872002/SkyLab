@@ -671,7 +671,7 @@ public class NotificationCreator : INotificationCreator, ITransientDependency
         int sampleCount)
     {
         var title = "Mẫu cần gửi";
-        var message = $"{sampleCount} mẫu cần gửi tới khoa phòng";
+        var message = $"{sampleCount} mẫu cần gửi tới phòng";
         var additionalData = new Dictionary<string, object?>
         {
             ["contractNumber"] = contractNumber,

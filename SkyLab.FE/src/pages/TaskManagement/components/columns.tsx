@@ -91,7 +91,7 @@ export const getTaskManagementColumns = (
     render: (value: string) => value || "-",
   },
   {
-    title: "Ngày gửi khoa phòng",
+    title: "Ngày gửi phòng",
     dataIndex: "transferDate",
     key: "transferDate",
     width: 160,

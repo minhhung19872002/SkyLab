@@ -16,7 +16,7 @@ using Volo.Abp.Users;
 namespace LabSpecimenManagement.LaboratoryTasks;
 
 /// <summary>
-/// Dữ liệu mẫu thử của 1 công việc khoa phòng (task) đã nạp sẵn để xử lý / hiển thị.
+/// Dữ liệu mẫu thử của 1 công việc phòng (task) đã nạp sẵn để xử lý / hiển thị.
 /// </summary>
 public class SampleTrialContext
 {

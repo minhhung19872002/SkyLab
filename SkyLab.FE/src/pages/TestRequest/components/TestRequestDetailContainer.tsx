@@ -253,7 +253,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
       );
     }
 
-    // Gửi QLKT - khi status cho phép gửi lần đầu, hoặc khi có chỉ tiêu chưa gửi khoa phòng.
+    // Gửi QLKT - khi status cho phép gửi lần đầu, hoặc khi có chỉ tiêu chưa gửi phòng.
     // "Đã gửi" = tồn tại LaboratoryTaskIndicator (isSentToQLKT), không dựa vào cờ sentToDepartment.
     // Bỏ qua mẫu đã huỷ (giống BE SendToQLKTAsync chỉ lấy mẫu !IsCancelled && !IsCustomerCancelled).
     const hasUnsentIndicators = data.samples?.some(

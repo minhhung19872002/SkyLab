@@ -118,7 +118,7 @@ const ReceiptDetail = Loadable(
   lazy(() => import("./pages/Receipt/ReceiptDetail"))
 );
 
-// Task Management - Quản lý công việc khoa phòng
+// Task Management - Quản lý công việc phòng
 const TaskManagementList = Loadable(
   lazy(() => import("./pages/TaskManagement/TaskManagementList"))
 );
@@ -309,7 +309,7 @@ function App() {
           <Route path="receipts" element={<ReceiptList />} />
           <Route path="receipts/:id" element={<ReceiptDetail />} />
 
-          {/* Task Management - Quản lý công việc khoa phòng */}
+          {/* Task Management - Quản lý công việc phòng */}
           <Route path="tasks" element={<TaskManagementList />} />
           <Route path="tasks/:id" element={<TaskManagementDetail />} />
 

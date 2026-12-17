@@ -31,7 +31,7 @@ public class GetTestingListInput : PagedAndSortedResultRequestDto
     public List<Guid>? TechnicianIds { get; set; }
 
     /// <summary>
-    /// Lọc theo khoa phòng - Filter by Laboratory ID
+    /// Lọc theo phòng - Filter by Laboratory ID
     /// </summary>
     public Guid? LaboratoryId { get; set; }
 

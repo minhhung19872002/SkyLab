@@ -7,7 +7,7 @@ namespace LabSpecimenManagement.Import;
 
 /// <summary>
 /// Row data từ Excel import cho IndicatorGroup + Indicator
-/// Mapping columns: Tên nhóm chỉ tiêu, Khoa phòng thực hiện, Nền mẫu, Chỉ tiêu,
+/// Mapping columns: Tên nhóm chỉ tiêu, Phòng thực hiện, Nền mẫu, Chỉ tiêu,
 /// Chỉ tiêu phụ, Tên phương pháp, Đơn vị tính, Đơn giá
 /// </summary>
 public class IndicatorGroupImportRow
@@ -23,7 +23,7 @@ public class IndicatorGroupImportRow
     public string IndicatorGroupName { get; set; } = string.Empty;
 
     /// <summary>
-    /// Khoa phòng thực hiện - optional, phải tồn tại trong DB nếu có giá trị
+    /// Phòng thực hiện - optional, phải tồn tại trong DB nếu có giá trị
     /// </summary>
     public string? DepartmentName { get; set; }
 
@@ -133,17 +133,17 @@ public class IndicatorGroupImportPreviewItem
     #region Department info
 
     /// <summary>
-    /// Tên khoa phòng (từ Excel)
+    /// Tên phòng (từ Excel)
     /// </summary>
     public string? DepartmentName { get; set; }
 
     /// <summary>
-    /// ID khoa phòng (nếu tìm thấy trong DB)
+    /// ID phòng (nếu tìm thấy trong DB)
     /// </summary>
     public Guid? DepartmentId { get; set; }
 
     /// <summary>
-    /// True nếu khoa phòng được nhập nhưng không tìm thấy trong DB
+    /// True nếu phòng được nhập nhưng không tìm thấy trong DB
     /// </summary>
     public bool IsDepartmentInvalid { get; set; }
 
@@ -424,7 +424,7 @@ public class AdminIndicatorNamePreviewItem
     public string CurrentFormattedName { get; set; } = string.Empty;
     public string NewFormattedName { get; set; } = string.Empty;
     public string CurrentLaboratoryName { get; set; } = string.Empty;
-    /// <summary>Khoa phòng sau khi import</summary>
+    /// <summary>Phòng sau khi import</summary>
     public string LaboratoryName { get; set; } = string.Empty;
     public Guid? LaboratoryId { get; set; }
     /// <summary>Số chỉ tiêu phụ bị xóa kèm (D)</summary>

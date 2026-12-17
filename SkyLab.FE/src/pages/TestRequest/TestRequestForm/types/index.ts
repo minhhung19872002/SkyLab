@@ -113,12 +113,12 @@ export interface LaboratoryAssignment {
   approvalStatus?: IndicatorApprovalStatus;
   /** Đã gửi đến QLKT (tồn tại LaboratoryTaskIndicator) */
   isSentToQLKT?: boolean;
-  /** Đã gửi tới khoa phòng (sentToDepartment trên TestRequestSampleIndicator) */
+  /** Đã gửi tới phòng (sentToDepartment trên TestRequestSampleIndicator) */
   sentToDepartment?: boolean;
 }
 
 /**
- * Kiểm tra chỉ tiêu đã gửi tới khoa phòng (locked, không cho sửa/xóa)
+ * Kiểm tra chỉ tiêu đã gửi tới phòng (locked, không cho sửa/xóa)
  * Lock khi: có approvalStatus HOẶC isSentToQLKT = true HOẶC sentToDepartment = true (đã lưu với lab assignment)
  */
 export const isIndicatorLocked = (labInfo?: LaboratoryAssignment | null): boolean => {

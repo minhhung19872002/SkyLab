@@ -62,7 +62,7 @@ export const useIndicatorsData = () => {
     [groupOptions],
   );
 
-  // Mọi khoa phòng đang hoạt động của chi nhánh đang chọn (API /active đã lọc theo chi nhánh), không lọc theo tên.
+  // Mọi phòng đang hoạt động của chi nhánh đang chọn (API /active đã lọc theo chi nhánh), không lọc theo tên.
   const laboratoryOptions = useMemo(() => {
     return (laboratories || [])
       .filter((lab) => lab.isActive)

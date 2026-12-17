@@ -60,7 +60,7 @@ public class Indicator : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranc
     public bool NeedsMethodSetup { get; set; }
 
     /// <summary>
-    /// Khoa phòng thực hiện (bắt buộc)
+    /// Phòng thực hiện (bắt buộc)
     /// </summary>
     public Guid LaboratoryId { get; set; }
 

@@ -741,7 +741,7 @@ const TestRequestDetail: React.FC = () => {
         testRequestId={id!}
       />
 
-      {/* Send to QLKT Modal (Gửi QLKT - Chọn khoa phòng) */}
+      {/* Send to QLKT Modal (Gửi QLKT - Chọn phòng) */}
       {data && (
         <SendToQLKTModal
           visible={sendToQLKTModalVisible}

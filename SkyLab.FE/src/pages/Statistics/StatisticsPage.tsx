@@ -235,7 +235,7 @@ const StatisticsPage: React.FC = () => {
   const sampleMatrix = statisticsData?.sampleMatrix || [];
   const workloadByDepartment = statisticsData?.workloadByDepartment || [];
   const tatCompliance = statisticsData?.tatCompliance || [];
-  // BE đã trả đúng khoa phòng của chi nhánh đang chọn → hiện tất cả, không lọc theo tên.
+  // BE đã trả đúng phòng của chi nhánh đang chọn → hiện tất cả, không lọc theo tên.
   const labStatistics: LabStatisticsDto[] = statisticsData?.labStatistics || [];
   const regionalBubbles = statisticsData?.regionalBubbles || [];
 
@@ -729,7 +729,7 @@ const StatisticsPage: React.FC = () => {
               className="list-card"
               title={
                 <>
-                  <BarChartOutlined /> Khối lượng công việc theo khoa phòng
+                  <BarChartOutlined /> Khối lượng công việc theo phòng
                 </>
               }
             >

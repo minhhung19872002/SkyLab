@@ -2811,15 +2811,15 @@ public partial class ImportAppService : ApplicationService, IImportAppService
     #region IndicatorGroup + Indicator Import
 
     // Template BA 02/12 (Template_NhomChiTieu.xlsx): 4 cột
-    //   Tên nhóm chỉ tiêu | Khoa phòng thực hiện (bắt buộc) | Chỉ tiêu (bắt buộc) | Chỉ tiêu phụ
+    //   Tên nhóm chỉ tiêu | Phòng thực hiện (bắt buộc) | Chỉ tiêu (bắt buộc) | Chỉ tiêu phụ
     // Tải template = đổ sẵn dữ liệu hiện có để người nhập biết cái gì đã có.
     // Import CHỈ THÊM MỚI, có lỗi bất kỳ → không ghi gì:
     //   - Tên chỉ tiêu trùng toàn hệ thống (cả chỉ tiêu phụ) / trùng trong file → lỗi.
-    //   - Riêng chỉ tiêu ĐÃ CÓ + chỉ tiêu phụ MỚI (đúng nhóm/khoa phòng) → thêm chỉ tiêu phụ cho chỉ tiêu đó.
+    //   - Riêng chỉ tiêu ĐÃ CÓ + chỉ tiêu phụ MỚI (đúng nhóm/phòng) → thêm chỉ tiêu phụ cho chỉ tiêu đó.
     private static readonly string[] IndicatorGroupTemplateHeaders =
     {
         "Tên nhóm chỉ tiêu",
-        "Khoa phòng thực hiện",
+        "Phòng thực hiện",
         "Chỉ tiêu",
         "Chỉ tiêu phụ"
     };
@@ -3001,11 +3001,11 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 }
             }
 
-            // Khoa phòng thực hiện: bắt buộc
+            // Phòng thực hiện: bắt buộc
             var deptKey = AdminKey(row.DepartmentName);
             if (string.IsNullOrEmpty(deptKey))
             {
-                AddError("Khoa phòng thực hiện", "Khoa phòng thực hiện không được để trống");
+                AddError("Phòng thực hiện", "Phòng thực hiện không được để trống");
             }
             else if (labIdByKey.TryGetValue(deptKey, out var labId))
             {
@@ -3014,7 +3014,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
             else
             {
                 item.IsDepartmentInvalid = true;
-                AddError("Khoa phòng thực hiện", $"Khoa phòng '{item.DepartmentName}' không tồn tại trong hệ thống", item.DepartmentName);
+                AddError("Phòng thực hiện", $"Phòng '{item.DepartmentName}' không tồn tại trong hệ thống", item.DepartmentName);
             }
 
             // Chỉ tiêu: bắt buộc + không trùng
@@ -3044,7 +3044,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 }
                 else
                 {
-                    // Khớp đúng chỉ tiêu đang có theo nhóm + khoa phòng (phòng khi trùng tên ở nhiều khoa)
+                    // Khớp đúng chỉ tiêu đang có theo nhóm + phòng (phòng khi trùng tên ở nhiều khoa)
                     var matched = existingParents
                         .Where(p => ExistingGroupKey(p) == groupKey && ExistingLabKey(p) == deptKey)
                         .ToList();
@@ -3055,8 +3055,8 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                             ? "Chưa phân nhóm"
                             : groups.First(g => g.Id == current.IndicatorGroupId).Name;
                         AddError("Chỉ tiêu", matched.Count == 0
-                            ? $"Chỉ tiêu '{item.IndicatorName}' đã có trong hệ thống với nhóm '{currentGroup}', khoa phòng '{labNameById.GetValueOrDefault(current.LaboratoryId)}' — nhóm/khoa phòng trong file phải giống hệ thống"
-                            : $"Có nhiều chỉ tiêu '{item.IndicatorName}' cùng nhóm/khoa phòng trong hệ thống, không xác định được chỉ tiêu để thêm chỉ tiêu phụ",
+                            ? $"Chỉ tiêu '{item.IndicatorName}' đã có trong hệ thống với nhóm '{currentGroup}', phòng '{labNameById.GetValueOrDefault(current.LaboratoryId)}' — nhóm/phòng trong file phải giống hệ thống"
+                            : $"Có nhiều chỉ tiêu '{item.IndicatorName}' cùng nhóm/phòng trong hệ thống, không xác định được chỉ tiêu để thêm chỉ tiêu phụ",
                             item.IndicatorName);
                     }
                     else
@@ -3081,7 +3081,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 TrackParentInFile();
             }
 
-            // Cùng tên cha ở nhiều dòng chỉ hợp lệ khi các dòng đều khai báo chỉ tiêu phụ (khác nhau), cùng nhóm/khoa phòng
+            // Cùng tên cha ở nhiều dòng chỉ hợp lệ khi các dòng đều khai báo chỉ tiêu phụ (khác nhau), cùng nhóm/phòng
             void TrackParentInFile()
             {
                 if (!parentInFile.TryGetValue(parentKey, out var first))
@@ -3098,7 +3098,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 }
                 if (first.GroupKey != groupKey || first.LabKey != deptKey)
                 {
-                    AddError("Chỉ tiêu", $"Chỉ tiêu '{item.IndicatorName}' khác nhóm/khoa phòng so với dòng {first.RowNumber}", item.IndicatorName);
+                    AddError("Chỉ tiêu", $"Chỉ tiêu '{item.IndicatorName}' khác nhóm/phòng so với dòng {first.RowNumber}", item.IndicatorName);
                 }
                 if (first.SubRows.TryGetValue(subKey, out var firstSubRow))
                 {
@@ -3294,7 +3294,8 @@ public partial class ImportAppService : ApplicationService, IImportAppService
         }
 
         int groupNameCol = FindColumnIndex(columnMap, "tên nhóm chỉ tiêu", "ten nhom chi tieu", "nhóm chỉ tiêu", "nhom chi tieu");
-        int departmentCol = FindColumnIndex(columnMap, "khoa phòng thực hiện", "khoa phong thuc hien", "khoa phòng", "khoa phong");
+        int departmentCol = FindColumnIndex(columnMap, "phòng thực hiện", "phong thuc hien", "phòng", "phong",
+            "khoa phòng thực hiện", "khoa phong thuc hien", "khoa phòng", "khoa phong"); // tên cũ: file template tải trước khi đổi "Khoa phòng" → "Phòng"
         int indicatorCol = FindColumnIndex(columnMap, "chỉ tiêu", "chi tieu", "tên chỉ tiêu", "ten chi tieu");
         int subIndicatorCol = FindColumnIndex(columnMap, "chỉ tiêu phụ", "chi tieu phu");
 
@@ -3444,7 +3445,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
         => StringHelper.NormalizeAndTrim(System.Web.HttpUtility.HtmlDecode(
             System.Text.RegularExpressions.Regex.Replace(html ?? "", "<[^>]+>", "")));
 
-    /// <summary>Tên khoa phòng = Department.Name của Laboratory.</summary>
+    /// <summary>Tên phòng = Department.Name của Laboratory.</summary>
     private async Task<Dictionary<Guid, string>> GetAdminLaboratoryNamesAsync(List<Laboratory> labs)
     {
         var deptIds = labs.Select(l => l.DepartmentId).Distinct().ToList();
@@ -3471,7 +3472,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
         using var workbook = new XLWorkbook();
         var worksheet = workbook.Worksheets.Add("Data");
 
-        string[] headers = { "ID chỉ tiêu", "Nhóm chỉ tiêu", "Tên chỉ tiêu", "Khoa phòng", "Action" };
+        string[] headers = { "ID chỉ tiêu", "Nhóm chỉ tiêu", "Tên chỉ tiêu", "Phòng", "Action" };
         for (int c = 1; c <= headers.Length; c++)
         {
             worksheet.Cell(1, c).Value = headers[c - 1];
@@ -3496,7 +3497,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
             rowNum++;
         }
 
-        // Danh sách chọn: Action (A/U/D), Nhóm chỉ tiêu, Khoa phòng
+        // Danh sách chọn: Action (A/U/D), Nhóm chỉ tiêu, Phòng
         var listSheet = workbook.AddWorksheet("_Lists");
         listSheet.Cell(1, 1).Value = AdminIndicatorActionAdd;
         listSheet.Cell(2, 1).Value = AdminIndicatorActionUpdate;
@@ -3532,10 +3533,10 @@ public partial class ImportAppService : ApplicationService, IImportAppService
         string[] guideLines =
         {
             "Cột Action: chỉ những dòng có Action mới được xử lý, dòng để trống Action sẽ bỏ qua.",
-            "A = Thêm chỉ tiêu mới: để trống ID chỉ tiêu; nhập Tên chỉ tiêu, Nhóm chỉ tiêu (để trống = Chưa phân nhóm), Khoa phòng (để trống = lấy theo khoa phòng của nhóm nếu cả nhóm cùng 1 khoa phòng). Trùng tên + nhóm + khoa phòng với chỉ tiêu đã có → bỏ qua (Đã có).",
-            "U = Sửa chỉ tiêu theo ID: cập nhật Tên chỉ tiêu, Nhóm chỉ tiêu (để trống = Chưa phân nhóm), Khoa phòng (để trống = giữ nguyên). Đổi nhóm/khoa phòng của chỉ tiêu cha sẽ áp dụng cho cả chỉ tiêu phụ; dòng chỉ tiêu phụ chỉ sửa được tên (nhóm, khoa phòng luôn theo chỉ tiêu cha).",
+            "A = Thêm chỉ tiêu mới: để trống ID chỉ tiêu; nhập Tên chỉ tiêu, Nhóm chỉ tiêu (để trống = Chưa phân nhóm), Phòng (để trống = lấy theo phòng của nhóm nếu cả nhóm cùng 1 phòng). Trùng tên + nhóm + phòng với chỉ tiêu đã có → bỏ qua (Đã có).",
+            "U = Sửa chỉ tiêu theo ID: cập nhật Tên chỉ tiêu, Nhóm chỉ tiêu (để trống = Chưa phân nhóm), Phòng (để trống = giữ nguyên). Đổi nhóm/phòng của chỉ tiêu cha sẽ áp dụng cho cả chỉ tiêu phụ; dòng chỉ tiêu phụ chỉ sửa được tên (nhóm, phòng luôn theo chỉ tiêu cha).",
             "D = Xóa chỉ tiêu theo ID (xóa mềm, phiếu cũ vẫn hiển thị đúng). Xóa chỉ tiêu cha sẽ xóa luôn các chỉ tiêu phụ.",
-            "Nhóm chỉ tiêu và Khoa phòng phải có sẵn trong danh mục (không tự tạo mới).",
+            "Nhóm chỉ tiêu và Phòng phải có sẵn trong danh mục (không tự tạo mới).",
             "Nếu file còn dòng lỗi thì không dòng nào được lưu. Sửa lỗi theo màn hình xem trước rồi nhập lại.",
             "Tên chỉ tiêu giữ định dạng chỉ số trên/dưới (vd: C₂H₄Cl₂) theo định dạng ô Excel.",
         };
@@ -3577,7 +3578,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                         case "nhóm chỉ tiêu": case "nhóm": if (cols.Group == 0) cols.Group = c; break;
                         case "tên chỉ tiêu": case "tên": if (cols.Name == 0) cols.Name = c; break;
                         case "action": case "thao tác": if (cols.Action == 0) cols.Action = c; break;
-                        case "khoa phòng": case "khoa phòng thực hiện": if (cols.Laboratory == 0) cols.Laboratory = c; break;
+                        case "phòng": case "phòng thực hiện": case "khoa phòng": case "khoa phòng thực hiện": if (cols.Laboratory == 0) cols.Laboratory = c; break;
                     }
                 }
 
@@ -3623,7 +3624,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
             }
         }
 
-        // Khoa phòng mặc định của nhóm = khoa phòng duy nhất của các chỉ tiêu đang có trong nhóm
+        // Phòng mặc định của nhóm = phòng duy nhất của các chỉ tiêu đang có trong nhóm
         var singleLabByGroup = indicators.Where(i => i.IndicatorGroupId.HasValue)
             .GroupBy(i => i.IndicatorGroupId!.Value)
             .Select(g => (GroupId: g.Key, LabIds: g.Select(i => i.LaboratoryId).Distinct().ToList()))
@@ -3757,7 +3758,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 continue;
             }
 
-            // ---- A/U: tên, nhóm, khoa phòng ----
+            // ---- A/U: tên, nhóm, phòng ----
             var resolvedNewName = !string.IsNullOrWhiteSpace(newFormattedName) ? newFormattedName : newPlainText;
             var plainName = AdminPlainName(resolvedNewName);
             if (plainName.Length == 0)
@@ -3768,7 +3769,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
             Guid? labId = null;
             if (action == AdminIndicatorActionUpdate && existing!.ParentIndicatorId.HasValue)
             {
-                // Chỉ tiêu phụ: chỉ sửa tên; nhóm + khoa phòng luôn theo chỉ tiêu cha
+                // Chỉ tiêu phụ: chỉ sửa tên; nhóm + phòng luôn theo chỉ tiêu cha
                 // (đổi ở dòng cha sẽ tự áp xuống phụ) → bỏ qua giá trị nhập ở dòng phụ
                 newGroupId = existing.IndicatorGroupId;
                 labId = existing.LaboratoryId;
@@ -3776,7 +3777,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 var labDiffers = labText.Length > 0 && AdminKey(labText) != AdminKey(item.CurrentLaboratoryName)
                     && AdminKey(labText) != AdminKey(labCodeById.GetValueOrDefault(existing.LaboratoryId));
                 if (groupDiffers || labDiffers)
-                    item.Note = "Chỉ tiêu phụ: nhóm, khoa phòng theo chỉ tiêu cha — bỏ qua giá trị nhập ở dòng này";
+                    item.Note = "Chỉ tiêu phụ: nhóm, phòng theo chỉ tiêu cha — bỏ qua giá trị nhập ở dòng này";
             }
             else
             {
@@ -3797,9 +3798,9 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                     var matches = labsByKey.GetValueOrDefault(AdminKey(labText)) ?? new List<Laboratory>();
                     if (matches.Count > 1) matches = matches.Where(l => l.IsActive).ToList();
                     if (matches.Count == 0)
-                        item.Errors.Add($"Khoa phòng '{labText}' không tồn tại");
+                        item.Errors.Add($"Phòng '{labText}' không tồn tại");
                     else if (matches.Count > 1)
-                        item.Errors.Add($"Có nhiều khoa phòng tên '{labText}', không xác định được khoa phòng");
+                        item.Errors.Add($"Có nhiều phòng tên '{labText}', không xác định được phòng");
                     else
                         labId = matches[0].Id;
                 }
@@ -3810,13 +3811,13 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 else if (newGroupId.HasValue && singleLabByGroup.TryGetValue(newGroupId.Value, out var groupLabId))
                 {
                     labId = groupLabId;
-                    item.Note = "Khoa phòng lấy theo nhóm";
+                    item.Note = "Phòng lấy theo nhóm";
                 }
                 else if (item.Errors.Count == 0)
                 {
                     item.Errors.Add(newGroupId.HasValue
-                        ? "Thiếu Khoa phòng (nhóm này chưa có hoặc có nhiều khoa phòng, không tự xác định được)"
-                        : "Thiếu Khoa phòng");
+                        ? "Thiếu Phòng (nhóm này chưa có hoặc có nhiều phòng, không tự xác định được)"
+                        : "Thiếu Phòng");
                 }
             }
             item.NewGroupId = newGroupId;
@@ -3845,7 +3846,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 continue;
             }
 
-            // U đổi tên: chỉ kiểm tra khi tên thực sự đổi (dữ liệu cũ đang trùng vẫn sửa được nhóm/khoa phòng)
+            // U đổi tên: chỉ kiểm tra khi tên thực sự đổi (dữ liệu cũ đang trùng vẫn sửa được nhóm/phòng)
             if (nameKey != AdminKey(existing!.Name))
             {
                 if (existing.ParentIndicatorId is Guid parentId)
@@ -3889,7 +3890,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 var changes = new List<string>();
                 if (nameChanged) changes.Add("tên");
                 if (groupChanged) changes.Add("nhóm");
-                if (labChanged) changes.Add("khoa phòng");
+                if (labChanged) changes.Add("phòng");
                 var changeNote = "Đổi " + string.Join(", ", changes);
                 if ((groupChanged || labChanged) && subCountByParent.TryGetValue(existing.Id, out var subs))
                     changeNote += $" (áp dụng cho {subs} chỉ tiêu phụ)";
@@ -3986,7 +3987,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
             }
         }
 
-        // ---- U: tên / nhóm / khoa phòng (đổi nhóm, khoa phòng của cha → áp cho chỉ tiêu phụ) ----
+        // ---- U: tên / nhóm / phòng (đổi nhóm, phòng của cha → áp cho chỉ tiêu phụ) ----
         var updates = preview.Items.Where(i => i.Status == AdminIndicatorRowStatus.Update).ToList();
         foreach (var item in updates)
         {
@@ -3997,7 +3998,7 @@ public partial class ImportAppService : ApplicationService, IImportAppService
                 indicator.Name = AdminPlainName(item.NewFormattedName);
             }
 
-            // Chỉ tiêu phụ chỉ đổi tên — không ghi nhóm/khoa phòng để khỏi đè giá trị cha vừa áp xuống
+            // Chỉ tiêu phụ chỉ đổi tên — không ghi nhóm/phòng để khỏi đè giá trị cha vừa áp xuống
             if (indicator.ParentIndicatorId.HasValue)
             {
                 await _indicatorRepository.UpdateAsync(indicator);

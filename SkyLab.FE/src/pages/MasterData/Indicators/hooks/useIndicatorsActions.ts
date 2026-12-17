@@ -305,7 +305,7 @@ export const useIndicatorsActions = ({
 
       const missingLab = data.indicators.some((ind) => !ind.laboratoryId);
       if (missingLab) {
-        message.error("Vui lòng chọn khoa phòng cho tất cả chỉ tiêu");
+        message.error("Vui lòng chọn phòng cho tất cả chỉ tiêu");
         return;
       }
 

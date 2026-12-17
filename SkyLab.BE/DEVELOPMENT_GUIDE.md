@@ -334,11 +334,11 @@ await _validationService.ValidateUniqueAsync(
 
 // Validate unique code (shorthand)
 await _validationService.ValidateUniqueCodeAsync(
-    Repository, input.Code, "Khoa phòng", excludeId: id);
+    Repository, input.Code, "Phòng", excludeId: id);
 
 // Validate unique name (shorthand)
 await _validationService.ValidateUniqueNameAsync(
-    Repository, input.Name, "Khoa phòng", excludeId: id);
+    Repository, input.Name, "Phòng", excludeId: id);
 ```
 
 ### 4.2 `IUserNameProvider`
@@ -533,7 +533,7 @@ throw new ValidationException(new Dictionary<string, List<string>>
 });
 
 // Entity not found
-throw new EntityNotFoundException("Khoa phòng", laboratoryId);
+throw new EntityNotFoundException("Phòng", laboratoryId);
 
 // Duplicate entity
 throw new DuplicateEntityException("code", "LAB001");
@@ -545,7 +545,7 @@ throw new ForbiddenAccessException("Chỉ QLKT mới có quyền thêm người 
 throw new UnauthorizedAccessException("Bạn cần đăng nhập để thực hiện thao tác này");
 
 // Invalid operation
-throw new InvalidOperationException("Không thể xóa khoa phòng đang có công việc");
+throw new InvalidOperationException("Không thể xóa phòng đang có công việc");
 ```
 
 ### 7.2 Exception Filter

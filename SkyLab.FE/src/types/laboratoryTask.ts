@@ -362,7 +362,7 @@ export interface LaboratoryTaskDto {
   // Current user role flags
   isCurrentUserTechnicalManager?: boolean;  // Current user là QLKT của task này
   isCurrentUserSupporter?: boolean;  // Current user là Supporter của task này
-  isCurrentUserDepartmentSupporter?: boolean;  // Current user là Department Supporter của khoa phòng
+  isCurrentUserDepartmentSupporter?: boolean;  // Current user là Department Supporter của phòng
 
   // Audit fields
   creationTime?: string;

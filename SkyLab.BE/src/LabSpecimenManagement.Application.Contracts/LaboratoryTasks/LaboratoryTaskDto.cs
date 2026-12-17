@@ -7,7 +7,7 @@ using Volo.Abp.Application.Dtos;
 namespace LabSpecimenManagement.LaboratoryTasks;
 
 /// <summary>
-/// DTO for Laboratory Task (Công việc khoa phòng)
+/// DTO for Laboratory Task (Công việc phòng)
 /// </summary>
 public class LaboratoryTaskDto : FullAuditedEntityDto<Guid>
 {
@@ -32,12 +32,12 @@ public class LaboratoryTaskDto : FullAuditedEntityDto<Guid>
     public Guid LaboratoryId { get; set; }
 
     /// <summary>
-    /// Mã khoa phòng - Laboratory Code
+    /// Mã phòng - Laboratory Code
     /// </summary>
     public string? LaboratoryCode { get; set; }
 
     /// <summary>
-    /// Tên khoa phòng - Laboratory Name
+    /// Tên phòng - Laboratory Name
     /// </summary>
     public string? LaboratoryName { get; set; }
 
@@ -124,7 +124,7 @@ public class LaboratoryTaskDto : FullAuditedEntityDto<Guid>
     public bool IsCurrentUserSupporter { get; set; }
 
     /// <summary>
-    /// Current user là Department Supporter của khoa phòng này hay không
+    /// Current user là Department Supporter của phòng này hay không
     /// </summary>
     public bool IsCurrentUserDepartmentSupporter { get; set; }
 
@@ -179,7 +179,7 @@ public class LaboratoryTaskDto : FullAuditedEntityDto<Guid>
 }
 
 /// <summary>
-/// DTO for Laboratory Task Indicator (Chỉ tiêu trong công việc khoa phòng)
+/// DTO for Laboratory Task Indicator (Chỉ tiêu trong công việc phòng)
 /// </summary>
 public class LaboratoryTaskIndicatorDto
 {
@@ -581,7 +581,7 @@ public class ManageSupportersDto
 }
 
 /// <summary>
-/// DTO for Department Supporter (người hỗ trợ khoa phòng)
+/// DTO for Department Supporter (người hỗ trợ phòng)
 /// </summary>
 public class LaboratoryDepartmentSupporterDto
 {

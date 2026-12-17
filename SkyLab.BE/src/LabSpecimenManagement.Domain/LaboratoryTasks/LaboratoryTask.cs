@@ -9,7 +9,7 @@ using Volo.Abp.Domain.Entities.Auditing;
 namespace LabSpecimenManagement.LaboratoryTasks;
 
 /// <summary>
-/// Công việc của khoa phòng - Laboratory Task
+/// Công việc của phòng - Laboratory Task
 /// Được tạo tự động khi TestRequest được tạo, group theo Laboratory
 /// </summary>
 public class LaboratoryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
@@ -28,7 +28,7 @@ public class LaboratoryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
     public Guid LaboratoryId { get; set; }
 
     /// <summary>
-    /// Snapshot tên khoa phòng (tên phòng ban của Laboratory, giữ nguyên khi danh mục bị sửa/xóa)
+    /// Snapshot tên phòng (tên phòng ban của Laboratory, giữ nguyên khi danh mục bị sửa/xóa)
     /// </summary>
     public string? LaboratoryName { get; set; }
 
@@ -38,13 +38,13 @@ public class LaboratoryTask : FullAuditedAggregateRoot<Guid>, IMultiBranch
     public string? ContractNumber { get; set; }
 
     /// <summary>
-    /// Tổng số mẫu gửi đến khoa phòng này
+    /// Tổng số mẫu gửi đến phòng này
     /// Count of samples that have at least one indicator assigned to this lab
     /// </summary>
     public int TotalSampleCount { get; set; }
 
     /// <summary>
-    /// ID các QLKT của task (chép từ Laboratory.TechnicalManagerIds; cập nhật theo khoa phòng khi task
+    /// ID các QLKT của task (chép từ Laboratory.TechnicalManagerIds; cập nhật theo phòng khi task
     /// chưa gửi QA). Mọi người trong danh sách có quyền QLKT ngang nhau. Lưu cột mảng uuid[].
     /// </summary>
     public List<Guid> TechnicalManagerIds { get; set; } = new();

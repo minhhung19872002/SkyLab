@@ -6,7 +6,7 @@ using Volo.Abp.Domain.Entities;
 namespace LabSpecimenManagement.LaboratoryTasks;
 
 /// <summary>
-/// Người hỗ trợ khoa phòng - có quyền truy cập TẤT CẢ công việc trong khoa phòng
+/// Người hỗ trợ phòng - có quyền truy cập TẤT CẢ công việc trong phòng
 /// Khác với LaboratoryTaskSupporter (per-task), entity này scope theo LaboratoryId
 /// Có thời hạn (ExpirationDate), tự động xóa bằng cronjob khi hết hạn
 /// </summary>
@@ -16,7 +16,7 @@ public class LaboratoryDepartmentSupporter : Entity<Guid>, IHasCreationTime, IMa
     public Guid? BranchId { get; set; }
 
     /// <summary>
-    /// Laboratory ID - khoa phòng (Foreign Key)
+    /// Laboratory ID - phòng (Foreign Key)
     /// </summary>
     public Guid LaboratoryId { get; set; }
 

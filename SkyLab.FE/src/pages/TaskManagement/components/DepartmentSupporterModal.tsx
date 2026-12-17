@@ -127,7 +127,7 @@ const DepartmentSupporterModal: React.FC<DepartmentSupporterModalProps> = ({
           expirationDate: expirationDate.format("YYYY-MM-DD"),
         })),
       });
-      message.success("Đã thêm người hỗ trợ khoa phòng thành công");
+      message.success("Đã thêm người hỗ trợ phòng thành công");
       setSelectedUserIds([]);
       setExpirationDate(null);
       await loadCurrentSupporters();
@@ -136,7 +136,7 @@ const DepartmentSupporterModal: React.FC<DepartmentSupporterModalProps> = ({
     } catch (error: any) {
       console.error("Failed to add department supporters:", error);
       message.error(
-        getApiErrorMessage(error, "Không thể thêm người hỗ trợ khoa phòng")
+        getApiErrorMessage(error, "Không thể thêm người hỗ trợ phòng")
       );
     } finally {
       setAddingSupporter(false);
@@ -147,14 +147,14 @@ const DepartmentSupporterModal: React.FC<DepartmentSupporterModalProps> = ({
     setRemovingId(supporterId);
     try {
       await laboratoryTaskService.removeDepartmentSupporter(supporterId);
-      message.success("Đã xóa người hỗ trợ khoa phòng");
+      message.success("Đã xóa người hỗ trợ phòng");
       setCurrentSupporters((prev) => prev.filter((s) => s.id !== supporterId));
       await loadAvailableUsers();
       onSuccess();
     } catch (error: any) {
       console.error("Failed to remove department supporter:", error);
       message.error(
-        getApiErrorMessage(error, "Không thể xóa người hỗ trợ khoa phòng")
+        getApiErrorMessage(error, "Không thể xóa người hỗ trợ phòng")
       );
     } finally {
       setRemovingId(null);
@@ -168,7 +168,7 @@ const DepartmentSupporterModal: React.FC<DepartmentSupporterModalProps> = ({
 
   return (
     <Modal
-      title="Quản lý người hỗ trợ khoa phòng"
+      title="Quản lý người hỗ trợ phòng"
       open={open}
       onCancel={onClose}
       footer={null}
@@ -254,7 +254,7 @@ const DepartmentSupporterModal: React.FC<DepartmentSupporterModalProps> = ({
         <Spin spinning={loadingSupporters}>
           {currentSupporters.length === 0 ? (
             <Empty
-              description="Chưa có người hỗ trợ khoa phòng nào"
+              description="Chưa có người hỗ trợ phòng nào"
               image={Empty.PRESENTED_IMAGE_SIMPLE}
             />
           ) : (

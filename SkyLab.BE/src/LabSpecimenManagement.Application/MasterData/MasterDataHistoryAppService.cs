@@ -56,7 +56,7 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
         ["IndicatorGroupId"] = "Nhóm chỉ tiêu",
         ["ParentIndicatorId"] = "Chỉ tiêu cha",
         ["NeedsMethodSetup"] = "Cần cập nhật phương pháp",
-        ["LaboratoryId"] = "Khoa phòng",
+        ["LaboratoryId"] = "Phòng",
         ["DepartmentId"] = "Phòng ban",
         ["TechnicalManagerId"] = "Quản lý kỹ thuật",
         ["TechnicalManagerIds"] = "Quản lý kỹ thuật",

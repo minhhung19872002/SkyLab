@@ -11,7 +11,7 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 
 /// <summary>
 /// Partial class for Department Supporter Management operations
-/// Người hỗ trợ khoa phòng - có quyền truy cập TẤT CẢ công việc trong khoa phòng, có thời hạn
+/// Người hỗ trợ phòng - có quyền truy cập TẤT CẢ công việc trong phòng, có thời hạn
 /// </summary>
 public partial class LaboratoryTaskAppService
 {
@@ -71,7 +71,7 @@ public partial class LaboratoryTaskAppService
         var labIds = await GetAccessibleLaboratoryIdsAsync();
         if (!labIds.Any())
         {
-            throw new Volo.Abp.BusinessException(message: "Không tìm thấy khoa phòng nào trong hệ thống");
+            throw new Volo.Abp.BusinessException(message: "Không tìm thấy phòng nào trong hệ thống");
         }
 
         // Get existing department supporters for ALL accessible labs

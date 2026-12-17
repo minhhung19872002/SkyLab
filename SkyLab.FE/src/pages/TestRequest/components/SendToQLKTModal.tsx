@@ -181,7 +181,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
         setLaboratories(labs);
       } catch (error) {
         console.error("Error loading laboratories:", error);
-        message.error("Không thể tải danh sách khoa phòng");
+        message.error("Không thể tải danh sách phòng");
       } finally {
         setLoadingLabs(false);
       }
@@ -237,7 +237,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
           };
         });
 
-        // Chỉ tiêu phụ đi theo khoa phòng + ngày YC của chỉ tiêu cha (cùng mẫu + phương pháp),
+        // Chỉ tiêu phụ đi theo phòng + ngày YC của chỉ tiêu cha (cùng mẫu + phương pháp),
         // không lấy khoa mặc định riêng của chỉ tiêu phụ
         unsent.forEach((sub) => {
           const parent = findParentInSample(sub, sample);
@@ -534,7 +534,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
     // Validate selected indicators have laboratory
     if (selectedMissingLab.length > 0) {
       message.error(
-        `Còn ${selectedMissingLab.length} chỉ tiêu đã chọn chưa có khoa phòng`,
+        `Còn ${selectedMissingLab.length} chỉ tiêu đã chọn chưa có phòng`,
       );
       return;
     }
@@ -553,7 +553,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
       const selectedStates = Object.values(indicatorStates).filter(
         (state) => state.isChecked,
       );
-      // Chỉ tiêu phụ → lấy khoa phòng của chỉ tiêu cha (cha chưa gửi lấy từ state, đã gửi lấy khoa đã gán)
+      // Chỉ tiêu phụ → lấy phòng của chỉ tiêu cha (cha chưa gửi lấy từ state, đã gửi lấy khoa đã gán)
       const parentLabOfSub: Record<string, string | undefined> = {};
       activeSamples.forEach((sample) => {
         sample.indicators?.forEach((ind) => {
@@ -762,7 +762,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
             onChange={(value) => handleLabChange(indicator.id, value, sample)}
             size="small"
             style={{ width: 150, flexShrink: 0 }}
-            placeholder="Chọn khoa phòng"
+            placeholder="Chọn phòng"
             loading={loadingLabs}
             options={laboratories.map((lab) => ({
               value: lab.id,
@@ -847,7 +847,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
         title={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Icon icon="mdi:send" width={20} />
-            <span>Gửi QLKT - Chọn khoa phòng</span>
+            <span>Gửi QLKT - Chọn phòng</span>
           </div>
         }
         open={visible}
@@ -876,7 +876,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
               </Text>
               {checkedParentCount > 0 && selectedMissingLab.length > 0 && (
                 <Text type="danger">
-                  ({selectedMissingLab.length} chưa có khoa phòng)
+                  ({selectedMissingLab.length} chưa có phòng)
                 </Text>
               )}
               {checkedParentCount > 0 && selectedMissingDate.length > 0 && (
@@ -929,7 +929,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
               <Select
                 size="small"
                 style={{ width: 180 }}
-                placeholder="Chọn khoa phòng"
+                placeholder="Chọn phòng"
                 onChange={handleApplyLabToChecked}
                 options={laboratories.map((lab) => ({
                   value: lab.id,
@@ -973,7 +973,7 @@ const SendToQLKTModal: React.FC<SendToQLKTModalProps> = ({
                     Đơn giá
                   </div>
                   <div style={{ width: 110, flexShrink: 0 }}>Ngày YC</div>
-                  <div style={{ width: 150, flexShrink: 0 }}>Khoa phòng</div>
+                  <div style={{ width: 150, flexShrink: 0 }}>Phòng</div>
                 </div>
 
                 {/* Samples grouped by Collapse - chỉ hiển thị samples có chỉ tiêu chưa gửi */}

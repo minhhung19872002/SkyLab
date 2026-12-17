@@ -160,7 +160,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
     /// <summary>
     /// Id các dòng chỉ tiêu (TestRequestSampleIndicator) là dòng cha của combo, trong các mẫu chứa <paramref name="sampleIndicatorIds"/>.
     /// Cùng cách nhận diện với QLCV/QLTN/QLCL (<see cref="SubIndicatorParentMatcher"/>): cha ứng viên cùng mẫu + chỉ tiêu cha + PP,
-    /// nhiều ứng viên thì ưu tiên cùng nền mẫu. Lấy đủ mọi dòng của mẫu để tìm được chỉ tiêu phụ dù nó nằm ngoài kỳ/khoa phòng đang lọc.
+    /// nhiều ứng viên thì ưu tiên cùng nền mẫu. Lấy đủ mọi dòng của mẫu để tìm được chỉ tiêu phụ dù nó nằm ngoài kỳ/phòng đang lọc.
     /// </summary>
     private async Task<HashSet<Guid>> GetComboParentRowIdsAsync(IEnumerable<Guid> sampleIndicatorIds)
     {
@@ -257,7 +257,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var filteredTasks = await AsyncExecuter.ToListAsync(
             laboratoryTaskQuery.Where(t => t.CreationTime >= from && t.CreationTime < to));
 
-        // Tên khoa phòng: master bao gồm đã xóa mềm, thiếu thì lấy snapshot trên task
+        // Tên phòng: master bao gồm đã xóa mềm, thiếu thì lấy snapshot trên task
         var labDict = await Snapshot.GetLaboratoryNamesIncludingDeletedAsync(filteredTasks.Select(t => t.LaboratoryId));
         foreach (var task in filteredTasks.Where(t => !labDict.ContainsKey(t.LaboratoryId) && !string.IsNullOrWhiteSpace(t.LaboratoryName)))
         {
@@ -445,7 +445,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var dateFrom = fromDate?.Date ?? DateTime.Now.AddDays(-30).Date;
         var dateTo = (toDate?.Date ?? DateTime.Now.Date).AddDays(1);
 
-        // Bao gồm khoa phòng đã xóa mềm (chỉ hiển thị nếu còn dữ liệu trong kỳ)
+        // Bao gồm phòng đã xóa mềm (chỉ hiển thị nếu còn dữ liệu trong kỳ)
         var labs = await Snapshot.GetListIncludingDeletedAsync<Laboratory>(l => true);
         var deptDict = (await Snapshot.GetDictionaryIncludingDeletedAsync<Department>(labs.Select(l => (Guid?)l.DepartmentId)))
             .ToDictionary(x => x.Key, x => x.Value.Name);
@@ -466,8 +466,8 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var filtered = labIndicatorRows
             .Where(x => IsCountedIndicator(comboParentRowIds, x.TestRequestSampleIndicatorId, x.ApprovalStatus, x.CustomerConfirmationDate))
             .ToList();
-        // Hiện mọi khoa phòng đang hoạt động của chi nhánh (kể cả 0/0) — cùng nguồn với dropdown "Chọn phòng lab" ở QLCL.
-        // Khoa phòng đã xóa mềm / ngừng hoạt động chỉ hiện nếu còn dữ liệu trong kỳ.
+        // Hiện mọi phòng đang hoạt động của chi nhánh (kể cả 0/0) — cùng nguồn với dropdown "Chọn phòng lab" ở QLCL.
+        // Phòng đã xóa mềm / ngừng hoạt động chỉ hiện nếu còn dữ liệu trong kỳ.
         labs = labs
             .Where(l => (!l.IsDeleted && l.IsActive) || filtered.Any(x => x.LaboratoryId == l.Id))
             .OrderBy(l => l.SortOrder)
@@ -515,7 +515,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         var dateFrom = fromDate?.Date ?? DateTime.Now.AddDays(-30).Date;
         var dateTo = (toDate?.Date ?? DateTime.Now.Date).AddDays(1);
 
-        // Bao gồm khoa phòng đã xóa mềm (chỉ hiển thị nếu còn dữ liệu trong kỳ)
+        // Bao gồm phòng đã xóa mềm (chỉ hiển thị nếu còn dữ liệu trong kỳ)
         var labs = await Snapshot.GetListIncludingDeletedAsync<Laboratory>(l => true);
         var deptDict = (await Snapshot.GetDictionaryIncludingDeletedAsync<Department>(labs.Select(l => (Guid?)l.DepartmentId)))
             .ToDictionary(x => x.Key, x => x.Value.Name);

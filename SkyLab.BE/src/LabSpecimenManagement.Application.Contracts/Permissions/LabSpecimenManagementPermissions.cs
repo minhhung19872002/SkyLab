@@ -86,7 +86,7 @@ public static class LabSpecimenManagementPermissions
         public const string Complete = Default + ".Complete";
     }
 
-    // Laboratory Task Permissions (Quản lý công việc khoa phòng)
+    // Laboratory Task Permissions (Quản lý công việc phòng)
     public static class LaboratoryTasks
     {
         public const string Default = GroupName + ".LaboratoryTasks";
@@ -215,7 +215,7 @@ public static class LabSpecimenManagementPermissions
         public const string Import = Default + ".Import";
     }
 
-    // Master Data - Laboratory (Khoa phòng) Permissions
+    // Master Data - Laboratory (Phòng) Permissions
     public static class Laboratories
     {
         public const string Default = GroupName + ".Laboratories";

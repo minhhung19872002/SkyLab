@@ -224,7 +224,7 @@ const BulkCreateModal: React.FC<BulkCreateModalProps> = ({
                   <Select
                     value={indicator.laboratoryId}
                     onChange={(val) => handleUpdateParentLab(parentIndex, val)}
-                    placeholder="Khoa phòng"
+                    placeholder="Phòng"
                     showSearch
                     optionFilterProp="label"
                     options={laboratoryOptions}

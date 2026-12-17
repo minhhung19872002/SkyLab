@@ -218,7 +218,7 @@ export interface AdminIndicatorNamePreviewItem {
   currentFormattedName: string;
   newFormattedName: string;
   currentLaboratoryName: string;
-  /** Khoa phòng sau khi import */
+  /** Phòng sau khi import */
   laboratoryName: string;
   /** Số chỉ tiêu phụ bị xóa kèm (D) */
   subIndicatorCount: number;

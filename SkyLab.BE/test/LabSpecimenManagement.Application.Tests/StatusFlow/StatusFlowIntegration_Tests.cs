@@ -21,7 +21,7 @@ namespace LabSpecimenManagement.StatusFlow;
 /// - IsSentToQuality (Đã gửi QLCL)
 ///
 /// QUAN HỆ:
-/// TestRequest 1-N LaboratoryTask (mỗi khoa phòng 1 task)
+/// TestRequest 1-N LaboratoryTask (mỗi phòng 1 task)
 /// LaboratoryTask 1-N LaboratoryTaskIndicator (mỗi chỉ tiêu trong task)
 ///
 /// LUỒNG TRẠNG THÁI:

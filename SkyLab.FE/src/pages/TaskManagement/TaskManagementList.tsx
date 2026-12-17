@@ -313,7 +313,7 @@ const TaskManagementList: React.FC = () => {
         title={
           <Space>
             <ExperimentOutlined />
-            Quản lý công việc khoa phòng
+            Quản lý công việc phòng
           </Space>
         }
         extra={
@@ -354,7 +354,7 @@ const TaskManagementList: React.FC = () => {
             onChange={(e) => handleTabChange(e.target.value)}
             optionType="button"
           >
-            <Radio.Button value="tasks">Công việc khoa phòng</Radio.Button>
+            <Radio.Button value="tasks">Công việc phòng</Radio.Button>
             <Radio.Button value="sample-assignment-log">
               Sổ nhận mẫu giao việc
             </Radio.Button>

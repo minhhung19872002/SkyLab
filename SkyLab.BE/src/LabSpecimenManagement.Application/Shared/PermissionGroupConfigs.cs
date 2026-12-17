@@ -153,7 +153,7 @@ public static class PermissionGroupConfigs
         new PermissionGroupConfig("MasterDataDetail", "Dữ liệu chi tiết", new[]
         {
             (LabSpecimenManagementPermissions.Departments.Default, "Phòng ban"),
-            (LabSpecimenManagementPermissions.Laboratories.Default, "Khoa phòng"),
+            (LabSpecimenManagementPermissions.Laboratories.Default, "Phòng"),
             (LabSpecimenManagementPermissions.SampleTypeCategories.Default, "Danh mục loại mẫu"),
             (LabSpecimenManagementPermissions.SampleConditions.Default, "Tình trạng mẫu"),
             (LabSpecimenManagementPermissions.SpecimenTypes.Default, "Loại mẫu"),

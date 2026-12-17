@@ -297,7 +297,7 @@ export interface CreateUpdateCustomerDto {
   isActive: boolean;
 }
 
-// Laboratory (Khoa phòng)
+// Laboratory (Phòng)
 export interface LaboratoryDto {
   id: string;
   code: string;

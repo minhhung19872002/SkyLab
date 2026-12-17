@@ -262,10 +262,10 @@ public class ApiExceptionFilter : IAsyncExceptionFilter
         return entityTypeName switch
         {
             "TestRequest" => "Phiếu yêu cầu",
-            "LaboratoryTask" => "Công việc khoa phòng",
+            "LaboratoryTask" => "Công việc phòng",
             "Customer" => "Khách hàng",
             "Indicator" => "Chỉ tiêu",
-            "Laboratory" => "Khoa phòng",
+            "Laboratory" => "Phòng",
             "TestMethod" => "Phương pháp thử",
             "Standard" => "Tiêu chuẩn",
             "Employee" => "Nhân viên",

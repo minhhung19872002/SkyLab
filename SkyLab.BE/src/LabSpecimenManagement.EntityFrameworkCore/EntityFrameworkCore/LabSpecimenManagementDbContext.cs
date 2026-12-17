@@ -710,7 +710,7 @@ public partial class LabSpecimenManagementDbContext :
             b.HasIndex(x => x.IsActive);
         });
 
-        // Laboratory (Khoa phòng) configuration
+        // Laboratory (Phòng) configuration
         builder.Entity<Laboratory>(b =>
         {
             b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "Laboratories", LabSpecimenManagementConsts.DbSchema);

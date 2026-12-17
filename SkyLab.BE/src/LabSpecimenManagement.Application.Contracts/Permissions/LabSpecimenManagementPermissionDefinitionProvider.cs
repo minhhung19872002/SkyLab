@@ -69,7 +69,7 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         taskPermission.AddChild(LabSpecimenManagementPermissions.TaskAssignments.Reject, L("Permission:TaskAssignments.Reject"));
         taskPermission.AddChild(LabSpecimenManagementPermissions.TaskAssignments.Complete, L("Permission:TaskAssignments.Complete"));
 
-        // Laboratory Task Permissions (Quản lý công việc khoa phòng)
+        // Laboratory Task Permissions (Quản lý công việc phòng)
         var laboratoryTaskPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.LaboratoryTasks.Default, L("Permission:LaboratoryTasks"));
         laboratoryTaskPermission.AddChild(LabSpecimenManagementPermissions.LaboratoryTasks.Edit, L("Permission:LaboratoryTasks.Edit"));
         laboratoryTaskPermission.AddChild(LabSpecimenManagementPermissions.LaboratoryTasks.UpdateStatus, L("Permission:LaboratoryTasks.UpdateStatus"));
@@ -153,7 +153,7 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         indicatorPermission.AddChild(LabSpecimenManagementPermissions.Indicators.Delete, L("Permission:Indicators.Delete"));
         indicatorPermission.AddChild(LabSpecimenManagementPermissions.Indicators.Import, L("Permission:Indicators.Import"));
 
-        // Master Data - Laboratory (Khoa phòng) Permissions
+        // Master Data - Laboratory (Phòng) Permissions
         var laboratoryPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.Laboratories.Default, L("Permission:Laboratories"));
         laboratoryPermission.AddChild(LabSpecimenManagementPermissions.Laboratories.Create, L("Permission:Laboratories.Create"));
         laboratoryPermission.AddChild(LabSpecimenManagementPermissions.Laboratories.Edit, L("Permission:Laboratories.Edit"));

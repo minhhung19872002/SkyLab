@@ -44,7 +44,7 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
     name: "subIndicators",
   });
 
-  // Khoa phòng đang gán không có trong danh sách chọn (ngoài 2 lab được chọn, hoặc lab đã ngừng)
+  // Phòng đang gán không có trong danh sách chọn (ngoài 2 lab được chọn, hoặc lab đã ngừng)
   // → thêm option dự phòng (tên lấy từ chỉ tiêu, không cho chọn lại) để ô không hiện chuỗi ID.
   // Không gắn nhãn "Ngừng" vì lab có thể vẫn hoạt động, chỉ là nằm ngoài danh sách chọn.
   const currentLabId = editingIndicator?.laboratoryId;
@@ -95,7 +95,7 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
           />
         </Form.Item>
         <Form.Item
-          label="Khoa phòng thực hiện"
+          label="Phòng thực hiện"
           required
           validateStatus={errors.laboratoryId ? "error" : ""}
           help={errors.laboratoryId?.message}
@@ -106,7 +106,7 @@ const IndicatorModal: React.FC<IndicatorModalProps> = ({
             render={({ field }) => (
               <Select
                 {...field}
-                placeholder="Chọn khoa phòng"
+                placeholder="Chọn phòng"
                 showSearch
                 optionFilterProp="label"
                 options={labOptions}

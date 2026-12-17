@@ -441,7 +441,7 @@ export const useTestRequestFormActions = ({
       return;
     }
 
-    // Không cho xóa mẫu có chỉ tiêu đã gửi tới khoa phòng
+    // Không cho xóa mẫu có chỉ tiêu đã gửi tới phòng
     const sample = samples.find((s) => s.key === key);
     if (sample) {
       const hasSentIndicator = (sample.indicatorMethods || []).some((methodKey) => {
@@ -450,7 +450,7 @@ export const useTestRequestFormActions = ({
         return isIndicatorLocked(labInfo);
       });
       if (hasSentIndicator) {
-        message.warning("Không thể xóa mẫu có chỉ tiêu đã gửi tới khoa phòng");
+        message.warning("Không thể xóa mẫu có chỉ tiêu đã gửi tới phòng");
         return;
       }
     }
@@ -668,7 +668,7 @@ export const useTestRequestFormActions = ({
 
   const handleIndicatorModalOk = () => {
     if (currentSampleKey) {
-      // Không validate khoa phòng - cho phép lưu mà không cần gửi khoa phòng
+      // Không validate phòng - cho phép lưu mà không cần gửi phòng
 
       // Update both indicatorIds (for backward compat) and indicatorMethods
       const indicatorIds = tempSelectedIndicatorMethods.map((key) => {
@@ -693,7 +693,7 @@ export const useTestRequestFormActions = ({
 
   // Xoá 1 chỉ tiêu ngay trên dòng mẫu (popover chỉ tiêu), không cần mở modal.
   // Cùng cách cập nhật như modal OK: chỉ đổi indicatorMethods/indicatorIds của mẫu,
-  // các map phụ (giá tuỳ chỉnh, khoa phòng) giữ nguyên để chọn lại thì không mất dữ liệu.
+  // các map phụ (giá tuỳ chỉnh, phòng) giữ nguyên để chọn lại thì không mất dữ liệu.
   const removeIndicatorFromSample = (sampleKey: string, methodKey: string) => {
     if (isSamplesLocked()) {
       message.warning("Không thể thay đổi chỉ tiêu khi phiếu đang thực hiện");
@@ -710,7 +710,7 @@ export const useTestRequestFormActions = ({
       isIndicatorLocked(indicatorLaboratoryMap[`${sampleKey}_${k}`])
     );
     if (hasLocked) {
-      message.warning("Không thể xoá chỉ tiêu đã gửi tới khoa phòng");
+      message.warning("Không thể xoá chỉ tiêu đã gửi tới phòng");
       return;
     }
     setSamples((prev) =>
@@ -783,7 +783,7 @@ export const useTestRequestFormActions = ({
     const key = createIndicatorMethodKey(indicatorId, testMethodId, specimenTypeId);
     const isCurrentlySelected = tempSelectedIndicatorMethods.includes(key);
 
-    // Không cho bỏ chọn chỉ tiêu đã gửi tới khoa phòng
+    // Không cho bỏ chọn chỉ tiêu đã gửi tới phòng
     if (isCurrentlySelected && currentSampleKey) {
       const labMapKey = `${currentSampleKey}_${key}`;
       const labInfo = indicatorLaboratoryMap[labMapKey];
@@ -926,7 +926,7 @@ export const useTestRequestFormActions = ({
   // Laboratory modal functions
   const handleSendToLaboratory = () => {
     if (checkedIndicators.length === 0) {
-      message.warning("Vui lòng chọn ít nhất một chỉ tiêu để gửi khoa phòng");
+      message.warning("Vui lòng chọn ít nhất một chỉ tiêu để gửi phòng");
       return;
     }
 
@@ -962,7 +962,7 @@ export const useTestRequestFormActions = ({
 
   const handleConfirmSendToLaboratory = () => {
     if (!selectedLaboratoryId) {
-      message.warning("Vui lòng chọn khoa phòng");
+      message.warning("Vui lòng chọn phòng");
       return;
     }
 
@@ -972,7 +972,7 @@ export const useTestRequestFormActions = ({
     }
 
     const selectedLab = laboratories.find((d) => d.id === selectedLaboratoryId);
-    const labName = selectedLab?.name || "khoa phòng";
+    const labName = selectedLab?.name || "phòng";
 
     setSelectedIndicatorDates((prev) => {
       const updated = { ...prev };
@@ -1091,7 +1091,7 @@ export const useTestRequestFormActions = ({
       return;
     }
 
-    // Không validate khoa phòng - cho phép lưu mà không cần gán khoa phòng cho chỉ tiêu
+    // Không validate phòng - cho phép lưu mà không cần gán phòng cho chỉ tiêu
 
     setLoading(true);
     try {

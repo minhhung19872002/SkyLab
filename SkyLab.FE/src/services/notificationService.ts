@@ -5,7 +5,7 @@ const BASE_URL = '/api/v1/notifications';
 // Notification Type Enum
 export enum NotificationType {
   // For QLKT (LabTechnicalManager) - type 0-9
-  SampleSentToLab = 0,              // Mẫu đã gửi đến khoa phòng
+  SampleSentToLab = 0,              // Mẫu đã gửi đến phòng
   PendingWorkAssignment = 1,        // Chưa phân công công việc
   SingleIndicatorSubmitted = 2,     // KTV gửi 1 chỉ tiêu
   MultipleIndicatorsSubmitted = 3,  // KTV gửi nhiều chỉ tiêu

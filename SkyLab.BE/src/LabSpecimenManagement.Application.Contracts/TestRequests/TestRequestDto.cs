@@ -220,7 +220,7 @@ public class TestRequestSampleIndicatorDto
     public string? IndicatorGroupName { get; set; }
 
     /// <summary>
-    /// Khoa phòng thực hiện mặc định của chỉ tiêu (để auto-fill khi gửi QLKT)
+    /// Phòng thực hiện mặc định của chỉ tiêu (để auto-fill khi gửi QLKT)
     /// </summary>
     public Guid? IndicatorDefaultLaboratoryId { get; set; }
 
@@ -232,12 +232,12 @@ public class TestRequestSampleIndicatorDto
     public string? Notes { get; set; }
 
     /// <summary>
-    /// Khoa phòng thực hiện
+    /// Phòng thực hiện
     /// </summary>
     public Guid? LaboratoryId { get; set; }
 
     /// <summary>
-    /// Tên khoa phòng thực hiện
+    /// Tên phòng thực hiện
     /// </summary>
     public string? LaboratoryName { get; set; }
 
@@ -282,7 +282,7 @@ public class TestRequestSampleIndicatorDto
     public DateTime? RequestDate { get; set; }
 
     /// <summary>
-    /// Đã gửi khoa phòng
+    /// Đã gửi phòng
     /// </summary>
     public bool SentToDepartment { get; set; }
 
@@ -359,7 +359,7 @@ public class IndicatorPendingConfirmationDto
     public string? IndicatorFormattedName { get; set; }
 
     /// <summary>
-    /// Tên khoa phòng
+    /// Tên phòng
     /// </summary>
     public string? LaboratoryName { get; set; }
 

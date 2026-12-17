@@ -117,7 +117,7 @@ public interface ILaboratoryTaskAppService : IApplicationService
     Task<ListResultDto<MethodLookupDto>> GetMethodsByIndicatorAsync(Guid? indicatorId);
 
     /// <summary>
-    /// Lấy danh sách Thử nghiệm viên theo khoa phòng (nếu laboratoryId null thì lấy tất cả)
+    /// Lấy danh sách Thử nghiệm viên theo phòng (nếu laboratoryId null thì lấy tất cả)
     /// </summary>
     Task<ListResultDto<UserLookupDto>> GetTechniciansByLaboratoryAsync(Guid? laboratoryId);
 
@@ -161,22 +161,22 @@ public interface ILaboratoryTaskAppService : IApplicationService
     #region Department Supporter Management
 
     /// <summary>
-    /// Lấy danh sách người hỗ trợ khoa phòng
+    /// Lấy danh sách người hỗ trợ phòng
     /// </summary>
     Task<List<LaboratoryDepartmentSupporterDto>> GetDepartmentSupportersAsync();
 
     /// <summary>
-    /// Thêm người hỗ trợ khoa phòng (có thời hạn)
+    /// Thêm người hỗ trợ phòng (có thời hạn)
     /// </summary>
     Task<List<LaboratoryDepartmentSupporterDto>> AddDepartmentSupportersAsync(AddDepartmentSupportersDto input);
 
     /// <summary>
-    /// Xóa người hỗ trợ khoa phòng
+    /// Xóa người hỗ trợ phòng
     /// </summary>
     Task RemoveDepartmentSupporterAsync(Guid supporterId);
 
     /// <summary>
-    /// Xóa người hỗ trợ khoa phòng đã hết hạn (gọi bởi cronjob)
+    /// Xóa người hỗ trợ phòng đã hết hạn (gọi bởi cronjob)
     /// </summary>
     Task<int> RemoveExpiredDepartmentSupportersAsync();
 

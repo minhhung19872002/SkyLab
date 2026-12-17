@@ -190,7 +190,7 @@ const ProcessTimelineModal: React.FC<ProcessTimelineModalProps> = ({
         {step.extraInfo && step.extraInfo.length > 0 && !isPending && (
           <div style={{ marginTop: 4 }}>
             <Text type="secondary" style={{ fontSize: 12, display: "block" }}>
-              Khoa phòng:
+              Phòng:
             </Text>
             {step.extraInfo.map((info, idx) => (
               <Text

@@ -244,7 +244,7 @@ public class LaboratoryTaskController : LabSpecimenManagementController
     }
 
     /// <summary>
-    /// Lấy danh sách Thử nghiệm viên theo khoa phòng
+    /// Lấy danh sách Thử nghiệm viên theo phòng
     /// </summary>
     [HttpGet("technicians-lookup")]
     public virtual Task<ListResultDto<UserLookupDto>> GetTechniciansByLaboratoryAsync([FromQuery] Guid? laboratoryId)

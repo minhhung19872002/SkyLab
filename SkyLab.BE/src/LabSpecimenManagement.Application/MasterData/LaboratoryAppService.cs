@@ -165,7 +165,7 @@ public class LaboratoryAppService :
             Repository,
             x => x.Code == input.Code,
             "code",
-            $"Mã khoa phòng '{input.Code}' đã tồn tại");
+            $"Mã phòng '{input.Code}' đã tồn tại");
 
         // Validate Department exists
         var department = await _departmentRepository.FindAsync(input.DepartmentId);
@@ -192,7 +192,7 @@ public class LaboratoryAppService :
             Repository,
             x => x.Code == input.Code,
             "code",
-            $"Mã khoa phòng '{input.Code}' đã tồn tại",
+            $"Mã phòng '{input.Code}' đã tồn tại",
             excludeId: id);
 
         // Validate Department exists

@@ -161,7 +161,7 @@ public interface IImportAppService : IApplicationService
 
     /// <summary>
     /// Get IndicatorGroup + Indicator import template
-    /// Template columns: Tên nhóm chỉ tiêu, Khoa phòng thực hiện, Nền mẫu, Chỉ tiêu,
+    /// Template columns: Tên nhóm chỉ tiêu, Phòng thực hiện, Nền mẫu, Chỉ tiêu,
     /// Chỉ tiêu phụ, Tên phương pháp, Đơn vị tính, Đơn giá
     /// </summary>
     Task<byte[]> GetIndicatorGroupTemplateAsync();

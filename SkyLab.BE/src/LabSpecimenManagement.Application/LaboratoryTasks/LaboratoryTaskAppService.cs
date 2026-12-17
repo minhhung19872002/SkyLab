@@ -376,7 +376,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         var testRequestById = (await _testRequestRepository.GetListAsync(tr => testRequestIds.Contains(tr.Id))).ToDictionary(tr => tr.Id);
 
         var laboratoryIds = tasks.Select(t => t.LaboratoryId).Distinct().ToList();
-        // Snapshot: tra cứu khoa phòng bao gồm bản ghi đã xóa mềm (task cũ không mất mã/tên khoa)
+        // Snapshot: tra cứu phòng bao gồm bản ghi đã xóa mềm (task cũ không mất mã/tên khoa)
         var laboratoryById = await Snapshot.GetDictionaryIncludingDeletedAsync<Laboratory>(laboratoryIds);
 
         var departmentIds = laboratoryById.Values.Select(l => l.DepartmentId).Distinct().ToList();
@@ -474,7 +474,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                     ? department.Name ?? ""
                     : "";
             }
-            // Ưu tiên tên khoa phòng snapshot trên task
+            // Ưu tiên tên phòng snapshot trên task
             if (!string.IsNullOrWhiteSpace(task.LaboratoryName))
             {
                 dto.LaboratoryName = task.LaboratoryName;
@@ -1810,7 +1810,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         }
 
         // Check if this is the microbiology lab (priority lab)
-        // Snapshot: khoa phòng có thể đã bị xóa mềm → tra cứu bao gồm bản ghi đã xóa
+        // Snapshot: phòng có thể đã bị xóa mềm → tra cứu bao gồm bản ghi đã xóa
         var laboratory = await Snapshot.FindIncludingDeletedAsync<Laboratory>(task.LaboratoryId);
         if (laboratory == null)
         {

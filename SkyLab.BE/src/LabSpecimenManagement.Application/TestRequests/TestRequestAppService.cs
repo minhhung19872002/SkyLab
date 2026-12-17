@@ -199,7 +199,7 @@ public partial class TestRequestAppService :
 
     /// <summary>
     /// Cập nhật snapshot cho chỉ tiêu mẫu đã tồn tại: chỉ làm mới phần có FK vừa đổi
-    /// (khoa phòng / phương pháp / loại mẫu), giữ nguyên snapshot tên chỉ tiêu.
+    /// (phòng / phương pháp / loại mẫu), giữ nguyên snapshot tên chỉ tiêu.
     /// </summary>
     private async Task SnapshotSampleIndicatorAsync(
         TestRequestSampleIndicator indicator, Guid? oldLaboratoryId, Guid? oldTestMethodId, Guid? oldSpecimenTypeId)
@@ -1711,7 +1711,7 @@ public partial class TestRequestAppService :
             }
         }
 
-        // Chỉ tiêu phụ chưa gửi → luôn theo khoa phòng của chỉ tiêu cha (không lấy khoa mặc định riêng của chỉ tiêu phụ)
+        // Chỉ tiêu phụ chưa gửi → luôn theo phòng của chỉ tiêu cha (không lấy khoa mặc định riêng của chỉ tiêu phụ)
         var requestSampleIds = samples.Select(s => s.Id).ToList();
         var allSampleIndicators = await _sampleIndicatorRepository.GetListAsync(
             si => requestSampleIds.Contains(si.TestRequestSampleId));
@@ -3214,7 +3214,7 @@ public partial class TestRequestAppService :
 
         var testRequest = await Repository.GetAsync(testRequestId);
 
-        // Chỉ tiêu phụ mới → theo khoa phòng của chỉ tiêu cha (cha có thể đã gửi từ trước)
+        // Chỉ tiêu phụ mới → theo phòng của chỉ tiêu cha (cha có thể đã gửi từ trước)
         var subAlignSampleIds = newIndicators.Select(i => i.TestRequestSampleId).Distinct().ToList();
         var sampleIndicatorPool = await _sampleIndicatorRepository.GetListAsync(
             si => subAlignSampleIds.Contains(si.TestRequestSampleId));
@@ -3734,13 +3734,13 @@ public partial class TestRequestAppService :
         var allIndicators = sampleIds.Count > 0
             ? await _sampleIndicatorRepository.GetListAsync(i => sampleIds.Contains(i.TestRequestSampleId))
             : new List<TestRequestSampleIndicator>();
-        // Tên khoa phòng: snapshot trên chỉ tiêu trước, thiếu mới tra master (kể cả đã xóa mềm)
+        // Tên phòng: snapshot trên chỉ tiêu trước, thiếu mới tra master (kể cả đã xóa mềm)
         var masterLabNames = await Snapshot.GetLaboratoryNamesIncludingDeletedAsync(allIndicators.Select(i => i.LaboratoryId));
         var snapshotLabNames = allIndicators
             .Where(i => i.LaboratoryId.HasValue && !string.IsNullOrWhiteSpace(i.LaboratoryName))
             .GroupBy(i => i.LaboratoryId!.Value)
             .ToDictionary(g => g.Key, g => g.First().LaboratoryName);
-        // Giữ thứ tự khoa phòng như cũ (thứ tự master), khoa phòng không còn trong master xếp cuối
+        // Giữ thứ tự phòng như cũ (thứ tự master), phòng không còn trong master xếp cuối
         var orderedLabIds = masterLabNames.Keys
             .Concat(snapshotLabNames.Keys.Where(labId => !masterLabNames.ContainsKey(labId)));
         var laboratories = new List<string>();
@@ -4528,7 +4528,7 @@ public partial class TestRequestAppService :
             .ToDictionary(g => g.Key, g => g.ToList());
 
         // Get laboratory names
-        // Snapshot tên khoa phòng trên LaboratoryTask trước, thiếu mới tra master (kể cả đã xóa mềm)
+        // Snapshot tên phòng trên LaboratoryTask trước, thiếu mới tra master (kể cả đã xóa mềm)
         var labIds = indicatorsByLabSample.Keys.Select(k => k.LabId).Distinct().ToList();
         var masterLabNames = await Snapshot.GetLaboratoryNamesIncludingDeletedAsync(labIds);
         var labDict = labIds.ToDictionary(
@@ -4746,7 +4746,7 @@ public partial class TestRequestAppService :
         // Phải có ít nhất 1 indicator có LaboratoryId để gửi
         if (indicatorsWithLabCount == 0)
         {
-            throw new Common.Exceptions.InvalidOperationException("Chưa có chỉ tiêu nào được chọn khoa phòng", "laboratoryId");
+            throw new Common.Exceptions.InvalidOperationException("Chưa có chỉ tiêu nào được chọn phòng", "laboratoryId");
         }
 
         // Tạo LaboratoryTasks grouped by Laboratory để QLKT đánh giá
@@ -4782,7 +4782,7 @@ public partial class TestRequestAppService :
 
     /// <summary>
     /// Cập nhật LaboratoryId và RequestDate cho các chỉ tiêu trước khi gửi QLKT
-    /// Sử dụng trong modal "Gửi QLKT" để người dùng chọn khoa phòng cho từng chỉ tiêu
+    /// Sử dụng trong modal "Gửi QLKT" để người dùng chọn phòng cho từng chỉ tiêu
     /// </summary>
     public async Task UpdateIndicatorsLaboratoryAsync(Guid id, UpdateIndicatorsLaboratoryInput input)
     {
@@ -4792,7 +4792,7 @@ public partial class TestRequestAppService :
         if (entity.Status == TestRequestStatus.Completed || entity.Status == TestRequestStatus.Cancelled)
         {
             throw new Common.Exceptions.InvalidOperationException(
-                "Không thể cập nhật khoa phòng khi phiếu đã hoàn thành hoặc đã hủy",
+                "Không thể cập nhật phòng khi phiếu đã hoàn thành hoặc đã hủy",
                 "status");
         }
 
@@ -4800,7 +4800,7 @@ public partial class TestRequestAppService :
         if (input.Indicators.Any(i => i.LaboratoryId == Guid.Empty))
         {
             throw new Common.Exceptions.InvalidOperationException(
-                "Tất cả chỉ tiêu phải được chọn khoa phòng",
+                "Tất cả chỉ tiêu phải được chọn phòng",
                 "laboratoryId");
         }
 

@@ -41,7 +41,7 @@ public class QualityManagementTask : FullAuditedAggregateRoot<Guid>, IMultiBranc
     public int TotalIndicatorCount { get; set; }
 
     /// <summary>
-    /// Ngày chuyển đi - Transfer Date (Ngày phiếu yêu cầu được chuyển đi tới khoa phòng)
+    /// Ngày chuyển đi - Transfer Date (Ngày phiếu yêu cầu được chuyển đi tới phòng)
     /// </summary>
     public DateTime? TransferDate { get; set; }
 

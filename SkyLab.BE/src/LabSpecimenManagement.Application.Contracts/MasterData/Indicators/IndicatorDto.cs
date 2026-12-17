@@ -75,7 +75,7 @@ public class CreateIndicatorDto
 
     public Guid? IndicatorGroupId { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn khoa phòng thực hiện")]
+    [Required(ErrorMessage = "Vui lòng chọn phòng thực hiện")]
     public Guid LaboratoryId { get; set; }
 
     public int SortOrder { get; set; } = 0;
@@ -111,7 +111,7 @@ public class UpdateIndicatorDto
 
     public Guid? IndicatorGroupId { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn khoa phòng thực hiện")]
+    [Required(ErrorMessage = "Vui lòng chọn phòng thực hiện")]
     public Guid LaboratoryId { get; set; }
 
     public int SortOrder { get; set; }
@@ -144,7 +144,7 @@ public class BulkIndicatorItemDto
     [StringLength(1000)]
     public string? FormattedName { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn khoa phòng thực hiện")]
+    [Required(ErrorMessage = "Vui lòng chọn phòng thực hiện")]
     public Guid LaboratoryId { get; set; }
 
     /// <summary>
@@ -255,7 +255,7 @@ public class UpdateIndicatorWithSubsDto
 
     public Guid? IndicatorGroupId { get; set; }
 
-    [Required(ErrorMessage = "Vui lòng chọn khoa phòng thực hiện")]
+    [Required(ErrorMessage = "Vui lòng chọn phòng thực hiện")]
     public Guid LaboratoryId { get; set; }
 
     public int SortOrder { get; set; }

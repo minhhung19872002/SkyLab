@@ -592,7 +592,7 @@ const QualityManagementDetail: React.FC = () => {
                 </Row>
                 <Row>
                   <Col flex="150px">
-                    <Text type="secondary">Khoa phòng:</Text>
+                    <Text type="secondary">Phòng:</Text>
                   </Col>
                   <Col flex="auto">
                     <Text>{task.laboratoryNames || "-"}</Text>

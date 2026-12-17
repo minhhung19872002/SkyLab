@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace LabSpecimenManagement.Migrations
 {
     /// <summary>
-    /// Khoa phòng / nhiệm vụ PTN có nhiều Quản lý kỹ thuật: TechnicalManagerId (uuid) → TechnicalManagerIds (uuid[]).
+    /// Phòng / nhiệm vụ PTN có nhiều Quản lý kỹ thuật: TechnicalManagerId (uuid) → TechnicalManagerIds (uuid[]).
     /// Giữ dữ liệu: QLKT hiện có được chép thành phần tử đầu của mảng trước khi xoá cột cũ.
     /// </summary>
     public partial class LaboratoryMultipleTechnicalManagers : Migration

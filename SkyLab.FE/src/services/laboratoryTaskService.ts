@@ -228,7 +228,7 @@ export const laboratoryTaskService = {
   },
 
   /**
-   * Lấy danh sách Thử nghiệm viên theo khoa phòng (nếu không truyền laboratoryId thì lấy tất cả)
+   * Lấy danh sách Thử nghiệm viên theo phòng (nếu không truyền laboratoryId thì lấy tất cả)
    */
   getTechniciansByLaboratory: async (laboratoryId?: string): Promise<UserLookupDto[]> => {
     const params = laboratoryId ? { laboratoryId } : {};

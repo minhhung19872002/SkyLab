@@ -1,7 +1,7 @@
 namespace LabSpecimenManagement.LaboratoryTasks;
 
 /// <summary>
-/// Trạng thái công việc của khoa phòng
+/// Trạng thái công việc của phòng
 /// </summary>
 public enum LaboratoryTaskStatus
 {

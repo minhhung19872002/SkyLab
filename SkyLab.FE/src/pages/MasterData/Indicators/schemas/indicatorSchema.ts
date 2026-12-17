@@ -8,7 +8,7 @@ export const subIndicatorSchema = yup.object({
 
 export const indicatorSchema = yup.object({
   indicatorGroupId: yup.string().nullable().optional(), // Nhóm không bắt buộc
-  laboratoryId: yup.string().required("Vui lòng chọn khoa phòng thực hiện"),
+  laboratoryId: yup.string().required("Vui lòng chọn phòng thực hiện"),
   name: yup.string().required("Vui lòng nhập tên chỉ tiêu"),
   formattedName: yup.string().optional(),
   englishName: yup

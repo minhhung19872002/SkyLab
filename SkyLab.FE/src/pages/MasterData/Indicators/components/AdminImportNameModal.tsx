@@ -145,7 +145,7 @@ const AdminImportNameModal: React.FC<AdminImportNameModalProps> = ({
       },
     },
     {
-      title: "Khoa phòng",
+      title: "Phòng",
       key: "lab",
       width: 160,
       render: (_: unknown, r: AdminIndicatorNamePreviewItem) =>
@@ -236,11 +236,11 @@ const AdminImportNameModal: React.FC<AdminImportNameModalProps> = ({
                   Dòng để trống Action sẽ được bỏ qua.
                 </div>
                 <div>
-                  <b>A</b> = Thêm mới: để trống ID; nhập Tên, Nhóm (trống = Chưa phân nhóm), Khoa phòng
-                  (trống = theo khoa phòng của nhóm).
+                  <b>A</b> = Thêm mới: để trống ID; nhập Tên, Nhóm (trống = Chưa phân nhóm), Phòng
+                  (trống = theo phòng của nhóm).
                 </div>
                 <div>
-                  <b>U</b> = Sửa theo ID: Tên, Nhóm (trống = Chưa phân nhóm), Khoa phòng (trống = giữ nguyên). Chỉ tiêu phụ chỉ sửa tên — nhóm, khoa phòng theo chỉ tiêu cha.
+                  <b>U</b> = Sửa theo ID: Tên, Nhóm (trống = Chưa phân nhóm), Phòng (trống = giữ nguyên). Chỉ tiêu phụ chỉ sửa tên — nhóm, phòng theo chỉ tiêu cha.
                 </div>
                 <div>
                   <b>D</b> = Xóa theo ID (xóa chỉ tiêu cha sẽ xóa luôn chỉ tiêu phụ).

@@ -8,7 +8,7 @@ public enum NotificationType
     #region Notification Types for QLKT (LabTechnicalManager)
 
     /// <summary>
-    /// Mẫu đã gửi đến khoa phòng - QLKT cần phân công
+    /// Mẫu đã gửi đến phòng - QLKT cần phân công
     /// </summary>
     SampleSentToLab = 0,
 
@@ -105,7 +105,7 @@ public enum NotificationType
     ChangeRejected = 21,
 
     /// <summary>
-    /// Phiếu yêu cầu mới cần gửi mẫu tới khoa phòng (Status = Pending)
+    /// Phiếu yêu cầu mới cần gửi mẫu tới phòng (Status = Pending)
     /// </summary>
     NewTestRequestPending = 22,
 

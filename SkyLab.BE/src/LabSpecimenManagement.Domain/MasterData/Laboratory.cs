@@ -7,7 +7,7 @@ using Volo.Abp.Domain.Entities.Auditing;
 namespace LabSpecimenManagement.MasterData;
 
 /// <summary>
-/// Khoa phòng - Laboratory
+/// Phòng - Laboratory
 /// </summary>
 public class Laboratory : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBranch
 {
@@ -15,7 +15,7 @@ public class Laboratory : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBran
     public Guid? BranchId { get; set; }
 
     /// <summary>
-    /// Mã khoa phòng - Laboratory Code (unique)
+    /// Mã phòng - Laboratory Code (unique)
     /// </summary>
     public string Code { get; set; }
 

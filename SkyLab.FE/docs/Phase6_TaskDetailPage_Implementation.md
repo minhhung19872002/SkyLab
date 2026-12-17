@@ -27,7 +27,7 @@ Chuyển đổi chức năng "Xem chi tiết" từ Modal sang trang chi tiết �
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ Title: Số nhận mẫu giao việc: {TestRequestNumber}                          │
 │ Subtitle: Số hợp đồng: {ContractNumber} | Trạng thái: {StatusTag}          │
-│ Info: Khoa phòng: {LaboratoryName} | QLKT: {TechnicalManagerName}          │
+│ Info: Phòng: {LaboratoryName} | QLKT: {TechnicalManagerName}          │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                              │
 │ ┌─── Collapse Panel ─────────────────────────────────────────────────────┐  │

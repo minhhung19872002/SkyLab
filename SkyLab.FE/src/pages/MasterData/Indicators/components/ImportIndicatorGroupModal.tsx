@@ -96,7 +96,7 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
     }
   };
 
-  // Template BA 02/12: 4 cột — Tên nhóm chỉ tiêu | Khoa phòng thực hiện | Chỉ tiêu | Chỉ tiêu phụ.
+  // Template BA 02/12: 4 cột — Tên nhóm chỉ tiêu | Phòng thực hiện | Chỉ tiêu | Chỉ tiêu phụ.
   // Import chỉ thêm mới; trùng tên chỉ tiêu (toàn hệ thống / trong file) → lỗi, không import.
   const renderName = (text?: string, formatted?: string) =>
     formatted ? (
@@ -126,7 +126,7 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
         ),
     },
     {
-      title: "Khoa phòng thực hiện",
+      title: "Phòng thực hiện",
       dataIndex: "departmentName",
       key: "departmentName",
       width: 150,
@@ -218,7 +218,7 @@ const ImportIndicatorGroupModal: React.FC<ImportIndicatorGroupModalProps> = ({
           <Alert
             type="info"
             showIcon
-            message="Template gồm sẵn danh sách chỉ tiêu hiện có. Chỉ để lại các dòng MỚI để import: chỉ tiêu mới, hoặc chỉ tiêu phụ mới cho chỉ tiêu đã có (giữ đúng nhóm, khoa phòng). Tên trùng với hệ thống hoặc trùng trong file sẽ báo lỗi và không import."
+            message="Template gồm sẵn danh sách chỉ tiêu hiện có. Chỉ để lại các dòng MỚI để import: chỉ tiêu mới, hoặc chỉ tiêu phụ mới cho chỉ tiêu đã có (giữ đúng nhóm, phòng). Tên trùng với hệ thống hoặc trùng trong file sẽ báo lỗi và không import."
           />
           <Upload.Dragger
             fileList={fileList}

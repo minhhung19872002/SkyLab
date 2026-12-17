@@ -1,7 +1,7 @@
 namespace LabSpecimenManagement.LaboratoryTasks;
 
 /// <summary>
-/// Trạng thái duyệt của chỉ tiêu trong công việc khoa phòng
+/// Trạng thái duyệt của chỉ tiêu trong công việc phòng
 /// </summary>
 public enum IndicatorApprovalStatus
 {

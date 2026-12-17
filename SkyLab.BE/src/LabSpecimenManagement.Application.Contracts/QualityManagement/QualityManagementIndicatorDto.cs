@@ -41,7 +41,7 @@ public class QualityManagementIndicatorDto
     public Guid LaboratoryId { get; set; }
 
     /// <summary>
-    /// Tên khoa phòng - Laboratory Name
+    /// Tên phòng - Laboratory Name
     /// </summary>
     public string? LaboratoryName { get; set; }
 

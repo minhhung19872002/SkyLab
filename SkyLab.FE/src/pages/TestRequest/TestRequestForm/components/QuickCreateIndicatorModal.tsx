@@ -424,11 +424,11 @@ const QuickCreateIndicatorModal: React.FC<QuickCreateIndicatorModalProps> = ({
 
         <Form.Item
           name="laboratoryId"
-          label="Khoa phòng thực hiện"
-          rules={[{ required: true, message: "Vui lòng chọn khoa phòng" }]}
+          label="Phòng thực hiện"
+          rules={[{ required: true, message: "Vui lòng chọn phòng" }]}
         >
           <Select
-            placeholder="Chọn khoa phòng thực hiện"
+            placeholder="Chọn phòng thực hiện"
             showSearch
             optionFilterProp="label"
             options={laboratoryOptions}

@@ -63,7 +63,7 @@ public class TestingListDto : EntityDto<Guid>
     public bool IsUrgent { get; set; }
 
     /// <summary>
-    /// Tên khoa phòng
+    /// Tên phòng
     /// </summary>
     public string? LaboratoryName { get; set; }
 

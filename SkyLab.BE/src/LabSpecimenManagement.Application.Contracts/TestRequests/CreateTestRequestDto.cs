@@ -324,7 +324,7 @@ public class CreateTestRequestSampleIndicatorDto
     public Guid? SpecimenTypeId { get; set; }
 
     /// <summary>
-    /// Khoa phòng thực hiện
+    /// Phòng thực hiện
     /// </summary>
     public Guid? LaboratoryId { get; set; }
 
@@ -345,7 +345,7 @@ public class CreateTestRequestSampleIndicatorDto
     public DateTime? RequestDate { get; set; }
 
     /// <summary>
-    /// Đã gửi khoa phòng
+    /// Đã gửi phòng
     /// </summary>
     public bool SentToDepartment { get; set; }
 

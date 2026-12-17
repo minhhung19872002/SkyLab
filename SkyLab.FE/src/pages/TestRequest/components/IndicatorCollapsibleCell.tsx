@@ -103,7 +103,7 @@ const IndicatorCollapsibleCell: React.FC<IndicatorCollapsibleCellProps> = ({
     const labId = ind.laboratoryId;
     if (!groupedByLab[labId]) {
       groupedByLab[labId] = {
-        labName: ind.laboratoryName || "Khoa phòng",
+        labName: ind.laboratoryName || "Phòng",
         indicators: [],
       };
     }
@@ -116,7 +116,7 @@ const IndicatorCollapsibleCell: React.FC<IndicatorCollapsibleCellProps> = ({
   if (unsentIndicators.length > 0) {
     allGroups.push({
       key: UNSENT_GROUP_KEY,
-      name: "Chưa phân khoa phòng",
+      name: "Chưa phân phòng",
       indicators: unsentIndicators,
     });
   }

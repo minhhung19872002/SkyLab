@@ -74,7 +74,7 @@ interface IndicatorRowProps {
   requestDate?: dayjs.Dayjs;
   approvalStatus?: IndicatorApprovalStatus; // Trạng thái duyệt từ LaboratoryTaskIndicator
   isSentToQLKT?: boolean; // Đã gửi đến QLKT
-  sentToDepartment?: boolean; // Đã gửi đến khoa phòng
+  sentToDepartment?: boolean; // Đã gửi đến phòng
   onCheckChange: (id: string) => void;
   onDateChange: (
     id: string,
@@ -136,7 +136,7 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
   const displayFormattedName = customName?.formattedName ?? indicator.formattedName;
 
   // Kiểm tra xem có thể xóa/sửa indicator không
-  // Lock nếu đã gửi tới khoa phòng (có approvalStatus hoặc isSentToQLKT)
+  // Lock nếu đã gửi tới phòng (có approvalStatus hoặc isSentToQLKT)
   const canDelete =
     (approvalStatus === undefined || approvalStatus === null) &&
     !isSentToQLKT &&
@@ -319,7 +319,7 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
             />
           </Tooltip>
         ) : (
-          <Tooltip title="Không thể xóa chỉ tiêu đã gửi tới khoa phòng">
+          <Tooltip title="Không thể xóa chỉ tiêu đã gửi tới phòng">
             <Button
               type="text"
               size="small"

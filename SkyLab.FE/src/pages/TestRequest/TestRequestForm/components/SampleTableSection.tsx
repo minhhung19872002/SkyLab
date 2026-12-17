@@ -123,7 +123,7 @@ interface OrganizedIndicator {
 
 /**
  * Sắp xếp chỉ tiêu của 1 mẫu: chỉ tiêu cha rồi tới chỉ tiêu con của nó; chỉ tiêu chưa gửi
- * lên trước, chỉ tiêu đã gửi khoa phòng xếp sau theo từng phòng.
+ * lên trước, chỉ tiêu đã gửi phòng xếp sau theo từng phòng.
  */
 const organizeIndicators = (
   sampleKey: string,
@@ -353,7 +353,7 @@ const SampleRow = React.memo(function SampleRow({
             title={
               locked
                 ? "Phiếu đang thực hiện, không thể xóa chỉ tiêu"
-                : "Chỉ tiêu đã gửi tới khoa phòng, không thể xóa"
+                : "Chỉ tiêu đã gửi tới phòng, không thể xóa"
             }
           >
             <Button type="text" size="small" icon={<CloseOutlined />} disabled />
@@ -460,7 +460,7 @@ const SampleRow = React.memo(function SampleRow({
             />
           </Tooltip>
           {hasSentIndicator ? (
-            <Tooltip title="Không thể xóa mẫu có chỉ tiêu đã gửi tới khoa phòng">
+            <Tooltip title="Không thể xóa mẫu có chỉ tiêu đã gửi tới phòng">
               <Button type="text" className="trf-ib" icon={<DeleteOutlined />} disabled />
             </Tooltip>
           ) : (

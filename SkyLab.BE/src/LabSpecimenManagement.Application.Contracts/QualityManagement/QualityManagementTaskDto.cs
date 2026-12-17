@@ -46,7 +46,7 @@ public class QualityManagementTaskDto : FullAuditedEntityDto<Guid>
     public int ApprovedIndicatorCount { get; set; }
 
     /// <summary>
-    /// Tên các khoa phòng - Laboratory Names (comma separated)
+    /// Tên các phòng - Laboratory Names (comma separated)
     /// </summary>
     public string? LaboratoryNames { get; set; }
 

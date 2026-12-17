@@ -34,7 +34,7 @@ const TestingDetailHeader: React.FC<TestingDetailHeaderProps> = ({
         </Title>
         {getStatusTag(detail.testingStatus, detail.testRequestStatus)}
         <Text type="secondary">
-          Khoa phòng: <Text>{detail.laboratoryName || "N/A"}</Text>
+          Phòng: <Text>{detail.laboratoryName || "N/A"}</Text>
         </Text>
         <div style={{ display: "flex", gap: 8 }}>
           <Text type="secondary" style={{ whiteSpace: "nowrap" }}>Thử nghiệm viên:</Text>

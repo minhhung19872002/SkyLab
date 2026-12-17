@@ -104,7 +104,7 @@ export const getQualityManagementColumns = (
     },
   },
   {
-    title: "Khoa phòng",
+    title: "Phòng",
     dataIndex: "laboratoryNames",
     key: "laboratoryNames",
     width: 200,

@@ -318,7 +318,7 @@ const CustomerConfirmationModal: React.FC<CustomerConfirmationModalProps> = ({
       ),
     },
     {
-      title: "Khoa phòng",
+      title: "Phòng",
       dataIndex: "laboratoryName",
       key: "laboratoryName",
       width: 150,

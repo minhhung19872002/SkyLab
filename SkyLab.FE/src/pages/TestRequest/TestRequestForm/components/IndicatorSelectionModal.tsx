@@ -241,7 +241,7 @@ interface IndicatorSelectionModalProps {
   isRequestCompleted?: boolean;
   testRequestId?: string;
   contractNumber?: string;
-  /** Khoa phòng — chọn khoa thực hiện khi tạo nhanh chỉ tiêu */
+  /** Phòng — chọn khoa thực hiện khi tạo nhanh chỉ tiêu */
   laboratories?: LaboratoryDto[];
   onQuickIndicatorCreated: (result: QuickCreateIndicatorResultItem) => void;
   // Tên chỉ tiêu trên phiếu (admin sửa), key "sampleKey_indicatorMethodKey"
@@ -380,7 +380,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
 
   // Handle remove indicator method
   const handleRemoveIndicatorMethod = (key: IndicatorMethodKey) => {
-    // Không cho xóa chỉ tiêu đã gửi tới khoa phòng
+    // Không cho xóa chỉ tiêu đã gửi tới phòng
     const labMapKey = `${currentSampleKey}_${key}`;
     const labInfo = indicatorLaboratoryMap[labMapKey];
     if (isIndicatorLocked(labInfo)) {
@@ -517,7 +517,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   // Bỏ 1 chỉ tiêu phụ khỏi mẫu (cha giữ nguyên; bỏ hết thì cha thành chỉ tiêu độc lập)
   const handleRemoveSubIndicator = useCallback(
     (subKey: IndicatorMethodKey) => {
-      // Không cho xóa chỉ tiêu đã gửi tới khoa phòng
+      // Không cho xóa chỉ tiêu đã gửi tới phòng
       const labMapKey = `${currentSampleKey}_${subKey}`;
       if (isIndicatorLocked(indicatorLaboratoryMap[labMapKey])) {
         return;
@@ -537,7 +537,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   // Handle remove parent indicator (removes all subs too)
   const handleRemoveParentIndicator = useCallback(
     (parentKey: IndicatorMethodKey) => {
-      // Không cho xóa chỉ tiêu đã gửi tới khoa phòng
+      // Không cho xóa chỉ tiêu đã gửi tới phòng
       const parentLabMapKey = `${currentSampleKey}_${parentKey}`;
       const labInfo = indicatorLaboratoryMap[parentLabMapKey];
       if (isIndicatorLocked(labInfo)) {
@@ -1856,7 +1856,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                       borderColor: "#fff",
                     }}
                   >
-                    Gửi khoa phòng
+                    Gửi phòng
                   </Button>
                 </div>
               </div>

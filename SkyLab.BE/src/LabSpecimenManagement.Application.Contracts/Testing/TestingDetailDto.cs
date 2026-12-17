@@ -32,7 +32,7 @@ public class TestingDetailDto : EntityDto<Guid>
     public string? TechnicianNames { get; set; }
 
     /// <summary>
-    /// Tên khoa phòng
+    /// Tên phòng
     /// </summary>
     public string? LaboratoryName { get; set; }
 

@@ -52,7 +52,7 @@ public class TestRequest : FullAuditedAggregateRoot<Guid>, IHasBranchSnapshot
     public bool PaymentReceived { get; set; }
 
     /// <summary>
-    /// Gửi khoa phòng
+    /// Gửi phòng
     /// </summary>
     public bool SentToDepartment { get; set; }
 

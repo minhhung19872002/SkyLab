@@ -74,7 +74,7 @@ const LaboratorySelectionModal: React.FC<LaboratorySelectionModalProps> = ({
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Icon icon="mdi:office-building" width={24} height={24} />
-            <span>Chọn khoa phòng</span>
+            <span>Chọn phòng</span>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <Button
@@ -125,7 +125,7 @@ const LaboratorySelectionModal: React.FC<LaboratorySelectionModalProps> = ({
           </Col>
         </Row>
 
-        {/* Danh sách khoa phòng - Radio */}
+        {/* Danh sách phòng - Radio */}
         <div
           style={{
             border: "1px solid #d9d9d9",
@@ -149,7 +149,7 @@ const LaboratorySelectionModal: React.FC<LaboratorySelectionModalProps> = ({
             </Space>
           </Radio.Group>
           {laboratories.length === 0 && (
-            <Text type="secondary">Không có khoa phòng nào</Text>
+            <Text type="secondary">Không có phòng nào</Text>
           )}
         </div>
 

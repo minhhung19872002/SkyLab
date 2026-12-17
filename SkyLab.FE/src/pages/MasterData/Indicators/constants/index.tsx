@@ -50,7 +50,7 @@ export const getIndicatorColumns = (
       ),
   },
   {
-    title: "Khoa phòng",
+    title: "Phòng",
     dataIndex: "laboratoryName",
     key: "laboratoryName",
     width: 150,

@@ -477,7 +477,7 @@ public class StatisticsAppService : ApplicationService, IStatisticsAppService
         // Số thử nghiệm viên theo phòng ban: cùng tiêu chí với dropdown QLKT giao việc — theo chức vụ trên dòng phân công
         // chi nhánh (tên nhóm quyền do từng chi nhánh tự đặt nên không dùng được), chỉ tính user đang hoạt động.
         // Phòng ban thuộc riêng 1 chi nhánh → group theo DepartmentId là đã tách theo chi nhánh.
-        var technicianPositions = LabSpecimenManagement.Branches.BranchConsts.TechnicianPositions;
+        var technicianPositions = LabSpecimenManagement.Branches.BranchConsts.TechnicianPositions.ToList(); // List (không dùng array): C# 14 bind array.Contains sang ReadOnlySpan → EF Core không dịch được
         var assignmentRepository = LazyServiceProvider.LazyGetRequiredService<IRepository<LabSpecimenManagement.Branches.UserBranchAssignment, Guid>>();
         var assignmentQuery = await assignmentRepository.GetQueryableAsync();
         var techAssignments = await AsyncExecuter.ToListAsync(assignmentQuery

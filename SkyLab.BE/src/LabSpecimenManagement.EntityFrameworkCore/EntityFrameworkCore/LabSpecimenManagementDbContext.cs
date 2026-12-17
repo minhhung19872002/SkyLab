@@ -84,6 +84,7 @@ public partial class LabSpecimenManagementDbContext :
 
     // NCR Entities
     public DbSet<NCR> NCRs { get; set; }
+    public DbSet<NCRStatusHistory> NCRStatusHistories { get; set; }
 
     // Task Entities
     public DbSet<TaskAssignment> TaskAssignments { get; set; }
@@ -400,8 +401,12 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.Action).IsRequired().HasMaxLength(256);
             b.Property(x => x.Location).HasMaxLength(256);
 
-            b.HasOne(x => x.Specimen)
-                .WithMany(x => x.History)
+            // FK đổi sang TestRequestSample (bug #22 — không dùng bảng Specimen cũ).
+            // Migration: DROP FK_AppSpecimenHistories_AppSpecimens_SpecimenId,
+            //   DELETE orphan rows (SpecimenId không có trong AppTestRequestSamples),
+            //   ADD FK_AppSpecimenHistories_AppTestRequestSamples_SpecimenId.
+            b.HasOne<TestRequestSample>()
+                .WithMany()
                 .HasForeignKey(x => x.SpecimenId)
                 .IsRequired();
         });
@@ -797,6 +802,20 @@ public partial class LabSpecimenManagementDbContext :
             b.HasIndex(x => x.Severity);
             b.HasIndex(x => x.RelatedEntityId);
             b.HasIndex(x => x.AssignedToId);
+        });
+
+        // ============ NCR STATUS HISTORY CONFIGURATION (bug #67) ============
+
+        builder.Entity<NCRStatusHistory>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "NCRStatusHistories", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Reason).HasMaxLength(2000);
+            b.Property(x => x.Action).HasMaxLength(256);
+
+            b.HasOne<NCR>().WithMany().HasForeignKey(x => x.NCRId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => x.NCRId);
         });
 
         // ============ REPORT CONFIGURATION ============
@@ -1405,8 +1424,10 @@ public partial class LabSpecimenManagementDbContext :
             b.Property(x => x.Amount).HasPrecision(18, 2);
             b.Property(x => x.RemainingAmountBeforePayment).HasPrecision(18, 2);
             b.Property(x => x.Notes).HasMaxLength(1000);
+            b.Property(x => x.ReceiptNumber).HasMaxLength(50);
 
             b.HasIndex(x => x.ReceiptId);
+            b.HasIndex(x => x.ReceiptNumber);
             b.HasIndex(x => x.PaymentNumber);
             b.HasIndex(x => x.PaymentDate);
 

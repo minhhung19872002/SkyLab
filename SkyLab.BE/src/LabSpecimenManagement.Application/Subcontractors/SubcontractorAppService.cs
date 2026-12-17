@@ -60,6 +60,10 @@ public class SubcontractorAppService :
 
     public override async Task<SubcontractorDto> CreateAsync(CreateUpdateSubcontractorDto input)
     {
+        await ValidateDuplicateNameAsync(input.Name);
+        ValidateContractDates(input);
+        input.ContactPerson = NormalizeOptionalText(input.ContactPerson);
+
         var entity = await MapToEntityAsync(input);
         await Repository.InsertAsync(entity);
 
@@ -84,6 +88,14 @@ public class SubcontractorAppService :
         }
 
         return await MapToGetOutputDtoAsync(entity);
+    }
+
+    public override async Task<SubcontractorDto> UpdateAsync(Guid id, CreateUpdateSubcontractorDto input)
+    {
+        await ValidateDuplicateNameAsync(input.Name, id);
+        ValidateContractDates(input);
+        input.ContactPerson = NormalizeOptionalText(input.ContactPerson);
+        return await base.UpdateAsync(id, input);
     }
 
     public async Task<PagedResultDto<SubcontractorDto>> GetFilteredListAsync(GetSubcontractorListInput input)
@@ -155,6 +167,52 @@ public class SubcontractorAppService :
         return new ListResultDto<SubcontractorCertificationDto>(
             ObjectMapper.Map<List<SubcontractorCertification>, List<SubcontractorCertificationDto>>(items)
         );
+    }
+
+    // Trùng tên: bỏ khoảng trắng đầu/cuối, không phân biệt hoa thường; tính cả NTP đang Ngừng.
+    // NTP đã xóa (soft delete) không tính → tạo lại được cùng tên (giống Nhà cung cấp).
+    private async Task ValidateDuplicateNameAsync(string? name, Guid? excludeId = null)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var normalizedName = name.Trim().ToLower();
+        var query = await Repository.GetQueryableAsync();
+        var exists = await AsyncExecuter.AnyAsync(query.Where(x =>
+            x.Name.Trim().ToLower() == normalizedName &&
+            (excludeId == null || x.Id != excludeId)));
+
+        if (exists)
+        {
+            throw new UserFriendlyException("Tên nhà thầu phụ đã tồn tại. Vui lòng chọn tên khác.");
+        }
+    }
+
+    /// <summary>
+    /// Ngày kết thúc HĐ không được trước ngày bắt đầu HĐ (so theo ngày lịch Việt Nam, cùng ngày vẫn hợp lệ).
+    /// </summary>
+    private static void ValidateContractDates(CreateUpdateSubcontractorDto input)
+    {
+        if (!input.ContractStartDate.HasValue || !input.ContractEndDate.HasValue)
+        {
+            return;
+        }
+
+        if (ToVietnamDate(input.ContractEndDate.Value) < ToVietnamDate(input.ContractStartDate.Value))
+        {
+            throw new UserFriendlyException("Ngày kết thúc HĐ không được trước ngày bắt đầu HĐ.");
+        }
+    }
+
+    private static DateTime ToVietnamDate(DateTime value) =>
+        new DateTimeOffset(value).ToOffset(VietnamTime.Offset).Date;
+
+    // Toàn khoảng trắng → coi như bỏ trống (không lưu "   ")
+    private static string? NormalizeOptionalText(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     private async Task<string> GenerateCodeAsync()

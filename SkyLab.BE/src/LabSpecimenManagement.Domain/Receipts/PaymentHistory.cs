@@ -49,6 +49,13 @@ public class PaymentHistory : FullAuditedEntity<Guid>, IMultiBranch
     public string? Notes { get; set; }
 
     /// <summary>
+    /// Số phiếu thu tự sinh khi thanh toán: YYMMDD{Số HĐ}XX (XX = lần thanh toán, từ 01).
+    /// Lưu riêng, không ghi vào Receipt.ReceiptNumber (số kế toán nhập tay); hiển thị ở cột "Số phiếu thu (hệ thống)".
+    /// Phiếu thanh toán trước khi có tính năng này để null.
+    /// </summary>
+    public string? ReceiptNumber { get; set; }
+
+    /// <summary>
     /// Navigation property - Phiếu thu
     /// </summary>
     public virtual Receipt Receipt { get; set; } = null!;

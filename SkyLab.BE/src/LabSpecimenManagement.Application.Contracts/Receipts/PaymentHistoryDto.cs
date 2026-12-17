@@ -23,6 +23,11 @@ public class PaymentHistoryDto
     public int PaymentNumber { get; set; }
 
     /// <summary>
+    /// Số phiếu thu tự sinh khi thanh toán: YYMMDD{Số HĐ}XX; null với thanh toán cũ
+    /// </summary>
+    public string? ReceiptNumber { get; set; }
+
+    /// <summary>
     /// Số tiền thanh toán
     /// </summary>
     public decimal Amount { get; set; }

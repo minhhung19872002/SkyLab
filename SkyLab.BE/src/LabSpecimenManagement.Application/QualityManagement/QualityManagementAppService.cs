@@ -118,10 +118,28 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
     {
         var query = await _taskRepository.GetQueryableAsync();
 
-        // Filter by search
+        // Filter by search — Bug #68: số HĐ hoặc tên QLKT (khớp cột QLKT: "Surname Name", trống thì UserName)
         if (!string.IsNullOrWhiteSpace(input.Search))
         {
-            query = query.Where(t => t.ContractNumber.Contains(input.Search));
+            var search = NormalizeSpaces(input.Search).ToLower();
+
+            var matchingUserIds = (await _userRepository.GetListAsync())
+                .Where(u =>
+                {
+                    var fullName = NormalizeSpaces($"{u.Surname} {u.Name}");
+                    if (fullName.Length == 0) fullName = u.UserName ?? string.Empty;
+                    return fullName.ToLower().Contains(search);
+                })
+                .Select(u => u.Id)
+                .ToList();
+
+            var managedTestRequestIds = (await _laboratoryTaskRepository.GetQueryableAsync())
+                .Where(lt => lt.TechnicalManagerIds.Any(id => matchingUserIds.Contains(id)))
+                .Select(lt => lt.TestRequestId);
+
+            query = query.Where(t =>
+                (t.ContractNumber != null && t.ContractNumber.ToLower().Contains(search)) ||
+                managedTestRequestIds.Contains(t.TestRequestId));
         }
 
         // Filter by status
@@ -405,10 +423,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
     public async Task<QualityManagementIndicatorDto> RejectIndicatorAsync(Guid indicatorId, string reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            throw new ValidationException("reason", "Vui lòng nhập lý do từ chối.");
-        }
+        // Bug #69: trim + validate ≥ 10 ký tự
+        reason = NormalizeRejectReason(reason);
 
         var indicator = await _indicatorRepository.GetAsync(indicatorId);
 
@@ -591,10 +607,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
     public async Task<BulkRejectIndicatorsResultDto> BulkRejectIndicatorsAsync(List<Guid> indicatorIds, string reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            throw new ValidationException("reason", "Vui lòng nhập lý do từ chối.");
-        }
+        // Bug #69: trim + validate ≥ 10 ký tự
+        reason = NormalizeRejectReason(reason);
 
         var result = new BulkRejectIndicatorsResultDto();
 
@@ -1562,10 +1576,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
     public async Task RejectChangesAsync(Guid taskId, string reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            throw new ValidationException("reason", "Vui lòng nhập lý do từ chối.");
-        }
+        // Bug #69: trim + validate ≥ 10 ký tự
+        reason = NormalizeRejectReason(reason);
 
         var task = await _taskRepository.GetAsync(taskId);
 
@@ -3335,4 +3347,21 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
     }
 
     #endregion
+
+    // ── Bug #69: trim lý do từ chối, bắt buộc ≥ 10 ký tự sau khi trim ──────
+
+    private const int RejectReasonMinLength = 10;
+
+    private static string NormalizeRejectReason(string? reason)
+    {
+        var trimmed = reason?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0)
+            throw new ValidationException("reason", "Vui lòng nhập lý do từ chối.");
+        if (trimmed.Length < RejectReasonMinLength)
+            throw new ValidationException("reason", $"Lý do từ chối phải có ít nhất {RejectReasonMinLength} ký tự.");
+        return trimmed;
+    }
+
+    private static string NormalizeSpaces(string? value) =>
+        string.Join(' ', (value ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }

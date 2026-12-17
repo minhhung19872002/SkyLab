@@ -11,4 +11,9 @@ public class ReceiptDetailDto : ReceiptDto
     /// Thông tin chi tiết phiếu yêu cầu thử nghiệm
     /// </summary>
     public TestRequestDto? TestRequestDetail { get; set; }
+
+    /// <summary>
+    /// Tổng tiền đã thu (cộng PaymentHistory) — phiếu thu đã hủy vẫn biết đã thu bao nhiêu
+    /// </summary>
+    public decimal PaidAmount { get; set; }
 }

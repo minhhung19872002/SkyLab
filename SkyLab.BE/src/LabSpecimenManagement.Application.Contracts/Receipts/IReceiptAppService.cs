@@ -41,7 +41,7 @@ public interface IReceiptAppService : IApplicationService
     Task MarkAsUnpaidAsync(Guid id);
 
     /// <summary>
-    /// Lấy thông tin thanh toán cho modal (tự động tạo Receipt nếu chưa có)
+    /// Lấy thông tin thanh toán cho modal (chỉ tạo Receipt với phiếu tự thanh toán: chi phí 0 / mẫu nhiệm vụ)
     /// </summary>
     Task<PaymentInfoDto> GetPaymentInfoAsync(Guid testRequestId);
 
@@ -49,6 +49,11 @@ public interface IReceiptAppService : IApplicationService
     /// Xử lý thanh toán mới
     /// </summary>
     Task<PaymentResultDto> ProcessPaymentAsync(Guid receiptId, CreatePaymentInput input);
+
+    /// <summary>
+    /// Xác nhận thanh toán theo phiếu yêu cầu - tạo phiếu thu ở lần thanh toán đầu nếu chưa có
+    /// </summary>
+    Task<PaymentResultDto> ProcessPaymentByTestRequestAsync(Guid testRequestId, CreatePaymentInput input);
 
     /// <summary>
     /// Xuất danh sách thanh toán ra Excel

@@ -39,6 +39,16 @@ public class SpecimenHistoryController : LabSpecimenManagementController
         return _specimenHistoryAppService.GetBySpecimenAsync(specimenId);
     }
 
+    /// <summary>
+    /// Mẫu đang lưu để chọn khi thêm lịch sử (bug #22).
+    /// Điều kiện: TR Status >= SampleSent, SampleStorage = Yes, mẫu !IsCancelled.
+    /// </summary>
+    [HttpGet("stored-samples")]
+    public virtual Task<ListResultDto<StoredSampleLookupDto>> GetStoredSamplesAsync([FromQuery] GetStoredSampleLookupDto input)
+    {
+        return _specimenHistoryAppService.GetStoredSampleLookupAsync(input);
+    }
+
     [HttpPost]
     public virtual Task<SpecimenHistoryDto> CreateAsync([FromBody] CreateSpecimenHistoryDto input)
     {

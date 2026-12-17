@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using LabSpecimenManagement.TestRequests;
 
 namespace LabSpecimenManagement.SampleStorage;
 
@@ -28,7 +30,8 @@ public class SampleStorageItemDto
     public string? SpecimenTypeName { get; set; }
 
     /// <summary>
-    /// Ngày lưu mẫu (từ TestRequest.SampleSentDate)
+    /// Ngày lưu mẫu: lần đầu mẫu vào "Lưu kho" theo Lịch sử lưu mẫu (các bước sau như Chờ hủy không làm mất);
+    /// chưa từng có dòng "Lưu kho" thì lấy TestRequest.SampleSentDate (dữ liệu cũ)
     /// </summary>
     public DateTime? StorageDate { get; set; }
 
@@ -61,4 +64,24 @@ public class SampleStorageItemDto
     /// Ngày được đánh dấu cần hủy
     /// </summary>
     public DateTime? NeedDisposalDate { get; set; }
+
+    /// <summary>
+    /// Đang lưu kho: dòng Lịch sử lưu mẫu mới nhất có trạng thái "Lưu kho"
+    /// </summary>
+    public bool IsStored { get; set; }
+
+    /// <summary>
+    /// Vị trí hiện tại (vị trí của dòng Lịch sử lưu mẫu mới nhất)
+    /// </summary>
+    public string? CurrentLocation { get; set; }
+
+    /// <summary>
+    /// Trạng thái mẫu theo dòng Lịch sử lưu mẫu mới nhất (null = chưa có lịch sử)
+    /// </summary>
+    public SpecimenStatus? HistoryStatus { get; set; }
+
+    /// <summary>
+    /// Lịch sử lưu mẫu, mới nhất trước
+    /// </summary>
+    public List<SampleStorageHistoryItemDto> Histories { get; set; } = new();
 }

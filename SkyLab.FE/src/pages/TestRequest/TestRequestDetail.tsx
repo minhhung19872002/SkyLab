@@ -354,7 +354,7 @@ const TestRequestDetail: React.FC = () => {
       const values = await cancelForm.validateFields();
       setCancellingRequest(true);
 
-      await testRequestService.cancelRequest(id, values.reason);
+      await testRequestService.cancelRequest(id, values.reason.trim());
       message.success("Đã hủy phiếu yêu cầu thành công");
       setCancelModalVisible(false);
       cancelForm.resetFields();
@@ -707,7 +707,9 @@ const TestRequestDetail: React.FC = () => {
           <Form.Item
             name="reason"
             label="Lý do hủy"
-            rules={[{ required: true, message: "Vui lòng nhập lý do hủy" }]}
+            rules={[
+              { required: true, whitespace: true, message: "Vui lòng nhập lý do hủy" },
+            ]}
           >
             <Input.TextArea
               rows={4}

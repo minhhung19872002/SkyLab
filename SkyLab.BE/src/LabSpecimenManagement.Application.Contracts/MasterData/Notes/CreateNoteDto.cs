@@ -21,5 +21,6 @@ public class CreateNoteDto
     /// <summary>
     /// Thứ tự sắp xếp
     /// </summary>
+    [Range(0, int.MaxValue, ErrorMessage = "Thứ tự sắp xếp phải là số nguyên không âm")]
     public int SortOrder { get; set; } = 0;
 }

@@ -1518,7 +1518,10 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           <Form.Item
             name="reason"
             label="Lý do"
-            rules={[{ required: true, message: "Vui lòng nhập lý do từ chối" }]}
+            rules={[
+              { required: true, message: "Vui lòng nhập lý do từ chối" },
+              { whitespace: true, message: "Vui lòng nhập lý do từ chối" },
+            ]}
           >
             <Input.TextArea
               rows={3}

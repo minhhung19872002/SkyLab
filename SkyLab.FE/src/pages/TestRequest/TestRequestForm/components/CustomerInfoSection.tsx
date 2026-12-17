@@ -87,7 +87,7 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
                 label={<NumberedLabel n={1}>Tên khách hàng</NumberedLabel>}
                 normalize={(value) => value?.toUpperCase()}
                 rules={[
-                  { required: true, message: "Vui lòng nhập tên khách hàng" },
+                  { required: true, whitespace: true, message: "Vui lòng nhập tên khách hàng" },
                 ]}
               >
                 <AutoComplete
@@ -184,6 +184,9 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
               <Form.Item
                 name="email"
                 label={<NumberedLabel n={5}>Email</NumberedLabel>}
+                rules={[
+                  { type: "email", transform: (v: string) => v?.trim(), message: "Email không hợp lệ" },
+                ]}
               >
                 <Input placeholder="ten@congty.vn" maxLength={256} />
               </Form.Item>
@@ -214,7 +217,7 @@ const CustomerInfoSection: React.FC<CustomerInfoSectionProps> = ({
                 className="s2"
                 name="contactPerson"
                 label={<NumberedLabel n={8}>Người liên hệ</NumberedLabel>}
-                rules={[{ required: true, message: "Vui lòng nhập người liên hệ" }]}
+                rules={[{ required: true, whitespace: true, message: "Vui lòng nhập người liên hệ" }]}
               >
                 <AutoComplete
                   placeholder="Nhập người liên hệ"

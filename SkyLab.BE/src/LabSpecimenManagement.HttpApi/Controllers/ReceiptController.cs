@@ -77,7 +77,7 @@ public class ReceiptController : LabSpecimenManagementController
     }
 
     /// <summary>
-    /// Lấy thông tin thanh toán cho modal - tự động tạo Receipt nếu chưa có
+    /// Lấy thông tin thanh toán cho modal (không tạo phiếu thu, trừ phiếu tự thanh toán)
     /// </summary>
     [HttpGet("payment-info/{testRequestId}")]
     public async Task<PaymentInfoDto> GetPaymentInfoAsync(Guid testRequestId)
@@ -92,6 +92,15 @@ public class ReceiptController : LabSpecimenManagementController
     public async Task<PaymentResultDto> ProcessPaymentAsync(Guid receiptId, [FromBody] CreatePaymentInput input)
     {
         return await _receiptAppService.ProcessPaymentAsync(receiptId, input);
+    }
+
+    /// <summary>
+    /// Xác nhận thanh toán theo phiếu yêu cầu - tạo phiếu thu ở lần thanh toán đầu
+    /// </summary>
+    [HttpPost("by-test-request/{testRequestId}/payments")]
+    public async Task<PaymentResultDto> ProcessPaymentByTestRequestAsync(Guid testRequestId, [FromBody] CreatePaymentInput input)
+    {
+        return await _receiptAppService.ProcessPaymentByTestRequestAsync(testRequestId, input);
     }
 
     /// <summary>

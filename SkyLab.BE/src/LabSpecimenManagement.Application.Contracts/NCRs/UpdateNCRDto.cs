@@ -49,4 +49,10 @@ public class UpdateNCRDto
 
     [StringLength(2000)]
     public string? Notes { get; set; }
+
+    /// <summary>
+    /// Lý do thay đổi trạng thái (bắt buộc khi lùi trạng thái, bug #66).
+    /// </summary>
+    [StringLength(2000)]
+    public string? StatusChangeReason { get; set; }
 }

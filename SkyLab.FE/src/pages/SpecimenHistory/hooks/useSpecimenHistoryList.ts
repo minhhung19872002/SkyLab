@@ -1,11 +1,13 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { message } from "antd";
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import dayjs from "dayjs";
-import { specimenHistoryService } from "../../../services/specimenHistoryService";
-import { specimenService } from "../../../services/specimenService";
+import {
+  specimenHistoryService,
+  StoredSampleLookupDto,
+} from "../../../services/specimenHistoryService";
 import { storageLocationService } from "../../../services/masterDataService";
 import { userService, UserLookupDto } from "../../../services/userService";
 import {
@@ -47,7 +49,12 @@ export const useSpecimenHistoryList = () => {
   const [editingItem, setEditingItem] = useState<SpecimenHistoryDto | null>(null);
 
   // Master data
-  const [specimens, setSpecimens] = useState<{ id: string; code: string; name: string }[]>([]);
+  const [specimens, setSpecimens] = useState<StoredSampleLookupDto[]>([]);
+  const [specimensLoading, setSpecimensLoading] = useState(false);
+  const specimenSearchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const specimenSearchSeq = useRef(0);
+  // Nhớ mọi mẫu đã tải để mẫu đang chọn vẫn có nhãn khi kết quả tìm kiếm mới không chứa nó
+  const specimenCache = useRef(new Map<string, StoredSampleLookupDto>());
   const [storageLocations, setStorageLocations] = useState<{ id: string; code: string; name: string }[]>([]);
   const [users, setUsers] = useState<UserLookupDto[]>([]);
 
@@ -60,16 +67,50 @@ export const useSpecimenHistoryList = () => {
     },
   });
 
+  const selectedSpecimenId = form.watch("specimenId");
+  const specimenOptions = useMemo(() => {
+    const selected = selectedSpecimenId
+      ? specimenCache.current.get(selectedSpecimenId)
+      : undefined;
+    if (!selected || specimens.some((s) => s.id === selected.id)) return specimens;
+    return [selected, ...specimens];
+  }, [specimens, selectedSpecimenId]);
+
+  // Mẫu đang lưu: tìm phía server (mã mẫu / tên mẫu / số HĐ); seq bỏ kết quả của lượt gõ cũ
+  const loadStoredSamples = useCallback(async (search?: string) => {
+    const seq = ++specimenSearchSeq.current;
+    setSpecimensLoading(true);
+    try {
+      const items = await specimenHistoryService.getStoredSamples(search);
+      items.forEach((s) => specimenCache.current.set(s.id, s));
+      if (seq === specimenSearchSeq.current) setSpecimens(items);
+    } catch (error) {
+      console.error("Error loading stored samples:", error);
+      if (seq === specimenSearchSeq.current) setSpecimens([]);
+    } finally {
+      if (seq === specimenSearchSeq.current) setSpecimensLoading(false);
+    }
+  }, []);
+
+  const handleSpecimenSearch = useCallback(
+    (value: string) => {
+      clearTimeout(specimenSearchTimer.current);
+      specimenSearchTimer.current = setTimeout(
+        () => loadStoredSamples(value.trim()),
+        300
+      );
+    },
+    [loadStoredSamples]
+  );
+
+  useEffect(() => () => clearTimeout(specimenSearchTimer.current), []);
+
   const loadMasterData = useCallback(async () => {
     try {
-      const [specimensResult, locationsResult] = await Promise.all([
-        specimenService.getList({ maxResultCount: 1000 }),
-        storageLocationService.getActive(),
-      ]);
-      setSpecimens(specimensResult.items || []);
+      const locationsResult = await storageLocationService.getActive();
       setStorageLocations(locationsResult.items || []);
     } catch (error) {
-      console.error("Error loading specimens/locations:", error);
+      console.error("Error loading storage locations:", error);
     }
 
     try {
@@ -163,8 +204,9 @@ export const useSpecimenHistoryList = () => {
       humidity: null,
       notes: null,
     });
+    loadStoredSamples();
     setIsModalOpen(true);
-  }, [form]);
+  }, [form, loadStoredSamples]);
 
   const handleEdit = useCallback(
     (record: SpecimenHistoryDto) => {
@@ -175,8 +217,8 @@ export const useSpecimenHistoryList = () => {
         location: record.location,
         status: record.status,
         performedById: record.performedById || null,
-        temperature: record.temperature || null,
-        humidity: record.humidity || null,
+        temperature: record.temperature ?? null,
+        humidity: record.humidity ?? null,
         timestamp: record.timestamp ? new Date(record.timestamp) : null,
         notes: record.notes || null,
       });
@@ -208,8 +250,8 @@ export const useSpecimenHistoryList = () => {
           status: formData.status,
           notes: formData.notes || "",
           performedById: formData.performedById || undefined,
-          temperature: formData.temperature || undefined,
-          humidity: formData.humidity || undefined,
+          temperature: formData.temperature ?? undefined,
+          humidity: formData.humidity ?? undefined,
           timestamp: formData.timestamp
             ? dayjs(formData.timestamp).toISOString()
             : undefined,
@@ -261,9 +303,11 @@ export const useSpecimenHistoryList = () => {
     form,
 
     // Master data
-    specimens,
+    specimens: specimenOptions,
+    specimensLoading,
     storageLocations,
     users,
+    handleSpecimenSearch,
 
     // Handlers
     loadData,

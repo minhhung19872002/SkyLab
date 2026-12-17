@@ -203,6 +203,7 @@ const CannotTestModal: React.FC<CannotTestModalProps> = ({
             label="Lý do không thể thử nghiệm"
             rules={[
               { required: true, message: 'Vui lòng nhập lý do' },
+              { whitespace: true, message: 'Vui lòng nhập lý do' },
               { max: 1000, message: 'Lý do không được vượt quá 1000 ký tự' },
             ]}
           >

@@ -460,6 +460,8 @@ export interface IndicatorFilterDto extends PagedAndSortedResultRequestDto {
 export interface MasterDataStatisticsDto {
   departmentCount: number;
   laboratoryCount: number;
+  sampleTypeCategoryCount: number;
+  sampleConditionCount: number;
   specimenTypeCount: number;
   testMethodCount: number;
   standardCount: number;
@@ -468,6 +470,8 @@ export interface MasterDataStatisticsDto {
   indicatorGroupCount: number;
   indicatorCount: number;
   formTemplateCount: number;
+  testResultValueCount: number;
+  noteCount: number;
 }
 
 // Service implementations - Using new API v1 endpoints

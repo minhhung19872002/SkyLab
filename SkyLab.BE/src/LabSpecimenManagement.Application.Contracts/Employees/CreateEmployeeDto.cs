@@ -20,6 +20,7 @@ public class CreateEmployeeDto
     public string Email { get; set; } = string.Empty;
 
     [StringLength(24)]
+    [RegularExpression(@"^(0|\+84)[0-9]{9,10}$", ErrorMessage = "Số điện thoại không hợp lệ")]
     public string? Phone { get; set; }
 
     // Note: Role field removed - quản lý quyền thông qua "Quản lý phân quyền"

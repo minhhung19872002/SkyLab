@@ -2,6 +2,7 @@ import * as yup from "yup";
 
 export const sampleConditionSchema = yup.object({
   name: yup.string()
+    .trim()
     .required("Vui lòng nhập tên tình trạng mẫu")
     .max(256, "Tên không được vượt quá 256 ký tự"),
   description: yup.string()

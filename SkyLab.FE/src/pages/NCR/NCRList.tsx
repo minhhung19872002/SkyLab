@@ -35,6 +35,7 @@ const NCRList: React.FC = () => {
     pageSize,
     openCount,
     inProgressCount,
+    resolvedCount,
     closedCount,
     searchInput,
     statusFilter,
@@ -54,13 +55,14 @@ const NCRList: React.FC = () => {
     handleModalSubmit,
     handleDetailClose,
     loadData,
+    originalStatusRef,
   } = useNCRList();
 
   return (
     <div>
-      {/* Statistics */}
+      {/* Statistics — 4 thẻ (bug #65: thêm "Đã giải quyết") */}
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={8}>
+        <Col xs={24} sm={6}>
           <Card>
             <Statistic
               title="NCR đang mở"
@@ -70,7 +72,7 @@ const NCRList: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={8}>
+        <Col xs={24} sm={6}>
           <Card>
             <Statistic
               title="Đang xử lý"
@@ -80,7 +82,17 @@ const NCRList: React.FC = () => {
             />
           </Card>
         </Col>
-        <Col xs={24} sm={8}>
+        <Col xs={24} sm={6}>
+          <Card>
+            <Statistic
+              title="Đã giải quyết"
+              value={resolvedCount}
+              valueStyle={{ color: "#FA8C16" }}
+              prefix={<CheckCircleOutlined />}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={6}>
           <Card>
             <Statistic
               title="Đã đóng"
@@ -169,6 +181,7 @@ const NCRList: React.FC = () => {
         isEditing={!!editingItem}
         form={form}
         departments={departments}
+        originalStatusRef={originalStatusRef}
         onCancel={handleModalCancel}
         onSubmit={handleModalSubmit}
       />

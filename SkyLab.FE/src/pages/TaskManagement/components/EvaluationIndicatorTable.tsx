@@ -1011,7 +1011,10 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
           <Form.Item
             name="reason"
             label="Lý do đổi phương pháp"
-            rules={[{ required: true, message: "Vui lòng nhập lý do" }]}
+            rules={[
+              { required: true, message: "Vui lòng nhập lý do" },
+              { whitespace: true, message: "Vui lòng nhập lý do" },
+            ]}
           >
             <Input.TextArea
               rows={3}
@@ -1044,7 +1047,10 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
           <Form.Item
             name="reason"
             label="Lý do từ chối"
-            rules={[{ required: true, message: "Vui lòng nhập lý do từ chối" }]}
+            rules={[
+              { required: true, message: "Vui lòng nhập lý do từ chối" },
+              { whitespace: true, message: "Vui lòng nhập lý do từ chối" },
+            ]}
           >
             <Input.TextArea
               rows={3}
@@ -1075,6 +1081,7 @@ const EvaluationIndicatorTable: React.FC<EvaluationIndicatorTableProps> = ({
             label="Nội dung yêu cầu bổ sung"
             rules={[
               { required: true, message: "Vui lòng nhập nội dung yêu cầu" },
+              { whitespace: true, message: "Vui lòng nhập nội dung yêu cầu" },
             ]}
           >
             <Input.TextArea

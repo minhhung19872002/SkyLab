@@ -100,8 +100,9 @@ const PaymentConfirmationModal: React.FC<PaymentConfirmationModalProps> = ({
         notes: values.notes,
       };
 
-      const result = await receiptService.processPayment(
-        paymentInfo.receiptId,
+      // Thanh toán theo phiếu YC: phiếu thu chỉ được tạo lúc bấm Xác nhận (bug #77)
+      const result = await receiptService.processPaymentByTestRequest(
+        testRequestId,
         input
       );
 
@@ -146,16 +147,18 @@ const PaymentConfirmationModal: React.FC<PaymentConfirmationModalProps> = ({
     return `${yy}${mm}${dd}${xx}`;
   };
 
-  const renderPaymentHistoryItem = (history: PaymentHistoryDto, receiptId: string) => {
-    const paymentCode = generatePaymentId(history.paymentDate, history.paymentNumber);
-    const shortReceiptId = receiptId.substring(0, 8).toUpperCase();
+  const renderPaymentHistoryItem = (history: PaymentHistoryDto) => {
+    // Số tự sinh YYMMDD{Số HĐ}XX; thanh toán cũ chưa có → mã cũ {8 ký tự ID}-YYMMDDxx
+    const paymentLabel =
+      history.receiptNumber ||
+      `${history.receiptId.substring(0, 8).toUpperCase()} - ${generatePaymentId(history.paymentDate, history.paymentNumber)}`;
 
     return (
       <Panel
         header={
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
             <span>
-              {shortReceiptId} - {paymentCode}
+              {paymentLabel}
               <Tag color="green" style={{ marginLeft: 8 }}>
                 {formatCurrency(history.amount)}
               </Tag>
@@ -238,7 +241,8 @@ const PaymentConfirmationModal: React.FC<PaymentConfirmationModalProps> = ({
 
     const nextPaymentNumber = (paymentInfo.paymentHistories?.length || 0) + 1;
     const newPaymentCode = generatePaymentId(dayjs().toISOString(), nextPaymentNumber);
-    const shortReceiptId = paymentInfo.receiptId.substring(0, 8).toUpperCase();
+    // Chưa có phiếu thu (lần thanh toán đầu) → chỉ hiện mã lần thanh toán
+    const shortReceiptId = paymentInfo.receiptId?.substring(0, 8).toUpperCase();
 
     return (
       <Collapse
@@ -250,7 +254,7 @@ const PaymentConfirmationModal: React.FC<PaymentConfirmationModalProps> = ({
           header={
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
               <span style={{ fontWeight: 600 }}>
-                {shortReceiptId} - {newPaymentCode}
+                {shortReceiptId ? `${shortReceiptId} - ${newPaymentCode}` : newPaymentCode}
               </span>
               <Text type="secondary" style={{ fontSize: 12 }}>
                 {dayjs().format("DD/MM/YYYY HH:mm")}
@@ -379,6 +383,10 @@ const PaymentConfirmationModal: React.FC<PaymentConfirmationModalProps> = ({
     }
 
     const isFullyPaid = paymentInfo.remainingAmount <= 0;
+    // Số phiếu thu (hệ thống) của lần thanh toán gần nhất; từng lần xem ở Lịch sử thanh toán (bug #76)
+    const systemReceiptNumber = [...(paymentInfo.paymentHistories || [])]
+      .filter((h) => h.receiptNumber)
+      .sort((a, b) => b.paymentNumber - a.paymentNumber)[0]?.receiptNumber;
 
     return (
       <div>
@@ -407,15 +415,21 @@ const PaymentConfirmationModal: React.FC<PaymentConfirmationModalProps> = ({
             </Tag>
           </div>
 
-          {/* ID phiếu thu */}
+          {/* Số phiếu thu kế toán nhập tay (giữ nguyên) + số tự sinh mỗi lần thanh toán (BA #76) */}
           <Row style={fieldRowStyle} gutter={[8, 8]}>
             <Col xs={24} sm={12}>
-              <Text style={labelStyle}>ID phiếu thu:</Text>
+              <Text style={labelStyle}>Số phiếu thu:</Text>
             </Col>
             <Col xs={24} sm={12} style={valueStyle}>
-              <Text copyable={{ text: paymentInfo.receiptId }}>
-                {paymentInfo.receiptId.substring(0, 8)}...
-              </Text>
+              <Text>{paymentInfo.receiptNumber || "-"}</Text>
+            </Col>
+          </Row>
+          <Row style={fieldRowStyle} gutter={[8, 8]}>
+            <Col xs={24} sm={12}>
+              <Text style={labelStyle}>Số phiếu thu (hệ thống):</Text>
+            </Col>
+            <Col xs={24} sm={12} style={valueStyle}>
+              <Text>{systemReceiptNumber || "-"}</Text>
             </Col>
           </Row>
 
@@ -452,7 +466,7 @@ const PaymentConfirmationModal: React.FC<PaymentConfirmationModalProps> = ({
               <Divider style={{ marginTop: 0 }}>Lịch sử thanh toán</Divider>
               <Collapse expandIconPosition="start">
                 {paymentInfo.paymentHistories.map((history) =>
-                  renderPaymentHistoryItem(history, paymentInfo.receiptId)
+                  renderPaymentHistoryItem(history)
                 )}
               </Collapse>
             </>

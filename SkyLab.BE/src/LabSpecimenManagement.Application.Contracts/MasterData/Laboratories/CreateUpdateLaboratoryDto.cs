@@ -20,5 +20,6 @@ public class CreateUpdateLaboratoryDto
 
     public bool IsActive { get; set; } = true;
 
+    [Range(0, int.MaxValue, ErrorMessage = "Thứ tự sắp xếp phải là số nguyên không âm")]
     public int SortOrder { get; set; } = 0;
 }

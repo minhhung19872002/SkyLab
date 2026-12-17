@@ -23,8 +23,11 @@ const SubcontractorFormModal: React.FC<SubcontractorFormModalProps> = ({
   const {
     control,
     handleSubmit,
+    trigger,
+    watch,
     formState: { errors },
   } = form;
+  const contractStartDate = watch("contractStartDate");
 
   return (
     <Modal
@@ -118,7 +121,11 @@ const SubcontractorFormModal: React.FC<SubcontractorFormModalProps> = ({
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item label="Mã số thuế">
+            <Form.Item
+              label="Mã số thuế"
+              validateStatus={errors.taxCode ? "error" : ""}
+              help={errors.taxCode?.message}
+            >
               <Controller
                 name="taxCode"
                 control={control}
@@ -188,14 +195,22 @@ const SubcontractorFormModal: React.FC<SubcontractorFormModalProps> = ({
                     style={{ width: "100%" }}
                     format="DD/MM/YYYY"
                     value={field.value ? dayjs(field.value) : null}
-                    onChange={(date) => field.onChange(date?.toDate() || null)}
+                    onChange={(date) => {
+                      field.onChange(date?.toDate() || null);
+                      // Đổi ngày bắt đầu → kiểm tra lại ô ngày kết thúc đang báo lỗi.
+                      if (errors.contractEndDate) trigger("contractEndDate");
+                    }}
                   />
                 )}
               />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item label="Ngày kết thúc HĐ">
+            <Form.Item
+              label="Ngày kết thúc HĐ"
+              validateStatus={errors.contractEndDate ? "error" : ""}
+              help={errors.contractEndDate?.message}
+            >
               <Controller
                 name="contractEndDate"
                 control={control}
@@ -205,6 +220,10 @@ const SubcontractorFormModal: React.FC<SubcontractorFormModalProps> = ({
                     format="DD/MM/YYYY"
                     value={field.value ? dayjs(field.value) : null}
                     onChange={(date) => field.onChange(date?.toDate() || null)}
+                    disabledDate={(current) =>
+                      !!contractStartDate &&
+                      current.isBefore(dayjs(contractStartDate), "day")
+                    }
                   />
                 )}
               />

@@ -500,6 +500,10 @@ public partial class TestRequestAppService :
             dto.DirectorName = directorName;
         }
 
+        // Trạng thái phiếu thu: PaymentReceived chỉ true khi thu đủ, cần status để FE hiện "Đã thanh toán 1 phần" (bug #16)
+        var receipt = await _receiptRepository.FirstOrDefaultAsync(r => r.TestRequestId == id);
+        dto.ReceiptStatus = receipt?.Status;
+
         return dto;
     }
 
@@ -609,9 +613,10 @@ public partial class TestRequestAppService :
         entity.District = createInput.District;
         entity.WardCode = createInput.WardCode;
         entity.Ward = createInput.Ward;
-        entity.Address = createInput.Address;
+        // Toàn khoảng trắng → coi như bỏ trống (không lưu "   "); KHÔNG throw vì sync offline đi qua đây (bug whitespace)
+        entity.Address = NormalizeOptionalText(createInput.Address);
         entity.TaxCode = createInput.TaxCode;
-        entity.ContactPerson = createInput.ContactPerson;
+        entity.ContactPerson = NormalizeOptionalText(createInput.ContactPerson);
         entity.Phone = createInput.Phone;
         entity.Email = createInput.Email;
         entity.Fax = createInput.Fax;
@@ -1053,9 +1058,10 @@ public partial class TestRequestAppService :
         entity.District = input.District;
         entity.WardCode = input.WardCode;
         entity.Ward = input.Ward;
-        entity.Address = input.Address;
+        // Toàn khoảng trắng → coi như bỏ trống (không lưu "   "); KHÔNG throw vì sync offline đi qua đây (bug whitespace)
+        entity.Address = NormalizeOptionalText(input.Address);
         entity.TaxCode = input.TaxCode;
-        entity.ContactPerson = input.ContactPerson;
+        entity.ContactPerson = NormalizeOptionalText(input.ContactPerson);
         entity.Phone = input.Phone;
         entity.Email = input.Email;
         entity.Fax = input.Fax;
@@ -4869,9 +4875,11 @@ public partial class TestRequestAppService :
                 "status");
         }
 
-        // Cancel associated Receipt nếu có và chưa thanh toán
+        // Phiếu thu luôn chuyển "Hủy yêu cầu" theo phiếu yêu cầu, kể cả khi đã thanh toán đủ
+        // (bug #18: trước đây bỏ qua Paid → lọc "Hủy yêu cầu" không ra).
+        // PaymentHistory + PaidDate giữ nguyên để còn biết đã thu tiền.
         var receipt = await _receiptRepository.FirstOrDefaultAsync(r => r.TestRequestId == id);
-        if (receipt != null && receipt.Status != ReceiptStatus.Paid)
+        if (receipt != null && receipt.Status != ReceiptStatus.Cancelled)
         {
             receipt.Cancel(input.Reason);
             await _receiptRepository.UpdateAsync(receipt);

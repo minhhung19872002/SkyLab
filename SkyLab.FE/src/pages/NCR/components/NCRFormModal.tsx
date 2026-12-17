@@ -1,4 +1,4 @@
-import React from "react";
+import React, { MutableRefObject } from "react";
 import { Modal, Form, Row, Col, Select, Input, DatePicker } from "antd";
 import { Controller, UseFormReturn } from "react-hook-form";
 import dayjs from "dayjs";
@@ -14,6 +14,8 @@ interface NCRFormModalProps {
   isEditing: boolean;
   form: UseFormReturn<NCRFormData>;
   departments: DepartmentDto[];
+  /** Bug #66: trạng thái gốc khi mở form sửa, để detect lùi trạng thái */
+  originalStatusRef: MutableRefObject<NCRStatus | null>;
   onCancel: () => void;
   onSubmit: (data: NCRFormData) => void;
 }
@@ -23,14 +25,29 @@ const NCRFormModal: React.FC<NCRFormModalProps> = ({
   isEditing,
   form,
   departments,
+  originalStatusRef,
   onCancel,
   onSubmit,
 }) => {
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors },
   } = form;
+
+  const currentStatus = watch("status");
+
+  // Bug #66: lùi trạng thái = new < old, cần lý do
+  const isBackward =
+    isEditing &&
+    originalStatusRef.current != null &&
+    (currentStatus as number) < (originalStatusRef.current as number);
+
+  // Bug #66: Resolved/Closed bắt buộc có hành động khắc phục
+  const needsCorrectiveAction =
+    isEditing &&
+    (currentStatus === NCRStatus.Resolved || currentStatus === NCRStatus.Closed);
 
   return (
     <Modal
@@ -202,7 +219,13 @@ const NCRFormModal: React.FC<NCRFormModalProps> = ({
               />
             </Form.Item>
 
-            <Form.Item label="Hành động khắc phục">
+            {/* Bug #66: required khi Resolved/Closed */}
+            <Form.Item
+              label="Hành động khắc phục"
+              required={needsCorrectiveAction}
+              validateStatus={errors.correctiveAction ? "error" : ""}
+              help={errors.correctiveAction?.message}
+            >
               <Controller
                 name="correctiveAction"
                 control={control}
@@ -246,6 +269,29 @@ const NCRFormModal: React.FC<NCRFormModalProps> = ({
                 )}
               />
             </Form.Item>
+
+            {/* Bug #66: lý do bắt buộc khi lùi trạng thái */}
+            {isBackward && (
+              <Form.Item
+                label="Lý do thay đổi trạng thái"
+                required
+                validateStatus={errors.statusChangeReason ? "error" : ""}
+                help={errors.statusChangeReason?.message}
+              >
+                <Controller
+                  name="statusChangeReason"
+                  control={control}
+                  render={({ field }) => (
+                    <TextArea
+                      {...field}
+                      value={field.value || ""}
+                      rows={2}
+                      placeholder="Nhập lý do mở lại NCR..."
+                    />
+                  )}
+                />
+              </Form.Item>
+            )}
           </>
         )}
 

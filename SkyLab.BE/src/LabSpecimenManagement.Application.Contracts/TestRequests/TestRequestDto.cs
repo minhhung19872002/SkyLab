@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LabSpecimenManagement.Files;
 using LabSpecimenManagement.LaboratoryTasks;
+using LabSpecimenManagement.Receipts;
 using Volo.Abp.Application.Dtos;
 
 namespace LabSpecimenManagement.TestRequests;
@@ -23,6 +24,10 @@ public class TestRequestDto : FullAuditedEntityDto<Guid>
     public DateTime? ContractDate { get; set; }
     public bool SentToAccounting { get; set; }
     public bool PaymentReceived { get; set; }
+    /// <summary>
+    /// Trạng thái phiếu thu — chỉ có ở API chi tiết (GET /test-requests/{id}), dùng để hiện "Đã thanh toán 1 phần" (bug #16)
+    /// </summary>
+    public ReceiptStatus? ReceiptStatus { get; set; }
     public bool SentToDepartment { get; set; }
     public bool ResultReturned { get; set; }
     public string CustomerName { get; set; } = string.Empty;

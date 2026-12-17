@@ -4,12 +4,10 @@ import {
   Tabs,
   Descriptions,
   List,
-  Table,
-  Tag,
 } from "antd";
 import { CheckCircleOutlined } from "../../../components/common/Icon";
 import dayjs from "dayjs";
-import { Subcontractor, Certification } from "../hooks";
+import { Subcontractor } from "../hooks";
 import StatusTag from "../../../components/common/StatusTag";
 
 interface SubcontractorDetailModalProps {
@@ -34,49 +32,6 @@ const SubcontractorDetailModal: React.FC<SubcontractorDetailModalProps> = ({
   onClose,
 }) => {
   if (!subcontractor) return null;
-
-  const certificationColumns = [
-    {
-      title: "Tên chứng nhận",
-      dataIndex: "name",
-      key: "name",
-    },
-    {
-      title: "Cấp bởi",
-      dataIndex: "issuedBy",
-      key: "issuedBy",
-    },
-    {
-      title: "Ngày cấp",
-      dataIndex: "issuedDate",
-      key: "issuedDate",
-      render: (d: string) => (d ? dayjs(d).format("DD/MM/YYYY") : "-"),
-    },
-    {
-      title: "Ngày hết hạn",
-      dataIndex: "expiryDate",
-      key: "expiryDate",
-      render: (d: string) => (d ? dayjs(d).format("DD/MM/YYYY") : "-"),
-    },
-    {
-      title: "Trạng thái",
-      dataIndex: "status",
-      key: "status",
-      render: (s: string) => (
-        <Tag
-          color={
-            s === "valid" ? "green" : s === "expiring" ? "orange" : "red"
-          }
-        >
-          {s === "valid"
-            ? "Còn hiệu lực"
-            : s === "expiring"
-            ? "Sắp hết hạn"
-            : "Hết hạn"}
-        </Tag>
-      ),
-    },
-  ];
 
   return (
     <Modal
@@ -150,18 +105,7 @@ const SubcontractorDetailModal: React.FC<SubcontractorDetailModalProps> = ({
               />
             ),
           },
-          {
-            key: "certifications",
-            label: "Chứng nhận",
-            children: (
-              <Table<Certification>
-                dataSource={subcontractor.certifications}
-                rowKey="id"
-                pagination={false}
-                columns={certificationColumns}
-              />
-            ),
-          },
+          // Tab "Chứng nhận" tạm ẩn (bug #35): chưa có chỗ nhập + API chưa trả chứng nhận, chờ BA chốt
         ]}
       />
     </Modal>

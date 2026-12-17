@@ -32,4 +32,14 @@ export const organizationService = {
     const response = await apiClient.get(`${BASE_URL}/active-organizations`);
     return response.data;
   },
+
+  /** Tên các CS/DN khác đang dùng cùng SĐT (chính/phụ) — chỉ để cảnh báo, không chặn lưu. */
+  getDuplicatePhoneNames: async (params: {
+    phone?: string;
+    secondaryPhone?: string;
+    excludeId?: string;
+  }): Promise<string[]> => {
+    const response = await apiClient.get(`${BASE_URL}/duplicate-phone-names`, { params });
+    return response.data ?? [];
+  },
 };

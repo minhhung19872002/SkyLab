@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { message } from "antd";
 import { sampleStorageService } from "../../../services/sampleStorageService";
 import type { SampleStorageDto } from "../../../types/sampleStorage";
-import { SampleStorageStatus } from "../../../types/sampleStorage";
+import { SampleStorageStatus, canConfirmDisposal } from "../../../types/sampleStorage";
 import { getSpecimenColumns } from "../components/columns";
 
 export const useSpecimenList = () => {
@@ -91,7 +91,7 @@ export const useSpecimenList = () => {
   }, []);
 
   const getRowClassName = useCallback((record: SampleStorageDto) => {
-    return record.status === SampleStorageStatus.PendingDisposal
+    return canConfirmDisposal(record.status)
       ? "row-pending-disposal"
       : "";
   }, []);

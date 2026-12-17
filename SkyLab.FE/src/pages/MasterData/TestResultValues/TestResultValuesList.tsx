@@ -15,6 +15,7 @@ import { API_BASE_URL } from "../../../services/api";
 const testResultValueSchema = yup.object({
   name: yup
     .string()
+    .trim()
     .required("Vui lòng nhập tên kết quả")
     .max(200, "Tên kết quả tối đa 200 ký tự"),
   description: yup.string().max(500, "Mô tả tối đa 500 ký tự"),

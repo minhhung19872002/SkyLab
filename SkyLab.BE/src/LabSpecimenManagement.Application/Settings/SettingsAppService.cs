@@ -192,8 +192,11 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
         async Task SetAsync(string name, string? value) =>
             await _settingManager.SetAsync(name, value ?? string.Empty, BranchSettingManagementProvider.ProviderName, key, forceToSet: true);
 
-        await SetAsync(LabSpecimenManagementSettings.System.LabName, input.LabName);
-        await SetAsync(LabSpecimenManagementSettings.System.LabCode, input.LabCode);
+        var labName = RequireTrimmed(input.LabName, "labName", "Vui lòng nhập tên phòng thí nghiệm");
+        var labCode = RequireTrimmed(input.LabCode, "labCode", "Vui lòng nhập mã VILAS");
+
+        await SetAsync(LabSpecimenManagementSettings.System.LabName, labName);
+        await SetAsync(LabSpecimenManagementSettings.System.LabCode, labCode);
         await SetAsync(LabSpecimenManagementSettings.System.Address, input.Address);
         await SetAsync(LabSpecimenManagementSettings.System.DefaultTAT, input.DefaultTAT.ToString());
         await SetAsync(LabSpecimenManagementSettings.System.WorkingDays, string.Join(",", input.WorkingDays ?? new List<string>()));
@@ -226,7 +229,9 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
 
     public async Task<EmailSettingsDto> UpdateEmailSettingsAsync(UpdateEmailSettingsDto input)
     {
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Email.SmtpHost, input.SmtpHost);
+        var smtpHost = RequireTrimmed(input.SmtpHost, "smtpHost", "Vui lòng nhập SMTP Server");
+
+        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Email.SmtpHost, smtpHost);
         await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Email.SmtpPort, input.SmtpPort.ToString());
         await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Email.SmtpUsername, input.SmtpUsername);
 
@@ -353,4 +358,15 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
     }
 
     #endregion
+
+    // Chuỗi toàn khoảng trắng coi như bỏ trống: trim rồi chặn, tránh lưu "   ".
+    private static string RequireTrimmed(string? value, string field, string message)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            throw new ValidationException(field, message);
+        }
+        return trimmed;
+    }
 }

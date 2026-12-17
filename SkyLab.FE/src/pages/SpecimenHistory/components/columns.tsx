@@ -9,6 +9,7 @@ import dayjs from "dayjs";
 import {
   SpecimenHistoryDto,
   SpecimenStatus,
+  SPECIMEN_STATUS_CONFIG,
 } from "../../../types/specimenHistory";
 import StatusTag from "../../../components/common/StatusTag";
 import { authService } from "../../../services/authService";
@@ -21,16 +22,7 @@ interface GetColumnsOptions {
 }
 
 const getStatusTag = (status: SpecimenStatus) => {
-  const statusConfig: Record<SpecimenStatus, { color: string; label: string }> = {
-    [SpecimenStatus.Received]: { color: "blue", label: "Đã nhận" },
-    [SpecimenStatus.Testing]: { color: "processing", label: "Đang thử nghiệm" },
-    [SpecimenStatus.Storage]: { color: "cyan", label: "Lưu kho" },
-    [SpecimenStatus.Disposal]: { color: "warning", label: "Chờ hủy" },
-    [SpecimenStatus.Destroyed]: { color: "error", label: "Đã hủy" },
-    [SpecimenStatus.ReturnedToCustomer]: { color: "success", label: "Đã trả khách" },
-  };
-
-  const config = statusConfig[status];
+  const config = SPECIMEN_STATUS_CONFIG[status];
   return <StatusTag color={config?.color || "default"}>{config?.label || status}</StatusTag>;
 };
 

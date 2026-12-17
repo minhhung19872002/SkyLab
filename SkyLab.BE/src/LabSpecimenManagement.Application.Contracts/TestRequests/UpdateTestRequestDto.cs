@@ -57,6 +57,7 @@ public class UpdateTestRequestDto : ITestRequestCustomerRequirementInput
     [StringLength(50)]
     public string? Phone { get; set; }
 
+    [EmailAddress(ErrorMessage = "Email không hợp lệ")]
     [StringLength(256)]
     public string? Email { get; set; }
 

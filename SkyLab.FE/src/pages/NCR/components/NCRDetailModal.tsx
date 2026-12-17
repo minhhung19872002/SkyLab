@@ -1,7 +1,7 @@
-import React from "react";
-import { Modal, Button, Descriptions, Tag, Card, Timeline } from "antd";
+import React, { useEffect, useState } from "react";
+import { Modal, Button, Descriptions, Tag, Card, Timeline, Spin } from "antd";
 import dayjs from "dayjs";
-import { NCRStatus } from "../../../services/ncrService";
+import { NCRStatusHistoryDto, ncrService } from "../../../services/ncrService";
 import { NCRDisplay, NCR_TYPES, SEVERITY_CONFIG, STATUS_CONFIG } from "../hooks";
 import StatusTag from "../../../components/common/StatusTag";
 
@@ -12,30 +12,46 @@ interface NCRDetailModalProps {
 }
 
 const NCRDetailModal: React.FC<NCRDetailModalProps> = ({ open, ncr, onClose }) => {
+  const [statusHistory, setStatusHistory] = useState<NCRStatusHistoryDto[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  // Bug #67: tải lịch sử trạng thái khi mở modal
+  useEffect(() => {
+    if (!open || !ncr) {
+      setStatusHistory([]);
+      return;
+    }
+    setHistoryLoading(true);
+    ncrService.getStatusHistory(ncr.id)
+      .then(setStatusHistory)
+      .catch(() => setStatusHistory([]))
+      .finally(() => setHistoryLoading(false));
+  }, [open, ncr?.id]);
+
   if (!ncr) return null;
 
-  const timelineItems = [
-    {
-      color: "red",
-      children: `${dayjs(ncr.reportedAt).format("DD/MM/YYYY HH:mm")} - NCR được tạo`,
-    },
-    ...(ncr.status !== NCRStatus.Open
-      ? [
-          {
-            color: "blue",
-            children: "Đang xử lý - Phân tích nguyên nhân và thực hiện khắc phục",
-          },
-        ]
-      : []),
-    ...(ncr.status === NCRStatus.Closed && ncr.closedAt
-      ? [
-          {
-            color: "green",
-            children: `${dayjs(ncr.closedAt).format("DD/MM/YYYY HH:mm")} - Đã đóng`,
-          },
-        ]
-      : []),
-  ];
+  // Ánh xạ lịch sử → antd Timeline items
+  const timelineItems = statusHistory.map((h) => {
+    const toConfig = STATUS_CONFIG[h.toStatus];
+    const fromLabel = h.fromStatus != null ? STATUS_CONFIG[h.fromStatus]?.text : null;
+    const statusLabel = fromLabel
+      ? `${fromLabel} → ${toConfig?.text ?? h.toStatus}`
+      : toConfig?.text ?? String(h.toStatus);
+
+    const timeStr = dayjs(h.creationTime).format("DD/MM/YYYY HH:mm");
+    const actor = h.changedByName ? ` — ${h.changedByName}` : "";
+    const reason = h.reason ? ` (Lý do: ${h.reason})` : "";
+
+    return {
+      color: toConfig?.color ?? "#8C8C8C",
+      children: (
+        <span>
+          <b>{timeStr}</b>{actor}: {h.action || statusLabel}
+          {reason && <span style={{ color: "#888" }}>{reason}</span>}
+        </span>
+      ),
+    };
+  });
 
   return (
     <Modal
@@ -102,8 +118,13 @@ const NCRDetailModal: React.FC<NCRDetailModalProps> = ({ open, ncr, onClose }) =
         )}
       </Descriptions>
 
+      {/* Bug #67: lịch sử thay đổi trạng thái từ API */}
       <Card title="Lịch sử xử lý" style={{ marginTop: 16 }} size="small">
-        <Timeline items={timelineItems} />
+        {historyLoading ? (
+          <Spin size="small" />
+        ) : (
+          <Timeline items={timelineItems} />
+        )}
       </Card>
     </Modal>
   );

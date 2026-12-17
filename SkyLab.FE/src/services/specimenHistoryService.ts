@@ -29,7 +29,27 @@ const toApiParams = (params?: SpecimenHistoryListParams) => {
   return apiParams;
 };
 
+/** Mẫu đang lưu (TestRequestSample: Đã nhận + Cần hủy) để chọn khi thêm lịch sử (bug #22) */
+export interface StoredSampleLookupDto {
+  id: string;
+  sampleCode: string;
+  sampleName?: string | null;
+  contractNumber?: string | null;
+}
+
 export const specimenHistoryService = {
+  /**
+   * Mẫu đang lưu để điền dropdown khi thêm lịch sử (bug #22).
+   * Interceptor bóc ListResultDto { items } thành mảng thuần; cũng chấp nhận { items }.
+   */
+  getStoredSamples: async (search?: string, maxResultCount = 50): Promise<StoredSampleLookupDto[]> => {
+    const response = await api.get<{ items: StoredSampleLookupDto[] } | StoredSampleLookupDto[]>(`${BASE_URL}/stored-samples`, {
+      params: { Search: search || undefined, MaxResultCount: maxResultCount },
+    });
+    if (Array.isArray(response.data)) return response.data;
+    return response.data?.items ?? [];
+  },
+
   getList: async (params?: SpecimenHistoryListParams): Promise<PagedResultDto<SpecimenHistoryDto>> => {
     const response = await api.get<PagedResultDto<SpecimenHistoryDto>>(BASE_URL, { params: toApiParams(params) });
     return response.data;
@@ -41,8 +61,9 @@ export const specimenHistoryService = {
   },
 
   getBySpecimen: async (specimenId: string): Promise<SpecimenHistoryDto[]> => {
-    const response = await api.get<{ items: SpecimenHistoryDto[] }>(`${BASE_URL}/by-specimen/${specimenId}`);
-    return response.data.items;
+    const response = await api.get<{ items: SpecimenHistoryDto[] } | SpecimenHistoryDto[]>(`${BASE_URL}/by-specimen/${specimenId}`);
+    if (Array.isArray(response.data)) return response.data;
+    return response.data?.items ?? [];
   },
 
   create: async (data: CreateSpecimenHistoryDto): Promise<SpecimenHistoryDto> => {

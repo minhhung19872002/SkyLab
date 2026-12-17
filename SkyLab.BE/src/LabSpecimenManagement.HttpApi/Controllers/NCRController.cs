@@ -73,4 +73,11 @@ public class NCRController : LabSpecimenManagementController
     {
         return _ncrAppService.AssignAsync(id, assigneeId);
     }
+
+    /// <summary>Lịch sử thay đổi trạng thái NCR (bug #67).</summary>
+    [HttpGet("{id}/status-history")]
+    public virtual Task<ListResultDto<NCRStatusHistoryDto>> GetStatusHistoryAsync(Guid id)
+    {
+        return _ncrAppService.GetStatusHistoryAsync(id);
+    }
 }

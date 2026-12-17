@@ -5,6 +5,8 @@ import { MasterDataItem, UserLookupDto } from "../types";
 import { categoryLabels } from "../constants";
 import type { LaboratoryDto } from "../../../../services/masterDataService";
 import TechnicalManagerPicker from "./TechnicalManagerPicker";
+import NonNegativeIntegerFormInput from "../../../../components/common/NonNegativeIntegerFormInput";
+import { nonNegativeIntegerRules } from "../../../../components/common/nonNegativeInteger";
 
 interface MasterDataModalProps {
   open: boolean;
@@ -59,6 +61,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                 rules={[
                   {
                     required: true,
+                    whitespace: true,
                     message: "Vui lòng nhập mã",
                   },
                 ]}
@@ -73,6 +76,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                 rules={[
                   {
                     required: true,
+                    whitespace: true,
                     message: "Vui lòng nhập tên",
                   },
                 ]}
@@ -90,6 +94,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
               rules={[
                 {
                   required: true,
+                  whitespace: true,
                   message: "Vui lòng nhập tên khách hàng",
                 },
               ]}
@@ -153,8 +158,13 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                     </Form.Item>
                   </Col>
                   <Col span={8}>
-                    <Form.Item name="capacity" label="Sức chứa">
-                      <Input type="number" />
+                    <Form.Item
+                      name="capacity"
+                      label="Sức chứa"
+                      rules={nonNegativeIntegerRules("Sức chứa")}
+                      validateTrigger={["onChange", "onBlur"]}
+                    >
+                      <NonNegativeIntegerFormInput />
                     </Form.Item>
                   </Col>
                 </Row>
@@ -167,8 +177,13 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
               <Row gutter={16}>
                 {activeCategory !== "specimenTypes" && (
                   <Col span={12}>
-                    <Form.Item name="sortOrder" label="Thứ tự sắp xếp">
-                      <Input type="number" />
+                    <Form.Item
+                      name="sortOrder"
+                      label="Thứ tự sắp xếp"
+                      rules={nonNegativeIntegerRules("Thứ tự sắp xếp")}
+                      validateTrigger={["onChange", "onBlur"]}
+                    >
+                      <NonNegativeIntegerFormInput />
                     </Form.Item>
                   </Col>
                 )}
@@ -193,6 +208,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                   rules={[
                     {
                       required: true,
+                      whitespace: true,
                       message: "Vui lòng nhập mã",
                     },
                   ]}

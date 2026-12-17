@@ -509,6 +509,8 @@ export interface TestRequestDto extends TestRequestCustomerRequirementFields {
   contractDate?: string;
   sentToAccounting: boolean;
   paymentReceived: boolean;
+  // Trạng thái phiếu thu — chỉ có ở API chi tiết (GET /test-requests/{id})
+  receiptStatus?: import('./receipt').ReceiptStatus | null;
   sentToDepartment: boolean;
   resultReturned: boolean;
   customerName: string;

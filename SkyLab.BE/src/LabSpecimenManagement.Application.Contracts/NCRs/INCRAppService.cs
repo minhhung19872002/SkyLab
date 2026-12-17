@@ -16,4 +16,6 @@ public interface INCRAppService : ICrudAppService<
     Task<NCRDto> CloseAsync(Guid id);
     Task<ListResultDto<NCRDto>> GetOpenNCRsAsync();
     Task<NCRDto> AssignAsync(Guid id, Guid assignedToId);
+    /// <summary>Lịch sử thay đổi trạng thái NCR (bug #67).</summary>
+    Task<ListResultDto<NCRStatusHistoryDto>> GetStatusHistoryAsync(Guid id);
 }

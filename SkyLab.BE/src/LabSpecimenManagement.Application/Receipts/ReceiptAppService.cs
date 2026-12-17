@@ -71,14 +71,18 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             query = query.Where(x => x.Status == input.Status.Value);
         }
 
-        // Filter by search text (contract number, customer name, receipt number)
+        // Filter by search text (contract number, customer name, receipt number, auto receipt number)
         if (!string.IsNullOrWhiteSpace(input.Filter))
         {
             var filter = input.Filter.Trim().ToLower();
+            var paymentFilterQuery = await _paymentHistoryRepository.GetQueryableAsync();
             query = query.Where(x =>
                 (x.TestRequest.ContractNumber != null && x.TestRequest.ContractNumber.ToLower().Contains(filter)) ||
                 (x.TestRequest.CustomerName != null && x.TestRequest.CustomerName.ToLower().Contains(filter)) ||
-                (x.ReceiptNumber != null && x.ReceiptNumber.ToLower().Contains(filter)));
+                (x.ReceiptNumber != null && x.ReceiptNumber.ToLower().Contains(filter)) ||
+                // Số phiếu thu tự sinh của các lần thanh toán (bug #76)
+                paymentFilterQuery.Any(ph => ph.ReceiptId == x.Id
+                    && ph.ReceiptNumber != null && ph.ReceiptNumber.ToLower().Contains(filter)));
         }
 
         var totalCount = await AsyncExecuter.CountAsync(query);
@@ -100,6 +104,12 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
 
         var dtos = items.Select(MapToDto).ToList();
 
+        var autoNumbers = await GetLatestAutoReceiptNumbersAsync(items.Select(x => x.Id).ToList());
+        foreach (var dto in dtos)
+        {
+            dto.AutoReceiptNumber = autoNumbers.GetValueOrDefault(dto.Id);
+        }
+
         return new PagedResultDto<ReceiptDto>(totalCount, dtos);
     }
 
@@ -116,7 +126,10 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             throw new UserFriendlyException("Không tìm thấy phiếu thu");
         }
 
-        return MapToDto(receipt);
+        var dto = MapToDto(receipt);
+        dto.AutoReceiptNumber = (await GetLatestAutoReceiptNumbersAsync(new List<Guid> { receipt.Id }))
+            .GetValueOrDefault(receipt.Id);
+        return dto;
     }
 
     /// <summary>
@@ -135,11 +148,18 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
         // Get full TestRequest data with samples and indicators
         var testRequestDto = await _testRequestAppService.GetAsync(receipt.TestRequestId);
 
+        var paymentQuery = await _paymentHistoryRepository.GetQueryableAsync();
+        var paidAmount = await AsyncExecuter.SumAsync(
+            paymentQuery.Where(ph => ph.ReceiptId == receipt.Id), ph => (decimal?)ph.Amount) ?? 0m;
+
+        var autoNumbers = await GetLatestAutoReceiptNumbersAsync(new List<Guid> { receipt.Id });
+
         return new ReceiptDetailDto
         {
             Id = receipt.Id,
             TestRequestId = receipt.TestRequestId,
             ReceiptNumber = receipt.ReceiptNumber,
+            AutoReceiptNumber = autoNumbers.GetValueOrDefault(receipt.Id),
             Status = receipt.Status,
             Notes = receipt.Notes,
             PaidDate = receipt.PaidDate,
@@ -154,6 +174,8 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             ExpectedCompletionDate = receipt.TestRequest?.ExpectedCompletionDate,
             TotalCost = receipt.TestRequest?.TotalCost ?? 0,
             CustomerName = receipt.TestRequest?.CustomerName,
+
+            PaidAmount = paidAmount,
 
             // Full TestRequest detail
             TestRequestDetail = testRequestDto
@@ -260,7 +282,9 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
     }
 
     /// <summary>
-    /// Lấy thông tin thanh toán cho modal - tự động tạo Receipt nếu chưa có
+    /// Lấy thông tin thanh toán cho modal. Chỉ mở modal thì KHÔNG tạo phiếu thu (bug #77):
+    /// phiếu thu sinh ra khi bấm Xác nhận (ProcessPaymentByTestRequestAsync).
+    /// Ngoại lệ giữ hành vi cũ: phiếu tự thanh toán (tổng chi phí = 0 / mẫu nhiệm vụ).
     /// </summary>
     public async Task<PaymentInfoDto> GetPaymentInfoAsync(Guid testRequestId)
     {
@@ -273,16 +297,22 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
         // Tìm Receipt theo TestRequestId
         var receipt = await _receiptRepository.FirstOrDefaultAsync(r => r.TestRequestId == testRequestId);
 
-        // Nếu chưa có Receipt, tạo mới
-        if (receipt == null)
+        // Tự động thanh toán nếu tổng chi phí = 0 hoặc mẫu nhiệm vụ (SampleTypeTask) và chưa thanh toán
+        var totalCost = testRequest.TotalCost;
+        var autoPaid = totalCost <= 0 || testRequest.SampleTypeTask;
+
+        // Chỉ phiếu tự thanh toán mới tạo phiếu thu ngay khi mở modal (bug #77)
+        if (receipt == null && autoPaid)
         {
             receipt = new Receipt(GuidGenerator.Create(), testRequestId, ReceiptStatus.PendingPayment);
             await _receiptRepository.InsertAsync(receipt);
         }
 
-        // Tự động thanh toán nếu tổng chi phí = 0 hoặc mẫu nhiệm vụ (SampleTypeTask) và chưa thanh toán
-        var totalCost = testRequest.TotalCost;
-        if ((totalCost <= 0 || testRequest.SampleTypeTask) && receipt.Status != ReceiptStatus.Paid)
+        // Phiếu thu đã hủy (theo phiếu yêu cầu) không được tự lật lại thành Đã thanh toán (bug #18)
+        if (receipt != null
+            && autoPaid
+            && receipt.Status != ReceiptStatus.Paid
+            && receipt.Status != ReceiptStatus.Cancelled)
         {
             receipt.MarkAsPaid();
             await _receiptRepository.UpdateAsync(receipt);
@@ -297,8 +327,10 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             await _testRequestRepository.UpdateAsync(testRequest);
         }
 
-        // Lấy danh sách PaymentHistory
-        var paymentHistories = await _paymentHistoryRepository.GetListAsync(ph => ph.ReceiptId == receipt.Id);
+        // Lấy danh sách PaymentHistory (chưa có phiếu thu → chưa thanh toán lần nào)
+        var paymentHistories = receipt == null
+            ? new List<PaymentHistory>()
+            : await _paymentHistoryRepository.GetListAsync(ph => ph.ReceiptId == receipt.Id);
         paymentHistories = paymentHistories.OrderBy(ph => ph.PaymentNumber).ToList();
 
         // Tính tổng đã thanh toán
@@ -321,6 +353,7 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
                 Id = ph.Id,
                 ReceiptId = ph.ReceiptId,
                 PaymentNumber = ph.PaymentNumber,
+                ReceiptNumber = ph.ReceiptNumber,
                 Amount = ph.Amount,
                 RemainingAmountBeforePayment = ph.RemainingAmountBeforePayment,
                 PaymentMethod = ph.PaymentMethod,
@@ -337,13 +370,14 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
 
         return new PaymentInfoDto
         {
-            ReceiptId = receipt.Id,
+            ReceiptId = receipt?.Id,
             TestRequestId = testRequestId,
             ContractNumber = testRequest.ContractNumber,
+            ReceiptNumber = receipt?.ReceiptNumber,
             TotalCost = displayTotalCost,
             PaidAmount = paidAmount,
             RemainingAmount = displayRemainingAmount,
-            Status = receipt.Status,
+            Status = receipt?.Status ?? ReceiptStatus.PendingPayment,
             PaymentHistories = paymentHistoryDtos
         };
     }
@@ -361,6 +395,36 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             throw new UserFriendlyException("Không tìm thấy phiếu thu");
         }
 
+        return await ProcessPaymentCoreAsync(receipt, receipt.TestRequest, input);
+    }
+
+    /// <summary>
+    /// Xác nhận thanh toán theo phiếu yêu cầu: phiếu thu được tạo tại đây ở lần thanh toán đầu,
+    /// không tạo khi chỉ mở modal rồi bấm Hủy (bug #77).
+    /// </summary>
+    public async Task<PaymentResultDto> ProcessPaymentByTestRequestAsync(Guid testRequestId, CreatePaymentInput input)
+    {
+        var testRequest = await _testRequestRepository.GetAsync(testRequestId);
+        var receipt = await _receiptRepository.FirstOrDefaultAsync(r => r.TestRequestId == testRequestId);
+
+        if (receipt == null)
+        {
+            if (testRequest.Status == TestRequestStatus.Cancelled)
+            {
+                throw new UserFriendlyException("Không thể thanh toán cho phiếu yêu cầu đã hủy");
+            }
+
+            receipt = new Receipt(GuidGenerator.Create(), testRequestId, ReceiptStatus.PendingPayment);
+            await _receiptRepository.InsertAsync(receipt);
+        }
+
+        return await ProcessPaymentCoreAsync(receipt, testRequest, input);
+    }
+
+    private async Task<PaymentResultDto> ProcessPaymentCoreAsync(Receipt receipt, TestRequest testRequest, CreatePaymentInput input)
+    {
+        var receiptId = receipt.Id;
+
         if (receipt.Status == ReceiptStatus.Paid)
         {
             throw new UserFriendlyException("Phiếu thu đã được thanh toán đầy đủ");
@@ -371,7 +435,6 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             throw new UserFriendlyException("Không thể thanh toán cho phiếu thu đã hủy");
         }
 
-        var testRequest = receipt.TestRequest;
         var totalCost = testRequest.TotalCost;
 
         // Lấy danh sách PaymentHistory hiện tại
@@ -393,7 +456,8 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
         // Xác định số thứ tự lần thanh toán
         var paymentNumber = existingPayments.Count + 1;
 
-        // Tạo PaymentHistory mới
+        // Tạo PaymentHistory mới với số phiếu thu tự sinh (bug #76)
+        var paymentDate = DateTime.Now;
         var paymentHistory = new PaymentHistory(
             GuidGenerator.Create(),
             receiptId,
@@ -401,9 +465,12 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             input.Amount,
             remainingAmount,
             input.PaymentMethod,
-            DateTime.Now,
+            paymentDate,
             input.Notes
-        );
+        )
+        {
+            ReceiptNumber = BuildAutoReceiptNumber(paymentDate, testRequest.ContractNumber, paymentNumber)
+        };
 
         await _paymentHistoryRepository.InsertAsync(paymentHistory);
 
@@ -501,14 +568,18 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             var receipt = x.Receipt;
             var testRequest = receipt.TestRequest;
 
-            // Tạo mã phiếu thu: {receiptId_8ký_đầu}-YYMMDDxx
-            var shortReceiptId = receipt.Id.ToString("N").Substring(0, 8).ToUpper();
-            var paymentDate = ph.PaymentDate;
-            var yy = paymentDate.ToString("yy");
-            var mm = paymentDate.ToString("MM");
-            var dd = paymentDate.ToString("dd");
-            var xx = ph.PaymentNumber.ToString("D2");
-            var receiptCode = $"{shortReceiptId}-{yy}{mm}{dd}{xx}";
+            // Số phiếu thu tự sinh (YYMMDD{Số HĐ}XX); thanh toán cũ chưa có → mã cũ {receiptId_8ký_đầu}-YYMMDDxx (bug #76)
+            var receiptCode = ph.ReceiptNumber;
+            if (string.IsNullOrWhiteSpace(receiptCode))
+            {
+                var shortReceiptId = receipt.Id.ToString("N").Substring(0, 8).ToUpper();
+                var paymentDate = ph.PaymentDate;
+                var yy = paymentDate.ToString("yy");
+                var mm = paymentDate.ToString("MM");
+                var dd = paymentDate.ToString("dd");
+                var xx = ph.PaymentNumber.ToString("D2");
+                receiptCode = $"{shortReceiptId}-{yy}{mm}{dd}{xx}";
+            }
 
             // Hình thức thanh toán
             var paymentMethodLabel = ph.PaymentMethod == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản";
@@ -738,6 +809,38 @@ public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppSer
             CellValue = new CellValue(value.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             StyleIndex = styleIndex
         };
+    }
+
+    /// <summary>
+    /// Số phiếu thu tự sinh (BA 17/12, bug #76): YYMMDD{Số HĐ}XX — YYMMDD = ngày thanh toán, XX = lần thanh toán (01, 02...)
+    /// </summary>
+    private static string BuildAutoReceiptNumber(DateTime paymentDate, string? contractNumber, int paymentNumber)
+    {
+        var contract = string.Concat((contractNumber ?? string.Empty).Where(c => !char.IsWhiteSpace(c)));
+        return $"{paymentDate:yyMMdd}{contract}{paymentNumber:D2}";
+    }
+
+    /// <summary>
+    /// Số phiếu thu (hệ thống) theo phiếu thu: số tự sinh của lần thanh toán gần nhất (BA: danh sách chỉ hiện 1 số)
+    /// </summary>
+    private async Task<Dictionary<Guid, string>> GetLatestAutoReceiptNumbersAsync(List<Guid> receiptIds)
+    {
+        if (receiptIds.Count == 0)
+        {
+            return new Dictionary<Guid, string>();
+        }
+
+        var paymentQuery = await _paymentHistoryRepository.GetQueryableAsync();
+        var rows = await AsyncExecuter.ToListAsync(
+            paymentQuery
+                .Where(ph => receiptIds.Contains(ph.ReceiptId) && ph.ReceiptNumber != null && ph.ReceiptNumber != "")
+                .Select(ph => new { ph.ReceiptId, ph.PaymentNumber, ph.ReceiptNumber }));
+
+        return rows
+            .GroupBy(r => r.ReceiptId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.OrderByDescending(r => r.PaymentNumber).First().ReceiptNumber!);
     }
 
     private static ReceiptDto MapToDto(Receipt receipt)

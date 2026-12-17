@@ -19,6 +19,11 @@ public class ReceiptDto : FullAuditedEntityDto<Guid>
     public string? ReceiptNumber { get; set; }
 
     /// <summary>
+    /// Số phiếu thu (hệ thống): số tự sinh của lần thanh toán gần nhất, hiển thị cột riêng, không thay ReceiptNumber nhập tay
+    /// </summary>
+    public string? AutoReceiptNumber { get; set; }
+
+    /// <summary>
     /// Trạng thái phiếu thu
     /// </summary>
     public ReceiptStatus Status { get; set; }

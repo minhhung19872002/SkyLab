@@ -33,6 +33,7 @@ import {
   isCancelledRequest,
 } from "../../../types/testRequest";
 import { IndicatorApprovalStatus } from "../../../types/laboratoryTask";
+import { ReceiptStatus } from "../../../types/receipt";
 import dayjs from "dayjs";
 import { PATH_ROUTES } from "../../../constants";
 import { getSampleColumns, hasSampleExtraCodes } from "../columns";
@@ -49,6 +50,42 @@ import {
   getWorkflowStatusTag,
 } from "./sections";
 import "../../../styles/ListCard.css";
+
+// Nhãn thanh toán cạnh tiêu đề. "Đã thanh toán 1 phần" lấy từ trạng thái phiếu thu
+// vì paymentReceived chỉ true khi đã thu đủ (bug #16).
+function getPaymentStatusTagClass(data: TestRequestDto): string {
+  if (data.sampleTypeTask || data.status === TestRequestStatus.NoPaymentRequired) {
+    return "payment-status-no-payment";
+  }
+  if (data.paymentReceived) {
+    return "payment-status-paid";
+  }
+  if (data.receiptStatus === ReceiptStatus.PartiallyPaid) {
+    return "payment-status-partial";
+  }
+  return "payment-status-unpaid";
+}
+
+function getPaymentStatusTagStyle(data: TestRequestDto): React.CSSProperties | undefined {
+  if (!data.paymentReceived && data.receiptStatus === ReceiptStatus.PartiallyPaid) {
+    // Dùng màu cam #FA8C16 cho "Đã thanh toán 1 phần" (xanh đã dùng cho "Không cần thanh toán")
+    return { background: "#FA8C16", borderColor: "#FA8C16", color: "#fff" };
+  }
+  return undefined;
+}
+
+function getPaymentStatusTagLabel(data: TestRequestDto): string {
+  if (data.sampleTypeTask || data.status === TestRequestStatus.NoPaymentRequired) {
+    return "Không cần thanh toán";
+  }
+  if (data.paymentReceived) {
+    return "Đã thanh toán";
+  }
+  if (data.receiptStatus === ReceiptStatus.PartiallyPaid) {
+    return "Đã thanh toán 1 phần";
+  }
+  return "Chưa thanh toán";
+}
 
 interface TestRequestDetailContainerProps {
   data: TestRequestDto;
@@ -563,21 +600,10 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
               <span>Chi tiết yêu cầu thử nghiệm</span>
               {getWorkflowStatusTag(data)}
               <Tag
-                className={`payment-status-tag ${
-                  data.sampleTypeTask ||
-                  data.status === TestRequestStatus.NoPaymentRequired
-                    ? "payment-status-no-payment"
-                    : data.paymentReceived
-                      ? "payment-status-paid"
-                      : "payment-status-unpaid"
-                }`}
+                className={`payment-status-tag ${getPaymentStatusTagClass(data)}`}
+                style={getPaymentStatusTagStyle(data)}
               >
-                {data.sampleTypeTask ||
-                data.status === TestRequestStatus.NoPaymentRequired
-                  ? "Không cần thanh toán"
-                  : data.paymentReceived
-                    ? "Đã thanh toán"
-                    : "Chưa thanh toán"}
+                {getPaymentStatusTagLabel(data)}
               </Tag>
             </Space>
             <Space wrap>

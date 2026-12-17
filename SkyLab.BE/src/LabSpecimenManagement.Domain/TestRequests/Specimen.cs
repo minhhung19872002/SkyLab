@@ -78,15 +78,9 @@ public class Specimen : FullAuditedAggregateRoot<Guid>, IMultiBranch
     /// </summary>
     public virtual ICollection<Test> Tests { get; set; }
 
-    /// <summary>
-    /// Lịch sử đường đi của mẫu - Specimen history tracking
-    /// </summary>
-    public virtual ICollection<SpecimenHistory> History { get; set; }
-
     protected Specimen()
     {
         Tests = new List<Test>();
-        History = new List<SpecimenHistory>();
     }
 
     public Specimen(
@@ -105,6 +99,5 @@ public class Specimen : FullAuditedAggregateRoot<Guid>, IMultiBranch
         ReceivedDate = receivedDate;
         Status = SpecimenStatus.Received;
         Tests = new List<Test>();
-        History = new List<SpecimenHistory>();
     }
 }

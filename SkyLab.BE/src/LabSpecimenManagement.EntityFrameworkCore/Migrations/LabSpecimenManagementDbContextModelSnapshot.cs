@@ -2904,6 +2904,43 @@ namespace LabSpecimenManagement.Migrations
                     b.ToTable("AppNCRs", (string)null);
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.NCRs.NCRStatusHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("NCRId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NCRId");
+
+                    b.ToTable("AppNCRStatusHistories", (string)null);
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.Notifications.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3573,6 +3610,10 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid>("ReceiptId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ReceiptNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<decimal>("RemainingAmountBeforePayment")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -3586,6 +3627,8 @@ namespace LabSpecimenManagement.Migrations
                     b.HasIndex("PaymentNumber");
 
                     b.HasIndex("ReceiptId");
+
+                    b.HasIndex("ReceiptNumber");
 
                     b.ToTable("AppPaymentHistories", (string)null);
                 });
@@ -8167,6 +8210,15 @@ namespace LabSpecimenManagement.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.NCRs.NCRStatusHistory", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.NCRs.NCR", null)
+                        .WithMany()
+                        .HasForeignKey("NCRId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.PublishedReports.PublishedReport", b =>
                 {
                     b.HasOne("LabSpecimenManagement.QualityManagement.QualityManagementTask", "QualityManagementTask")
@@ -8407,13 +8459,11 @@ namespace LabSpecimenManagement.Migrations
 
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.SpecimenHistory", b =>
                 {
-                    b.HasOne("LabSpecimenManagement.TestRequests.Specimen", "Specimen")
-                        .WithMany("History")
+                    b.HasOne("LabSpecimenManagement.TestRequests.TestRequestSample", null)
+                        .WithMany()
                         .HasForeignKey("SpecimenId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Specimen");
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.Test", b =>
@@ -8743,8 +8793,6 @@ namespace LabSpecimenManagement.Migrations
 
             modelBuilder.Entity("LabSpecimenManagement.TestRequests.Specimen", b =>
                 {
-                    b.Navigation("History");
-
                     b.Navigation("Tests");
                 });
 

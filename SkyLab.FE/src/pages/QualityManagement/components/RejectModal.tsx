@@ -4,6 +4,7 @@ import { CloseCircleOutlined } from "../../../components/common/Icon";
 import { useForm, Controller } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { rejectSchema, RejectFormData } from "../schemas/rejectSchema";
+import { getApiErrorMessage } from "../../../utils/errorHandler";
 
 const { TextArea } = Input;
 
@@ -43,11 +44,13 @@ const RejectModal: React.FC<RejectModalProps> = ({
   const handleOk = async (data: RejectFormData) => {
     try {
       setLoading(true);
-      await onConfirm(data.reason);
+      // Bug #69: trim trước khi gửi
+      await onConfirm(data.reason.trim());
       reset();
     } catch (error: any) {
       console.error("Error rejecting:", error);
-      message.error(errorMessage);
+      // Bug #69: hiện lỗi từ server nếu có, fallback sang errorMessage
+      message.error(getApiErrorMessage(error, errorMessage));
     } finally {
       setLoading(false);
     }

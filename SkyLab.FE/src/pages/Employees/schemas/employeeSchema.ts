@@ -14,12 +14,21 @@ export const employeeSchema = yup.object({
       /^[a-z0-9._]+$/,
       "Chỉ cho phép chữ thường, số, dấu chấm và gạch dưới"
     ),
-  fullName: yup.string().required("Vui lòng nhập họ tên"),
+  fullName: yup.string().trim().required("Vui lòng nhập họ tên"),
   email: yup
     .string()
     .required("Vui lòng nhập email")
     .email("Email không hợp lệ"),
-  phone: yup.string().optional().nullable().default(""),
+  phone: yup
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .default("")
+    .matches(/^(0|\+84)[0-9]{9,10}$/, {
+      message: "Số điện thoại không hợp lệ",
+      excludeEmptyString: true,
+    }),
   // Phân công chi nhánh (phòng ban, chức vụ, nhóm quyền theo từng chi nhánh) được kiểm tra riêng
   // bằng validateAssignments() trong Employees/utils.ts vì cần danh sách phòng ban/chi nhánh từ máy chủ.
   isActive: yup.boolean().default(true),

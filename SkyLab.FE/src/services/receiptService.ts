@@ -57,6 +57,18 @@ export const receiptService = {
     return response.data;
   },
 
+  // Xác nhận thanh toán theo phiếu yêu cầu: phiếu thu tạo ở lần thanh toán đầu (bug #77)
+  processPaymentByTestRequest: async (
+    testRequestId: string,
+    input: CreatePaymentInput
+  ): Promise<PaymentResultDto> => {
+    const response = await api.post<PaymentResultDto>(
+      `${BASE_URL}/by-test-request/${testRequestId}/payments`,
+      input
+    );
+    return response.data;
+  },
+
   // Process a new payment
   processPayment: async (
     receiptId: string,

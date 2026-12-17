@@ -2,7 +2,7 @@ import React from "react";
 import { Table, Button, Space, Card, Input, Row, Col, Select } from "antd";
 import { ReloadOutlined } from "../../components/common/Icon";
 import {
-  SampleStorageStatus,
+  SAMPLE_STORAGE_STATUS_OPTIONS,
   SampleStorageStatusLabels,
 } from "../../types/sampleStorage";
 import SampleStorageDetailModal from "./components/SampleStorageDetailModal";
@@ -65,15 +65,11 @@ const SpecimenList: React.FC = () => {
             onChange={handleStatusChange}
           >
             <Select.Option value="all">Tất cả trạng thái</Select.Option>
-            <Select.Option value={SampleStorageStatus.Received}>
-              {SampleStorageStatusLabels[SampleStorageStatus.Received]}
-            </Select.Option>
-            <Select.Option value={SampleStorageStatus.PendingDisposal}>
-              {SampleStorageStatusLabels[SampleStorageStatus.PendingDisposal]}
-            </Select.Option>
-            <Select.Option value={SampleStorageStatus.Disposed}>
-              {SampleStorageStatusLabels[SampleStorageStatus.Disposed]}
-            </Select.Option>
+            {SAMPLE_STORAGE_STATUS_OPTIONS.map((status) => (
+              <Select.Option key={status} value={status}>
+                {SampleStorageStatusLabels[status]}
+              </Select.Option>
+            ))}
           </Select>
         </Col>
       </Row>

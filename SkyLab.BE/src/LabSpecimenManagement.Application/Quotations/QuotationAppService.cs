@@ -176,16 +176,31 @@ public class QuotationAppService : ApplicationService, IQuotationAppService
         return MapToDto(quotation, samples, indicatorDict, testMethodDict);
     }
 
+    /// <summary>
+    /// Tên CS/DN bắt buộc: trim, toàn khoảng trắng coi như trống (bug #75).
+    /// </summary>
+    private static string NormalizeCustomerName(string? customerName)
+    {
+        var trimmed = customerName?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            throw new UserFriendlyException("Vui lòng nhập tên CS/DN");
+        }
+
+        return trimmed;
+    }
+
     [Authorize(LabSpecimenManagementPermissions.Quotations.Create)]
     public async Task<QuotationDto> CreateAsync(CreateUpdateQuotationDto input)
     {
         var quotationNumber = await GenerateQuotationNumberAsync();
+        var customerName = NormalizeCustomerName(input.CustomerName);
 
         var quotation = new Quotation(
             GuidGenerator.Create(),
             quotationNumber,
             input.QuotationDate,
-            input.CustomerName)
+            customerName)
         {
             OrganizationId = input.OrganizationId,
             ProvinceCode = input.ProvinceCode,
@@ -263,9 +278,10 @@ public class QuotationAppService : ApplicationService, IQuotationAppService
             sampleQuery.Where(s => s.QuotationId == id));
 
         // Update quotation properties
+        var customerName = NormalizeCustomerName(input.CustomerName);
         quotation.QuotationDate = input.QuotationDate;
         quotation.OrganizationId = input.OrganizationId;
-        quotation.CustomerName = input.CustomerName;
+        quotation.CustomerName = customerName;
         quotation.ProvinceCode = input.ProvinceCode;
         quotation.DistrictCode = input.DistrictCode;
         quotation.WardCode = input.WardCode;

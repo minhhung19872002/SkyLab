@@ -220,6 +220,9 @@ export const useMasterDataActions = ({
         fetchStatistics();
       }
     } catch (err: any) {
+      // Bug #51: antd form.validateFields() rejects with { errorFields, ... } khi validation fail.
+      // Không cần banner lỗi vì form đã hiển thị lỗi inline.
+      if (err?.errorFields) return;
       console.error("Failed to save:", err);
       // Handle different error formats from ABP Framework
       let errorMsg = "Lỗi khi lưu dữ liệu";

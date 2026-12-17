@@ -284,8 +284,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             SortingFields.TransferDateDesc => sortedTasks.OrderByDescending(x => testRequestDateMap.GetValueOrDefault(x.Task.TestRequestId)?.UnderReviewDate),
             SortingFields.RequestCompletionDate => sortedTasks.OrderBy(x => x.Task.RequestCompletionDate),
             SortingFields.RequestCompletionDateDesc => sortedTasks.OrderByDescending(x => x.Task.RequestCompletionDate),
-            SortingFields.TestDate => sortedTasks.OrderBy(x => x.Task.TestDate),
-            SortingFields.TestDateDesc => sortedTasks.OrderByDescending(x => x.Task.TestDate),
+            SortingFields.TestDate => sortedTasks.OrderBy(x => ResolveListTestDate(x.Task, x.Indicators, input.Tab, currentUserId)),
+            SortingFields.TestDateDesc => sortedTasks.OrderByDescending(x => ResolveListTestDate(x.Task, x.Indicators, input.Tab, currentUserId)),
             SortingFields.TestingStatus => sortedTasks.OrderBy(x => x.TestingStatus),
             SortingFields.TestingStatusDesc => sortedTasks.OrderByDescending(x => x.TestingStatus),
             SortingFields.ContractDate => sortedTasks.OrderBy(x => contractDateMap.GetValueOrDefault(x.Task.TestRequestId)),
@@ -808,6 +808,30 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         return LaboratoryTaskStatusCalculator.Calculate(activeIndicators);
     }
 
+    /// <summary>
+    /// Ngày thử nghiệm trên danh sách = ngày sớm nhất các chỉ tiêu đã bắt đầu (bỏ chỉ tiêu KH hủy),
+    /// giống /tasks. Tab "Công việc của tôi" chỉ tính chỉ tiêu giao cho KTV hiện tại.
+    /// LaboratoryTask.TestDate không còn được ghi → chỉ làm fallback.
+    /// Chỉ tiêu cha combo không có TestDate riêng nên tự bị loại bởi điều kiện TestDate.HasValue.
+    /// </summary>
+    private static DateTime? ResolveListTestDate(
+        LaboratoryTask task,
+        IEnumerable<LaboratoryTaskIndicator> indicators,
+        TestingTabType tabType,
+        Guid? currentUserId)
+    {
+        var scoped = indicators.Where(i =>
+            i.TestDate.HasValue &&
+            i.ApprovalStatus != IndicatorApprovalStatus.CustomerCancelled);
+
+        if (tabType == TestingTabType.MyAssignments && currentUserId.HasValue)
+        {
+            scoped = scoped.Where(i => i.TechnicianId == currentUserId.Value);
+        }
+
+        return scoped.Select(i => i.TestDate).Min() ?? task.TestDate;
+    }
+
     private async Task<TestingListDto> MapToListDtoAsync(
         LaboratoryTask task,
         List<LaboratoryTaskIndicator> indicators,
@@ -823,7 +847,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             ContractNumber = task.ContractNumber,
             TransferDate = null,
             RequestCompletionDate = task.RequestCompletionDate,
-            TestDate = task.TestDate,
+            TestDate = ResolveListTestDate(task, indicators, tabType, currentUserId),
             TestingStatus = testingStatus,
             IsUrgent = isUrgent
         };

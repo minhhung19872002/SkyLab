@@ -221,6 +221,7 @@ const MasterDataList: React.FC = () => {
     (key: string) => {
       setActiveCategory(key);
       setSearchText("");
+      setError(null);
       // Các tab tự quản dữ liệu → tăng refreshKey để tải lại khi chuyển sang
       if (key === "testMethods") setTestMethodsRefreshKey((prev) => prev + 1);
       if (key === "standards") setStandardsRefreshKey((prev) => prev + 1);
@@ -230,7 +231,7 @@ const MasterDataList: React.FC = () => {
       if (key === "testResultValues") setTestResultValuesRefreshKey((prev) => prev + 1);
       if (key === "notes") setNotesRefreshKey((prev) => prev + 1);
     },
-    [setActiveCategory, setSearchText],
+    [setActiveCategory, setSearchText, setError],
   );
 
   // Rời "Dịch vụ & Bảng giá" khi còn đơn giá chưa lưu → hỏi xác nhận trước
@@ -752,6 +753,7 @@ const MasterDataList: React.FC = () => {
           onOk={() => handleModalOk(form)}
           onCancel={() => {
             setIsModalOpen(false);
+            setError(null);
             form.resetFields();
           }}
         />

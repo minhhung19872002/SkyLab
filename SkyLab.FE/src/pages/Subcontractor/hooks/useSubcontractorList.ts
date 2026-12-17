@@ -9,6 +9,7 @@ import {
 } from "../../../services/subcontractorService";
 import { isQueuedOffline, type OfflineSyncInfo } from "../../../services/offline/createOfflineService";
 import { useReloadOnSync } from "../../../hooks/useReloadOnSync";
+import { getApiErrorMessage } from "../../../utils/errorHandler";
 import { subcontractorSchema, SubcontractorFormData } from "../schemas";
 import { getSubcontractorColumns } from "../components/columns";
 
@@ -310,7 +311,7 @@ export const useSubcontractorList = () => {
         loadData();
       } catch (error) {
         console.error("Error saving subcontractor:", error);
-        message.error("Không thể lưu nhà thầu phụ.");
+        message.error(getApiErrorMessage(error, "Không thể lưu nhà thầu phụ."));
       }
     },
     [editingItem, form, loadData]

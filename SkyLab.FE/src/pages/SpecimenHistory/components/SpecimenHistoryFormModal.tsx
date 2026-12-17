@@ -13,14 +13,20 @@ import { Controller, UseFormReturn } from "react-hook-form";
 import dayjs from "dayjs";
 import { SpecimenStatus } from "../../../types/specimenHistory";
 import { UserLookupDto } from "../../../services/userService";
+import { StoredSampleLookupDto } from "../../../services/specimenHistoryService";
 import { SpecimenHistoryFormData } from "../schemas";
 import { ACTION_OPTIONS } from "../hooks/useSpecimenHistoryList";
+import { ACTION_STATUS_MAP } from "../utils";
 
 interface SpecimenHistoryFormModalProps {
   open: boolean;
   isEditing: boolean;
   form: UseFormReturn<SpecimenHistoryFormData>;
-  specimens: { id: string; code: string; name: string }[];
+  /** Danh sách mẫu đang lưu (server-search, bug #22) */
+  specimens: StoredSampleLookupDto[];
+  specimensLoading?: boolean;
+  /** Gọi khi người dùng gõ vào ô tìm mẫu (debounced ở hook) */
+  onSpecimenSearch?: (value: string) => void;
   storageLocations: { id: string; code: string; name: string }[];
   users: UserLookupDto[];
   onCancel: () => void;
@@ -32,6 +38,8 @@ const SpecimenHistoryFormModal: React.FC<SpecimenHistoryFormModalProps> = ({
   isEditing,
   form,
   specimens,
+  specimensLoading,
+  onSpecimenSearch,
   storageLocations,
   users,
   onCancel,
@@ -40,6 +48,7 @@ const SpecimenHistoryFormModal: React.FC<SpecimenHistoryFormModalProps> = ({
   const {
     control,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = form;
 
@@ -69,13 +78,33 @@ const SpecimenHistoryFormModal: React.FC<SpecimenHistoryFormModalProps> = ({
                 render={({ field }) => (
                   <Select
                     {...field}
-                    placeholder="Chọn mẫu"
+                    placeholder="Tìm mã mẫu / tên mẫu / số HĐ..."
                     showSearch
-                    optionFilterProp="children"
+                    filterOption={false}
+                    loading={specimensLoading}
+                    onSearch={onSpecimenSearch}
+                    notFoundContent={
+                      specimensLoading
+                        ? "Đang tải..."
+                        : "Không có mẫu đang lưu"
+                    }
+                    optionLabelProp="label"
                   >
                     {specimens.map((s) => (
-                      <Select.Option key={s.id} value={s.id}>
-                        {s.code} - {s.name}
+                      <Select.Option
+                        key={s.id}
+                        value={s.id}
+                        label={`${s.sampleCode}${s.sampleName ? ` - ${s.sampleName}` : ""}`}
+                      >
+                        <span>
+                          <b>{s.sampleCode}</b>
+                          {s.sampleName ? ` - ${s.sampleName}` : ""}
+                          {s.contractNumber ? (
+                            <span style={{ color: "#888", marginLeft: 6 }}>
+                              ({s.contractNumber})
+                            </span>
+                          ) : null}
+                        </span>
                       </Select.Option>
                     ))}
                   </Select>
@@ -114,7 +143,18 @@ const SpecimenHistoryFormModal: React.FC<SpecimenHistoryFormModalProps> = ({
                 name="action"
                 control={control}
                 render={({ field }) => (
-                  <Select {...field} placeholder="Chọn hành động">
+                  <Select
+                    {...field}
+                    placeholder="Chọn hành động"
+                    onChange={(value: string) => {
+                      field.onChange(value);
+                      // Bug #63: tự điền Trạng thái theo Hành động, người dùng vẫn sửa được
+                      const mapped = ACTION_STATUS_MAP[value];
+                      if (mapped !== undefined) {
+                        setValue("status", mapped, { shouldDirty: true });
+                      }
+                    }}
+                  >
                     {ACTION_OPTIONS.map((a) => (
                       <Select.Option key={a} value={a}>
                         {a}

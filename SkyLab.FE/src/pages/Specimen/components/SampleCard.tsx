@@ -2,8 +2,10 @@
 import React from "react";
 import { Row, Col, Button, Popconfirm, Typography, Tooltip } from "antd";
 import type { SampleStorageItemDto } from "../../../types/sampleStorage";
-import { SampleStorageStatus } from "../../../types/sampleStorage";
+import { SampleStorageStatus, canConfirmDisposal } from "../../../types/sampleStorage";
 import { formatDate } from "../../../utils/formatters";
+import SampleHistoryTable from "./SampleHistoryTable";
+import SpecimenStatusTag from "./SpecimenStatusTag";
 
 const { Text } = Typography;
 
@@ -22,7 +24,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
 }) => {
   const showCancelButton =
     canEdit &&
-    parentStatus === SampleStorageStatus.PendingDisposal &&
+    canConfirmDisposal(parentStatus) &&
     !sample.isCancelled;
 
   const InfoItem: React.FC<{ label: string; value: React.ReactNode }> = ({
@@ -32,6 +34,8 @@ const SampleCard: React.FC<SampleCardProps> = ({
     const hasValue = value !== null && value !== undefined && value !== "";
     const displayValue = hasValue ? value : "-";
     const stringValue = typeof value === "string" ? value : String(value || "");
+    // Tag / element thì không bọc Tooltip chuỗi (String(element) = "[object Object]")
+    const showTooltip = hasValue && !React.isValidElement(value);
 
     const textElement = (
       <Text
@@ -61,7 +65,7 @@ const SampleCard: React.FC<SampleCardProps> = ({
         <Text type="secondary" style={{ fontSize: 12, display: "block", marginBottom: 4 }}>
           {label}
         </Text>
-        {hasValue ? (
+        {showTooltip ? (
           <Tooltip title={stringValue} placement="topLeft">
             {textElement}
           </Tooltip>
@@ -108,12 +112,25 @@ const SampleCard: React.FC<SampleCardProps> = ({
         <Col xs={24} md={12} lg={6}>
           <InfoItem label="Tình trạng" value={sample.statusText} />
         </Col>
+        <Col xs={24} md={12} lg={6}>
+          <InfoItem label="Vị trí hiện tại" value={sample.currentLocation} />
+        </Col>
+        <Col xs={24} md={12} lg={6}>
+          <InfoItem
+            label="Trạng thái theo lịch sử"
+            value={sample.historyStatus != null ? <SpecimenStatusTag status={sample.historyStatus} /> : null}
+          />
+        </Col>
         {sample.isCancelled && (
           <Col xs={24} md={12} lg={6}>
             <InfoItem label="Ngày hủy mẫu" value={formatDate(sample.cancelledDate)} />
           </Col>
         )}
       </Row>
+      <Text strong style={{ display: "block", margin: "16px 0 8px" }}>
+        Lịch sử lưu mẫu
+      </Text>
+      <SampleHistoryTable histories={sample.histories ?? []} />
     </div>
   );
 };

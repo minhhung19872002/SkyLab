@@ -336,11 +336,19 @@ public class EmployeeAppService : ApplicationService, IEmployeeAppService
         var directory = await _directoryFactory.CreateAsync();
         EnsureCanAccess(directory, id);
 
-        if (!string.IsNullOrEmpty(input.FullName))
+        if (input.FullName != null)
         {
-            var nameParts = input.FullName.Trim().Split(' ', 2);
-            user.Surname = nameParts.Length > 1 ? nameParts[0] : string.Empty;
-            user.Name = nameParts.Length > 1 ? nameParts[1] : nameParts[0];
+            // null = không đổi; chuỗi toàn khoảng trắng → lỗi; chuỗi rỗng = không đổi (giữ tương thích)
+            if (string.IsNullOrWhiteSpace(input.FullName) && input.FullName.Length > 0)
+            {
+                throw new ValidationException("fullName", "Vui lòng nhập họ tên");
+            }
+            if (!string.IsNullOrWhiteSpace(input.FullName))
+            {
+                var nameParts = input.FullName.Trim().Split(' ', 2);
+                user.Surname = nameParts.Length > 1 ? nameParts[0] : string.Empty;
+                user.Name = nameParts.Length > 1 ? nameParts[1] : nameParts[0];
+            }
         }
 
         if (!string.IsNullOrEmpty(input.Email))

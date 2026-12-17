@@ -17,6 +17,7 @@ public class MasterDataStatisticsAppService : ApplicationService, IMasterDataSta
     private readonly IRepository<Department, Guid> _departmentRepository;
     private readonly IRepository<Laboratory, Guid> _laboratoryRepository;
     private readonly IRepository<SampleTypeCategory, Guid> _sampleTypeCategoryRepository;
+    private readonly IRepository<SampleCondition, Guid> _sampleConditionRepository;
     private readonly IRepository<SpecimenType, Guid> _specimenTypeRepository;
     private readonly IRepository<TestMethod, Guid> _testMethodRepository;
     private readonly IRepository<Standard, Guid> _standardRepository;
@@ -32,6 +33,7 @@ public class MasterDataStatisticsAppService : ApplicationService, IMasterDataSta
         IRepository<Department, Guid> departmentRepository,
         IRepository<Laboratory, Guid> laboratoryRepository,
         IRepository<SampleTypeCategory, Guid> sampleTypeCategoryRepository,
+        IRepository<SampleCondition, Guid> sampleConditionRepository,
         IRepository<SpecimenType, Guid> specimenTypeRepository,
         IRepository<TestMethod, Guid> testMethodRepository,
         IRepository<Standard, Guid> standardRepository,
@@ -46,6 +48,7 @@ public class MasterDataStatisticsAppService : ApplicationService, IMasterDataSta
         _departmentRepository = departmentRepository;
         _laboratoryRepository = laboratoryRepository;
         _sampleTypeCategoryRepository = sampleTypeCategoryRepository;
+        _sampleConditionRepository = sampleConditionRepository;
         _specimenTypeRepository = specimenTypeRepository;
         _testMethodRepository = testMethodRepository;
         _standardRepository = standardRepository;
@@ -61,8 +64,16 @@ public class MasterDataStatisticsAppService : ApplicationService, IMasterDataSta
     public async Task<MasterDataStatisticsDto> GetStatisticsAsync()
     {
         var departmentCount = await _departmentRepository.CountAsync();
-        var laboratoryCount = await _laboratoryRepository.CountAsync();
+        // Bug #50: LaboratoryAppService.GetAllAsync JOIN Phòng ban → khoa phòng trỏ tới
+        // phòng ban đã xóa không hiện trong bảng; đếm cùng điều kiện để số trên menu khớp số dòng.
+        var labQuery = await _laboratoryRepository.GetQueryableAsync();
+        var deptQuery = await _departmentRepository.GetQueryableAsync();
+        var laboratoryCount = await AsyncExecuter.CountAsync(
+            from lab in labQuery
+            join dept in deptQuery on lab.DepartmentId equals dept.Id
+            select lab.Id);
         var sampleTypeCategoryCount = await _sampleTypeCategoryRepository.CountAsync();
+        var sampleConditionCount = await _sampleConditionRepository.CountAsync();
         var specimenTypeCount = await _specimenTypeRepository.CountAsync();
         var testMethodCount = await _testMethodRepository.CountAsync();
         var standardCount = await _standardRepository.CountAsync();
@@ -92,6 +103,7 @@ public class MasterDataStatisticsAppService : ApplicationService, IMasterDataSta
             DepartmentCount = (int)departmentCount,
             LaboratoryCount = (int)laboratoryCount,
             SampleTypeCategoryCount = (int)sampleTypeCategoryCount,
+            SampleConditionCount = (int)sampleConditionCount,
             SpecimenTypeCount = (int)specimenTypeCount,
             TestMethodCount = (int)testMethodCount,
             StandardCount = (int)standardCount,

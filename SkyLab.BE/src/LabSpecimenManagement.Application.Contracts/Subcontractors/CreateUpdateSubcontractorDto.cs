@@ -13,7 +13,9 @@ public class CreateUpdateSubcontractorDto
     [StringLength(500)]
     public string? Address { get; set; }
 
+    /// <summary>Cùng quy tắc với số điện thoại ở Phiếu yêu cầu.</summary>
     [StringLength(50)]
+    [RegularExpression(@"^(0|\+84)[0-9]{9,10}$", ErrorMessage = "Số điện thoại không hợp lệ")]
     public string? Phone { get; set; }
 
     [EmailAddress]
@@ -23,7 +25,9 @@ public class CreateUpdateSubcontractorDto
     [StringLength(100)]
     public string? ContactPerson { get; set; }
 
+    /// <summary>Chỉ gồm chữ số, cho phép "-" giữa các nhóm số (MST chi nhánh 0101234567-001).</summary>
     [StringLength(20)]
+    [RegularExpression(@"^[0-9]+(-[0-9]+)*$", ErrorMessage = "Mã số thuế không hợp lệ")]
     public string? TaxCode { get; set; }
 
     public bool IsActive { get; set; } = true;

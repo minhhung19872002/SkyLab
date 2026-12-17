@@ -729,6 +729,27 @@ const ReceiptDetail: React.FC = () => {
               </Tag>
             </div>
           )}
+
+          {/* Phiếu yêu cầu bị hủy sau khi đã thu tiền (đủ hoặc 1 phần): vẫn hiện để kế toán biết */}
+          {data.status === ReceiptStatus.Cancelled &&
+            ((data.paidAmount ?? 0) > 0 || !!data.paidDate) && (
+              <div className="detail-section">
+                <Title level={5} style={{ marginBottom: 12 }}>
+                  Thông tin thanh toán
+                </Title>
+                <Tag
+                  color="red"
+                  style={{ fontSize: 14, padding: "4px 12px", whiteSpace: "normal" }}
+                >
+                  {(data.paidAmount ?? 0) > 0
+                    ? `Đã thu ${(data.paidAmount ?? 0).toLocaleString("vi-VN")} đ`
+                    : "Đã thanh toán"}
+                  {data.paidDate &&
+                    ` (thanh toán đủ ngày ${dayjs(data.paidDate).format("DD/MM/YYYY HH:mm")})`}
+                  {" — phiếu yêu cầu đã bị hủy"}
+                </Tag>
+              </div>
+            )}
         </div>
       </Card>
     </div>

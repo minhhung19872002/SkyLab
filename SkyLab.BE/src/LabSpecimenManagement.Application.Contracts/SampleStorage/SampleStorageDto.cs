@@ -28,7 +28,7 @@ public class SampleStorageDto
     public int TotalSampleCount { get; set; }
 
     /// <summary>
-    /// Ngày lưu kho (SampleSentDate)
+    /// Ngày lưu kho: sớm nhất trong các mẫu chưa hủy (lần đầu vào "Lưu kho" theo Lịch sử lưu mẫu; chưa từng lưu kho thì lấy ngày gửi mẫu cũ)
     /// </summary>
     public DateTime? StorageDate { get; set; }
 

@@ -77,6 +77,8 @@ public class RoleManagementAppService : ApplicationService, IRoleManagementAppSe
 
         var roles = (await _roleRepository.GetListAsync())
             .Where(r => CanView(r, directory, scope))
+            // Bug #55: loại admin trước khi đếm/phân trang để totalCount và số dòng khớp nhau.
+            .Where(r => !string.Equals(r.Name, "admin", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
         // Filter by search text (tên hiển thị)

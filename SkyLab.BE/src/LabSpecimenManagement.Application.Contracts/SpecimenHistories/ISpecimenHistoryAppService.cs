@@ -14,4 +14,10 @@ public interface ISpecimenHistoryAppService : ICrudAppService<
 {
     Task<PagedResultDto<SpecimenHistoryDto>> GetFilteredListAsync(GetSpecimenHistoryListDto input);
     Task<ListResultDto<SpecimenHistoryDto>> GetBySpecimenAsync(Guid specimenId);
+
+    /// <summary>
+    /// Mẫu đang lưu (TestRequestSample: TR Status >= SampleSent, SampleStorage = Yes, !IsCancelled)
+    /// để chọn khi thêm Lịch sử lưu mẫu (bug #22).
+    /// </summary>
+    Task<ListResultDto<StoredSampleLookupDto>> GetStoredSampleLookupAsync(GetStoredSampleLookupDto input);
 }

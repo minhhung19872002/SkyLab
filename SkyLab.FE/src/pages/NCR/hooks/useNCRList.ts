@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { message } from "antd";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -64,10 +64,14 @@ export const useNCRList = () => {
   const [searchText, setSearchText] = useState("");
   const [statusFilter, setStatusFilter] = useState<NCRStatus | undefined>(undefined);
 
-  // Stats
+  // Stats (bug #65: thêm resolvedCount)
   const [openCount, setOpenCount] = useState(0);
   const [inProgressCount, setInProgressCount] = useState(0);
+  const [resolvedCount, setResolvedCount] = useState(0);
   const [closedCount, setClosedCount] = useState(0);
+
+  // Bug #66: giữ trạng thái gốc khi mở form sửa (để detect lùi trạng thái)
+  const originalStatusRef = useRef<NCRStatus | null>(null);
 
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -92,6 +96,7 @@ export const useNCRList = () => {
       const allData = response.items;
       setOpenCount(allData.filter((n) => n.status === NCRStatus.Open).length);
       setInProgressCount(allData.filter((n) => n.status === NCRStatus.InProgress).length);
+      setResolvedCount(allData.filter((n) => n.status === NCRStatus.Resolved).length);
       setClosedCount(allData.filter((n) => n.status === NCRStatus.Closed).length);
     } catch (error) {
       console.error("Failed to load NCR stats:", error);
@@ -173,6 +178,7 @@ export const useNCRList = () => {
 
   const handleCreate = useCallback(() => {
     setEditingItem(null);
+    originalStatusRef.current = null;
     form.reset({
       title: "",
       description: "",
@@ -193,10 +199,13 @@ export const useNCRList = () => {
 
   const handleEdit = useCallback(
     (record: NCRDisplay) => {
+      // Bug #66: NCR Closed không thể sửa
       if (record.status === NCRStatus.Closed || record.status === NCRStatus.Cancelled) {
+        message.warning("NCR đã đóng không thể chỉnh sửa.");
         return;
       }
       setEditingItem(record);
+      originalStatusRef.current = record.status;
       form.reset({
         title: record.title,
         description: record.description,
@@ -211,6 +220,7 @@ export const useNCRList = () => {
         preventiveAction: record.preventiveAction || "",
         dueDate: record.dueDate ? new Date(record.dueDate) : new Date(),
         notes: record.notes || "",
+        statusChangeReason: "",
       });
       setIsModalOpen(true);
     },
@@ -261,6 +271,8 @@ export const useNCRList = () => {
             preventiveAction: formData.preventiveAction || undefined,
             dueDate: dayjs(formData.dueDate).toISOString(),
             notes: formData.notes || undefined,
+            // Bug #66: gửi lý do nếu lùi trạng thái
+            statusChangeReason: formData.statusChangeReason?.trim() || undefined,
           };
           const updated = await ncrService.update(editingItem.id, updateData);
           message.success(
@@ -324,9 +336,10 @@ export const useNCRList = () => {
     currentPage,
     pageSize,
 
-    // Stats
+    // Stats (bug #65)
     openCount,
     inProgressCount,
+    resolvedCount,
     closedCount,
 
     // Search & filter
@@ -344,6 +357,7 @@ export const useNCRList = () => {
     editingItem,
     selectedItem,
     form,
+    originalStatusRef,
     handleCreate,
     handleModalCancel,
     handleModalSubmit,

@@ -48,6 +48,15 @@ export const getColumns = (options?: GetColumnsOptions): ColumnsType<ReceiptDto>
     render: (text: string | undefined) => text || "-",
   },
   {
+    // Số tự sinh mỗi lần thanh toán YYMMDD{Số HĐ}XX, tách riêng số kế toán nhập tay (BA #76)
+    title: "Số phiếu thu (hệ thống)",
+    dataIndex: "autoReceiptNumber",
+    key: "autoReceiptNumber",
+    width: 180,
+    ellipsis: true,
+    render: (text: string | undefined) => text || "-",
+  },
+  {
     title: "Tên khách hàng",
     dataIndex: "customerName",
     key: "customerName",

@@ -23,6 +23,7 @@ import {
   SampleStorageStatus,
   SampleStorageStatusLabels,
   SampleStorageStatusColors,
+  canConfirmDisposal,
 } from "../../../types/sampleStorage";
 import SampleCard from "./SampleCard";
 import { authService } from "../../../services/authService";
@@ -110,7 +111,7 @@ const SampleStorageDetailModal: React.FC<SampleStorageDetailModalProps> = ({
   const uncancelledSamples = detail?.samples.filter((s) => !s.isCancelled) || [];
   const showCancelAllButton =
     canEdit &&
-    detail?.status === SampleStorageStatus.PendingDisposal &&
+    canConfirmDisposal(detail?.status) &&
     uncancelledSamples.length > 0;
 
   // Render confirm content for cancel all
@@ -197,6 +198,7 @@ const SampleStorageDetailModal: React.FC<SampleStorageDetailModalProps> = ({
                       <span>-</span>
                       <span>{sample.sampleName}</span>
                       {sample.isCancelled && <Tag color="error">Đã hủy</Tag>}
+                      {!sample.isCancelled && sample.isStored && <Tag color="cyan">Lưu kho</Tag>}
                     </Space>
                   ),
                   children: (

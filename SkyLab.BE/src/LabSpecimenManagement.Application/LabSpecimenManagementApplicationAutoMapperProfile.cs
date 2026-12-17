@@ -29,7 +29,8 @@ public class LabSpecimenManagementApplicationAutoMapperProfile : Profile
         CreateMap<TestRequests.TestRequest, TestRequests.TestRequestDto>()
             .ForMember(dest => dest.Samples, opt => opt.Ignore()) // Loaded separately in AppService
             .ForMember(dest => dest.SupervisorName, opt => opt.Ignore())
-            .ForMember(dest => dest.DirectorName, opt => opt.Ignore());
+            .ForMember(dest => dest.DirectorName, opt => opt.Ignore())
+            .ForMember(dest => dest.ReceiptStatus, opt => opt.Ignore()); // Loaded separately in GetAsync
         // Note: CreateTestRequestDto -> TestRequest mapping is handled by TestRequestAppService.MapToEntityAsync()
         // to auto-generate the Request Number
         CreateMap<TestRequests.UpdateTestRequestDto, TestRequests.TestRequest>()
@@ -114,6 +115,7 @@ public class LabSpecimenManagementApplicationAutoMapperProfile : Profile
         CreateMap<NCR, NCRDto>();
         CreateMap<CreateNCRDto, NCR>();
         CreateMap<UpdateNCRDto, NCR>();
+        CreateMap<NCRStatusHistory, NCRStatusHistoryDto>();
 
         // Report mappings
         CreateMap<Report, ReportDto>();

@@ -253,9 +253,9 @@ const SettingsPage: React.FC = () => {
       const values = await profileForm.validateFields();
       setProfileLoading(true);
       await settingsService.updateUserProfile({
-        fullName: values.fullName,
+        fullName: values.fullName.trim(),
         email: values.email,
-        phoneNumber: values.phoneNumber,
+        phoneNumber: values.phoneNumber?.trim() || undefined,
       });
       message.success("Đã cập nhật thông tin cá nhân");
       await loadProfile();
@@ -291,7 +291,11 @@ const SettingsPage: React.FC = () => {
     try {
       const values = await systemForm.validateFields();
       setSystemLoading(true);
-      await settingsService.updateSystemSettings(values as SystemSettingsDto);
+      await settingsService.updateSystemSettings({
+        ...values,
+        labName: values.labName?.trim(),
+        labCode: values.labCode?.trim(),
+      } as SystemSettingsDto);
       message.success(
         systemBranchName
           ? `Đã cập nhật cài đặt chung của chi nhánh ${systemBranchName}`
@@ -310,7 +314,7 @@ const SettingsPage: React.FC = () => {
       const values = await emailForm.validateFields();
       setEmailLoading(true);
       await settingsService.updateEmailSettings({
-        smtpHost: values.smtpHost,
+        smtpHost: values.smtpHost?.trim(),
         smtpPort: values.smtpPort,
         smtpUsername: values.smtpUsername,
         smtpPassword: values.smtpPassword || undefined,
@@ -447,7 +451,7 @@ const SettingsPage: React.FC = () => {
                     name="fullName"
                     label="Họ và tên"
                     rules={[
-                      { required: true, message: "Vui lòng nhập họ tên" },
+                      { required: true, whitespace: true, message: "Vui lòng nhập họ tên" },
                     ]}
                   >
                     <Input placeholder="Nhập họ tên" />
@@ -469,7 +473,16 @@ const SettingsPage: React.FC = () => {
                       </Form.Item>
                     </Col>
                     <Col xs={24} md={12}>
-                      <Form.Item name="phoneNumber" label="Số điện thoại">
+                      <Form.Item
+                        name="phoneNumber"
+                        label="Số điện thoại"
+                        rules={[
+                          {
+                            pattern: /^(0|\+84)[0-9]{9,10}$/,
+                            message: "Số điện thoại không hợp lệ",
+                          },
+                        ]}
+                      >
                         <Input placeholder="Nhập số điện thoại" />
                       </Form.Item>
                     </Col>
@@ -803,7 +816,7 @@ const SettingsPage: React.FC = () => {
                   <Form.Item
                     name="labName"
                     label="Tên phòng thí nghiệm"
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, whitespace: true }]}
                   >
                     <Input />
                   </Form.Item>
@@ -812,7 +825,7 @@ const SettingsPage: React.FC = () => {
                   <Form.Item
                     name="labCode"
                     label="Mã VILAS"
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, whitespace: true }]}
                   >
                     <Input />
                   </Form.Item>
@@ -900,7 +913,7 @@ const SettingsPage: React.FC = () => {
                   <Form.Item
                     name="smtpHost"
                     label="SMTP Server"
-                    rules={[{ required: true }]}
+                    rules={[{ required: true, whitespace: true }]}
                   >
                     <Input placeholder="smtp.gmail.com" />
                   </Form.Item>

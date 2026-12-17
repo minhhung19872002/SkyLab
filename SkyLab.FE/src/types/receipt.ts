@@ -56,7 +56,10 @@ export const PaymentMethodLabels: Record<PaymentMethod, string> = {
 export interface ReceiptDto {
   id: string;
   testRequestId: string;
+  /** Số phiếu thu kế toán nhập tay (tách riêng số phiếu thu hệ thống) */
   receiptNumber?: string;
+  /** Số phiếu thu (hệ thống) của lần thanh toán gần nhất: YYMMDD{Số HĐ}XX */
+  autoReceiptNumber?: string;
   status: ReceiptStatus;
   notes?: string;
   paidDate?: string;
@@ -90,6 +93,8 @@ export interface GetReceiptListInput {
 export interface ReceiptDetailDto extends ReceiptDto {
   // TestRequest detail - import from testRequest.ts
   testRequestDetail?: import('./testRequest').TestRequestDto;
+  // Tổng tiền đã thu (cộng lịch sử thanh toán) — dùng cho phiếu thu đã hủy
+  paidAmount?: number;
 }
 
 /**
@@ -106,6 +111,8 @@ export interface PaymentHistoryDto {
   id: string;
   receiptId: string;
   paymentNumber: number;
+  /** Số phiếu thu tự sinh của lần thanh toán; thanh toán cũ không có */
+  receiptNumber?: string;
   amount: number;
   remainingAmountBeforePayment: number;
   paymentMethod: PaymentMethod;
@@ -119,9 +126,12 @@ export interface PaymentHistoryDto {
  * Payment Info DTO - for modal display
  */
 export interface PaymentInfoDto {
-  receiptId: string;
+  /** null khi chưa thanh toán lần nào — phiếu thu chỉ tạo lúc bấm Xác nhận */
+  receiptId: string | null;
   testRequestId: string;
   contractNumber?: string;
+  /** Số phiếu thu kế toán nhập tay */
+  receiptNumber?: string;
   totalCost: number;
   paidAmount: number;
   remainingAmount: number;

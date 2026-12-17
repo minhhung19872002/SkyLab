@@ -13,4 +13,6 @@ public interface IOrganizationAppService : ICrudAppService<
     CreateUpdateOrganizationDto>
 {
     Task<List<OrganizationDto>> GetActiveOrganizationsAsync();
+
+    Task<List<string>> GetDuplicatePhoneNamesAsync(GetDuplicatePhoneNamesInput input);
 }

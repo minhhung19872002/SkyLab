@@ -79,6 +79,21 @@ export interface UpdateNCRDto {
   preventiveAction?: string;
   dueDate: string;
   notes?: string;
+  /** Lý do thay đổi trạng thái (bắt buộc khi lùi trạng thái, bug #66) */
+  statusChangeReason?: string;
+}
+
+/** Lịch sử thay đổi trạng thái NCR (bug #67) */
+export interface NCRStatusHistoryDto {
+  id: string;
+  ncrId: string;
+  fromStatus?: NCRStatus | null;
+  toStatus: NCRStatus;
+  reason?: string | null;
+  action?: string | null;
+  changedByName?: string | null;
+  creationTime: string;
+  creatorId?: string | null;
 }
 
 export interface PagedResultDto<T> {
@@ -175,6 +190,12 @@ export const ncrService = {
   getOpenNCRs: async (): Promise<NCRDto[]> => {
     const response = await api.get<NCRDto[]>(`${BASE_URL}/open`);
     return response.data;
+  },
+  /** Lịch sử thay đổi trạng thái NCR (bug #67) */
+  getStatusHistory: async (id: string): Promise<NCRStatusHistoryDto[]> => {
+    const response = await api.get<{ items: NCRStatusHistoryDto[] } | NCRStatusHistoryDto[]>(`${BASE_URL}/${id}/status-history`);
+    if (Array.isArray(response.data)) return response.data;
+    return response.data?.items ?? [];
   },
 };
 

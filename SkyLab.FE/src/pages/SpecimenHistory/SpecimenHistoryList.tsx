@@ -22,8 +22,10 @@ const SpecimenHistoryList: React.FC = () => {
     editingItem,
     form,
     specimens,
+    specimensLoading,
     storageLocations,
     users,
+    handleSpecimenSearch,
     loadData,
     handleSearch,
     handleSearchInputChange,
@@ -117,6 +119,8 @@ const SpecimenHistoryList: React.FC = () => {
         isEditing={!!editingItem}
         form={form}
         specimens={specimens}
+        specimensLoading={specimensLoading}
+        onSpecimenSearch={handleSpecimenSearch}
         storageLocations={storageLocations}
         users={users}
         onCancel={handleModalCancel}

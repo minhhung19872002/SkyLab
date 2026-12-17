@@ -538,7 +538,7 @@ const QuotationForm: React.FC = () => {
       const data: CreateUpdateQuotationDto = {
         quotationDate: sourceQuotationData.quotationDate || dayjs().toISOString(),
         organizationId: selectedOrganizationId,
-        customerName: values.customerName,
+        customerName: values.customerName?.trim(),
         provinceCode: sourceQuotationData.provinceCode,
         districtCode: sourceQuotationData.districtCode,
         wardCode: sourceQuotationData.wardCode,
@@ -932,7 +932,7 @@ const QuotationForm: React.FC = () => {
               <Form.Item
                 name="customerName"
                 label="Tên CS/DN"
-                rules={[{ required: true, message: "Vui lòng nhập tên CS/DN" }]}
+                rules={[{ required: true, whitespace: true, message: "Vui lòng nhập tên CS/DN" }]}
                 style={{ marginBottom: 0 }}
               >
                 <AutoComplete

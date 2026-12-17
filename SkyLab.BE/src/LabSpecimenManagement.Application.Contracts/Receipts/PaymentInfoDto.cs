@@ -9,9 +9,9 @@ namespace LabSpecimenManagement.Receipts;
 public class PaymentInfoDto
 {
     /// <summary>
-    /// ID của phiếu thu
+    /// ID của phiếu thu; null khi chưa thanh toán lần nào (phiếu thu tạo lúc bấm Xác nhận)
     /// </summary>
-    public Guid ReceiptId { get; set; }
+    public Guid? ReceiptId { get; set; }
 
     /// <summary>
     /// ID của phiếu yêu cầu
@@ -22,6 +22,11 @@ public class PaymentInfoDto
     /// Số hợp đồng
     /// </summary>
     public string? ContractNumber { get; set; }
+
+    /// <summary>
+    /// Số phiếu thu kế toán nhập tay (tách riêng số phiếu thu hệ thống)
+    /// </summary>
+    public string? ReceiptNumber { get; set; }
 
     /// <summary>
     /// Tổng chi phí

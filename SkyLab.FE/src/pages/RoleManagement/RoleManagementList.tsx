@@ -108,7 +108,7 @@ const RoleManagementList: React.FC = () => {
             onChange: handlePageChange,
             showSizeChanger: true,
             showTotal: (total, range) => <>Hiển thị <b>{range[0]}-{range[1]}/{total}</b></>,
-            pageSizeOptions: [50, 100, 150],
+            pageSizeOptions: [10, 50, 100, 150],
           }}
           onRow={(record) => ({
             onDoubleClick: () => handleRowDoubleClick(record),

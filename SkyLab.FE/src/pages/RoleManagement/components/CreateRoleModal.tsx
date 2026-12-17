@@ -19,7 +19,7 @@ const CreateRoleModal: React.FC<CreateRoleModalProps> = ({
     try {
       const values = await form.validateFields();
       setLoading(true);
-      const result = await onCreate(values.name);
+      const result = await onCreate(values.name.trim());
       if (result) {
         form.resetFields();
         onClose();
@@ -60,7 +60,7 @@ const CreateRoleModal: React.FC<CreateRoleModalProps> = ({
           name="name"
           label="Tên nhóm quyền"
           rules={[
-            { required: true, message: 'Vui lòng nhập tên nhóm quyền' },
+            { required: true, whitespace: true, message: 'Vui lòng nhập tên nhóm quyền' },
             { min: 1, max: 256, message: 'Tên nhóm quyền phải từ 1-256 ký tự' },
           ]}
         >

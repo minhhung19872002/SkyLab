@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { message } from "antd";
+import { message, Modal } from "antd";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { organizationService } from "../../../services/organizationService";
@@ -8,7 +8,39 @@ import {
   CreateUpdateOrganizationDto,
 } from "../../../types/organization";
 import { getWardsByProvince, Ward } from "../../../utils/vietnamLocations";
+import { getApiErrorMessage, getApiFieldError } from "../../../utils/errorHandler";
 import { organizationSchema, OrganizationFormData } from "../schemas";
+
+const MAX_LISTED_NAMES = 3;
+
+/** Trùng SĐT chỉ cảnh báo (chi nhánh / chung người liên hệ vẫn hợp lệ) → hỏi user có lưu tiếp không. */
+const confirmDuplicatePhone = (names: string[]) =>
+  new Promise<boolean>((resolve) => {
+    const listed = names.slice(0, MAX_LISTED_NAMES).join(", ");
+    const more = names.length > MAX_LISTED_NAMES ? ` và ${names.length - MAX_LISTED_NAMES} CS/DN khác` : "";
+    Modal.confirm({
+      title: "Số điện thoại đã được dùng",
+      content: `SĐT này đang được dùng cho: ${listed}${more}. Bạn vẫn muốn lưu?`,
+      okText: "Vẫn lưu",
+      cancelText: "Quay lại",
+      onOk: () => resolve(true),
+      onCancel: () => resolve(false),
+    });
+  });
+
+/** Lỗi khi kiểm tra SĐT không được chặn việc lưu → coi như không trùng. */
+const findDuplicatePhoneNames = async (payload: CreateUpdateOrganizationDto, excludeId?: string) => {
+  try {
+    return await organizationService.getDuplicatePhoneNames({
+      phone: payload.phone,
+      secondaryPhone: payload.secondaryPhone,
+      excludeId,
+    });
+  } catch (error) {
+    console.error("Error checking duplicate phone:", error);
+    return [];
+  }
+};
 
 export const useOrganizationList = () => {
   // Data state
@@ -174,6 +206,23 @@ export const useOrganizationList = () => {
           isActive: formData.isActive,
         };
 
+        // Kiểm tra trùng SĐT chỉ khi phone/secondaryPhone thực sự thay đổi (edit) hoặc lần đầu tạo
+        const phoneChanged =
+          modalMode === "create" ||
+          formData.phone !== editingRecord?.phone ||
+          (formData.secondaryPhone || null) !== (editingRecord?.secondaryPhone || null);
+
+        if (phoneChanged) {
+          const duplicateNames = await findDuplicatePhoneNames(payload, editingRecord?.id);
+          if (duplicateNames.length > 0) {
+            const confirmed = await confirmDuplicatePhone(duplicateNames);
+            if (!confirmed) {
+              setSubmitting(false);
+              return;
+            }
+          }
+        }
+
         if (modalMode === "create") {
           await organizationService.create(payload);
           message.success("Tạo mới thành công!");
@@ -187,7 +236,12 @@ export const useOrganizationList = () => {
         loadData();
       } catch (error) {
         console.error("Error saving:", error);
-        message.error("Không thể lưu. Vui lòng thử lại.");
+        const nameError = getApiFieldError(error, "name");
+        if (nameError) {
+          form.setError("name", { message: nameError });
+        } else {
+          message.error(getApiErrorMessage(error, "Không thể lưu. Vui lòng thử lại."));
+        }
       } finally {
         setSubmitting(false);
       }

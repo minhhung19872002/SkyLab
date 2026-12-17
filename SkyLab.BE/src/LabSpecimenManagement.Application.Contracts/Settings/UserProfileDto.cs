@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 
 namespace LabSpecimenManagement.Settings;
 
@@ -17,8 +18,10 @@ public class UserProfileDto
 
 public class UpdateUserProfileDto
 {
+    [Required(ErrorMessage = "Vui lòng nhập họ tên")]
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    [RegularExpression(@"^(0|\+84)[0-9]{9,10}$", ErrorMessage = "Số điện thoại không hợp lệ")]
     public string? PhoneNumber { get; set; }
 }
 

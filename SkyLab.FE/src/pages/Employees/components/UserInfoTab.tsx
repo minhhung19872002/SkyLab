@@ -106,9 +106,9 @@ const UserInfoTab: React.FC<UserInfoTabProps> = ({
     if (!employee) return;
     // Màn này chỉ sửa thông tin chung → gửi lại nguyên trạng trạng thái & phân công chi nhánh
     await onSave({
-      fullName: values.fullName,
+      fullName: values.fullName.trim(),
       email: employee.email,
-      phone: values.phone,
+      phone: values.phone?.trim() || undefined,
       isActive: employee.isActive,
       isTemporaryAccount: employee.isTemporaryAccount,
       accountExpirationDate: employee.accountExpirationDate ?? null,
@@ -174,7 +174,7 @@ const UserInfoTab: React.FC<UserInfoTabProps> = ({
             <Form.Item
               label="Họ và tên"
               name="fullName"
-              rules={[{ required: true, message: "Vui lòng nhập họ và tên" }]}
+              rules={[{ required: true, whitespace: true, message: "Vui lòng nhập họ và tên" }]}
             >
               <Input placeholder="Nhập họ và tên" />
             </Form.Item>
@@ -186,7 +186,16 @@ const UserInfoTab: React.FC<UserInfoTabProps> = ({
                 </Form.Item>
               </Col>
               <Col xs={24} md={12}>
-                <Form.Item label="Số điện thoại" name="phone">
+                <Form.Item
+                  label="Số điện thoại"
+                  name="phone"
+                  rules={[
+                    {
+                      pattern: /^(0|\+84)[0-9]{9,10}$/,
+                      message: "Số điện thoại không hợp lệ",
+                    },
+                  ]}
+                >
                   <Input placeholder="Nhập số điện thoại" />
                 </Form.Item>
               </Col>

@@ -55,7 +55,9 @@ public class SpecimenHistory : CreationAuditedEntity<Guid>, IMultiBranch
     /// </summary>
     public Guid? PerformedById { get; set; }
 
-    public virtual Specimen Specimen { get; set; }
+    // Navigation property removed — SpecimenId FK now points to TestRequestSample (bug #22).
+    // The Sample navigation is NOT loaded (soft-delete on TestRequestSample causes INNER JOIN
+    // to drop history rows; sample code is looked up separately with the soft-delete filter disabled).
 
     protected SpecimenHistory()
     {

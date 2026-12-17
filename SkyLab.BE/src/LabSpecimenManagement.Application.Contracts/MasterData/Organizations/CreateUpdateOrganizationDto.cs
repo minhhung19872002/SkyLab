@@ -21,6 +21,7 @@ public class CreateUpdateOrganizationDto
     public string Address { get; set; }
 
     [StringLength(20, ErrorMessage = "Mã số thuế không được quá 20 ký tự")]
+    [RegularExpression(@"^[0-9]+(-[0-9]+)*$", ErrorMessage = "Mã số thuế không hợp lệ")]
     public string? TaxCode { get; set; }
 
     [Required(ErrorMessage = "Vui lòng nhập người liên hệ")]
@@ -33,9 +34,11 @@ public class CreateUpdateOrganizationDto
     public string Phone { get; set; }
 
     [StringLength(20, ErrorMessage = "Số điện thoại phụ không được quá 20 ký tự")]
+    [RegularExpression(@"^(0|\+84)[0-9]{9,10}$", ErrorMessage = "Số điện thoại phụ không hợp lệ")]
     public string? SecondaryPhone { get; set; }
 
     public bool IsActive { get; set; } = true;
 
+    [Range(0, int.MaxValue, ErrorMessage = "Thứ tự sắp xếp phải là số nguyên không âm")]
     public int SortOrder { get; set; }
 }

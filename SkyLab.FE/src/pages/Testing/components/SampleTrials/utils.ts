@@ -63,14 +63,6 @@ export const getTrialTnvState = (trial: SampleTrialDto): TrialTnvState => {
   }
 };
 
-export const countTrialStates = (trials: SampleTrialDto[] | undefined) => {
-  const counts: Record<TrialTnvState, number> = { todo: 0, run: 0, sent: 0, ok: 0, rej: 0 };
-  (trials ?? []).forEach((t) => {
-    counts[getTrialTnvState(t)] += 1;
-  });
-  return counts;
-};
-
 // ===== Quyền thao tác trên mẫu thử =====
 
 /** Có checkbox: BE cho sửa (gồm cả mẫu thử đã gửi KQ chờ duyệt → để "Gửi lại KQ") */

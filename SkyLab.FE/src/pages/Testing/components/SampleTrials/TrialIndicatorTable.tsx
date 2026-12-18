@@ -24,7 +24,6 @@ import TrialGrid, { TrialGridProps } from "./TrialGrid";
 import { ResultOption, UnitEditCell } from "./TrialInputs";
 import {
   canBulkEditMethod,
-  countTrialStates,
   formatDateOnly,
   getIndicatorApprovalDate,
   getIndicatorResultTrial,
@@ -33,9 +32,8 @@ import {
   ProcessedIndicator,
   processIndicatorsForDisplay,
   rowTrials,
-  TNV_STATE_META,
-  TNV_STATE_ORDER,
 } from "./utils";
+import TrialProgressSummary from "../../../TaskManagement/components/SampleTrials/TrialProgressSummary";
 import "./trialTable.css";
 
 const { Text } = Typography;
@@ -272,30 +270,8 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
       title: "Thực hiện",
       key: "progress",
       width: 200,
-      render: (_, row) => {
-        const counts = countTrialStates(rowTrials(row));
-        const items = TNV_STATE_ORDER.filter((s) => counts[s] > 0);
-        if (items.length === 0) return dash;
-        return (
-          <Space size={4} wrap>
-            {items.map((s) => (
-              <span
-                key={s}
-                style={{
-                  color: TNV_STATE_META[s].color,
-                  background: TNV_STATE_META[s].bg,
-                  padding: "0 6px",
-                  borderRadius: 4,
-                  fontSize: 13,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {counts[s]} {TNV_STATE_META[s].label}
-              </span>
-            ))}
-          </Space>
-        );
-      },
+      // Cùng 4 trạng thái với cột "Thực hiện" ở QLCV (BE tính progress, mẫu thử chưa phân công = "Chưa phân công")
+      render: (_, row) => <TrialProgressSummary trials={rowTrials(row)} />,
     },
     {
       title: "Ngày duyệt",

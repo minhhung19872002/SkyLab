@@ -35,7 +35,8 @@ const chipStyle: React.CSSProperties = {
 
 /**
  * Ô "Người thực hiện" của 1 mẫu thử: chip tên (tối đa 2 + "+n"), nút "+" mở danh sách KTV.
- * Tích = giao thêm, bỏ tích = gỡ (mẫu thử đã có KQ phải ghi lý do). Widget tự quản state popover.
+ * Tích = giao thêm, bỏ tích = gỡ (mẫu thử đã có KQ phải ghi lý do, không gỡ được người cuối cùng).
+ * Widget tự quản state popover.
  */
 const TrialAssigneeCell = React.memo<TrialAssigneeCellProps>(function TrialAssigneeCell({
   trial,
@@ -96,16 +97,27 @@ const TrialAssigneeCell = React.memo<TrialAssigneeCellProps>(function TrialAssig
     <div style={{ width: 280 }} onClick={(e) => e.stopPropagation()}>
       <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
         {people.length === 0 && <Text type="secondary">Không có thử nghiệm viên</Text>}
-        {people.map((p) => (
-          <Checkbox
-            key={p.id}
-            checked={assignedIds.has(p.id) && pendingRemoveId !== p.id}
-            disabled={!!busyUserId || (!!pendingRemoveId && pendingRemoveId !== p.id)}
-            onChange={(e) => handleToggle(p.id, e.target.checked)}
-          >
-            {p.name} {busyUserId === p.id && <Spin size="small" style={{ marginLeft: 4 }} />}
-          </Checkbox>
-        ))}
+        {people.map((p) => {
+          // Mẫu thử đã có KQ phải luôn còn ít nhất 1 người thực hiện (BE cũng chặn)
+          const isLastLocked = needReason && assignedIds.size === 1 && assignedIds.has(p.id);
+          const checkbox = (
+            <Checkbox
+              key={p.id}
+              checked={assignedIds.has(p.id) && pendingRemoveId !== p.id}
+              disabled={!!busyUserId || isLastLocked || (!!pendingRemoveId && pendingRemoveId !== p.id)}
+              onChange={(e) => handleToggle(p.id, e.target.checked)}
+            >
+              {p.name} {busyUserId === p.id && <Spin size="small" style={{ marginLeft: 4 }} />}
+            </Checkbox>
+          );
+          return isLastLocked ? (
+            <Tooltip key={p.id} title="Mẫu thử đã có kết quả, không thể gỡ người thực hiện cuối cùng. Thêm người khác trước khi gỡ.">
+              <span style={{ width: "fit-content" }}>{checkbox}</span>
+            </Tooltip>
+          ) : (
+            checkbox
+          );
+        })}
       </div>
       {pendingRemoveId && (
         <div style={{ marginTop: 8, padding: 8, background: "#fff7e6", borderRadius: 6 }}>
@@ -146,7 +158,7 @@ const TrialAssigneeCell = React.memo<TrialAssigneeCellProps>(function TrialAssig
         </div>
       )}
       <div style={{ marginTop: 8, fontSize: 13, color: "#8c8c8c" }}>
-        Tích để giao thêm, bỏ tích để gỡ. Gỡ người ở mẫu thử đã có kết quả cần ghi lý do.
+        Tích để giao thêm, bỏ tích để gỡ. Gỡ người ở mẫu thử đã có kết quả cần ghi lý do và phải còn ít nhất 1 người thực hiện.
       </div>
     </div>
   );

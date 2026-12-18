@@ -97,6 +97,14 @@ public partial class LaboratoryTaskAppService
                     $"Mẫu thử {ctx.BuildCode(trial)} đã có dữ liệu thử nghiệm, vui lòng nhập lý do thay đổi người thực hiện");
             }
 
+            // Mẫu thử đã có dữ liệu TN phải luôn còn người thực hiện (không để KQ "mồ côi" ở trạng thái Chưa phân công)
+            if (toRemove.Count > 0 && trial.HasTestingData && current.Count - toRemove.Count + toAdd.Count == 0)
+            {
+                throw new Common.Exceptions.InvalidOperationException(
+                    $"Mẫu thử {ctx.BuildCode(trial)} đã có kết quả, không thể gỡ người thực hiện cuối cùng. Vui lòng thêm người khác trước khi gỡ.",
+                    "userIds");
+            }
+
             if (toAdd.Count > 0 || toRemove.Count > 0)
             {
                 plans.Add((trial, toAdd, toRemove));

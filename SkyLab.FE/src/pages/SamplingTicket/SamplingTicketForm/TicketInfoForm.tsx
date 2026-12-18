@@ -72,7 +72,16 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
             label="Ngày hẹn lấy mẫu"
             rules={[{ required: true, message: "Vui lòng chọn ngày hẹn lấy mẫu" }]}
           >
-            <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} placeholder="Chọn ngày" />
+            <DatePicker
+              format="DD/MM/YYYY"
+              style={{ width: "100%" }}
+              placeholder="Chọn ngày"
+              className="sampling-date-input"
+              // Mặc định picker chỉ lật trái/phải, không dịch ngang → màn hẹp lịch tràn mép trái. Bật shiftX để đẩy vào trong.
+              popupAlign={{ overflow: { adjustX: 1, adjustY: 1, shiftX: true } }}
+              // Thu ô ngày trên mobile (SamplingTicket.css) để lịch lọt màn hình
+              classNames={{ popup: { root: "sampling-date-popup" } }}
+            />
           </Form.Item>
         </Col>
       </Row>

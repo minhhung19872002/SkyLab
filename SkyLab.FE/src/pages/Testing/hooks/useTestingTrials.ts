@@ -134,7 +134,7 @@ export function useTestingTrials({
         return false;
       }
       if (statusFilter === "all") return true;
-      return (ind.trials ?? []).some((t) => getTrialTnvState(t) === statusFilter);
+      return (ind.trials ?? []).some((t) => getTrialTnvState(t, ind) === statusFilter);
     };
     return sortedSamples
       .map((sample) => {
@@ -176,14 +176,15 @@ export function useTestingTrials({
   const selectableUniverse = useMemo(() => {
     const result = new Map<string, string[]>();
     filteredSamples.forEach((sample) => {
-      const ids = sample.indicators
-        .flatMap((ind) => ind.trials ?? [])
-        .filter(
-          (t) =>
-            isTrialSelectable(t, canPerformActions) &&
-            (statusFilter === "all" || getTrialTnvState(t) === statusFilter),
-        )
-        .map((t) => t.id);
+      const ids = sample.indicators.flatMap((ind) =>
+        (ind.trials ?? [])
+          .filter(
+            (t) =>
+              isTrialSelectable(t, canPerformActions) &&
+              (statusFilter === "all" || getTrialTnvState(t, ind) === statusFilter),
+          )
+          .map((t) => t.id),
+      );
       if (ids.length > 0) result.set(sample.sampleId, ids);
     });
     return result;

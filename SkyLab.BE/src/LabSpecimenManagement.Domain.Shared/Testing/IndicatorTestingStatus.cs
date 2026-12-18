@@ -38,5 +38,10 @@ public enum IndicatorTestingStatus
     /// <summary>
     /// Không TN được - KTV báo không thể thử nghiệm
     /// </summary>
-    CannotTest = 6
+    CannotTest = 6,
+
+    /// <summary>
+    /// Chờ phân công - QLKT yêu cầu đổi PP, đang chờ KH đồng ý (TNV chưa làm được)
+    /// </summary>
+    AwaitingAssignment = 7
 }

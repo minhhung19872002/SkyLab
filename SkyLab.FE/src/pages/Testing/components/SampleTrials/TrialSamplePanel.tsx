@@ -2,7 +2,6 @@ import React from "react";
 import { Button, Space, Tag, Typography } from "antd";
 import { PictureOutlined, SendOutlined } from "../../../../components/common/Icon";
 import AsyncSubmitButton from "../../../../components/common/AsyncSubmitButton";
-import { SampleTrialDto } from "../../../../types/laboratoryTask";
 import { TestingSampleDto } from "../../../../types/testing";
 import SampleImagesDisplay from "../SampleImagesDisplay";
 import TrialIndicatorTable, { TrialIndicatorTableProps } from "./TrialIndicatorTable";
@@ -11,13 +10,13 @@ import { getTrialTnvState, isTrialSendable, sampleTrials } from "./utils";
 const { Text } = Typography;
 
 /** Trạng thái tổng của mẫu theo các mẫu thử */
-const sampleStateTag = (trials: SampleTrialDto[]) => {
-  if (trials.length === 0) return null;
-  const states = trials.map(getTrialTnvState);
+const sampleStateTag = (sample: TestingSampleDto) => {
+  const states = sample.indicators.flatMap((ind) => (ind.trials ?? []).map((t) => getTrialTnvState(t, ind)));
+  if (states.length === 0) return null;
   if (states.every((s) => s === "ok")) return <Tag color="success">Đã duyệt KQ</Tag>;
   if (states.includes("rej")) return <Tag color="error">Có KQ bị từ chối</Tag>;
   if (states.every((s) => s === "sent" || s === "ok")) return <Tag color="orange">Đã gửi KQ</Tag>;
-  if (states.some((s) => s !== "todo")) return <Tag color="processing">Đang thử nghiệm</Tag>;
+  if (states.some((s) => s !== "todo" && s !== "wait")) return <Tag color="processing">Đang thử nghiệm</Tag>;
   return <Tag>Chưa thử nghiệm</Tag>;
 };
 
@@ -65,7 +64,7 @@ export const TrialSamplePanelHeader = React.memo<TrialSamplePanelHeaderProps>(fu
         <Text type="secondary" style={{ fontWeight: 400 }}>
           ({sample.indicators.length} chỉ tiêu - {trials.length} mẫu thử)
         </Text>
-        {sampleStateTag(trials)}
+        {sampleStateTag(sample)}
       </Space>
       <Space size={8} onClick={(e) => e.stopPropagation()}>
         <Button size="small" icon={<PictureOutlined />} onClick={() => onOpenImages(sample.sampleId)}>

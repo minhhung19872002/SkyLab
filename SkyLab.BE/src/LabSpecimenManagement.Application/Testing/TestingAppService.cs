@@ -1511,7 +1511,13 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             return IndicatorTestingStatus.Todo; // Chưa làm gì
         }
 
-        // Các trạng thái khác (MethodChangeRequested, TestingRejected) - chờ KH xác nhận
+        // Chờ KH đồng ý đổi PP → TNV chưa làm được, không hiện "Cần làm"
+        if (indicator.ApprovalStatus == IndicatorApprovalStatus.MethodChangeRequested)
+        {
+            return IndicatorTestingStatus.AwaitingAssignment;
+        }
+
+        // Các trạng thái khác (TestingRejected, SupplementaryRequested) - chờ KH xác nhận
         return IndicatorTestingStatus.Todo;
     }
 

@@ -35,14 +35,15 @@ export const isIndicatorColumnVisible = (key: string, visibleColumns: string[]) 
 
 // ===== Trạng thái mẫu thử theo góc nhìn TNV =====
 
-export type TrialTnvState = "todo" | "run" | "sent" | "ok" | "rej";
+export type TrialTnvState = "wait" | "todo" | "run" | "sent" | "ok" | "rej";
 
-export const TNV_STATE_ORDER: TrialTnvState[] = ["todo", "run", "sent", "ok", "rej"];
+export const TNV_STATE_ORDER: TrialTnvState[] = ["wait", "todo", "run", "sent", "ok", "rej"];
 
 export const TNV_STATE_META: Record<
   TrialTnvState,
   { label: string; bg: string; color: string; border: string }
 > = {
+  wait: { label: "Chờ phân công", bg: "#f9f0ff", color: "#531dab", border: "#d3adf7" },
   todo: { label: "Cần làm", bg: "#f5f5f5", color: "#595959", border: "#d9d9d9" },
   run: { label: "Đang TN", bg: "#e6f4ff", color: "#0958d9", border: "#91caff" },
   sent: { label: "Đã gửi KQ", bg: "#fff7e6", color: "#ad4e00", border: "#ffd591" },
@@ -50,7 +51,12 @@ export const TNV_STATE_META: Record<
   rej: { label: "Bị từ chối", bg: "#fff1f0", color: "#cf1322", border: "#ffa39e" },
 };
 
-export const getTrialTnvState = (trial: SampleTrialDto): TrialTnvState => {
+/** Chỉ tiêu chờ KH đồng ý đổi PP → mẫu thử "Chờ phân công" (không phải "Cần làm") */
+export const getTrialTnvState = (
+  trial: SampleTrialDto,
+  indicator: Pick<TestingIndicatorDto, "testingStatus">,
+): TrialTnvState => {
+  if (indicator.testingStatus === IndicatorTestingStatus.AwaitingAssignment) return "wait";
   switch (trial.status) {
     case SampleTrialStatus.Approved:
       return "ok";
@@ -237,13 +243,14 @@ const STATUS_PRIORITY: Record<IndicatorTestingStatus, number> = {
   [IndicatorTestingStatus.PendingApproval]: 2,
   [IndicatorTestingStatus.Testing]: 3,
   [IndicatorTestingStatus.Todo]: 4,
-  [IndicatorTestingStatus.Done]: 5,
-  [IndicatorTestingStatus.Cancelled]: 6,
+  [IndicatorTestingStatus.AwaitingAssignment]: 5,
+  [IndicatorTestingStatus.Done]: 6,
+  [IndicatorTestingStatus.Cancelled]: 7,
 };
 
 /**
  * Dòng cha + chỉ tiêu phụ ngay bên dưới (sub mồ côi để cuối).
- * Nhóm sắp theo trạng thái cần xử lý trước (bị từ chối → … → đã duyệt → huỷ).
+ * Nhóm sắp theo trạng thái cần xử lý trước (bị từ chối → … → chờ phân công → đã duyệt → huỷ).
  */
 export const processIndicatorsForDisplay = (indicators: TestingIndicatorDto[]): ProcessedIndicator[] => {
   const parents = indicators.filter((ind) => !ind.parentIndicatorId);

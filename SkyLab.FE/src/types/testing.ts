@@ -19,7 +19,8 @@ export enum IndicatorTestingStatus {
   Rejected = 3,       // Bị từ chối - QLKT từ chối
   Done = 4,           // Đã xong - QLKT đã duyệt
   Cancelled = 5,      // KH hủy - Khách hàng đã hủy chỉ tiêu này
-  CannotTest = 6      // Không TN được - KTV báo không thể thử nghiệm
+  CannotTest = 6,     // Không TN được - KTV báo không thể thử nghiệm
+  AwaitingAssignment = 7 // Chờ phân công - QLKT yêu cầu đổi PP, chờ KH đồng ý
 }
 
 // Sample Testing Image Type
@@ -61,7 +62,8 @@ export const IndicatorTestingStatusLabels: Record<IndicatorTestingStatus, string
   [IndicatorTestingStatus.Rejected]: 'Bị từ chối',
   [IndicatorTestingStatus.Done]: 'Đã xong',
   [IndicatorTestingStatus.Cancelled]: 'KH hủy',
-  [IndicatorTestingStatus.CannotTest]: 'Không TN được'
+  [IndicatorTestingStatus.CannotTest]: 'Không TN được',
+  [IndicatorTestingStatus.AwaitingAssignment]: 'Chờ phân công'
 };
 
 export const IndicatorTestingStatusColors: Record<IndicatorTestingStatus, string> = {
@@ -71,7 +73,8 @@ export const IndicatorTestingStatusColors: Record<IndicatorTestingStatus, string
   [IndicatorTestingStatus.Rejected]: 'error',
   [IndicatorTestingStatus.Done]: 'success',
   [IndicatorTestingStatus.Cancelled]: 'volcano',
-  [IndicatorTestingStatus.CannotTest]: 'orange'
+  [IndicatorTestingStatus.CannotTest]: 'orange',
+  [IndicatorTestingStatus.AwaitingAssignment]: 'purple'
 };
 
 // Testing List DTO

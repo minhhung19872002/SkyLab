@@ -25,8 +25,11 @@ import {
 
 const { Text } = Typography;
 
-export const TrialStateTag: React.FC<{ trial: SampleTrialDto }> = ({ trial }) => {
-  const meta = TNV_STATE_META[getTrialTnvState(trial)];
+export const TrialStateTag: React.FC<{ trial: SampleTrialDto; indicator: TestingIndicatorDto }> = ({
+  trial,
+  indicator,
+}) => {
+  const meta = TNV_STATE_META[getTrialTnvState(trial, indicator)];
   return (
     <span
       style={{
@@ -166,7 +169,7 @@ const TrialGrid: React.FC<TrialGridProps> = ({
       title: "Trạng thái",
       key: "state",
       width: 120,
-      render: (_, t) => <TrialStateTag trial={t} />,
+      render: (_, t) => <TrialStateTag trial={t} indicator={indicator} />,
     },
     {
       title: "Thao tác",

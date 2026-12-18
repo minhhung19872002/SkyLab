@@ -46,6 +46,7 @@ const STATUS_ICONS: Record<IndicatorTestingStatus, React.ReactNode> = {
   [IndicatorTestingStatus.Done]: <CheckCircleOutlined />,
   [IndicatorTestingStatus.Cancelled]: <StopOutlined />,
   [IndicatorTestingStatus.CannotTest]: <StopOutlined />,
+  [IndicatorTestingStatus.AwaitingAssignment]: <ClockCircleOutlined />,
 };
 
 /** Trạng thái chỉ tiêu còn báo "Không TN được" */
@@ -56,11 +57,13 @@ const CANNOT_TEST_STATUSES = new Set<IndicatorTestingStatus>([
   IndicatorTestingStatus.PendingApproval,
 ]);
 
+/** Trạng thái TNV không còn / chưa có việc → không tô màu quá hạn / chưa có KQ */
 const FINISHED_STATUSES = new Set<IndicatorTestingStatus>([
   IndicatorTestingStatus.Done,
   IndicatorTestingStatus.PendingApproval,
   IndicatorTestingStatus.Cancelled,
   IndicatorTestingStatus.CannotTest,
+  IndicatorTestingStatus.AwaitingAssignment,
 ]);
 
 export interface TrialIndicatorTableProps
@@ -344,7 +347,14 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
     const noResult = open && !(row.trials ?? []).some((t) => t.result?.trim());
     if (overdue) classes.push("overdue-indicator-row");
     else if (noResult) classes.push("no-result-indicator-row");
-    else if (isUrgent && row.testingStatus !== IndicatorTestingStatus.Done) classes.push("urgent-indicator-row");
+    else if (
+      isUrgent &&
+      row.testingStatus !== IndicatorTestingStatus.Done &&
+      // Chờ KH đồng ý đổi PP: TNV chưa làm được → không tô như việc gấp
+      row.testingStatus !== IndicatorTestingStatus.AwaitingAssignment
+    ) {
+      classes.push("urgent-indicator-row");
+    }
     return classes.join(" ");
   };
 

@@ -32,12 +32,15 @@ const ResultTrialSelect = React.memo<ResultTrialSelectProps>(function ResultTria
 
   const maxTrial = trials.find((t) => t.id === indicator.maxResultTrialId) ?? trials.find((t) => t.isMaxResult);
   const value = indicator.selectedResultTrialId ?? MAX_VALUE;
+  // Nhiều mẫu thử cùng KQ lớn nhất → liệt kê đủ (bug #11)
+  const maxTrialNos = trials.filter((t) => t.isMaxResult).map((t) => t.trialNo);
+  if (maxTrialNos.length === 0 && maxTrial) maxTrialNos.push(maxTrial.trialNo);
 
   const options = [
     {
       value: MAX_VALUE,
       label: `MAX${maxTrial?.result ? `: ${maxTrial.result}` : ""}`,
-      title: maxTrial ? `Kết quả lớn nhất (mẫu thử ${maxTrial.trialNo})` : "Kết quả lớn nhất",
+      title: maxTrialNos.length > 0 ? `Kết quả lớn nhất (mẫu thử ${maxTrialNos.join(", ")})` : "Kết quả lớn nhất",
     },
     ...trials.map((t) => ({
       value: t.id,

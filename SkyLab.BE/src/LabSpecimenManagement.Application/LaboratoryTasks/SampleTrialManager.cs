@@ -429,13 +429,21 @@ public class SampleTrialManager : ITransientDependency
     }
 
     /// <summary>
-    /// Mẫu thử có KQ MAX (chỉ khi MỌI mẫu thử đã có KQ). KQ số → lớn nhất; không có KQ số → KQ chữ nhỏ nhất.
+    /// Mẫu thử có KQ MAX (chỉ khi MỌI mẫu thử đã có KQ) — mẫu thử có số thứ tự nhỏ nhất trong các mẫu thử bằng MAX.
     /// </summary>
-    public static Guid? FindMaxResultTrialId(IReadOnlyCollection<LaboratoryTaskIndicatorTrial> trials)
+    public static Guid? FindMaxResultTrialId(IReadOnlyCollection<LaboratoryTaskIndicatorTrial> trials) =>
+        FindMaxResultTrialIds(trials).Select(id => (Guid?)id).FirstOrDefault();
+
+    /// <summary>
+    /// Mọi mẫu thử có KQ bằng MAX (chỉ khi MỌI mẫu thử đã có KQ), theo thứ tự mẫu thử.
+    /// KQ số → lớn nhất (so theo giá trị: 0,05 = 0,050); không có KQ số → KQ chữ nhỏ nhất (không phân biệt hoa thường).
+    /// BA (bug #11): nhiều mẫu thử cùng KQ lớn nhất → đánh dấu tất cả.
+    /// </summary>
+    public static List<Guid> FindMaxResultTrialIds(IReadOnlyCollection<LaboratoryTaskIndicatorTrial> trials)
     {
         if (trials.Count == 0 || trials.Any(t => string.IsNullOrWhiteSpace(t.Result)))
         {
-            return null;
+            return new List<Guid>();
         }
 
         var ordered = trials.OrderBy(t => t.TrialNo).ToList();
@@ -445,12 +453,13 @@ public class SampleTrialManager : ITransientDependency
             .ToList();
         if (numeric.Count > 0)
         {
-            return numeric.OrderByDescending(x => x.Value!.Value).First().Trial.Id;
+            var max = numeric.Max(x => x.Value!.Value);
+            return numeric.Where(x => x.Value!.Value == max).Select(x => x.Trial.Id).ToList();
         }
 
-        return ordered
-            .OrderBy(t => t.Result!.Trim(), StringComparer.Create(new CultureInfo("vi-VN"), ignoreCase: true))
-            .First().Id;
+        var comparer = StringComparer.Create(new CultureInfo("vi-VN"), ignoreCase: true);
+        var min = ordered.Select(t => t.Result!.Trim()).OrderBy(r => r, comparer).First();
+        return ordered.Where(t => comparer.Equals(t.Result!.Trim(), min)).Select(t => t.Id).ToList();
     }
 
     /// <summary>Đọc số theo cả kiểu vi-VN (1.234,5) và kiểu chấm thập phân (1234.5)</summary>
@@ -553,7 +562,7 @@ public class SampleTrialManager : ITransientDependency
             if (!ctx.IndicatorById.TryGetValue(group.Key, out var indicator)) continue;
 
             var trials = group.OrderBy(t => t.TrialNo).ToList();
-            var maxTrialId = FindMaxResultTrialId(trials);
+            var maxTrialIds = FindMaxResultTrialIds(trials).ToHashSet();
             result[group.Key] = trials.Select(trial =>
             {
                 var assignees = ctx.AssigneesOf(trial.Id);
@@ -581,7 +590,7 @@ public class SampleTrialManager : ITransientDependency
                     RejectedDate = trial.RejectedDate,
                     RejectedByName = NameOf(userNames, trial.RejectedById),
                     IsRejectedByQuality = trial.IsRejectedByQuality,
-                    IsMaxResult = maxTrialId == trial.Id,
+                    IsMaxResult = maxTrialIds.Contains(trial.Id),
                     Assignees = assignees.Select(a => new SampleTrialAssigneeDto
                     {
                         UserId = a.UserId,

@@ -1492,6 +1492,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         }
 
         task.Status = LaboratoryTaskStatus.SentToQuality;
+        ClearResultRejectionIfResolved(task, activeIndicators);
         await _laboratoryTaskRepository.UpdateAsync(task);
 
         // Create QualityManagementTask for QLCL to approve results
@@ -1800,23 +1801,42 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         var filteredIndicators = LaboratoryTaskStatusCalculator.ExcludeFinalized(taskIndicators);
         var activeIndicators = await FilterIndicatorsForStatusCalculationAsync(filteredIndicators);
 
+        // Bug #12: hết chỉ tiêu đang bị QLCL từ chối (đã gửi lại / đã trả KTV) → bỏ cảnh báo "Kết quả bị từ chối"
+        var clearedRejection = ClearResultRejectionIfResolved(task, activeIndicators);
+
         // Logic ưu tiên BA dùng chung với TestingAppService → 2 trang luôn đồng bộ
         var calculated = LaboratoryTaskStatusCalculator.Calculate(activeIndicators);
-        if (!calculated.HasValue)
+        if (!calculated.HasValue || task.Status == calculated.Value)
         {
+            if (clearedRejection)
+            {
+                await _laboratoryTaskRepository.UpdateAsync(task);
+            }
             return;
         }
 
+        var oldStatus = task.Status;
         var newStatus = calculated.Value;
-        if (task.Status != newStatus)
-        {
-            var oldStatus = task.Status;
-            task.Status = newStatus;
-            await _laboratoryTaskRepository.UpdateAsync(task);
+        task.Status = newStatus;
+        await _laboratoryTaskRepository.UpdateAsync(task);
 
-            // Send notifications for shared sample status changes
-            await SendSharedSampleStatusNotificationAsync(task, oldStatus, newStatus);
+        // Send notifications for shared sample status changes
+        await SendSharedSampleStatusNotificationAsync(task, oldStatus, newStatus);
+    }
+
+    /// <summary>
+    /// Xoá lý do QLCL từ chối của công việc khi không còn chỉ tiêu nào đang bị QLCL từ chối.
+    /// Trả về true nếu có thay đổi (cần lưu task).
+    /// </summary>
+    private static bool ClearResultRejectionIfResolved(LaboratoryTask task, IEnumerable<LaboratoryTaskIndicator> activeIndicators)
+    {
+        if (task.ResultRejectionReason == null || activeIndicators.Any(i => i.IsRejectedByQuality))
+        {
+            return false;
         }
+
+        task.ResultRejectionReason = null;
+        return true;
     }
 
     /// <summary>

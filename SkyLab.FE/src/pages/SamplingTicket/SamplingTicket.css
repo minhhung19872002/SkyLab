@@ -186,18 +186,6 @@
   }
 }
 
-/* Lịch chọn ngày ở form phiếu: theme controlHeightSM 32 → ô ngày 48px → lịch ~360px, rộng hơn màn
-   điện thoại (~345px) nên luôn bị cắt 1 bên. Trên mobile thu ô về 40px (lịch ~304px). */
-@media (max-width: 575px) {
-  .ant-picker-dropdown.sampling-date-popup {
-    --ant-date-picker-cell-width: 40px;
-  }
-  /* iOS Safari tự zoom khi focus ô chữ < 16px → mở lịch xong trang bị phóng to, kéo ngang được */
-  .sampling-date-input.ant-picker .ant-picker-input > input {
-    font-size: 16px;
-  }
-}
-
 /* Nội dung không phải bảng trong list-card */
 .sampling-card-pad {
   padding: 0 16px 16px;

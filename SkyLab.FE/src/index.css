@@ -840,3 +840,50 @@ code {
     display: none;
   }
 }
+
+/* ==================== Điện thoại / cảm ứng ==================== */
+/* iOS Safari tự phóng to khi focus ô nhập có chữ < 16px → trang bị zoom, kéo ngang được.
+   Chỉ áp cho thiết bị cảm ứng (mọi hướng xoay); máy tính giữ 14px. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+  /* Chữ hiển thị của Select cùng cỡ với ô gõ tìm kiếm */
+  .ant-select.ant-select {
+    --select-font-size: 16px;
+  }
+}
+
+/* Lịch chọn ngày trên điện thoại:
+   - theme controlHeightSM 32 → ô ngày 48px → lịch ~360px, rộng hơn màn → thu ô về 40px (~304px)
+   - antd chỉ lật, không dịch → lịch hay tràn mép trái/phải hoặc mép trên (lật lên khi dưới không đủ chỗ)
+     → ghim giữa màn hình (fixed + inset 0 + margin auto)
+   - RangePicker 2 tháng nằm ngang (~600px), xếp dọc thì quá cao → chỉ hiện tháng đầu + hiện lại nút tháng sau */
+@media (max-width: 575px) {
+  .ant-picker-dropdown {
+    /* antd khai báo biến trên .css-var-xx.ant-picker-css-var (mạnh hơn) → cần !important */
+    /* 40px; màn rất hẹp (320px) thì co theo màn: 7 ô + ~36px padding + 16px lề */
+    --ant-date-picker-cell-width: min(40px, calc((100vw - 52px) / 7)) !important;
+    position: fixed !important;
+    inset: 0 !important;
+    width: fit-content;
+    height: fit-content;
+    /* antd đặt inline min-width = bề rộng ô nhập → lịch bị lệch trong khung */
+    min-width: 0 !important;
+    max-width: calc(100vw - 16px);
+    margin: auto;
+  }
+  .ant-picker-dropdown-range .ant-picker-panels > :not(:first-child) {
+    display: none;
+  }
+  /* rc-picker ẩn nút >/>> của tháng đầu bằng style inline (vẫn còn onClick) */
+  .ant-picker-dropdown-range .ant-picker-panels > :first-child .ant-picker-header > button {
+    visibility: visible !important;
+  }
+  /* Mũi tên chỉ ô đang chọn của RangePicker lệch khi lịch đã căn giữa */
+  .ant-picker-dropdown .ant-picker-range-arrow {
+    display: none;
+  }
+}

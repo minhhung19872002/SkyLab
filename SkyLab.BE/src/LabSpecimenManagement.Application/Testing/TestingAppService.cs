@@ -13,6 +13,7 @@ using LabSpecimenManagement.Notifications;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.QualityManagement;
 using LabSpecimenManagement.TestRequests;
+using LabSpecimenManagement.Testing.BlindCodes;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -192,10 +193,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             taskQuery = taskQuery.Where(x => x.Task.LaboratoryId == input.LaboratoryId.Value);
         }
 
-        // Apply search filter (Contract Number)
-        if (!string.IsNullOrWhiteSpace(input.Search))
+        // Apply search filter (Contract Number) — người thấy mã che chỉ tìm được theo mã che (lọc sau khi nạp)
+        var blindCodes = await BlindCodes.GetAsync();
+        var hasSearch = !string.IsNullOrWhiteSpace(input.Search);
+        if (hasSearch && blindCodes.SeesAllRealCodes)
         {
-            var searchLower = input.Search.ToLower();
+            var searchLower = input.Search!.ToLower();
             taskQuery = taskQuery.Where(x =>
                 x.Task.ContractNumber != null && x.Task.ContractNumber.ToLower().Contains(searchLower));
         }
@@ -242,6 +245,14 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         // Get all tasks for status filtering and processing
         var allTasks = taskQuery.ToList();
+        if (hasSearch && !blindCodes.SeesAllRealCodes)
+        {
+            allTasks = allTasks
+                .Where(x => BlindCodeScope.MatchesSearch(
+                    input.Search!,
+                    blindCodes.Contract(x.Task.Id, x.Task.LaboratoryId, x.Task.ContractNumber)))
+                .ToList();
+        }
 
         // Calculate testing status for each task
         // Note: Filter out parent indicators with children before calculating status
@@ -840,11 +851,13 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         TestingTabType tabType,
         Guid? currentUserId)
     {
+        var blindCodes = await BlindCodes.GetAsync();
+        var canSeeRealCodes = blindCodes.CanSeeRealCodes(task.Id, task.LaboratoryId);
         var dto = new TestingListDto
         {
             Id = task.Id,
             LaboratoryTaskId = task.Id,
-            ContractNumber = task.ContractNumber,
+            ContractNumber = blindCodes.Contract(task.Id, task.LaboratoryId, task.ContractNumber),
             TransferDate = null,
             RequestCompletionDate = task.RequestCompletionDate,
             TestDate = ResolveListTestDate(task, indicators, tabType, currentUserId),
@@ -855,9 +868,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         // Get laboratory name — ưu tiên snapshot trên chứng từ, fallback master (gồm cả đã xóa mềm)
         dto.LaboratoryName = await ResolveTaskLaboratoryNameAsync(task);
 
-        // Get customer name from test request
+        // Get customer name from test request (thử nghiệm mù: TNV không thấy tên khách hàng)
         var testRequest = await _testRequestRepository.FindAsync(task.TestRequestId);
-        dto.CustomerName = testRequest?.CustomerName;
+        dto.CustomerName = canSeeRealCodes ? testRequest?.CustomerName : null;
         dto.TestRequestStatus = testRequest?.Status;
         dto.TransferDate = testRequest?.UnderReviewDate;
 
@@ -984,11 +997,15 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var indicatorsForStatus = await FilterIndicatorsForStatusCalculationAsync(taskIndicators);
         var testingStatus = CalculateTestingStatus(indicatorsForStatus);
 
+        // Thử nghiệm mù: TNV thấy mã che của Số HĐ / Mã mẫu / Mã mẫu thử, không thấy tên khách hàng
+        var blindCodes = await BlindCodes.GetAsync();
+        var canSeeRealCodes = blindCodes.CanSeeRealCodes(task.Id, task.LaboratoryId);
+
         var dto = new TestingDetailDto
         {
             Id = task.Id,
             LaboratoryTaskId = task.Id,
-            ContractNumber = task.ContractNumber,
+            ContractNumber = blindCodes.Contract(task.Id, task.LaboratoryId, task.ContractNumber),
             TestingStatus = testingStatus,
             LaboratoryId = task.LaboratoryId,
             RequestCompletionDate = task.RequestCompletionDate,
@@ -1000,7 +1017,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         // Get test request info (includes SampleSentDate - ngày BPGN gửi mẫu)
         var testRequest = await _testRequestRepository.FindAsync(task.TestRequestId);
-        dto.CustomerName = testRequest?.CustomerName;
+        dto.CustomerName = canSeeRealCodes ? testRequest?.CustomerName : null;
         dto.TestRequestStatus = testRequest?.Status;
         // Ngày nhận mẫu = ngày in phiếu thử nghiệm (BM05)
         dto.SampleReceivedDate = testRequest?.FormPrintedDate;
@@ -1051,6 +1068,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         // Group indicators by sample
         var sampleGroups = new Dictionary<Guid, TestingSampleDto>();
         var trialDtos = await TrialManager.BuildDtosAsync(trialCtx, await IsTrialManagerAsync(task));
+        MaskTrialCodes(trialDtos, trialCtx, task, blindCodes);
 
         foreach (var taskIndicator in taskIndicators)
         {
@@ -1064,7 +1082,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                 var sampleDto = new TestingSampleDto
                 {
                     SampleId = sampleId,
-                    SampleCode = sample?.SampleCode,
+                    SampleCode = blindCodes.Sample(task.Id, task.LaboratoryId, sample?.SampleCode),
                     SampleName = sample?.SampleName,
                     SampleQuantity = sample?.SampleQuantity,
                     StatusText = sample?.StatusText,
@@ -2405,10 +2423,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                 userLabIds.Contains(x.LaboratoryId));
         }
 
-        // Apply filters
-        if (!string.IsNullOrWhiteSpace(input.Search))
+        // Apply filters — người thấy mã che chỉ tìm được theo mã che (lọc sau khi nạp)
+        var blindCodes = await BlindCodes.GetAsync();
+        var hasSearch = !string.IsNullOrWhiteSpace(input.Search);
+        if (hasSearch && blindCodes.SeesAllRealCodes)
         {
-            var searchLower = input.Search.ToLower();
+            var searchLower = input.Search!.ToLower();
             query = query.Where(x =>
                 (x.ContractNumber != null && x.ContractNumber.ToLower().Contains(searchLower)) ||
                 (x.SampleCode != null && x.SampleCode.ToLower().Contains(searchLower)) ||
@@ -2480,6 +2500,35 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         // Pagination by contract count (not row count)
         var allItems = sortedQuery.ToList();
+
+        // Thử nghiệm mù: thay Số HĐ / Mã mẫu bằng mã che trước khi tìm kiếm, sắp xếp, nhóm trang theo HĐ
+        if (!blindCodes.SeesAllRealCodes)
+        {
+            allItems = allItems
+                .Select(x => x with
+                {
+                    ContractNumber = blindCodes.Contract(x.LaboratoryTaskId, x.LaboratoryId, x.ContractNumber),
+                    SampleCode = blindCodes.Sample(x.LaboratoryTaskId, x.LaboratoryId, x.SampleCode)
+                })
+                .ToList();
+
+            if (hasSearch)
+            {
+                allItems = allItems
+                    .Where(x => BlindCodeScope.MatchesSearch(input.Search!, x.ContractNumber, x.SampleCode, x.SampleName, x.IndicatorName))
+                    .ToList();
+            }
+
+            // Sắp theo Số HĐ dưới DB là theo mã thật → sắp lại theo mã đang hiển thị (OrderBy ổn định, giữ thứ tự phụ)
+            if (sortingKey == SortingFields.ContractNumber)
+            {
+                allItems = allItems.OrderBy(x => x.ContractNumber, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            else if (sortingKey == SortingFields.ContractNumberDesc)
+            {
+                allItems = allItems.OrderByDescending(x => x.ContractNumber, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+        }
 
         // Filter by QLKTDisplayStatus if specified (computed in-memory)
         if (input.QlktDisplayStatuses != null && input.QlktDisplayStatuses.Count > 0)
@@ -2655,9 +2704,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         // Apply same filters as GetSampleAssignmentLogAsync (except Results)
-        if (!string.IsNullOrWhiteSpace(input.Search))
+        // Người thấy mã che chỉ tìm được theo mã che (lọc sau khi nạp)
+        var blindCodes = await BlindCodes.GetAsync();
+        var hasSearch = !string.IsNullOrWhiteSpace(input.Search);
+        if (hasSearch && blindCodes.SeesAllRealCodes)
         {
-            var searchLower = input.Search.ToLower();
+            var searchLower = input.Search!.ToLower();
             query = query.Where(x =>
                 (x.ContractNumber != null && x.ContractNumber.ToLower().Contains(searchLower)) ||
                 (x.SampleCode != null && x.SampleCode.ToLower().Contains(searchLower)) ||
@@ -2701,6 +2753,18 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         var allItems = query.ToList();
+
+        if (hasSearch && !blindCodes.SeesAllRealCodes)
+        {
+            allItems = allItems
+                .Where(x => BlindCodeScope.MatchesSearch(
+                    input.Search!,
+                    blindCodes.Contract(x.LaboratoryTaskId, x.LaboratoryId, x.ContractNumber),
+                    blindCodes.Sample(x.LaboratoryTaskId, x.LaboratoryId, x.SampleCode),
+                    x.SampleName,
+                    x.IndicatorName))
+                .ToList();
+        }
 
         // Apply QlktDisplayStatuses in-memory filter
         if (input.QlktDisplayStatuses != null && input.QlktDisplayStatuses.Count > 0)

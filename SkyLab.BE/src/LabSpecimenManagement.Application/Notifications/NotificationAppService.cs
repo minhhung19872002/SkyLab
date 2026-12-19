@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Dynamic.Core;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.Notifications;
+using LabSpecimenManagement.Testing.BlindCodes;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp;
 using Volo.Abp.Application.Services;
@@ -24,6 +27,10 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
         NotificationType.MultipleIndicatorsAssignedToTechnician,
     };
 
+    /// <summary>ReferenceType của thông báo gửi Thử nghiệm viên (xem NotificationCreator, nhóm KTV)</summary>
+    private const string TestingReferenceType = "Testing";
+    private const string ContractNumberKey = "contractNumber";
+
     private readonly IRepository<Notification, Guid> _notificationRepository;
     private readonly IRepository<LaboratoryTaskIndicator, Guid> _laboratoryTaskIndicatorRepository;
     private readonly ICurrentUser _currentUser;
@@ -33,6 +40,8 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
     private NotificationBranchResolver BranchResolver => LazyServiceProvider.LazyGetRequiredService<NotificationBranchResolver>();
     private IRepository<LaboratoryTaskIndicatorTrialAssignee, Guid> TrialAssigneeRepository => LazyServiceProvider.LazyGetRequiredService<IRepository<LaboratoryTaskIndicatorTrialAssignee, Guid>>();
     private IRepository<Branch, Guid> BranchRepository =>LazyServiceProvider.LazyGetRequiredService<IRepository<Branch, Guid>>();
+    private IRepository<LaboratoryTask, Guid> LaboratoryTaskRepository => LazyServiceProvider.LazyGetRequiredService<IRepository<LaboratoryTask, Guid>>();
+    private BlindCodeScopeProvider BlindCodes => LazyServiceProvider.LazyGetRequiredService<BlindCodeScopeProvider>();
 
     public NotificationAppService(
         IRepository<Notification, Guid> notificationRepository,
@@ -144,7 +153,63 @@ public class NotificationAppService : ApplicationService, INotificationAppServic
             }
         }
 
+        await MaskTestingContractNumbersAsync(dtos);
+
         return new PagedResultDto<NotificationDto>(totalCount, dtos);
+    }
+
+    /// <summary>
+    /// Thử nghiệm mù: thông báo gửi Thử nghiệm viên (ReferenceType "Testing") hiện Số HĐ dạng mã che,
+    /// giống màn Quản lý thử nghiệm. Che lúc đọc nên áp dụng cả thông báo cũ; DB vẫn giữ Số HĐ thật.
+    /// </summary>
+    private async Task MaskTestingContractNumbersAsync(List<NotificationDto> dtos)
+    {
+        var testingDtos = dtos
+            .Where(d => d.ReferenceType == TestingReferenceType &&
+                        !string.IsNullOrEmpty(d.AdditionalData) &&
+                        Guid.TryParse(d.ReferenceId, out _))
+            .ToList();
+        if (testingDtos.Count == 0)
+        {
+            return;
+        }
+
+        var blindCodes = await BlindCodes.GetAsync();
+        if (blindCodes.SeesAllRealCodes)
+        {
+            return;
+        }
+
+        var taskIds = testingDtos.Select(d => Guid.Parse(d.ReferenceId!)).Distinct().ToList();
+        var laboratoryIdByTaskId = (await LaboratoryTaskRepository.GetListAsync(t => taskIds.Contains(t.Id)))
+            .ToDictionary(t => t.Id, t => t.LaboratoryId);
+
+        foreach (var dto in testingDtos)
+        {
+            var taskId = Guid.Parse(dto.ReferenceId!);
+            // Không tìm thấy công việc → vẫn che (an toàn)
+            var laboratoryId = laboratoryIdByTaskId.GetValueOrDefault(taskId);
+            if (blindCodes.CanSeeRealCodes(taskId, laboratoryId))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (JsonNode.Parse(dto.AdditionalData!) is JsonObject data &&
+                    data[ContractNumberKey] is JsonValue contractValue &&
+                    contractValue.TryGetValue<string>(out var contractNumber))
+                {
+                    data[ContractNumberKey] = blindCodes.Contract(taskId, laboratoryId, contractNumber);
+                    dto.AdditionalData = data.ToJsonString();
+                }
+            }
+            catch (JsonException)
+            {
+                // AdditionalData hỏng → bỏ hẳn để không lộ Số HĐ
+                dto.AdditionalData = null;
+            }
+        }
     }
 
     /// <summary>

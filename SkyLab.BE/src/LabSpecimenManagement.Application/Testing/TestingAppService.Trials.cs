@@ -509,6 +509,7 @@ public partial class TestingAppService
         var ids = indicatorIds.Distinct().ToList();
         var indicators = ids.Where(ctx.IndicatorById.ContainsKey).Select(id => ctx.IndicatorById[id]).ToList();
         var trialDtos = await TrialManager.BuildDtosAsync(ctx, canManage);
+        MaskTrialCodes(trialDtos, ctx, task, await BlindCodes.GetAsync());
         var userNames = await _userNameProvider.GetUserNamesAsync(indicators.Select(i => i.TechnicianId));
 
         var result = new List<TestingIndicatorDto>();

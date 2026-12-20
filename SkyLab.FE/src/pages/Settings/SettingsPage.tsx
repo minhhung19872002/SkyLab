@@ -44,6 +44,13 @@ import { UserInfo, authService } from "../../services/authService";
 import { PERMISSIONS } from "../../constants/permissionMapping";
 import { isAllBranchesSelected } from "../../services/branchContext";
 import { confirmClearCache } from "../../components/common/ClearCacheButton";
+import NonNegativeIntegerFormInput from "../../components/common/NonNegativeIntegerFormInput";
+import { nonNegativeIntegerRules } from "../../components/common/nonNegativeInteger";
+import {
+  MIN_REMINDER_INTERVAL_HOURS,
+  normalizeReminderIntervalHours,
+  setReminderIntervalHours,
+} from "../../hooks/reminderInterval";
 import "./SettingsPage.css";
 
 /**
@@ -233,6 +240,7 @@ const SettingsPage: React.FC = () => {
       ncrAlert: settings.ncrAlert,
       weeklyReport: settings.weeklyReport,
       monthlyReport: settings.monthlyReport,
+      reminderIntervalHours: normalizeReminderIntervalHours(settings.reminderIntervalHours),
     });
   };
 
@@ -376,9 +384,11 @@ const SettingsPage: React.FC = () => {
     try {
       const values = await notificationForm.validateFields();
       setNotificationLoading(true);
-      await settingsService.updateNotificationSettings(
+      const saved = await settingsService.updateNotificationSettings(
         values as NotificationSettingsDto
       );
+      // Popup nhắc việc lên lịch lại ngay theo tần suất mới
+      setReminderIntervalHours(saved?.reminderIntervalHours ?? values.reminderIntervalHours);
       message.success("Đã cập nhật cài đặt thông báo");
     } catch (error: any) {
       if (error.errorFields) return;
@@ -739,6 +749,37 @@ const SettingsPage: React.FC = () => {
                 </div>
                 <Form.Item name="monthlyReport" valuePropName="checked" noStyle>
                   <Switch />
+                </Form.Item>
+              </div>
+              <Divider style={{ margin: 0 }} />
+              <div className="settings-item">
+                <div className="settings-item-left">
+                  <div className="settings-item-icon"><Icon name="alarm" /></div>
+                  <div>
+                    <div className="settings-item-label">Tần suất hiển thị thông báo</div>
+                    <div className="settings-item-subtitle">
+                      Cứ sau số giờ này, popup công việc cần làm sẽ hiện giữa màn hình (tính từ lúc bạn đóng popup)
+                    </div>
+                  </div>
+                </div>
+                <Form.Item
+                  name="reminderIntervalHours"
+                  validateFirst
+                  style={{ marginBottom: 0, width: 160 }}
+                  rules={[
+                    { required: true, message: "Vui lòng nhập tần suất hiển thị thông báo" },
+                    ...nonNegativeIntegerRules("Tần suất hiển thị thông báo"),
+                    {
+                      validator: (_, value) =>
+                        typeof value === "number" && value < MIN_REMINDER_INTERVAL_HOURS
+                          ? Promise.reject(
+                              new Error(`Tần suất hiển thị thông báo phải từ ${MIN_REMINDER_INTERVAL_HOURS} giờ trở lên`)
+                            )
+                          : Promise.resolve(),
+                    },
+                  ]}
+                >
+                  <NonNegativeIntegerFormInput suffix="giờ" placeholder="Nhập số giờ" />
                 </Form.Item>
               </div>
               <Divider style={{ margin: 0 }} />

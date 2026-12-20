@@ -32,6 +32,9 @@ const QualityManagerReminderModal: React.FC<QualityManagerReminderModalProps> = 
       onCancel={onClose}
       width={800}
       centered
+      // Chỉ đóng bằng nút Đóng hoặc X: bấm ra ngoài / phím ESC không đóng
+      maskClosable={false}
+      keyboard={false}
       footer={
         <Button onClick={onClose}>Đóng</Button>
       }

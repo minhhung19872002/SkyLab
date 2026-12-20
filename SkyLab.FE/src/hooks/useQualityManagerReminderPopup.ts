@@ -5,15 +5,12 @@ import { QualityManagerPendingTaskDto } from "../types/qualityManagement";
 // Storage key
 const STORAGE_KEY = "qualityManagerReminderLastShownTime";
 
-// Interval: 1 hour
-const REMINDER_INTERVAL = 60 * 60 * 1000;
-
 /**
  * Hook để quản lý popup nhắc nhở công việc cho Quality Manager (QLCL)
  *
  * Logic:
  * - Khi login: hiển thị popup ngay nếu có task
- * - Định kỳ: hiển thị mỗi 1h
+ * - Định kỳ: mỗi N giờ theo "Tần suất hiển thị thông báo" (Cài đặt → Thông báo), tính từ lúc đóng popup
  *
  * Tên công việc (theo priority):
  * - "Có kết quả cần phê duyệt" (PendingApproval)
@@ -24,7 +21,6 @@ export const useQualityManagerReminderPopup = (): ReminderPopupResult<QualityMan
   return useReminderPopup<QualityManagerPendingTaskDto>({
     storageKey: STORAGE_KEY,
     requiredRole: ROLES.QUALITY_MANAGER,
-    interval: REMINDER_INTERVAL,
     fetchTasks: () => qualityManagementService.getQualityManagerPendingTasks(),
     errorLogPrefix: "Error fetching quality manager pending tasks",
   });

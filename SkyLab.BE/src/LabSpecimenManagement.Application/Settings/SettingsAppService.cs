@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Mail;
@@ -7,6 +8,7 @@ using System.Threading.Tasks;
 using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
+using LabSpecimenManagement.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Data;
@@ -301,32 +303,56 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
 
     #region Notification Settings
 
+    // Cài đặt thông báo là cài đặt cá nhân: ISettingProvider đọc giá trị của tài khoản đang đăng nhập,
+    // chưa đặt thì lấy giá trị chung rồi tới mặc định; lưu thì chỉ ghi cho tài khoản đó.
     public async Task<NotificationSettingsDto> GetNotificationSettingsAsync()
     {
+        async Task<bool> GetBoolAsync(string name) =>
+            bool.TryParse(await _settingProvider.GetOrNullAsync(name), out var value) && value;
+
         return new NotificationSettingsDto
         {
-            EmailEnabled = bool.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.EmailEnabled), out var email) && email,
-            NewRequestAlert = bool.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.NewRequestAlert), out var newReq) && newReq,
-            ResultApprovalAlert = bool.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.ResultApprovalAlert), out var approval) && approval,
-            TATWarningAlert = bool.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.TATWarningAlert), out var tat) && tat,
-            NCRAlert = bool.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.NCRAlert), out var ncr) && ncr,
-            WeeklyReport = bool.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.WeeklyReport), out var weekly) && weekly,
-            MonthlyReport = bool.TryParse(await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.MonthlyReport), out var monthly) && monthly
+            EmailEnabled = await GetBoolAsync(LabSpecimenManagementSettings.Notification.EmailEnabled),
+            NewRequestAlert = await GetBoolAsync(LabSpecimenManagementSettings.Notification.NewRequestAlert),
+            ResultApprovalAlert = await GetBoolAsync(LabSpecimenManagementSettings.Notification.ResultApprovalAlert),
+            TATWarningAlert = await GetBoolAsync(LabSpecimenManagementSettings.Notification.TATWarningAlert),
+            NCRAlert = await GetBoolAsync(LabSpecimenManagementSettings.Notification.NCRAlert),
+            WeeklyReport = await GetBoolAsync(LabSpecimenManagementSettings.Notification.WeeklyReport),
+            MonthlyReport = await GetBoolAsync(LabSpecimenManagementSettings.Notification.MonthlyReport),
+            ReminderIntervalHours = ParseReminderIntervalHours(
+                await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalHours))
         };
     }
 
     public async Task<NotificationSettingsDto> UpdateNotificationSettingsAsync(NotificationSettingsDto input)
     {
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Notification.EmailEnabled, input.EmailEnabled.ToString().ToLower());
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Notification.NewRequestAlert, input.NewRequestAlert.ToString().ToLower());
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Notification.ResultApprovalAlert, input.ResultApprovalAlert.ToString().ToLower());
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Notification.TATWarningAlert, input.TATWarningAlert.ToString().ToLower());
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Notification.NCRAlert, input.NCRAlert.ToString().ToLower());
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Notification.WeeklyReport, input.WeeklyReport.ToString().ToLower());
-        await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Notification.MonthlyReport, input.MonthlyReport.ToString().ToLower());
+        if (input.ReminderIntervalHours < NotificationSettingsConsts.MinReminderIntervalHours)
+        {
+            throw new ValidationException("reminderIntervalHours",
+                $"Tần suất hiển thị thông báo phải là số nguyên từ {NotificationSettingsConsts.MinReminderIntervalHours} giờ trở lên");
+        }
+
+        async Task SetAsync(string name, string value) =>
+            await _settingManager.SetForCurrentUserAsync(name, value, forceToSet: true);
+        async Task SetBoolAsync(string name, bool value) => await SetAsync(name, value.ToString().ToLower());
+
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.EmailEnabled, input.EmailEnabled);
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.NewRequestAlert, input.NewRequestAlert);
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.ResultApprovalAlert, input.ResultApprovalAlert);
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.TATWarningAlert, input.TATWarningAlert);
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.NCRAlert, input.NCRAlert);
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.WeeklyReport, input.WeeklyReport);
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.MonthlyReport, input.MonthlyReport);
+        await SetAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalHours, input.ReminderIntervalHours.ToString(CultureInfo.InvariantCulture));
 
         return await GetNotificationSettingsAsync();
     }
+
+    // Giá trị lưu hỏng / nhỏ hơn mức tối thiểu → dùng mặc định thay vì để popup hiện liên tục.
+    private static int ParseReminderIntervalHours(string? value) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours) && hours >= NotificationSettingsConsts.MinReminderIntervalHours
+            ? hours
+            : NotificationSettingsConsts.DefaultReminderIntervalHours;
 
     #endregion
 

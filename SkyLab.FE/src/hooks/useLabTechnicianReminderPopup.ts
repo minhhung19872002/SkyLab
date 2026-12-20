@@ -5,15 +5,12 @@ import { LabTechnicianPendingTaskDto } from "../types/laboratoryTask";
 // Storage key
 const STORAGE_KEY = "labTechnicianReminderLastShownTime";
 
-// Interval: 1 hour
-const REMINDER_INTERVAL = 60 * 60 * 1000;
-
 /**
  * Hook để quản lý popup nhắc nhở công việc cho Lab Technician (KTV)
  *
  * Logic:
  * - Khi login: hiển thị popup ngay nếu có task
- * - Định kỳ: hiển thị mỗi 1h
+ * - Định kỳ: mỗi N giờ theo "Tần suất hiển thị thông báo" (Cài đặt → Thông báo), tính từ lúc đóng popup
  *
  * Tên công việc (theo priority):
  * - "Có kết quả cần thực hiện lại" (Rejected)
@@ -24,7 +21,6 @@ export const useLabTechnicianReminderPopup = (): ReminderPopupResult<LabTechnici
   return useReminderPopup<LabTechnicianPendingTaskDto>({
     storageKey: STORAGE_KEY,
     requiredRole: ROLES.LAB_TECHNICIAN,
-    interval: REMINDER_INTERVAL,
     fetchTasks: () => laboratoryTaskService.getLabTechnicianPendingTasks(),
     errorLogPrefix: "Error fetching lab technician pending tasks",
   });

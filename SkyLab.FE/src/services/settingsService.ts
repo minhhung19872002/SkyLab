@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from 'axios';
 import { api } from './api';
 
 const BASE_URL = '/api/v1/settings';
@@ -67,7 +68,7 @@ export interface TestEmailDto {
   toEmail: string;
 }
 
-// Notification Settings
+// Notification Settings — cài đặt cá nhân, lưu riêng cho tài khoản đang đăng nhập
 export interface NotificationSettingsDto {
   emailEnabled: boolean;
   newRequestAlert: boolean;
@@ -76,6 +77,8 @@ export interface NotificationSettingsDto {
   ncrAlert: boolean;
   weeklyReport: boolean;
   monthlyReport: boolean;
+  /** Số giờ giữa 2 lần hiện popup nhắc việc (số nguyên ≥ 1) */
+  reminderIntervalHours: number;
 }
 
 // Security Settings
@@ -133,8 +136,8 @@ export const settingsService = {
   },
 
   // Notification Settings
-  getNotificationSettings: async (): Promise<NotificationSettingsDto> => {
-    const response = await api.get<NotificationSettingsDto>(`${BASE_URL}/notifications`);
+  getNotificationSettings: async (config?: AxiosRequestConfig): Promise<NotificationSettingsDto> => {
+    const response = await api.get<NotificationSettingsDto>(`${BASE_URL}/notifications`, config);
     return response.data;
   },
 

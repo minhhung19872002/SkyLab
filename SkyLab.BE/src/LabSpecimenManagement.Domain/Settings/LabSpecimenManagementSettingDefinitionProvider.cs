@@ -1,3 +1,4 @@
+using LabSpecimenManagement.Notifications;
 using Volo.Abp.Settings;
 
 namespace LabSpecimenManagement.Settings;
@@ -113,6 +114,11 @@ public class LabSpecimenManagementSettingDefinitionProvider : SettingDefinitionP
             new SettingDefinition(
                 LabSpecimenManagementSettings.Notification.MonthlyReport,
                 "true",
+                isVisibleToClients: true
+            ),
+            new SettingDefinition(
+                LabSpecimenManagementSettings.Notification.ReminderIntervalHours,
+                NotificationSettingsConsts.DefaultReminderIntervalHours.ToString(),
                 isVisibleToClients: true
             )
         );

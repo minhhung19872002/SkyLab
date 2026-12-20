@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ROLES, STORAGE_KEYS } from "../constants";
+import {
+  getReminderIntervalHours,
+  onReminderIntervalChange,
+  reminderHoursToMs,
+} from "./reminderInterval";
 
 /**
  * Configuration for reminder popup hook
@@ -9,8 +14,6 @@ export interface ReminderPopupConfig<T> {
   storageKey: string;
   /** Role required to show reminder */
   requiredRole: string;
-  /** Interval in milliseconds between reminders */
-  interval: number;
   /** Function to fetch pending tasks */
   fetchTasks: () => Promise<T[]>;
   /** Error log message prefix */
@@ -26,44 +29,25 @@ export interface ReminderPopupResult<T> {
   closePopup: () => void;
 }
 
-/**
- * Get elapsed time since last shown
- */
-const getElapsedTime = (storageKey: string): number | null => {
-  const lastShownStr = localStorage.getItem(storageKey);
-  if (!lastShownStr) return null;
+// setTimeout chỉ nhận tối đa 2^31-1 ms (~24,8 ngày), quá mức này sẽ chạy ngay lập tức
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
-  const lastShown = parseInt(lastShownStr, 10);
-  return Date.now() - lastShown;
+/**
+ * Còn bao lâu (ms) mới tới lượt hiện popup; 0 = tới lượt rồi.
+ * Chưa hiện lần nào / mốc thời gian hỏng / mốc ở tương lai (đổi giờ máy) → tới lượt luôn.
+ */
+const getRemainingMs = (storageKey: string, intervalMs: number): number => {
+  const lastShown = Number(localStorage.getItem(storageKey) ?? NaN);
+  if (!Number.isFinite(lastShown)) return 0;
+
+  const elapsed = Date.now() - lastShown;
+  if (elapsed < 0) return 0;
+
+  return Math.max(intervalMs - elapsed, 0);
 };
 
-/**
- * Check if enough time has passed since last shown
- */
-const shouldShowPopup = (storageKey: string, interval: number): boolean => {
-  const elapsed = getElapsedTime(storageKey);
-
-  // Never shown before (first login) -> show
-  if (elapsed === null) return true;
-
-  // Show after interval
-  if (elapsed >= interval) return true;
-
-  return false;
-};
-
-/**
- * Calculate remaining time until next popup should show
- */
-const getRemainingTime = (storageKey: string, interval: number): number | null => {
-  const elapsed = getElapsedTime(storageKey);
-
-  // Never shown before -> show immediately (return small delay)
-  if (elapsed === null) return 100;
-
-  const remaining = interval - elapsed;
-  // Nếu đã quá interval, trả về full interval để tránh gọi API liên tục
-  return remaining > 0 ? remaining : interval;
+const markShown = (storageKey: string) => {
+  localStorage.setItem(storageKey, Date.now().toString());
 };
 
 /**
@@ -83,118 +67,118 @@ const checkUserRole = (requiredRole: string): boolean => {
 };
 
 /**
- * Generic hook factory để quản lý popup nhắc nhở công việc
+ * Generic hook quản lý popup nhắc nhở công việc theo vai trò
  *
  * Logic:
- * - Khi login: hiển thị popup ngay nếu có task
- * - Định kỳ: hiển thị theo interval config
+ * - Vào app / đăng nhập: hiện popup ngay nếu có việc (lần đầu, hoặc đã quá N giờ)
+ * - Sau đó cứ N giờ hiện lại, N = "Tần suất hiển thị thông báo" ở Cài đặt → Thông báo
+ *   (cài đặt riêng từng tài khoản), tính từ lúc người dùng đóng popup
+ * - Không có việc → không hiện, N giờ sau kiểm tra lại
+ * - Đổi tần suất ở Cài đặt → lên lịch lại ngay theo giá trị mới
  */
 export function useReminderPopup<T>(
   config: ReminderPopupConfig<T>
 ): ReminderPopupResult<T> {
-  const { storageKey, requiredRole, interval, fetchTasks, errorLogPrefix } = config;
+  const { storageKey, requiredRole, fetchTasks, errorLogPrefix } = config;
 
   const [open, setOpen] = useState(false);
   const [tasks, setTasks] = useState<T[]>([]);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const isInitialized = useRef(false);
+  // Gán trong effect: closePopup gọi để lên lịch lần kế tiếp tính từ lúc đóng
+  const onClosedRef = useRef<(() => void) | null>(null);
+  // Giữ hàm lấy việc mới nhất mà không phải chạy lại effect
+  const fetchTasksRef = useRef(fetchTasks);
+  fetchTasksRef.current = fetchTasks;
 
-  // Close popup
   const closePopup = useCallback(() => {
     setOpen(false);
+    onClosedRef.current?.();
   }, []);
 
-  // Initial check on mount - chỉ chạy một lần
   useEffect(() => {
-    // Prevent double initialization in StrictMode
-    if (isInitialized.current) return;
-    isInitialized.current = true;
+    if (!checkUserRole(requiredRole)) return;
 
-    // Check role
-    if (!checkUserRole(requiredRole)) {
-      return;
-    }
+    let disposed = false;
+    let isOpen = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    // Mỗi lần kiểm tra mới thay lần đang chạy dở (vd. vừa đổi tần suất) → chỉ lần mới nhất được hiện popup
+    let runId = 0;
 
-    // Fetch tasks wrapper
+    const clearTimer = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    const schedule = (delayMs: number, refreshInterval: boolean) => {
+      clearTimer();
+      timer = setTimeout(
+        () => void check(refreshInterval),
+        Math.min(Math.max(delayMs, 0), MAX_TIMEOUT_MS)
+      );
+    };
+
     const doFetchTasks = async (): Promise<T[]> => {
       try {
-        return await fetchTasks();
+        return (await fetchTasksRef.current()) ?? [];
       } catch (error) {
         console.error(`${errorLogPrefix}:`, error);
         return [];
       }
     };
 
-    // Show popup and update last shown time
-    const showPopup = (taskList: T[]) => {
-      if (taskList.length > 0) {
-        setTasks(taskList);
-        setOpen(true);
-        localStorage.setItem(storageKey, Date.now().toString());
-      }
-    };
+    const check = async (refreshInterval: boolean) => {
+      clearTimer();
+      if (disposed || isOpen) return;
+      const myRun = ++runId;
+      const isStale = () => disposed || isOpen || myRun !== runId;
 
-    // Schedule next check based on remaining time
-    const scheduleNextCheck = () => {
-      // Clear existing timeout
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
+      const intervalMs = reminderHoursToMs(await getReminderIntervalHours(refreshInterval));
+      if (isStale()) return;
 
-      const remaining = getRemainingTime(storageKey, interval);
-      if (remaining === null) return;
-
-      // Schedule check after remaining time
-      timeoutRef.current = setTimeout(async () => {
-        const newTasks = await doFetchTasks();
-        if (newTasks.length > 0 && shouldShowPopup(storageKey, interval)) {
-          showPopup(newTasks);
-        }
-
-        // Schedule next check with full interval
-        scheduleNextCheck();
-      }, remaining);
-    };
-
-    // Check and show popup (respects time intervals)
-    const checkAndShowIfNeeded = async () => {
-      // Lần đầu login (chưa có key) -> luôn gọi API
-      const isFirstLogin = !localStorage.getItem(storageKey);
-
-      // Nếu không phải lần đầu, check thời gian TRƯỚC khi gọi API
-      if (!isFirstLogin && !shouldShowPopup(storageKey, interval)) {
-        scheduleNextCheck();
+      // Chưa tới lượt (vd. vừa F5, tab khác vừa hiện, hoặc hẹn giờ bị cắt ngắn) → hẹn tiếp
+      const remaining = getRemainingMs(storageKey, intervalMs);
+      if (remaining > 0) {
+        schedule(remaining, true);
         return;
       }
 
-      // Gọi API lấy tasks
       const taskList = await doFetchTasks();
+      if (isStale()) return;
 
+      // Không có việc (hoặc lỗi) vẫn đánh dấu để không gọi API liên tục, N giờ sau kiểm tra lại
+      markShown(storageKey);
       if (taskList.length === 0) {
-        // Không có task -> set key để tránh gọi API liên tục, schedule next check
-        localStorage.setItem(storageKey, Date.now().toString());
-        scheduleNextCheck();
+        schedule(intervalMs, true);
         return;
       }
 
-      // Có task -> hiển thị popup (showPopup sẽ set key)
-      showPopup(taskList);
-
-      // Schedule next check
-      scheduleNextCheck();
+      // Đang hiện thì không hẹn giờ; đóng popup mới bắt đầu đếm N giờ
+      isOpen = true;
+      setTasks(taskList);
+      setOpen(true);
     };
 
-    // Initial fetch and show (respects time intervals)
-    checkAndShowIfNeeded();
+    onClosedRef.current = () => {
+      if (disposed || !isOpen) return;
+      isOpen = false;
+      markShown(storageKey);
+      void check(false);
+    };
 
-    // Cleanup
+    const unsubscribe = onReminderIntervalChange(() => {
+      if (!isOpen) void check(false);
+    });
+
+    void check(false);
+
     return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
+      disposed = true;
+      clearTimer();
+      unsubscribe();
+      onClosedRef.current = null;
     };
-  }, []); // Empty dependency - chỉ chạy một lần khi mount
+  }, [storageKey, requiredRole, errorLogPrefix]);
 
   return {
     open,

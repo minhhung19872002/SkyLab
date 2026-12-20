@@ -44,6 +44,7 @@ public static class LabSpecimenManagementSettings
         public const string NCRAlert = NotificationPrefix + ".NCRAlert";
         public const string WeeklyReport = NotificationPrefix + ".WeeklyReport";
         public const string MonthlyReport = NotificationPrefix + ".MonthlyReport";
+        public const string ReminderIntervalHours = NotificationPrefix + ".ReminderIntervalHours";
     }
 
     // Security Settings

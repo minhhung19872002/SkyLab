@@ -37,9 +37,11 @@ export const EvaluationFields: React.FC<EvaluationFieldsProps> = ({ form, handle
           value={form.expiryDate}
           onChange={handlers.onExpiryDateChange}
           format={DATE_FORMAT}
-          placeholder={`Để trống = ${NO_EXPIRY_TEXT.toLowerCase()}`}
+          placeholder={form.preset === 0 ? NO_EXPIRY_TEXT : `Để trống = ${NO_EXPIRY_TEXT.toLowerCase()}`}
           style={{ width: "100%" }}
           allowClear
+          // Chọn "Không thời hạn" → khoá ngày hết hạn (chọn 12/24 tháng để mở lại rồi sửa ngày nếu cần)
+          disabled={form.preset === 0}
           disabledDate={(d) => !!form.evaluatedDate && !d.isAfter(form.evaluatedDate, "day")}
         />
       </Col>

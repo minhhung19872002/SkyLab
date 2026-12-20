@@ -202,6 +202,11 @@ public class QualityManagementIndicatorDto
     public DateTime? PrintedDate { get; set; }
 
     /// <summary>
+    /// Ngày in kết quả gần nhất
+    /// </summary>
+    public DateTime? LastPrintedDate { get; set; }
+
+    /// <summary>
     /// ID người duyệt - Approved By ID
     /// </summary>
     public Guid? ApprovedById { get; set; }

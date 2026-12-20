@@ -67,6 +67,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
     /// <summary>Snapshot master data cho chứng từ (lấy lazy, không đổi constructor)</summary>
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
+    private QualityTaskStatusUpdater QualityTaskStatusUpdater => LazyServiceProvider.LazyGetRequiredService<QualityTaskStatusUpdater>();
 
     public LaboratoryTaskAppService(
         IRepository<LaboratoryTask, Guid> laboratoryTaskRepository,
@@ -1088,7 +1089,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator, autoSave: true);
 
-        // Nếu approve, tạo QualityManagementIndicator và gửi thông báo đến tất cả QLCL
+        // Nếu approve, tạo QualityManagementIndicator (tự động Đã duyệt — QLCL chỉ còn in kết quả)
         if (input.Approve)
         {
             // Auto-approve parent indicator nếu đây là sub-indicator
@@ -1106,9 +1107,6 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
             // Update TestRequest status
             await TryUpdateTestRequestToPendingApprovalAsync(task.TestRequestId);
-
-            // Gửi thông báo đến tất cả QLCL
-            await NotifyAllQualityManagersOnApproveAsync(task, taskIndicator);
         }
         else
         {
@@ -1506,15 +1504,17 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     }
 
     /// <summary>
-    /// Tạo hoặc cập nhật QualityManagementTask khi QLKT gửi kết quả
-    /// - Nếu chỉ tiêu đã có record QLCL (bị từ chối trước đó): update record hiện tại + lưu lịch sử
-    /// - Nếu chưa có: thêm vào task hiện có hoặc tạo mới nếu chưa có task nào
+    /// Tạo hoặc cập nhật QualityManagementTask khi QLKT gửi kết quả.
+    /// BA 2026-12-20: QLCL không còn duyệt kết quả — QLKT duyệt + gửi là chỉ tiêu QLCL tự thành Đã duyệt (sẵn sàng in).
+    /// - Chỉ tiêu đã có record QLCL chưa duyệt (dữ liệu cũ bị QLCL từ chối / còn chờ duyệt): chuyển Đã duyệt + lưu lịch sử
+    /// - Chưa có: thêm vào task hiện có hoặc tạo mới nếu chưa có task nào
     /// Mỗi TestRequest chỉ có DUY NHẤT 1 QualityManagementTask loại ResultApproval
     /// </summary>
     /// <returns>QualityManagementTask ID</returns>
     private async Task<Guid> CreateQualityManagementTaskAsync(LaboratoryTask labTask, List<LaboratoryTaskIndicator> indicators, Guid? qualityManagerId = null)
     {
         var testRequest = await _testRequestRepository.GetAsync(labTask.TestRequestId);
+        var now = DateTime.Now;
 
         // Find existing ResultApproval task for this TestRequest (should be unique)
         var existingTask = (await _qualityTaskRepository.GetListAsync(
@@ -1527,96 +1527,66 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             qi => labIndicatorIds.Contains(qi.LaboratoryTaskIndicatorId));
 
         // Separate indicators: those that need resubmission vs new ones
-        var indicatorsToResubmit = new List<(LaboratoryTaskIndicator LabIndicator, QualityManagementIndicator QualityIndicator)>();
+        var indicatorsToResubmit = new List<QualityManagementIndicator>();
         var indicatorsToCreate = new List<LaboratoryTaskIndicator>();
 
         foreach (var labIndicator in indicators)
         {
             var existingQI = existingQualityIndicators.FirstOrDefault(qi => qi.LaboratoryTaskIndicatorId == labIndicator.Id);
-            if (existingQI != null && existingQI.ApprovalStatus == QualityIndicatorApprovalStatus.Rejected)
+            if (existingQI == null)
             {
-                // This indicator was rejected before, need to resubmit (update existing record)
-                indicatorsToResubmit.Add((labIndicator, existingQI));
-            }
-            else if (existingQI == null)
-            {
-                // New indicator, need to create
                 indicatorsToCreate.Add(labIndicator);
             }
-            // If existingQI exists with Approved/PendingApproval status, skip (already handled)
+            else if (existingQI.ApprovalStatus != QualityIndicatorApprovalStatus.Approved)
+            {
+                indicatorsToResubmit.Add(existingQI);
+            }
+            // Đã duyệt → bỏ qua
         }
 
-        // Handle resubmission: update existing QualityManagementIndicator records
-        if (indicatorsToResubmit.Any())
+        foreach (var qualityIndicator in indicatorsToResubmit)
         {
-            foreach (var (labIndicator, qualityIndicator) in indicatorsToResubmit)
-            {
-                var oldStatus = qualityIndicator.ApprovalStatus;
+            var oldStatus = qualityIndicator.ApprovalStatus;
 
-                // Update status back to PendingApproval
-                qualityIndicator.ApprovalStatus = QualityIndicatorApprovalStatus.PendingApproval;
-                qualityIndicator.RejectionReason = null; // Clear rejection reason
-                qualityIndicator.ApprovalDate = null;
-                qualityIndicator.ApprovedById = null;
-                await _qualityIndicatorRepository.UpdateAsync(qualityIndicator, autoSave: true);
+            qualityIndicator.ApprovalStatus = QualityIndicatorApprovalStatus.Approved;
+            qualityIndicator.RejectionReason = null;
+            qualityIndicator.ApprovalDate = now;
+            qualityIndicator.ApprovedById = CurrentUser.Id;
+            await _qualityIndicatorRepository.UpdateAsync(qualityIndicator, autoSave: true);
 
-                // Create history record for resubmission
-                var history = new QualityIndicatorStatusHistory(
-                    GuidGenerator.Create(),
-                    qualityIndicator.Id,
-                    oldStatus,
-                    QualityIndicatorApprovalStatus.PendingApproval,
-                    "Gửi lại kết quả sau khi bị từ chối"
-                );
-                await _qualityIndicatorHistoryRepository.InsertAsync(history, autoSave: true);
-            }
-
-            // Update QualityManagementTask status back to PendingApproval
-            if (existingTask != null && existingTask.Status == QualityManagementStatus.Rejected)
-            {
-                existingTask.Status = QualityManagementStatus.PendingApproval;
-                await _qualityTaskRepository.UpdateAsync(existingTask, autoSave: true);
-            }
+            await _qualityIndicatorHistoryRepository.InsertAsync(new QualityIndicatorStatusHistory(
+                GuidGenerator.Create(),
+                qualityIndicator.Id,
+                oldStatus,
+                QualityIndicatorApprovalStatus.Approved,
+                "QLKT gửi lại kết quả — tự động duyệt (QLCL không còn duyệt)"
+            ), autoSave: true);
         }
 
-        // Handle new indicators: add to existing task or create new task
+        var qualityTask = existingTask;
+
         if (indicatorsToCreate.Any())
         {
-            QualityManagementTask qualityTask;
-
-            if (existingTask != null)
+            if (qualityTask != null)
             {
-                // Use existing task - update indicator count and status
-                qualityTask = existingTask;
                 qualityTask.TotalIndicatorCount += indicatorsToCreate.Count;
-
-                // Update AssignedQualityManagerId if provided
                 if (qualityManagerId.HasValue)
                 {
                     qualityTask.AssignedQualityManagerId = qualityManagerId;
-                }
-
-                // If task was rejected/approved, reset to PendingApproval since new indicators added
-                if (qualityTask.Status != QualityManagementStatus.PendingApproval)
-                {
-                    qualityTask.Status = QualityManagementStatus.PendingApproval;
                 }
                 await _qualityTaskRepository.UpdateAsync(qualityTask, autoSave: true);
             }
             else
             {
                 // Create new task (first time for this TestRequest)
-                // Get all tasks for this TestRequest to calculate totals
                 var allTasks = await _laboratoryTaskRepository.GetListAsync(t => t.TestRequestId == labTask.TestRequestId);
 
-                // Get max RequestCompletionDate from all tasks
                 DateTime? maxCompletionDate = allTasks
                     .Where(t => t.RequestCompletionDate.HasValue)
                     .Select(t => t.RequestCompletionDate!.Value)
                     .DefaultIfEmpty()
                     .Max();
 
-                // Get samples count
                 var samples = await _sampleRepository.GetListAsync(s => s.TestRequestId == labTask.TestRequestId);
 
                 qualityTask = new QualityManagementTask(
@@ -1629,20 +1599,22 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                     labTask.TransferDate,
                     maxCompletionDate
                 );
-                qualityTask.Status = QualityManagementStatus.PendingApproval;
                 qualityTask.AssignedQualityManagerId = qualityManagerId;
                 await _qualityTaskRepository.InsertAsync(qualityTask, autoSave: true);
             }
 
-            // Create QualityManagementIndicator for each new indicator
             foreach (var labIndicator in indicatorsToCreate)
             {
                 var qualityIndicator = new QualityManagementIndicator(
                     GuidGenerator.Create(),
                     qualityTask.Id,
                     labIndicator.Id
-                );
-                qualityIndicator.ApprovalStatus = QualityIndicatorApprovalStatus.PendingApproval;
+                )
+                {
+                    ApprovalStatus = QualityIndicatorApprovalStatus.Approved,
+                    ApprovalDate = now,
+                    ApprovedById = CurrentUser.Id
+                };
 
                 // Copy StandardId from LaboratoryTaskIndicator (ReferenceLimit not used - we use comparisonOperator + allowedLimit from LaboratoryTaskIndicator)
                 if (labIndicator.StandardId.HasValue)
@@ -1652,18 +1624,20 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
                 await _qualityIndicatorRepository.InsertAsync(qualityIndicator, autoSave: true);
             }
-
-            return qualityTask.Id;
         }
 
-        // Return existing task ID (if no new indicators were created)
-        if (existingTask != null)
+        if (qualityTask == null)
         {
-            return existingTask.Id;
+            return Guid.Empty;
         }
 
-        // Should not reach here, but return Guid.Empty as fallback
-        return Guid.Empty;
+        // Tính lại trạng thái task: Chờ phát hành / Phát hành 1 phần... (không còn Chờ QLCL duyệt)
+        if (indicatorsToCreate.Any() || indicatorsToResubmit.Any())
+        {
+            await QualityTaskStatusUpdater.UpdateTaskStatusAsync(qualityTask.Id);
+        }
+
+        return qualityTask.Id;
     }
 
     public async Task<ListResultDto<MethodLookupDto>> GetMethodsByIndicatorAsync(Guid? indicatorId)
@@ -2490,182 +2464,9 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         // Update TestRequest status if all tasks sent
         await TryUpdateTestRequestToPendingApprovalAsync(task.TestRequestId);
 
-        // Notify QLCL about submitted results (Case 1 & 2 QLCL)
-        await NotifyQualityManagerOnSendResultsAsync(task, selectedIndicators, input.QualityManagerId);
-
         // Reload task to ensure we return the latest data
         task = await _laboratoryTaskRepository.GetAsync(taskId);
         return await MapToDetailDtoAsync(task);
-    }
-
-    /// <summary>
-    /// Gửi thông báo cho QLCL khi QLKT gửi kết quả
-    /// </summary>
-    private async Task NotifyQualityManagerOnSendResultsAsync(
-        LaboratoryTask task,
-        List<LaboratoryTaskIndicator> sentIndicators,
-        Guid qualityManagerId)
-    {
-        var testRequest = await _testRequestRepository.GetAsync(task.TestRequestId);
-        var senderName = CurrentUser.Name ?? CurrentUser.UserName ?? "Quản lý kỹ thuật";
-        var indicatorCount = sentIndicators.Count;
-
-        string? sampleName = null;
-        string? indicatorName = null;
-        string? methodName = null;
-
-        // For single indicator, get details
-        if (indicatorCount == 1)
-        {
-            var indicator = sentIndicators.First();
-            var sampleIndicator = await _sampleIndicatorRepository.FindAsync(indicator.TestRequestSampleIndicatorId);
-            if (sampleIndicator != null)
-            {
-                var sample = await _sampleRepository.FindAsync(sampleIndicator.TestRequestSampleId);
-                var masterIndicator = await Snapshot.FindIncludingDeletedAsync<Indicator>(sampleIndicator.IndicatorId);
-                sampleName = sample?.SampleName;
-                indicatorName = MasterDataSnapshotService.Pick(sampleIndicator.IndicatorName, masterIndicator?.Name);
-            }
-            if (indicator.MethodId.HasValue)
-            {
-                var method = await Snapshot.FindIncludingDeletedAsync<TestMethod>(indicator.MethodId.Value);
-                methodName = MasterDataSnapshotService.Pick(indicator.MethodName, method?.Name);
-            }
-        }
-
-        // Get QualityManagementTask ID for navigation
-        var qualityTask = (await _qualityTaskRepository.GetListAsync(
-            t => t.TestRequestId == task.TestRequestId && t.TaskType == QualityTaskType.ResultApproval))
-            .FirstOrDefault();
-        var qualityTaskId = qualityTask?.Id ?? Guid.Empty;
-
-        await _notificationCreator.NotifyResultSubmittedToQualityManagerAsync(
-            qualityManagerId,
-            testRequest.ContractNumber ?? task.ContractNumber ?? "",
-            qualityTaskId,
-            senderName,
-            indicatorCount,
-            sampleName,
-            indicatorName,
-            methodName
-        );
-    }
-
-    /// <summary>
-    /// Gửi thông báo cho TẤT CẢ QLCL trong nhóm khi QLKT duyệt kết quả (auto send)
-    /// Chỉ cần 1 người trong nhóm QLCL duyệt/từ chối là xong
-    /// </summary>
-    private async Task NotifyAllQualityManagersOnApproveAsync(LaboratoryTask task, LaboratoryTaskIndicator indicator)
-    {
-        // Get all quality managers for this task
-        var qualityManagers = await GetQualityManagerIdsAsync(task);
-        if (!qualityManagers.Any())
-        {
-            return;
-        }
-
-        var testRequest = await _testRequestRepository.GetAsync(task.TestRequestId);
-        var senderName = CurrentUser.Name ?? CurrentUser.UserName ?? "Quản lý kỹ thuật";
-
-        // Get indicator details
-        string? sampleName = null;
-        string? indicatorName = null;
-        string? methodName = null;
-
-        var sampleIndicator = await _sampleIndicatorRepository.FindAsync(indicator.TestRequestSampleIndicatorId);
-        if (sampleIndicator != null)
-        {
-            var sample = await _sampleRepository.FindAsync(sampleIndicator.TestRequestSampleId);
-            var masterIndicator = await Snapshot.FindIncludingDeletedAsync<Indicator>(sampleIndicator.IndicatorId);
-            sampleName = sample?.SampleName;
-            indicatorName = MasterDataSnapshotService.Pick(sampleIndicator.IndicatorName, masterIndicator?.Name);
-        }
-        if (indicator.MethodId.HasValue)
-        {
-            var method = await Snapshot.FindIncludingDeletedAsync<TestMethod>(indicator.MethodId.Value);
-            methodName = MasterDataSnapshotService.Pick(indicator.MethodName, method?.Name);
-        }
-
-        // Get QualityManagementTask ID for navigation
-        var qualityTask = (await _qualityTaskRepository.GetListAsync(
-            t => t.TestRequestId == task.TestRequestId && t.TaskType == QualityTaskType.ResultApproval))
-            .FirstOrDefault();
-        var qualityTaskId = qualityTask?.Id ?? Guid.Empty;
-
-        // Notify all quality managers
-        foreach (var qualityManagerId in qualityManagers)
-        {
-            await _notificationCreator.NotifyResultSubmittedToQualityManagerAsync(
-                qualityManagerId,
-                testRequest.ContractNumber ?? task.ContractNumber ?? "",
-                qualityTaskId,
-                senderName,
-                1, // Single indicator
-                sampleName,
-                indicatorName,
-                methodName
-            );
-        }
-    }
-
-    /// <summary>
-    /// Gửi thông báo cho TẤT CẢ QLCL khi duyệt nhiều chỉ tiêu (bulk approve)
-    /// </summary>
-    private async Task NotifyAllQualityManagersOnBulkApproveAsync(LaboratoryTask task, List<LaboratoryTaskIndicator> indicators)
-    {
-        var qualityManagers = await GetQualityManagerIdsAsync(task);
-        if (!qualityManagers.Any())
-        {
-            return;
-        }
-
-        var testRequest = await _testRequestRepository.GetAsync(task.TestRequestId);
-        var senderName = CurrentUser.Name ?? CurrentUser.UserName ?? "Quản lý kỹ thuật";
-        var indicatorCount = indicators.Count;
-
-        string? sampleName = null;
-        string? indicatorName = null;
-        string? methodName = null;
-
-        // For single indicator, get details
-        if (indicatorCount == 1)
-        {
-            var indicator = indicators.First();
-            var sampleIndicator = await _sampleIndicatorRepository.FindAsync(indicator.TestRequestSampleIndicatorId);
-            if (sampleIndicator != null)
-            {
-                var sample = await _sampleRepository.FindAsync(sampleIndicator.TestRequestSampleId);
-                var masterIndicator = await Snapshot.FindIncludingDeletedAsync<Indicator>(sampleIndicator.IndicatorId);
-                sampleName = sample?.SampleName;
-                indicatorName = MasterDataSnapshotService.Pick(sampleIndicator.IndicatorName, masterIndicator?.Name);
-            }
-            if (indicator.MethodId.HasValue)
-            {
-                var method = await Snapshot.FindIncludingDeletedAsync<TestMethod>(indicator.MethodId.Value);
-                methodName = MasterDataSnapshotService.Pick(indicator.MethodName, method?.Name);
-            }
-        }
-
-        // Get QualityManagementTask ID for navigation
-        var qualityTask = (await _qualityTaskRepository.GetListAsync(
-            t => t.TestRequestId == task.TestRequestId && t.TaskType == QualityTaskType.ResultApproval))
-            .FirstOrDefault();
-        var qualityTaskId = qualityTask?.Id ?? Guid.Empty;
-
-        // Notify all quality managers
-        foreach (var qualityManagerId in qualityManagers)
-        {
-            await _notificationCreator.NotifyResultSubmittedToQualityManagerAsync(
-                qualityManagerId,
-                testRequest.ContractNumber ?? task.ContractNumber ?? "",
-                qualityTaskId,
-                senderName,
-                indicatorCount,
-                sampleName,
-                indicatorName,
-                methodName
-            );
-        }
     }
 
     /// <summary>

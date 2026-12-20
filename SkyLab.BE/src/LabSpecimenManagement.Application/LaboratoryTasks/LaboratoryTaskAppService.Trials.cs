@@ -422,15 +422,6 @@ public partial class LaboratoryTaskAppService
             await CreateQualityManagementTaskAsync(task, toQuality);
             await UpdateTaskStatusAsync(task);
             await TryUpdateTestRequestToPendingApprovalAsync(task.TestRequestId);
-
-            if (toQuality.Count == 1)
-            {
-                await NotifyAllQualityManagersOnApproveAsync(task, toQuality[0]);
-            }
-            else
-            {
-                await NotifyAllQualityManagersOnBulkApproveAsync(task, toQuality);
-            }
         }
         else
         {

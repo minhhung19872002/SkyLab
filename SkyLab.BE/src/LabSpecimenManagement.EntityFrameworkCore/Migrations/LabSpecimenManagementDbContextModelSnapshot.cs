@@ -3170,6 +3170,9 @@ namespace LabSpecimenManagement.Migrations
                     b.Property<Guid>("LaboratoryTaskIndicatorId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("LastPrintedDate")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<DateTime?>("PrintedDate")
                         .HasColumnType("timestamp without time zone");
 

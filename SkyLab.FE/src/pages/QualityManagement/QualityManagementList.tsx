@@ -133,7 +133,9 @@ const QualityManagementList: React.FC = () => {
   return (
     <div>
       {/* Statistics Cards - switch based on active tab */}
-      <div className="dashboard-stats-grid quality-stats-grid">
+      <div
+        className={`dashboard-stats-grid quality-stats-grid${activeTab === "reports" ? "" : " quality-stats-grid--3"}`}
+      >
         {(activeTab === "reports"
           ? [
               {
@@ -233,27 +235,7 @@ const QualityManagementList: React.FC = () => {
                   );
                 },
               },
-              {
-                title: "Chờ QLCL duyệt",
-                value: assignmentLogStats?.waitingQLCLApproval || 0,
-                iconBg: "purple",
-                icon: "shield-check",
-                valueColor: "#722ED1",
-                isActive:
-                  assignmentLogQlclStatuses?.includes(
-                    QLCLDisplayStatus.WaitingQLCLApproval,
-                  ) ?? false,
-                onClick: () => {
-                  const isActive = assignmentLogQlclStatuses?.includes(
-                    QLCLDisplayStatus.WaitingQLCLApproval,
-                  );
-                  assignmentLogFilterHandler?.(
-                    isActive
-                      ? undefined
-                      : [QLCLDisplayStatus.WaitingQLCLApproval],
-                  );
-                },
-              },
+              // "Chờ QLCL duyệt" đã bỏ: QLCL không còn duyệt (QLKT duyệt + gửi = tự đã duyệt)
               {
                 title: "Chờ phát hành",
                 value: assignmentLogStats?.waitingForPublishing || 0,

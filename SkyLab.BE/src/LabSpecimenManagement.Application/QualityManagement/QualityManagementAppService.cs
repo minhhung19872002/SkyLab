@@ -59,6 +59,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
     /// <summary>Snapshot master data cho chứng từ (đọc tên ưu tiên snapshot, tra master gồm cả bản ghi đã xóa mềm)</summary>
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
     private SampleResultPrintGuard PrintGuard => LazyServiceProvider.LazyGetRequiredService<SampleResultPrintGuard>();
+    private QualityTaskStatusUpdater TaskStatusUpdater => LazyServiceProvider.LazyGetRequiredService<QualityTaskStatusUpdater>();
 
     public QualityManagementAppService(
         IRepository<QualityManagementTask, Guid> taskRepository,
@@ -1142,6 +1143,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 && perLabDates.TryGetValue(labId, out var labDate) ? labDate : printDate;
         }
         indicator.IsPrinted = true;
+        indicator.LastPrintedDate = DateTime.Now;
         await _indicatorRepository.UpdateAsync(indicator);
 
         // Cập nhật task status dựa vào số chỉ tiêu đã in
@@ -1210,6 +1212,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     && perLabDates.TryGetValue(labId, out var labDate) ? labDate : printDate;
             }
             indicator.IsPrinted = true;
+            indicator.LastPrintedDate = DateTime.Now;
             await _indicatorRepository.UpdateAsync(indicator);
         }
 
@@ -1280,6 +1283,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     && perLabDates.TryGetValue(labId, out var labDate) ? labDate : printDate;
             }
             indicator.IsPrinted = true;
+            indicator.LastPrintedDate = DateTime.Now;
             await _indicatorRepository.UpdateAsync(indicator);
         }
 
@@ -1467,6 +1471,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 indicator.PrintedDate = perLabDates.TryGetValue(indLabId, out var labDate) ? labDate : printDate;
             }
             indicator.IsPrinted = true;
+            indicator.LastPrintedDate = DateTime.Now;
             await _indicatorRepository.UpdateAsync(indicator);
         }
 
@@ -2164,6 +2169,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             QualityResultSentDate = indicator.ResultSentDate,
             IsPrinted = indicator.IsPrinted,
             PrintedDate = indicator.PrintedDate,
+            LastPrintedDate = indicator.LastPrintedDate,
             ApprovedById = indicator.ApprovedById,
             ApprovedByName = approvedByName,
             Images = indicatorImages.OrderBy(x => x.CreationTime).Select(x => new IndicatorImageDto
@@ -2503,6 +2509,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     QualityResultSentDate = qualityIndicator?.ResultSentDate,
                     IsPrinted = qualityIndicator?.IsPrinted ?? false,
                     PrintedDate = qualityIndicator?.PrintedDate,
+                    LastPrintedDate = qualityIndicator?.LastPrintedDate,
                     ApprovedById = qualityIndicator?.ApprovedById,
                     ApprovedByName = approvedByName,
                     Images = labIndicator != null && indicatorImageMap.TryGetValue(labIndicator.Id, out var images)
@@ -2544,135 +2551,9 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
             .ToList();
     }
 
-    private async Task UpdateTaskStatusAsync(Guid taskId)
-    {
-        var task = await _taskRepository.GetAsync(taskId);
-        var allIndicators = await _indicatorRepository.GetListAsync(i => i.QualityManagementTaskId == taskId);
+    private Task UpdateTaskStatusAsync(Guid taskId) => TaskStatusUpdater.UpdateTaskStatusAsync(taskId);
 
-        if (!allIndicators.Any())
-        {
-            return;
-        }
-
-        // Filter out parent indicators with children - only count sub-indicators and standalone indicators
-        var indicators = await FilterQualityIndicatorsForStatusCalculationAsync(allIndicators);
-
-        if (!indicators.Any())
-        {
-            return;
-        }
-
-        var allApproved = indicators.All(i => i.ApprovalStatus == QualityIndicatorApprovalStatus.Approved);
-        var anyRejected = indicators.Any(i => i.ApprovalStatus == QualityIndicatorApprovalStatus.Rejected);
-        var anyPending = indicators.Any(i => i.ApprovalStatus == QualityIndicatorApprovalStatus.PendingApproval);
-
-        var previousStatus = task.Status;
-
-        if (allApproved)
-        {
-            // Tất cả APPROVED → tính theo số chỉ tiêu đã in (duyệt lại sau khi in không được kéo lùi về Chờ phát hành)
-            task.Status = await ResolvePublishStatusAsync(task, indicators);
-        }
-        else if (anyRejected && !anyPending)
-        {
-            task.Status = QualityManagementStatus.Rejected;
-        }
-        else if (anyPending)
-        {
-            task.Status = QualityManagementStatus.PendingApproval;
-        }
-
-        await _taskRepository.UpdateAsync(task);
-
-        // Update TestRequest approval info when all indicators become approved
-        if (allApproved && previousStatus != QualityManagementStatus.PendingPublish)
-        {
-            var testRequest = await _testRequestRepository.GetAsync(task.TestRequestId);
-
-            // Only update if not already set (to preserve first approval info)
-            if (!testRequest.ApprovedDate.HasValue)
-            {
-                var currentUserName = await _userNameProvider.GetUserNameAsync(CurrentUser.Id);
-
-                testRequest.ApprovedDate = DateTime.Now;
-                testRequest.ApprovedByUserId = CurrentUser.Id;
-                testRequest.ApprovedByUserName = currentUserName;
-                // Không cập nhật TestRequest.Status ở đây nữa - sẽ cập nhật khi QLCL giao BPGN
-                await _testRequestRepository.UpdateAsync(testRequest);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Cập nhật trạng thái task sau khi in kết quả
-    /// Đồng thời cập nhật TestRequest.Status = ReportPublished ngay khi có chỉ tiêu được in
-    /// </summary>
-    private async Task UpdateTaskStatusAfterPrintAsync(QualityManagementTask task)
-    {
-        var allIndicators = await _indicatorRepository.GetListAsync(i => i.QualityManagementTaskId == task.Id);
-
-        // Filter out parent indicators with children - only count sub-indicators and standalone indicators
-        var filteredIndicators = await FilterQualityIndicatorsForStatusCalculationAsync(allIndicators);
-
-        // Kiểm tra còn chỉ tiêu chờ phê duyệt không
-        var pendingApprovalIndicators = filteredIndicators.Where(i =>
-            i.ApprovalStatus == QualityIndicatorApprovalStatus.PendingApproval).ToList();
-
-        var approvedIndicators = filteredIndicators.Where(i =>
-            i.ApprovalStatus == QualityIndicatorApprovalStatus.Approved).ToList();
-
-        // ƯU TIÊN 1: Còn chỉ tiêu chờ phê duyệt -> giữ PendingApproval
-        if (pendingApprovalIndicators.Any())
-        {
-            // Nếu có chỉ tiêu đã được in nhưng vẫn còn chỉ tiêu chờ duyệt
-            // -> ưu tiên giữ status PendingApproval
-            task.Status = QualityManagementStatus.PendingApproval;
-            await _taskRepository.UpdateAsync(task);
-
-            // Vẫn cập nhật TestRequest nếu có chỉ tiêu đã được in
-            var printedCount = approvedIndicators.Count(i => i.IsPrinted);
-            if (printedCount > 0)
-            {
-                var testRequest = await _testRequestRepository.GetAsync(task.TestRequestId);
-                if (testRequest.Status != TestRequestStatus.ReportPublished)
-                {
-                    testRequest.Status = TestRequestStatus.ReportPublished;
-                    testRequest.ReportPublishedDate = DateTime.Now;
-                    testRequest.ReportPublishedByUserId = CurrentUser.Id;
-                    testRequest.ReportPublishedByUserName = await _userNameProvider.GetUserNameAsync(CurrentUser.Id);
-                    await _testRequestRepository.UpdateAsync(testRequest);
-                }
-            }
-            return;
-        }
-
-        // Không còn chỉ tiêu chờ duyệt -> tính status dựa vào số lượng đã in
-        if (!approvedIndicators.Any())
-        {
-            return;
-        }
-
-        if (!approvedIndicators.Any(i => i.IsPrinted))
-        {
-            // Chưa in gì - giữ PendingPublish
-            return;
-        }
-
-        task.Status = await ResolvePublishStatusAsync(task, approvedIndicators);
-
-        await _taskRepository.UpdateAsync(task);
-
-        // Cập nhật TestRequest.Status = ReportPublished ngay khi có chỉ tiêu được in
-        var testRequest2 = await _testRequestRepository.GetAsync(task.TestRequestId);
-        if (testRequest2.Status != TestRequestStatus.ReportPublished)
-        {
-            testRequest2.Status = TestRequestStatus.ReportPublished;
-            testRequest2.ReportPublishedDate = DateTime.Now;
-            testRequest2.ReportPublishedByUserId = CurrentUser.Id;
-            testRequest2.ReportPublishedByUserName = await _userNameProvider.GetUserNameAsync(CurrentUser.Id);
-            await _testRequestRepository.UpdateAsync(testRequest2);
-        }
-    }
+    private Task UpdateTaskStatusAfterPrintAsync(QualityManagementTask task) => TaskStatusUpdater.UpdateTaskStatusAfterPrintAsync(task);
 
     /// <summary>
     /// Xác nhận đã giao kết quả cho BPGN
@@ -2720,110 +2601,6 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     testRequest.Id);
             }
         }
-    }
-
-    /// <summary>
-    /// Lọc các QualityManagementIndicator để tính status.
-    /// Loại bỏ các parent indicators có children trong cùng task.
-    /// Chỉ tính status dựa trên sub-indicators và standalone indicators.
-    /// </summary>
-    private async Task<List<QualityManagementIndicator>> FilterQualityIndicatorsForStatusCalculationAsync(
-        List<QualityManagementIndicator> qualityIndicators)
-    {
-        if (!qualityIndicators.Any())
-        {
-            return qualityIndicators;
-        }
-
-        // Bước 1: Lấy tất cả LaboratoryTaskIndicator IDs
-        var labIndicatorIds = qualityIndicators.Select(qi => qi.LaboratoryTaskIndicatorId).Distinct().ToList();
-
-        // Bước 2: Query tất cả LaboratoryTaskIndicators một lần
-        var labIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
-            li => labIndicatorIds.Contains(li.Id));
-        var labIndicatorMap = labIndicators.ToDictionary(li => li.Id, li => li);
-
-        // Bước 3: Lấy tất cả TestRequestSampleIndicator IDs
-        var sampleIndicatorIds = labIndicators.Select(li => li.TestRequestSampleIndicatorId).Distinct().ToList();
-
-        // Bước 4: Query tất cả SampleIndicators một lần
-        var sampleIndicators = await _sampleIndicatorRepository.GetListAsync(
-            si => sampleIndicatorIds.Contains(si.Id));
-        var sampleIndicatorById = sampleIndicators.ToDictionary(si => si.Id);
-
-        // Bước 5: Lấy tất cả IndicatorIds
-        var indicatorIds = sampleIndicators.Select(si => si.IndicatorId).Distinct().ToList();
-
-        // Bước 6: Query tất cả Master Indicators một lần (gồm cả đã xóa mềm — giữ cấu trúc combo của phiếu cũ)
-        var indicatorMap = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(indicatorIds);
-
-        // Bước 7: Dòng (mẫu + chỉ tiêu + PP + nền mẫu) để ghép cha/con (cha/con chỉ xét trong cùng 1 mẫu)
-        var rows = new List<SubIndicatorParentMatcher.Row>();
-        foreach (var qi in qualityIndicators)
-        {
-            if (!labIndicatorMap.TryGetValue(qi.LaboratoryTaskIndicatorId, out var labInd)) continue;
-            if (!sampleIndicatorById.TryGetValue(labInd.TestRequestSampleIndicatorId, out var si)) continue;
-
-            rows.Add(new SubIndicatorParentMatcher.Row(
-                qi.Id,
-                si.TestRequestSampleId,
-                si.IndicatorId,
-                indicatorMap.GetValueOrDefault(si.IndicatorId)?.ParentIndicatorId,
-                labInd.MethodId,
-                si.SpecimenTypeId));
-        }
-
-        // Bước 8: Xác định các dòng cha có chỉ tiêu phụ trong cùng task
-        var parentRowIdsWithSubs = SubIndicatorParentMatcher.FindParentRowIdsWithSubs(rows);
-
-        // Bước 9: Loại bỏ các dòng cha có children; sub-indicator, standalone và dòng không tìm thấy mapping (edge case) giữ lại
-        return qualityIndicators.Where(qi => !parentRowIdsWithSubs.Contains(qi.Id)).ToList();
-    }
-
-    /// <summary>
-    /// Trạng thái phát hành khi tất cả chỉ tiêu đã duyệt: dựa vào số chỉ tiêu đã in
-    /// so với tổng chỉ tiêu thực tế của phiếu yêu cầu (không chỉ QM indicators)
-    /// </summary>
-    private async Task<QualityManagementStatus> ResolvePublishStatusAsync(
-        QualityManagementTask task, List<QualityManagementIndicator> approvedIndicators)
-    {
-        var printedCount = approvedIndicators.Count(i => i.IsPrinted);
-        if (printedCount == 0)
-        {
-            return QualityManagementStatus.PendingPublish;
-        }
-
-        var totalExpected = await GetTotalActiveSampleIndicatorCountAsync(task.TestRequestId);
-        return printedCount < totalExpected
-            ? QualityManagementStatus.PartialPublished
-            : QualityManagementStatus.FullyPublished;
-    }
-
-    private async Task<int> GetTotalActiveSampleIndicatorCountAsync(Guid testRequestId)
-    {
-        var samples = await _sampleRepository.GetListAsync(s => s.TestRequestId == testRequestId);
-        var sampleIds = samples.Select(s => s.Id).ToList();
-
-        if (!sampleIds.Any()) return 0;
-
-        var sampleIndicators = await _sampleIndicatorRepository.GetListAsync(
-            si => sampleIds.Contains(si.TestRequestSampleId));
-
-        // Gồm cả chỉ tiêu đã xóa mềm — giữ cấu trúc combo của phiếu cũ
-        var indicatorMap = await Snapshot.GetDictionaryIncludingDeletedAsync<Indicator>(
-            sampleIndicators.Select(si => si.IndicatorId));
-
-        var parentRowIds = SubIndicatorParentMatcher.FindParentRowIdsWithSubs(sampleIndicators
-            .Select(si => new SubIndicatorParentMatcher.Row(
-                si.Id,
-                si.TestRequestSampleId,
-                si.IndicatorId,
-                indicatorMap.GetValueOrDefault(si.IndicatorId)?.ParentIndicatorId,
-                si.TestMethodId,
-                si.SpecimenTypeId))
-            .ToList());
-
-        return sampleIndicators.Count(si => !parentRowIds.Contains(si.Id));
     }
 
     #endregion

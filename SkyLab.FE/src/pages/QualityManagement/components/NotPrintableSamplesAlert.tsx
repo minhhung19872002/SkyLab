@@ -2,11 +2,11 @@ import React from "react";
 import { Alert } from "antd";
 
 export interface NotPrintableSamplesAlertProps {
-  /** Mã các mẫu còn chỉ tiêu chưa được QLCL duyệt (đã bị ẩn khỏi danh sách in) */
+  /** Mã các mẫu còn chỉ tiêu chưa được QLKT duyệt (đã bị ẩn khỏi danh sách in) */
   sampleCodes?: string[];
 }
 
-/** Thông báo mẫu không thể in kết quả vì còn chỉ tiêu chưa được QLCL duyệt */
+/** Thông báo mẫu không thể in kết quả vì còn chỉ tiêu chưa được QLKT duyệt */
 const NotPrintableSamplesAlert: React.FC<NotPrintableSamplesAlertProps> = ({
   sampleCodes,
 }) => {
@@ -16,7 +16,7 @@ const NotPrintableSamplesAlert: React.FC<NotPrintableSamplesAlertProps> = ({
       type="warning"
       showIcon
       style={{ marginBottom: 16 }}
-      message={`Không thể in kết quả mẫu ${sampleCodes.join(", ")}: mẫu còn chỉ tiêu chưa được QLCL duyệt.`}
+      message={`Không thể in kết quả mẫu ${sampleCodes.join(", ")}: mẫu còn chỉ tiêu chưa được QLKT duyệt.`}
     />
   );
 };

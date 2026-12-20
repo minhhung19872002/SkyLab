@@ -23,13 +23,11 @@ const swatchStyle = (background: string): React.CSSProperties => ({
 const itemStyle: React.CSSProperties = { display: "inline-flex", alignItems: "center", maxWidth: "100%" };
 const textItemStyle: React.CSSProperties = { maxWidth: "100%" };
 
-export interface SampleLogColorLegendProps {
-  /** Trang có màu tím "Chờ QLCL duyệt" (QLCV, QLCL) */
-  showQlclPending?: boolean;
-}
-
-/** Chú thích ngữ nghĩa màu của bảng "Sổ nhận mẫu giao việc" (BA TIHE_3011). */
-export const SampleLogColorLegend: React.FC<SampleLogColorLegendProps> = ({ showQlclPending }) => (
+/**
+ * Chú thích ngữ nghĩa màu của bảng "Sổ nhận mẫu giao việc" (BA TIHE_3011).
+ * Màu tím "Chờ QLCL duyệt" đã bỏ: QLCL không còn duyệt kết quả.
+ */
+export const SampleLogColorLegend: React.FC = () => (
   <div
     style={{
       display: "flex",
@@ -54,12 +52,6 @@ export const SampleLogColorLegend: React.FC<SampleLogColorLegendProps> = ({ show
       <span style={swatchStyle("#FFF7E6")} />
       Chờ QLKT duyệt
     </span>
-    {showQlclPending && (
-      <span style={itemStyle}>
-        <span style={swatchStyle("#EFDBFF")} />
-        Chờ QLCL duyệt
-      </span>
-    )}
   </div>
 );
 

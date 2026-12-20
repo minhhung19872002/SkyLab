@@ -1,39 +1,15 @@
 ﻿import React from "react";
-import {
-  Table,
-  Tag,
-  Button,
-  Space,
-  Collapse,
-  Tooltip,
-  Checkbox,
-  Typography,
-  Card,
-} from "antd";
+import { Table, Tag, Space, Collapse, Typography, Card } from "antd";
 import StatusTag from "../../../components/common/StatusTag";
-import {
-  CheckOutlined,
-  CloseOutlined,
-  UndoOutlined,
-} from "../../../components/common/Icon";
 import type { ColumnsType } from "antd/es/table";
 import {
   formatDate,
   stripPTags,
   evaluatePassFail,
 } from "../../../utils/formatters";
-import {
-  QualityManagementIndicatorDto,
-  QualityIndicatorApprovalStatus,
-  QualityManagementStatus,
-  QLCLDisplayStatus,
-  QLCLDisplayStatusLabels,
-  QLCLDisplayStatusColors,
-} from "../../../types/qualityManagement";
+import { QualityManagementIndicatorDto } from "../../../types/qualityManagement";
 import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
 import { IndicatorName } from "../../../components/common";
-import { authService } from "../../../services/authService";
-import { PERMISSIONS } from "../../../constants/permissionMapping";
 import { useColumnResize } from "../../../hooks";
 import { INDICATOR_TABLE_COLUMN_WIDTHS } from "./constants";
 import {
@@ -44,21 +20,10 @@ import {
 const { Panel } = Collapse;
 const { Text } = Typography;
 
-interface IndicatorTableProps {
+// QLCL không còn duyệt kết quả (QLKT duyệt + gửi là tự động "đã duyệt") →
+// bảng chỉ để xem + lịch sử in, không còn checkbox / cột Thao tác / cột Trạng thái.
+export interface IndicatorTableProps {
   indicators: QualityManagementIndicatorDto[];
-  taskStatus: QualityManagementStatus;
-  onApprove: (indicatorId: string) => void;
-  onReject: (indicatorId: string) => void;
-  onReturnResult?: (indicatorId: string) => void;
-  onIndicatorUpdate: () => void;
-  // Bulk action selection props (for pending indicators)
-  selectedPendingIds: string[];
-  onPendingSelectChange: (ids: string[]) => void;
-  // Bulk action selection props (for approved indicators — "Trả lại KQ" hàng loạt)
-  selectedApprovedIds: string[];
-  onApprovedSelectChange: (ids: string[]) => void;
-  // Force disable all actions (e.g., when test request is cancelled)
-  forceDisableActions?: boolean;
 }
 
 // Group indicators by sample
@@ -150,39 +115,12 @@ const processIndicatorsWithHierarchy = (
   return result;
 };
 
-const IndicatorTable: React.FC<IndicatorTableProps> = ({
-  indicators,
-  taskStatus: _taskStatus,
-  onApprove,
-  onReject,
-  onReturnResult,
-  onIndicatorUpdate: _onIndicatorUpdate,
-  selectedPendingIds,
-  onPendingSelectChange,
-  selectedApprovedIds,
-  onApprovedSelectChange,
-  forceDisableActions = false,
-}) => {
+const IndicatorTable: React.FC<IndicatorTableProps> = ({ indicators }) => {
   const getReportStatusTag = (isPrinted: boolean) => (
     <StatusTag color={isPrinted ? "success" : "default"}>
       {isPrinted ? "Đã phát hành" : "Chưa phát hành"}
     </StatusTag>
   );
-
-  const getWorkflowStatusTag = (status: QLCLDisplayStatus) => (
-    <StatusTag color={QLCLDisplayStatusColors[status]}>
-      {QLCLDisplayStatusLabels[status]}
-    </StatusTag>
-  );
-
-  // Check permissions
-  const canApprove = authService.hasPermission(PERMISSIONS.TestResults.Approve);
-  const canReject = authService.hasPermission(PERMISSIONS.TestResults.Reject);
-
-  // Check if actions should be disabled based on task status and permissions
-  // Allow approving pending indicators even after ResultSent (for partial send scenarios)
-  // Also disable when test request is cancelled (forceDisableActions)
-  const actionsDisabled = forceDisableActions || (!canApprove && !canReject);
 
   const { tableComponents, withResize } = useColumnResize(
     INDICATOR_TABLE_COLUMN_WIDTHS,
@@ -207,177 +145,8 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
     return Object.values(groups);
   }, [indicators]);
 
-  // Handle select all PENDING in a sample group (for bulk approve/reject)
-  // Exclude parent indicators with children (they are auto-approved when sub-indicator is approved)
-  const handleSelectAllPendingInGroup = (
-    processedIndicators: ProcessedIndicator[],
-    checked: boolean,
-  ) => {
-    const pendingIds = processedIndicators
-      .filter(
-        (ind) =>
-          ind.approvalStatus ===
-            QualityIndicatorApprovalStatus.PendingApproval &&
-          ind.isInQualityScope &&
-          !ind._isParentWithChildren,
-      )
-      .map((ind) => ind.id);
-
-    if (checked) {
-      const newSelected = [...new Set([...selectedPendingIds, ...pendingIds])];
-      onPendingSelectChange(newSelected);
-    } else {
-      const newSelected = selectedPendingIds.filter(
-        (id) => !pendingIds.includes(id),
-      );
-      onPendingSelectChange(newSelected);
-    }
-  };
-
-  // Check if all pending indicators in group are selected
-  // Exclude parent indicators with children
-  const isAllPendingSelectedInGroup = (
-    processedIndicators: ProcessedIndicator[],
-  ): boolean => {
-    const pendingIds = processedIndicators
-      .filter(
-        (ind) =>
-          ind.approvalStatus ===
-            QualityIndicatorApprovalStatus.PendingApproval &&
-          ind.isInQualityScope &&
-          !ind._isParentWithChildren,
-      )
-      .map((ind) => ind.id);
-    if (pendingIds.length === 0) return false;
-    return pendingIds.every((id) => selectedPendingIds.includes(id));
-  };
-
-  // Generate columns based on whether group has pending/approved indicators
-  const getColumns = (
-    hasPendingIndicators: boolean,
-    hasApprovedIndicators = false,
-    processedIndicators: ProcessedIndicator[] = [],
-  ): ColumnsType<ProcessedIndicator> => {
+  const getColumns = (): ColumnsType<ProcessedIndicator> => {
     const cols: ColumnsType<ProcessedIndicator> = [];
-
-    // Show checkbox column for pending (bulk duyệt/từ chối) AND approved (bulk trả lại KQ)
-    if ((hasPendingIndicators || hasApprovedIndicators) && !actionsDisabled) {
-      cols.push(
-        withResize("checkbox", {
-          title: () => null,
-          dataIndex: "checkbox",
-          key: "checkbox",
-          width: 50,
-          render: (_, record) => {
-            // Chỉ tiêu phụ không có checkbox — chọn ở chỉ tiêu cha
-            if (record._parentRowId) return null;
-
-            if (record._isParentWithChildren) {
-              // Cha chỉ là dòng nhóm, KHÔNG đưa id cha vào selection:
-              // tick cha = chọn hết con chờ duyệt (ưu tiên), không có con chờ duyệt
-              // thì chọn hết con đã duyệt (để trả lại KQ). Số đếm vẫn tính theo con.
-              const children = processedIndicators.filter(
-                (ind) => ind._parentRowId === record.id && ind.isInQualityScope,
-              );
-              const pendingSubIds = children
-                .filter(
-                  (ind) =>
-                    ind.approvalStatus ===
-                    QualityIndicatorApprovalStatus.PendingApproval,
-                )
-                .map((ind) => ind.id);
-              const approvedSubIds = canReject
-                ? children
-                    .filter(
-                      (ind) =>
-                        ind.approvalStatus ===
-                        QualityIndicatorApprovalStatus.Approved,
-                    )
-                    .map((ind) => ind.id)
-                : [];
-
-              const usePending = pendingSubIds.length > 0;
-              const subIds = usePending ? pendingSubIds : approvedSubIds;
-              if (subIds.length === 0) return null;
-
-              const selected = usePending
-                ? selectedPendingIds
-                : selectedApprovedIds;
-              const onSelect = usePending
-                ? onPendingSelectChange
-                : onApprovedSelectChange;
-              const selectedCount = subIds.filter((id) =>
-                selected.includes(id),
-              ).length;
-
-              return (
-                <Checkbox
-                  checked={selectedCount === subIds.length}
-                  indeterminate={
-                    selectedCount > 0 && selectedCount < subIds.length
-                  }
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      onSelect([...new Set([...selected, ...subIds])]);
-                    } else {
-                      onSelect(selected.filter((id) => !subIds.includes(id)));
-                    }
-                  }}
-                />
-              );
-            }
-
-            const isPending =
-              record.approvalStatus ===
-                QualityIndicatorApprovalStatus.PendingApproval &&
-              record.isInQualityScope;
-            const isApproved =
-              record.approvalStatus ===
-                QualityIndicatorApprovalStatus.Approved &&
-              record.isInQualityScope;
-
-            if (isPending) {
-              return (
-                <Checkbox
-                  checked={selectedPendingIds.includes(record.id)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      onPendingSelectChange([...selectedPendingIds, record.id]);
-                    } else {
-                      onPendingSelectChange(
-                        selectedPendingIds.filter((id) => id !== record.id),
-                      );
-                    }
-                  }}
-                />
-              );
-            }
-
-            if (isApproved && canReject) {
-              return (
-                <Checkbox
-                  checked={selectedApprovedIds.includes(record.id)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      onApprovedSelectChange([
-                        ...selectedApprovedIds,
-                        record.id,
-                      ]);
-                    } else {
-                      onApprovedSelectChange(
-                        selectedApprovedIds.filter((id) => id !== record.id),
-                      );
-                    }
-                  }}
-                />
-              );
-            }
-
-            return null;
-          },
-        }),
-      );
-    }
 
     // Base columns
     cols.push(
@@ -470,24 +239,14 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           );
         },
       }),
-      withResize("resultSentDate", {
-        title: "Ngày gửi KQ",
-        dataIndex: "resultSentDate",
-        key: "resultSentDate",
-        width: 110,
-        render: (date: string, record) => {
+      withResize("lastPrintedDate", {
+        title: "Ngày in kết quả",
+        key: "lastPrintedDate",
+        width: 120,
+        render: (_, record) => {
           if (record._isParentWithChildren) return "-";
-          return formatDate(date);
-        },
-      }),
-      withResize("approvalDate", {
-        title: "Ngày duyệt",
-        dataIndex: "approvalDate",
-        key: "approvalDate",
-        width: 110,
-        render: (date: string, record) => {
-          if (record._isParentWithChildren) return "-";
-          return formatDate(date);
+          // Ngày in gần nhất; dữ liệu cũ chưa có thì lấy ngày in lần đầu; chưa in → "-"
+          return formatDate(record.lastPrintedDate ?? record.printedDate);
         },
       }),
       withResize("standardName", {
@@ -575,16 +334,6 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           return null;
         },
       }),
-      withResize("qlclDisplayStatus", {
-        title: "Trạng thái",
-        dataIndex: "qlclDisplayStatus",
-        key: "qlclDisplayStatus",
-        width: 150,
-        render: (status: QLCLDisplayStatus | undefined, record) => {
-          if (record._isParentWithChildren || status === undefined) return "-";
-          return getWorkflowStatusTag(status);
-        },
-      }),
       withResize("reportStatus", {
         title: "Trạng thái báo cáo",
         dataIndex: "isPrinted",
@@ -596,81 +345,6 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         },
       }),
     );
-
-    // Show actions column if there are pending or approved (for "Trả lại KQ") indicators
-    if ((hasPendingIndicators || hasApprovedIndicators) && !actionsDisabled) {
-      cols.push(
-        withResize("actions", {
-          title: "Thao tác",
-          key: "actions",
-          width: 180,
-          fixed: "right" as const,
-          align: "center" as const,
-          render: (_, record) => {
-            if (record._isParentWithChildren) {
-              return null;
-            }
-
-            const isPending =
-              record.approvalStatus ===
-                QualityIndicatorApprovalStatus.PendingApproval &&
-              record.isInQualityScope;
-
-            if (isPending) {
-              return (
-                <Space size="small">
-                  {canApprove && (
-                    <Tooltip title="Duyệt">
-                      <Button
-                        type="primary"
-                        size="small"
-                        icon={<CheckOutlined />}
-                        onClick={() => onApprove(record.id)}
-                      >
-                        Duyệt
-                      </Button>
-                    </Tooltip>
-                  )}
-                  {canReject && (
-                    <Tooltip title="Từ chối">
-                      <Button
-                        danger
-                        size="small"
-                        icon={<CloseOutlined />}
-                        onClick={() => onReject(record.id)}
-                      >
-                        Từ chối
-                      </Button>
-                    </Tooltip>
-                  )}
-                </Space>
-              );
-            }
-
-            const isApproved =
-              record.approvalStatus ===
-                QualityIndicatorApprovalStatus.Approved &&
-              record.isInQualityScope;
-
-            if (isApproved && canReject && onReturnResult) {
-              return (
-                <Tooltip title="Trả lại KQ">
-                  <Button
-                    size="small"
-                    icon={<UndoOutlined />}
-                    onClick={() => onReturnResult(record.id)}
-                  >
-                    Trả lại KQ
-                  </Button>
-                </Tooltip>
-              );
-            }
-
-            return null;
-          },
-        }),
-      );
-    }
 
     return cols;
   };
@@ -772,20 +446,14 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
             group.indicators,
           );
 
-          // Filter out parent indicators with children for counting
+          // Không đếm dòng cha có chỉ tiêu phụ (chỉ là dòng nhóm) — đếm theo con
           const activeIndicators = processedIndicators.filter(
             (ind) => !ind._isParentWithChildren,
           );
-          const approvedCount = activeIndicators.filter(
-            (ind) =>
-              ind.approvalStatus === QualityIndicatorApprovalStatus.Approved,
+          const printedCount = activeIndicators.filter(
+            (ind) => ind.isPrinted,
           ).length;
-          const pendingCount = activeIndicators.filter(
-            (ind) =>
-              ind.approvalStatus ===
-                QualityIndicatorApprovalStatus.PendingApproval &&
-              ind.isInQualityScope,
-          ).length;
+          const notPrintedCount = activeIndicators.length - printedCount;
 
           // Build sample display name
           const sampleDisplayName = group.sampleName
@@ -797,34 +465,17 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
               key={group.sampleId}
               header={
                 <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                  {/* Checkbox for pending indicators (bulk approve/reject) */}
-                  {pendingCount > 0 && !actionsDisabled && (
-                    <Tooltip title="Chọn tất cả chỉ tiêu chờ duyệt">
-                      <Checkbox
-                        checked={isAllPendingSelectedInGroup(
-                          processedIndicators,
-                        )}
-                        onChange={(e) =>
-                          handleSelectAllPendingInGroup(
-                            processedIndicators,
-                            e.target.checked,
-                          )
-                        }
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </Tooltip>
-                  )}
                   <Text strong>{sampleDisplayName}</Text>
                   {group.specimenTypeName && (
                     <Text type="secondary">({group.specimenTypeName})</Text>
                   )}
                   <Space size="small">
                     <Tag color="blue">{activeIndicators.length} chỉ tiêu</Tag>
-                    {approvedCount > 0 && (
-                      <Tag color="success">{approvedCount} đã duyệt</Tag>
+                    {printedCount > 0 && (
+                      <Tag color="success">{printedCount} đã phát hành</Tag>
                     )}
-                    {pendingCount > 0 && (
-                      <Tag color="warning">{pendingCount} chờ duyệt</Tag>
+                    {notPrintedCount > 0 && (
+                      <Tag>{notPrintedCount} chưa phát hành</Tag>
                     )}
                   </Space>
                 </div>
@@ -836,17 +487,13 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
                 bodyStyle={{ padding: 0 }}
               >
                 <Table
-                  columns={getColumns(
-                    pendingCount > 0,
-                    approvedCount > 0,
-                    processedIndicators,
-                  )}
+                  columns={getColumns()}
                   dataSource={processedIndicators}
                   rowKey="_rowKey"
                   rowClassName={getRowClassName}
                   pagination={false}
                   size="small"
-                  scroll={{ x: 1440 }}
+                  scroll={{ x: 1330 }}
                   components={tableComponents}
                 />
               </Card>

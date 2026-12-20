@@ -69,9 +69,14 @@ public class QualityManagementIndicator : Entity<Guid>, IMultiBranch
     public bool IsPrinted { get; set; }
 
     /// <summary>
-    /// Ngày in kết quả - Printed Date
+    /// Ngày in kết quả LẦN ĐẦU - Printed Date (in lên báo cáo, không đổi khi in lại)
     /// </summary>
     public DateTime? PrintedDate { get; set; }
+
+    /// <summary>
+    /// Ngày in kết quả GẦN NHẤT — cập nhật mỗi lần in (QLCL / Phiếu yêu cầu), hiển thị cột "Ngày in kết quả"
+    /// </summary>
+    public DateTime? LastPrintedDate { get; set; }
 
     /// <summary>
     /// Navigation property to QualityManagementTask

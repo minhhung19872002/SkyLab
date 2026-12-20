@@ -4295,14 +4295,15 @@ public partial class TestRequestAppService :
             PrintDate = printDate
         });
 
-        // Chỉ set PrintedDate lần đầu, per-lab
+        // Chỉ set PrintedDate lần đầu, per-lab; LastPrintedDate cập nhật mỗi lần in
         if (!indicator.PrintedDate.HasValue)
         {
             indicator.PrintedDate = indicatorLabMap.TryGetValue(indicatorId, out var labId)
                 && perLabDates.TryGetValue(labId, out var labDate) ? labDate : printDate;
-            indicator.IsPrinted = true;
-            await _qualityIndicatorRepository.UpdateAsync(indicator);
         }
+        indicator.IsPrinted = true;
+        indicator.LastPrintedDate = DateTime.Now;
+        await _qualityIndicatorRepository.UpdateAsync(indicator);
 
         // Update TestRequest status to PendingApproval if not already past that
         if (testRequest.Status == TestRequestStatus.InProgress)
@@ -4364,9 +4365,10 @@ public partial class TestRequestAppService :
             {
                 indicator.PrintedDate = indicatorLabMap.TryGetValue(indicator.Id, out var labId)
                     && perLabDates.TryGetValue(labId, out var labDate) ? labDate : printDate;
-                indicator.IsPrinted = true;
-                await _qualityIndicatorRepository.UpdateAsync(indicator);
             }
+            indicator.IsPrinted = true;
+            indicator.LastPrintedDate = DateTime.Now;
+            await _qualityIndicatorRepository.UpdateAsync(indicator);
         }
 
         // Update TestRequest status to PendingApproval if not already past that
@@ -4423,9 +4425,10 @@ public partial class TestRequestAppService :
             {
                 indicator.PrintedDate = indicatorLabMap.TryGetValue(indicator.Id, out var labId)
                     && perLabDates.TryGetValue(labId, out var labDate) ? labDate : printDate;
-                indicator.IsPrinted = true;
-                await _qualityIndicatorRepository.UpdateAsync(indicator);
             }
+            indicator.IsPrinted = true;
+            indicator.LastPrintedDate = DateTime.Now;
+            await _qualityIndicatorRepository.UpdateAsync(indicator);
         }
 
         if (testRequest.Status == TestRequestStatus.InProgress)
@@ -4642,9 +4645,10 @@ public partial class TestRequestAppService :
             {
                 var indLabId = indicatorToLabSample.TryGetValue(indicator.Id, out var mapping) ? mapping.LabId : Guid.Empty;
                 indicator.PrintedDate = perLabDates.TryGetValue(indLabId, out var labDate) ? labDate : printDate;
-                indicator.IsPrinted = true;
-                await _qualityIndicatorRepository.UpdateAsync(indicator);
             }
+            indicator.IsPrinted = true;
+            indicator.LastPrintedDate = DateTime.Now;
+            await _qualityIndicatorRepository.UpdateAsync(indicator);
         }
 
         // Update TestRequest status to PendingApproval if not already past that

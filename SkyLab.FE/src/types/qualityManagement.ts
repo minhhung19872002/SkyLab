@@ -213,7 +213,8 @@ export interface QualityManagementIndicatorDto {
   qualityResultSentDate?: string;  // DEPRECATED
   // Thông tin in kết quả
   isPrinted: boolean;
-  printedDate?: string;
+  printedDate?: string;  // Ngày in LẦN ĐẦU
+  lastPrintedDate?: string;  // Ngày in GẦN NHẤT (cột "Ngày in kết quả" ở chi tiết QLCL)
   approvedById?: string;
   approvedByName?: string;
   images?: IndicatorImageDto[];  // Hình ảnh chỉ tiêu (max 5)

@@ -61,9 +61,9 @@ export interface PrintModalProps {
   taskId: string;
   /** Id TestRequest - dùng để lấy "Số bản" cho cảnh báo số bản in */
   testRequestId?: string;
-  /** Chỉ tiêu của các mẫu đã được QLCL duyệt hết (mẫu chưa duyệt hết đã bị loại ở màn cha) */
+  /** Chỉ tiêu của các mẫu đã được QLKT duyệt hết (mẫu chưa duyệt hết đã bị loại ở màn cha) */
   indicators: QualityManagementIndicatorDto[];
-  /** Mã các mẫu bị ẩn vì còn chỉ tiêu chưa được QLCL duyệt */
+  /** Mã các mẫu bị ẩn vì còn chỉ tiêu chưa được QLKT duyệt */
   notPrintableSampleCodes?: string[];
   onCancel: () => void;
   onSuccess?: () => void;
@@ -918,7 +918,7 @@ const PrintModal: React.FC<PrintModalProps> = ({
         </div>
       ) : approvedIndicatorIds.length === 0 ? (
         <div style={{ textAlign: "center", padding: 40 }}>
-          <Text type="secondary">Không có mẫu nào được QLCL duyệt hết chỉ tiêu để in kết quả</Text>
+          <Text type="secondary">Không có mẫu nào được QLKT duyệt hết chỉ tiêu để in kết quả</Text>
         </div>
       ) : (
         <Row gutter={24}>

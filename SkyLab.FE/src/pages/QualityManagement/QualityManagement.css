@@ -35,6 +35,11 @@
   margin-bottom: 16px;
 }
 
+/* Tab Sổ nhận mẫu: 3 thẻ (đã bỏ "Chờ QLCL duyệt") */
+.quality-stats-grid.quality-stats-grid--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .quality-stats-grid .dashboard-stat-card {
   height: 100px;
   padding: 12px;

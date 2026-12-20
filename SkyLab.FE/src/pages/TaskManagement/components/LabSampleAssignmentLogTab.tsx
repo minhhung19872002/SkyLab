@@ -794,7 +794,7 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({ d
         </div>
       </div>
 
-      <SampleLogColorLegend showQlclPending />
+      <SampleLogColorLegend />
 
       {/* Table - pagination disabled because we do server-side contract pagination */}
       <Table<ProcessedLogItem>

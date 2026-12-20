@@ -16,7 +16,6 @@ public static class TechnicianCompetencyConsts
     public const int MaxFileIdLength = 64;
     public const int MaxItemNameLength = 1000;
     public const int MaxDetailLength = 500;
-    public const int MaxProfileFieldLength = 500;
 
     /// <summary>Tệp minh chứng: biên bản đánh giá, kết quả thử mẫu QC/PT... (PDF / Word / Excel).</summary>
     public static readonly string[] AllowedEvidenceExtensions = { ".pdf", ".doc", ".docx", ".xls", ".xlsx" };

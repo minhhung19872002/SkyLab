@@ -5084,8 +5084,7 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnName("CreatorId");
 
                     b.Property<string>("Experience")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<string>("ExtraProperties")
                         .IsRequired()
@@ -5101,12 +5100,10 @@ namespace LabSpecimenManagement.Migrations
                         .HasColumnName("LastModifierId");
 
                     b.Property<string>("Qualification")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Training")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");

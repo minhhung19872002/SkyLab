@@ -1,8 +1,9 @@
 import React from "react";
-import { Col, Input, Row, Typography } from "antd";
+import { Typography } from "antd";
 import type { TechnicianCompetencyProfileDto } from "../../../services/technicianCompetencyService";
+import RichTextEditor from "../../../components/common/RichTextEditor";
 import { AsyncButton } from "./AsyncButton";
-import { MAX_PROFILE_FIELD_LENGTH } from "./utils";
+import { isBlankHtml } from "./utils";
 
 const { Text } = Typography;
 
@@ -39,22 +40,28 @@ export const CompetencyProfileSection: React.FC<CompetencyProfileSectionProps> =
         </AsyncButton>
       )}
     </div>
-    <Row gutter={16}>
-      {FIELDS.map((f) => (
-        <Col xs={24} md={8} key={f.key}>
-          <div className="competency-field-label">{f.label}</div>
-          <Input.TextArea
-            value={profile[f.key] ?? ""}
-            onChange={(e) => onChange(f.key, e.target.value)}
-            placeholder={canManage ? f.placeholder : undefined}
-            maxLength={MAX_PROFILE_FIELD_LENGTH}
-            showCount={canManage}
-            autoSize={{ minRows: 2, maxRows: 6 }}
-            disabled={!canManage}
-          />
-        </Col>
-      ))}
-    </Row>
+    <div className={`competency-profile-fields${canManage ? "" : " readonly"}`}>
+      {FIELDS.map((f) => {
+        const value = profile[f.key] ?? "";
+        return (
+          <div className="competency-profile-field" key={f.key}>
+            <div className="competency-field-label">{f.label}</div>
+            {!canManage && isBlankHtml(value) ? (
+              <div className="competency-profile-empty">Chưa cập nhật</div>
+            ) : (
+              <RichTextEditor
+                value={value}
+                onChange={(html) => onChange(f.key, html)}
+                placeholder={f.placeholder}
+                disabled={!canManage}
+                showToolbar={canManage}
+                minHeight={canManage ? 96 : 0}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
   </div>
 );
 

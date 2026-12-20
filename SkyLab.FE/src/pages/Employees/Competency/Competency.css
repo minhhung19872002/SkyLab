@@ -53,6 +53,35 @@
   font-weight: 500;
 }
 
+/* ---------- Hồ sơ năng lực chung (rich text, xếp dọc) ---------- */
+.competency-profile-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-top: 4px;
+}
+
+.competency-profile-field .competency-field-label {
+  margin-bottom: 8px;
+}
+
+/* Chỉ xem: hiện nội dung đã định dạng, không viền xanh khi hover */
+.competency-profile-fields.readonly .rich-text-editor-wrapper .tiptap,
+.competency-profile-fields.readonly .rich-text-editor-wrapper:hover .tiptap {
+  background: #fafafa;
+  border-color: #f0f0f0;
+  padding: 8px 12px;
+  cursor: default;
+}
+
+.competency-profile-empty {
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  color: #8c8c8c;
+}
+
 .competency-required {
   color: #ff4d4f;
 }

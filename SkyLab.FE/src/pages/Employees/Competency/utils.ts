@@ -15,8 +15,25 @@ export const NO_EXPIRY_TEXT = "Không thời hạn";
 export const EVIDENCE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx";
 export const EVIDENCE_EXTENSIONS = [".pdf", ".doc", ".docx", ".xls", ".xlsx"];
 export const MAX_EVIDENCE_SIZE = 10 * 1024 * 1024;
-export const MAX_PROFILE_FIELD_LENGTH = 500;
 export const MAX_REASON_LENGTH = 500;
+
+// ---------- Hồ sơ năng lực chung (rich text, lưu HTML, không giới hạn độ dài) ----------
+
+/** HTML không có chữ nào (vd "<p></p>" khi xoá hết nội dung editor) → coi là rỗng */
+export const isBlankHtml = (html: string | null | undefined): boolean =>
+  !html || !html.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim();
+
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Dữ liệu cũ nhập dạng text thường → HTML (mỗi dòng 1 đoạn) để editor giữ xuống dòng */
+export const toEditorHtml = (value: string | null): string | null => {
+  if (isBlankHtml(value)) return null;
+  if (/<[a-z][^>]*>/i.test(value!)) return value;
+  return value!
+    .split(/\r?\n/)
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join("");
+};
 
 /** Thời hạn tính từ ngày đánh giá: 0 = Không thời hạn; null = người dùng tự chọn ngày hết hạn */
 export type ExpiryPreset = 0 | 12 | 24 | null;

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common;
 using LabSpecimenManagement.MasterData;
+using LabSpecimenManagement.ResultForms;
 using Microsoft.AspNetCore.Hosting;
 using Volo.Abp;
 using Volo.Abp.Application.Services;
@@ -263,9 +264,9 @@ public class TechnicianCompetencyAppService : ApplicationService, ITechnicianCom
         var isNew = profile == null;
         profile ??= new TechnicianCompetencyProfile(GuidGenerator.Create(), userId);
 
-        profile.Qualification = NormalizeProfileField(input.Qualification, "Trình độ chuyên môn");
-        profile.Experience = NormalizeProfileField(input.Experience, "Kinh nghiệm phòng thử nghiệm");
-        profile.Training = NormalizeProfileField(input.Training, "Đào tạo và chứng chỉ chính");
+        profile.Qualification = NormalizeProfileField(input.Qualification);
+        profile.Experience = NormalizeProfileField(input.Experience);
+        profile.Training = NormalizeProfileField(input.Training);
 
         if (isNew)
         {
@@ -544,16 +545,13 @@ public class TechnicianCompetencyAppService : ApplicationService, ITechnicianCom
         return (fileId.Trim(), name);
     }
 
-    private static string? NormalizeProfileField(string? value, string label)
+    /// <summary>Trường hồ sơ là HTML (rich text), không giới hạn độ dài. Không có chữ nào (vd "&lt;p&gt;&lt;/p&gt;") → null.</summary>
+    private static string? NormalizeProfileField(string? value)
     {
         var trimmed = value?.Trim();
-        if (string.IsNullOrEmpty(trimmed))
+        if (string.IsNullOrWhiteSpace(HtmlToOpenXmlConverter.ConvertHtmlToPlainText(trimmed)))
         {
             return null;
-        }
-        if (trimmed.Length > TechnicianCompetencyConsts.MaxProfileFieldLength)
-        {
-            throw new UserFriendlyException($"{label} tối đa {TechnicianCompetencyConsts.MaxProfileFieldLength} ký tự.");
         }
         return trimmed;
     }

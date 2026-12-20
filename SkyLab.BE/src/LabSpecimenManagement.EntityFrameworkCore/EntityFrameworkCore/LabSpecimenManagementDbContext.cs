@@ -744,9 +744,7 @@ public partial class LabSpecimenManagementDbContext :
             b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "TechnicianCompetencyProfiles", LabSpecimenManagementConsts.DbSchema);
             b.ConfigureByConvention();
 
-            b.Property(x => x.Qualification).HasMaxLength(TechnicianCompetencyConsts.MaxProfileFieldLength);
-            b.Property(x => x.Experience).HasMaxLength(TechnicianCompetencyConsts.MaxProfileFieldLength);
-            b.Property(x => x.Training).HasMaxLength(TechnicianCompetencyConsts.MaxProfileFieldLength);
+            // Qualification / Experience / Training lưu HTML (rich text), không giới hạn độ dài → cột text
 
             b.HasIndex(x => new { x.BranchId, x.UserId }).IsUnique().AreNullsDistinct(false);
         });

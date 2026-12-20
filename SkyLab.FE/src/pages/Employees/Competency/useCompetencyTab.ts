@@ -13,6 +13,8 @@ import { getApiErrorMessage } from "../../../utils/errorHandler";
 import { useEvaluationForm } from "./useEvaluationForm";
 import {
   NO_EXPIRY_TEXT,
+  isBlankHtml,
+  toEditorHtml,
   buildCatalogPanel,
   downloadBlob,
   itemKeyOf,
@@ -33,11 +35,19 @@ const sortRows = (rows: TechnicianCompetencyDto[]) =>
       a.testMethodName.localeCompare(b.testMethodName, "vi")
   );
 
+const normalizeProfileField = (v: string | null) => (isBlankHtml(v) ? null : v!.trim());
+
 const normalizeProfile = (p: TechnicianCompetencyProfileDto): TechnicianCompetencyProfileDto => ({
-  qualification: p.qualification?.trim() || null,
-  experience: p.experience?.trim() || null,
-  training: p.training?.trim() || null,
+  qualification: normalizeProfileField(p.qualification),
+  experience: normalizeProfileField(p.experience),
+  training: normalizeProfileField(p.training),
 });
+
+/** Hồ sơ từ API → HTML cho rich text editor (dữ liệu cũ dạng text thường) */
+const toEditorProfile = (p: TechnicianCompetencyProfileDto | null | undefined): TechnicianCompetencyProfileDto =>
+  p
+    ? { qualification: toEditorHtml(p.qualification), experience: toEditorHtml(p.experience), training: toEditorHtml(p.training) }
+    : EMPTY_PROFILE;
 
 /** State + handler cho tab Năng lực thử nghiệm (Container) */
 export const useCompetencyTab = (userId: string): CompetencyViewProps => {
@@ -56,8 +66,8 @@ export const useCompetencyTab = (userId: string): CompetencyViewProps => {
     try {
       const data = await technicianCompetencyService.getOverview(userId);
       if (seq !== requestSeq.current) return;
-      setOverview(data);
-      setProfileDraft(data.profile ?? EMPTY_PROFILE);
+      setOverview({ ...data, profile: toEditorProfile(data.profile) });
+      setProfileDraft(toEditorProfile(data.profile));
     } catch (err) {
       if (seq === requestSeq.current) message.error(getApiErrorMessage(err, "Không tải được năng lực thử nghiệm"));
     } finally {

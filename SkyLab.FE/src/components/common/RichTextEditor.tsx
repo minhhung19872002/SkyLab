@@ -125,6 +125,13 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
     }
   }, [value, editor]);
 
+  // `editable` ở useEditor chỉ đọc lúc khởi tạo → theo dõi `disabled` đổi về sau (vd quyền tải xong mới biết)
+  React.useEffect(() => {
+    if (editor && editor.isEditable === disabled) {
+      editor.setEditable(!disabled, false);
+    }
+  }, [disabled, editor]);
+
   if (!editor) {
     return null;
   }

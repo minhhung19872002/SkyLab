@@ -583,9 +583,17 @@ public class TechnicianCompetencyAppServiceTests : BranchScopedTestBase
         var profiles = GetRequiredService<IRepository<TechnicianCompetencyProfile, Guid>>();
         (await In(seed.BranchId, () => profiles.GetListAsync(p => p.UserId == user.Id))).Count.ShouldBe(1);
 
-        (await Should.ThrowAsync<UserFriendlyException>(() => In(seed.BranchId, () =>
-            _service.UpdateProfileAsync(user.Id, new UpdateTechnicianCompetencyProfileDto { Experience = new string('x', 501) }))))
-            .Message.ShouldContain("Kinh nghiệm phòng thử nghiệm");
+        // Rich text (HTML): không giới hạn độ dài; HTML rỗng (chỉ có thẻ / &nbsp;) → null
+        var longHtml = "<ul><li><p>" + new string('x', 2000) + "</p></li></ul>";
+        saved = await In(seed.BranchId, () => _service.UpdateProfileAsync(user.Id, new UpdateTechnicianCompetencyProfileDto
+        {
+            Qualification = "<p></p>",
+            Experience = longHtml,
+            Training = "<p>&nbsp; </p><p></p>",
+        }));
+        saved.Qualification.ShouldBeNull();
+        saved.Experience.ShouldBe(longHtml);
+        saved.Training.ShouldBeNull();
     }
 
     #endregion

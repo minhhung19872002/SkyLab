@@ -46,9 +46,10 @@ public static class PermissionGroupConfigs
         new PermissionGroupConfig("QuanLyChatLuong", "Quản lý báo cáo kết quả", new[]
         {
             (LabSpecimenManagementPermissions.TestResults.Review, "Xem kết quả đã duyệt kỹ thuật"),
-            (LabSpecimenManagementPermissions.TestResults.Approve, "Phê duyệt chất lượng"),
-            (LabSpecimenManagementPermissions.TestResults.Reject, "Trả hồ sơ chỉnh sửa"),
+            // "Phê duyệt chất lượng" (TestResults.Approve) + "Trả hồ sơ chỉnh sửa" (TestResults.Reject) đã ẩn:
+            // QLCL không còn bước duyệt (QLKT duyệt + gửi là xong).
             (LabSpecimenManagementPermissions.Reports.Create, "Tạo report"),
+            (LabSpecimenManagementPermissions.TestResults.Print, "In báo cáo"),
         }),
         new PermissionGroupConfig("QuanLyPhieuThu", "Quản lý phiếu thu", new[]
         {

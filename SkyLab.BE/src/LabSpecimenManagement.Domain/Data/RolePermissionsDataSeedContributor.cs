@@ -195,6 +195,7 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             LabSpecimenManagementPermissions.TestResults.Review,
             LabSpecimenManagementPermissions.TestResults.Approve,
             LabSpecimenManagementPermissions.TestResults.Reject,
+            LabSpecimenManagementPermissions.TestResults.Print,
 
             // Reports
             LabSpecimenManagementPermissions.Reports.Default,

@@ -36,6 +36,7 @@
     "Permission:TestResults.Review": "Review (Step 1)",
     "Permission:TestResults.Approve": "Approve (Step 2)",
     "Permission:TestResults.Reject": "Reject",
+    "Permission:TestResults.Print": "Print Results",
 
     "Permission:Reports": "Reports",
     "Permission:Reports.Create": "Create",

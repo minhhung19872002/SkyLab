@@ -1,4 +1,5 @@
 using LabSpecimenManagement.Common;
+using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.QualityManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -125,6 +126,7 @@ public class QualityManagementController : LabSpecimenManagementController
     /// Print single result (In KQ Đơn) - generates PDF and returns file name
     /// </summary>
     [HttpPost("{taskId}/print-single")]
+    [Authorize(LabSpecimenManagementPermissions.TestResults.Print)]
     public virtual Task<PrintResultOutputDto> PrintSingleResultAsync(Guid taskId, [FromBody] PrintSingleDto input)
     {
         return _qualityManagementAppService.PrintSingleResultAsync(taskId, input.IndicatorId, input.Note, input.TemplateName, input.VicePresidentId);
@@ -134,6 +136,7 @@ public class QualityManagementController : LabSpecimenManagementController
     /// Print mixed result (In KQ Hỗn hợp) - generates PDF and returns file name
     /// </summary>
     [HttpPost("{taskId}/print-mixed")]
+    [Authorize(LabSpecimenManagementPermissions.TestResults.Print)]
     public virtual Task<PrintResultOutputDto> PrintMixedResultAsync(Guid taskId, [FromBody] PrintMixedDto input)
     {
         return _qualityManagementAppService.PrintMixedResultAsync(taskId, input);
@@ -143,6 +146,7 @@ public class QualityManagementController : LabSpecimenManagementController
     /// Print mixed result per sample (mỗi mẫu = 1 file riêng)
     /// </summary>
     [HttpPost("{taskId}/print-mixed-per-sample")]
+    [Authorize(LabSpecimenManagementPermissions.TestResults.Print)]
     public virtual Task<PrintMultiResultOutputDto> PrintMixedPerSampleResultAsync(Guid taskId, [FromBody] PrintMixedDto input)
     {
         return _qualityManagementAppService.PrintMixedPerSampleResultAsync(taskId, input);
@@ -161,6 +165,7 @@ public class QualityManagementController : LabSpecimenManagementController
     /// Print multiple single results (In KQ Đơn batch) - generates (labs × templates) PDFs
     /// </summary>
     [HttpPost("{taskId}/print-multi-single")]
+    [Authorize(LabSpecimenManagementPermissions.TestResults.Print)]
     public virtual Task<PrintMultiResultOutputDto> PrintMultiSingleResultAsync(Guid taskId, [FromBody] PrintMultiSingleDto input)
     {
         return _qualityManagementAppService.PrintMultiSingleResultAsync(taskId, input);

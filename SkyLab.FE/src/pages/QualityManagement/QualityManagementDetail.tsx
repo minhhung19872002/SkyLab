@@ -40,6 +40,7 @@ import PrintMixedModal from "./components/PrintMixedModal";
 import { PATH_ROUTES } from "../../constants";
 import { authService } from "../../services/authService";
 import { ROLES } from "../../constants/roles";
+import { useActionPermission } from "../../hooks/useActionPermission";
 
 import "../../styles/ListCard.css";
 import "./QualityManagement.css";
@@ -50,6 +51,8 @@ const { Title, Text } = Typography;
 // Trang chi tiết chỉ còn xem + In kết quả, danh sách chỉ tiêu là lịch sử báo cáo đã xuất.
 const QualityManagementDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  // Quyền "In báo cáo" (TestResults.Print) — không có thì ẩn nút "In kết quả" ở header
+  const { canAll: canPrintResult } = useActionPermission("qualityManagement", "printResult");
   const navigate = useNavigate();
 
   // QLKT không được xem tên khách hàng (đảm bảo duyệt khách quan)
@@ -207,13 +210,15 @@ const QualityManagementDetail: React.FC = () => {
         }
         extra={
           <Space>
-            <Button
-              icon={<PrinterOutlined />}
-              onClick={handlePrintSingle}
-              disabled={!canPrint}
-            >
-              In kết quả
-            </Button>
+            {canPrintResult && (
+              <Button
+                icon={<PrinterOutlined />}
+                onClick={handlePrintSingle}
+                disabled={!canPrint}
+              >
+                In kết quả
+              </Button>
+            )}
             {/* "In KQ Hỗn hợp" đã ẩn — in gộp nhiều mẫu dùng template QT.10-BM02 */}
           </Space>
         }

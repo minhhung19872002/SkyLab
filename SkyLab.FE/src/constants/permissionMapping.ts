@@ -73,6 +73,7 @@ export const PERMISSIONS = {
     Review: `${P}.TestResults.Review`,
     Approve: `${P}.TestResults.Approve`,
     Reject: `${P}.TestResults.Reject`,
+    Print: `${P}.TestResults.Print`,
   },
 
   // Reports
@@ -343,7 +344,7 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   '/testing': [PERMISSIONS.Tests.Default],
 
   // Quality Management
-  '/quality-management': [PERMISSIONS.TestResults.Review, PERMISSIONS.TestResults.Approve],
+  '/quality-management': [PERMISSIONS.TestResults.Review],
 
   // Specimens
   '/specimens': [PERMISSIONS.Specimens.Default],
@@ -411,7 +412,7 @@ export const ROUTE_DETAIL_PERMISSION_MAP: Record<string, string[]> = {
   '/testing': [PERMISSIONS.Tests.Execute],
 
   // Quality Management detail
-  '/quality-management': [PERMISSIONS.TestResults.Review, PERMISSIONS.TestResults.Approve],
+  '/quality-management': [PERMISSIONS.TestResults.Review],
 
   // Role Management detail
   '/role-management': [PERMISSIONS.RoleManagement.Edit, PERMISSIONS.RoleManagement.ManagePermissions],
@@ -455,6 +456,7 @@ export const ACTION_PERMISSION_MAP = {
     cancel: PERMISSIONS.TestRequests.Delete,
     sendToAccounting: PERMISSIONS.TestRequests.Edit,
     printRequest: PERMISSIONS.TestRequests.Default,
+    printResult: PERMISSIONS.TestResults.Print,
   },
   tasks: {
     viewList: PERMISSIONS.LaboratoryTasks.Default,
@@ -477,6 +479,7 @@ export const ACTION_PERMISSION_MAP = {
     approveQuality: PERMISSIONS.TestResults.Approve,
     returnForEdit: PERMISSIONS.TestResults.Reject,
     createReport: PERMISSIONS.Reports.Create,
+    printResult: PERMISSIONS.TestResults.Print,
   },
   receipts: {
     view: PERMISSIONS.Receipts.View,
@@ -559,7 +562,7 @@ export const MENU_PERMISSION_MAP = {
   tasks: [PERMISSIONS.LaboratoryTasks.Default], // alias
   testManagement: [PERMISSIONS.Tests.Default], // menu key is 'testManagement'
   testing: [PERMISSIONS.Tests.Default], // alias
-  qualityManagement: [PERMISSIONS.TestResults.Review, PERMISSIONS.TestResults.Approve],
+  qualityManagement: [PERMISSIONS.TestResults.Review],
   specimens: [PERMISSIONS.Specimens.Default],
   specimenHistories: [PERMISSIONS.Specimens.Default],
   ncr: [PERMISSIONS.NCRs.Default],

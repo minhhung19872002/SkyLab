@@ -556,11 +556,14 @@ const TestRequestDetail: React.FC = () => {
     "cancel",
     "sendToAccounting",
     "printRequest",
+    "printResult",
   ]);
 
   // Check if user can print test request form (In phiếu XN)
   // Only admin or SampleReceiver can see this button
   const canPrintTestRequest = actionPermissions.printRequest?.canAll || false;
+  // Nút "In kết quả" ở header: cần quyền "In báo cáo" (TestResults.Print)
+  const canPrintResult = actionPermissions.printResult?.canAll || false;
 
   // Check các quyền khác
   const canEditRequest = actionPermissions.edit?.canAll || false;
@@ -613,6 +616,7 @@ const TestRequestDetail: React.FC = () => {
         onOpenPaymentConfirmation={handleOpenPaymentConfirmation}
         canPrint={canPrint}
         canPrintTestRequest={canPrintTestRequest}
+        canPrintResult={canPrintResult}
         // Permission flags theo Permission Matrix
         canEditRequest={canEditRequest}
         canSendSampleAction={canSendSampleAction}

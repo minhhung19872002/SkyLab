@@ -42,6 +42,7 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         testResultPermission.AddChild(LabSpecimenManagementPermissions.TestResults.Review, L("Permission:TestResults.Review"));
         testResultPermission.AddChild(LabSpecimenManagementPermissions.TestResults.Approve, L("Permission:TestResults.Approve"));
         testResultPermission.AddChild(LabSpecimenManagementPermissions.TestResults.Reject, L("Permission:TestResults.Reject"));
+        testResultPermission.AddChild(LabSpecimenManagementPermissions.TestResults.Print, L("Permission:TestResults.Print"));
 
         // Report Permissions
         var reportPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.Reports.Default, L("Permission:Reports"));

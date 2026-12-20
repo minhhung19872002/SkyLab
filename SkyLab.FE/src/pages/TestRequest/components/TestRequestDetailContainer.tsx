@@ -113,6 +113,8 @@ interface TestRequestDetailContainerProps {
   onOpenPaymentConfirmation?: () => void;
   canPrint: boolean;
   canPrintTestRequest: boolean;
+  /** Quyền "In báo cáo" (TestResults.Print) — không có thì ẩn nút "In kết quả" */
+  canPrintResult: boolean;
   // Permission flags theo Permission Matrix
   canEditRequest: boolean;
   canSendSampleAction: boolean;
@@ -203,6 +205,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
   onOpenPaymentConfirmation,
   canPrint,
   canPrintTestRequest,
+  canPrintResult,
   // Permission flags
   canEditRequest,
   canSendSampleAction,
@@ -498,12 +501,13 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
 
     // === 3. IN KẾT QUẢ (ưu tiên thấp hơn) ===
 
-    // In kết quả - hiển thị từ trạng thái PendingApproval trở đi
+    // In kết quả - hiển thị từ trạng thái PendingApproval trở đi, chỉ khi có quyền "In báo cáo"
     if (
-      data.status === TestRequestStatus.PendingApproval ||
-      data.status === TestRequestStatus.Approved ||
-      data.status === TestRequestStatus.ResultSent ||
-      data.status === TestRequestStatus.Completed
+      canPrintResult &&
+      (data.status === TestRequestStatus.PendingApproval ||
+        data.status === TestRequestStatus.Approved ||
+        data.status === TestRequestStatus.ResultSent ||
+        data.status === TestRequestStatus.Completed)
     ) {
       const printSingleButton = (
         <Button

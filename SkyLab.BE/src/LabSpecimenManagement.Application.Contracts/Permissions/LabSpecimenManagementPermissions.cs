@@ -49,6 +49,7 @@ public static class LabSpecimenManagementPermissions
         public const string Review = Default + ".Review";           // Trưởng phòng duyệt B1
         public const string Approve = Default + ".Approve";         // Giám đốc duyệt B2
         public const string Reject = Default + ".Reject";           // Quyền từ chối
+        public const string Print = Default + ".Print";             // In kết quả (QLCL + Phiếu yêu cầu)
     }
 
     // Report Permissions

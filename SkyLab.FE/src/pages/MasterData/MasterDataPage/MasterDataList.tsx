@@ -307,13 +307,29 @@ const MasterDataList: React.FC = () => {
             <Space>
               {/* Measure Units Tab */}
               {activeCategory === "measureUnits" && (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => measureUnitsRef.current?.handleCreate()}
-                >
-                  Thêm đơn vị tính
-                </Button>
+                <>
+                  <Button
+                    icon={<DownloadOutlined />}
+                    onClick={() =>
+                      measureUnitsRef.current?.handleDownloadTemplate()
+                    }
+                  >
+                    Tải template
+                  </Button>
+                  <Button
+                    icon={<UploadOutlined />}
+                    onClick={() => measureUnitsRef.current?.handleImport()}
+                  >
+                    Nhập danh sách
+                  </Button>
+                  <Button
+                    type="primary"
+                    icon={<PlusOutlined />}
+                    onClick={() => measureUnitsRef.current?.handleCreate()}
+                  >
+                    Thêm đơn vị tính
+                  </Button>
+                </>
               )}
 
               {/* Sample Conditions Tab */}

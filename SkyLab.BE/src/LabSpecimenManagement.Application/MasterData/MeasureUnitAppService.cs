@@ -20,8 +20,6 @@ namespace LabSpecimenManagement.MasterData;
 [RemoteService(IsEnabled = false)]
 public class MeasureUnitAppService : ApplicationService, IMeasureUnitAppService
 {
-    private const string CodePrefix = "DVT";
-
     private readonly IRepository<MeasureUnit, Guid> _repository;
     private readonly ICurrentBranch _currentBranch;
 
@@ -166,18 +164,9 @@ public class MeasureUnitAppService : ApplicationService, IMeasureUnitAppService
         {
             var query = await _repository.GetQueryableAsync();
             var codes = await AsyncExecuter.ToListAsync(
-                query.Where(x => x.Code.StartsWith(CodePrefix + "-")).Select(x => x.Code));
+                query.Where(x => x.Code.StartsWith(MeasureUnitCode.Prefix)).Select(x => x.Code));
 
-            var max = 0;
-            foreach (var code in codes)
-            {
-                if (int.TryParse(code.Substring(CodePrefix.Length + 1), out var number) && number > max)
-                {
-                    max = number;
-                }
-            }
-
-            return $"{CodePrefix}-{max + 1:D4}";
+            return MeasureUnitCode.Format(MeasureUnitCode.MaxNumber(codes) + 1);
         }
     }
 }

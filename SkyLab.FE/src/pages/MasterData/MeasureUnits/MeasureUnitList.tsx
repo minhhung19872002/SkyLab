@@ -1,8 +1,8 @@
 import { useMemo, useEffect, useRef, forwardRef, useImperativeHandle } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useMeasureUnitData, useMeasureUnitActions } from "./hooks";
-import { MeasureUnitTable, MeasureUnitModal } from "./components";
+import { useMeasureUnitData, useMeasureUnitActions, useMeasureUnitImport } from "./hooks";
+import { MeasureUnitTable, MeasureUnitModal, ImportMeasureUnitModal } from "./components";
 import { getMeasureUnitColumns } from "./constants";
 import { MeasureUnitTabProps, MeasureUnitActions } from "./types";
 import { measureUnitSchema, MeasureUnitFormData } from "./schemas";
@@ -35,6 +35,19 @@ const MeasureUnitList = forwardRef<MeasureUnitActions, MeasureUnitTabProps>(({ o
     handleModalCancel,
   } = useMeasureUnitActions({ fetchData, onDataChange });
 
+  const {
+    importModalOpen,
+    previewData,
+    fileList,
+    setFileList,
+    handleDownloadTemplate,
+    handleImport,
+    handlePreviewImport,
+    handleConfirmImport,
+    handleImportCancel,
+    handleImportReset,
+  } = useMeasureUnitImport({ fetchData, onDataChange });
+
   const form = useForm<MeasureUnitFormData>({
     resolver: yupResolver(measureUnitSchema) as any,
     defaultValues: { name: "", isActive: true },
@@ -47,6 +60,8 @@ const MeasureUnitList = forwardRef<MeasureUnitActions, MeasureUnitTabProps>(({ o
 
   useImperativeHandle(ref, () => ({
     handleCreate: () => handleCreate(form),
+    handleDownloadTemplate,
+    handleImport,
   }));
 
   return (
@@ -66,6 +81,17 @@ const MeasureUnitList = forwardRef<MeasureUnitActions, MeasureUnitTabProps>(({ o
         form={form}
         onOk={(data) => handleModalOk(data, form)}
         onCancel={() => handleModalCancel(form)}
+      />
+
+      <ImportMeasureUnitModal
+        open={importModalOpen}
+        fileList={fileList}
+        previewData={previewData}
+        onFileListChange={setFileList}
+        onPreview={handlePreviewImport}
+        onConfirm={handleConfirmImport}
+        onCancel={handleImportCancel}
+        onReset={handleImportReset}
       />
     </>
   );

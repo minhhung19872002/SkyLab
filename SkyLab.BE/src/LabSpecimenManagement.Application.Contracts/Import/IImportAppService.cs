@@ -290,6 +290,27 @@ public interface IImportAppService : IApplicationService
 
     #endregion
 
+    #region MeasureUnit Import
+
+    /// <summary>
+    /// Template import Đơn vị tính: 1 cột Tên đơn vị tính, đổ sẵn ĐVT đang có của chi nhánh
+    /// </summary>
+    Task<byte[]> GetMeasureUnitTemplateAsync();
+
+    /// <summary>
+    /// Xem trước import Đơn vị tính (không ghi). Chỉ thêm mới: trùng ĐVT đã có / trùng trong file → lỗi
+    /// </summary>
+    [DisableValidation]
+    Task<MeasureUnitImportPreviewDto> PreviewMeasureUnitsAsync(byte[] fileBytes);
+
+    /// <summary>
+    /// Import Đơn vị tính từ Excel (mã DVT-XXXX tự sinh). Có dòng lỗi thì không ghi gì
+    /// </summary>
+    [DisableValidation]
+    Task<ImportResultDto> ImportMeasureUnitsAsync(byte[] fileBytes);
+
+    #endregion
+
     #region Note Import
 
     /// <summary>

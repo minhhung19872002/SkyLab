@@ -597,6 +597,49 @@ public class ImportController : LabSpecimenManagementController
 
     #endregion
 
+    #region MeasureUnit Import
+
+    /// <summary>
+    /// Template import Đơn vị tính: 1 cột Tên đơn vị tính, đổ sẵn ĐVT đang có của chi nhánh
+    /// </summary>
+    [HttpGet("measure-units/template")]
+    [Authorize(LabSpecimenManagementPermissions.MasterData.Default)]
+    public virtual async Task<IActionResult> GetMeasureUnitTemplateAsync()
+    {
+        var bytes = await _importAppService.GetMeasureUnitTemplateAsync();
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Don_Vi_Tinh.xlsx");
+    }
+
+    /// <summary>
+    /// Xem trước import Đơn vị tính (không ghi). Chỉ thêm mới: trùng ĐVT đã có / trùng trong file → lỗi
+    /// </summary>
+    [HttpPost("measure-units/preview")]
+    [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
+    [DisableValidation]
+    public virtual async Task<MeasureUnitImportPreviewDto> PreviewMeasureUnitsAsync(IFormFile file)
+    {
+        ValidateFile(file);
+        using var memoryStream = new System.IO.MemoryStream();
+        await file.CopyToAsync(memoryStream);
+        return await _importAppService.PreviewMeasureUnitsAsync(memoryStream.ToArray());
+    }
+
+    /// <summary>
+    /// Import Đơn vị tính từ Excel (mã DVT-XXXX tự sinh). Có dòng lỗi thì không ghi gì
+    /// </summary>
+    [HttpPost("measure-units")]
+    [Authorize(LabSpecimenManagementPermissions.MasterData.Create)]
+    [DisableValidation]
+    public virtual async Task<ImportResultDto> ImportMeasureUnitsAsync(IFormFile file)
+    {
+        ValidateFile(file);
+        using var memoryStream = new System.IO.MemoryStream();
+        await file.CopyToAsync(memoryStream);
+        return await _importAppService.ImportMeasureUnitsAsync(memoryStream.ToArray());
+    }
+
+    #endregion
+
     #region Note Import
 
     /// <summary>

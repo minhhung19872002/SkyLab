@@ -76,11 +76,18 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
         _dataFilter = dataFilter;
     }
 
+    /// <summary>Phiếu thử nghiệm, đã bỏ phiếu bị hủy — báo cáo phòng Lab không tính phiếu hủy (trừ Sổ nhận mẫu).</summary>
+    private async Task<IQueryable<TestRequest>> GetActiveTestRequestQueryAsync()
+    {
+        return (await _testRequestRepository.GetQueryableAsync())
+            .Where(r => r.Status != TestRequestStatus.Cancelled);
+    }
+
     public async Task<LabReportDataDto> GetLabReportDataAsync(Guid labId, DateTime fromDate, DateTime toDate)
     {
         var toDateExclusive = toDate.Date.AddDays(1);
 
-        var trQuery = await _testRequestRepository.GetQueryableAsync();
+        var trQuery = await GetActiveTestRequestQueryAsync();
         var trsQuery = await _sampleRepository.GetQueryableAsync();
         var ltiQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
         var ltQuery = await _laboratoryTaskRepository.GetQueryableAsync();
@@ -97,7 +104,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
             .GroupBy(x => x.CreationTime.Date)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        // Dữ liệu lab-specific: chỉ tiêu không bị từ chối, theo lab
+        // Dữ liệu lab-specific: chỉ tiêu không bị từ chối KQ / hủy (KH hủy, Từ chối TN), theo lab
         var labQuery = from lti in ltiQuery
                        join lt in ltQuery on lti.LaboratoryTaskId equals lt.Id
                        join trsi in trsiQuery on lti.TestRequestSampleIndicatorId equals trsi.Id
@@ -106,6 +113,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                        where lt.LaboratoryId == labId
                            && tr.CreationTime >= fromDate && tr.CreationTime < toDateExclusive
                            && lti.ApprovalStatus != IndicatorApprovalStatus.Rejected
+                           && !ReportExclusion.CancelledIndicatorStatuses.Contains(lti.ApprovalStatus)
                        select new
                        {
                            LtiId = lti.Id,
@@ -190,6 +198,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                                      where lt.LaboratoryId == labId
                                          && tr.CreationTime >= fromDate && tr.CreationTime < toDateExclusive
                                          && lti.ApprovalStatus != IndicatorApprovalStatus.Rejected
+                                         && !ReportExclusion.CancelledIndicatorStatuses.Contains(lti.ApprovalStatus)
                                      select new
                                      {
                                          // Snapshot tên chỉ tiêu trên phiếu, thiếu mới lấy master
@@ -244,7 +253,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
 
     public async Task<LabContractDetailDto> GetLabContractDetailAsync(Guid testRequestId, Guid labId)
     {
-        var trQuery = await _testRequestRepository.GetQueryableAsync();
+        var trQuery = await GetActiveTestRequestQueryAsync();
         var trsQuery = await _sampleRepository.GetQueryableAsync();
         var ltiQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
         var ltQuery = await _laboratoryTaskRepository.GetQueryableAsync();
@@ -258,6 +267,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                     where lt.LaboratoryId == labId
                         && tr.Id == testRequestId
                         && lti.ApprovalStatus != IndicatorApprovalStatus.Rejected
+                        && !ReportExclusion.CancelledIndicatorStatuses.Contains(lti.ApprovalStatus)
                     select new
                     {
                         tr.RequestNumber,
@@ -299,7 +309,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
     {
         var toDateExclusive = toDate.Date.AddDays(1);
 
-        var trQuery = await _testRequestRepository.GetQueryableAsync();
+        var trQuery = await GetActiveTestRequestQueryAsync();
         var trsQuery = await _sampleRepository.GetQueryableAsync();
         var ltiQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
         var ltQuery = await _laboratoryTaskRepository.GetQueryableAsync();
@@ -313,6 +323,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                        where lt.LaboratoryId == labId
                            && tr.CreationTime >= fromDate && tr.CreationTime < toDateExclusive
                            && lti.ApprovalStatus != IndicatorApprovalStatus.Rejected
+                           && !ReportExclusion.CancelledIndicatorStatuses.Contains(lti.ApprovalStatus)
                        select new
                        {
                            TrId = tr.Id,
@@ -409,7 +420,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
     {
         var toDateExclusive = toDate.Date.AddDays(1);
 
-        var trQuery = await _testRequestRepository.GetQueryableAsync();
+        var trQuery = await GetActiveTestRequestQueryAsync();
         var trsQuery = await _sampleRepository.GetQueryableAsync();
         var ltiQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
         var ltQuery = await _laboratoryTaskRepository.GetQueryableAsync();
@@ -421,7 +432,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
         var siQuery = await _standardIndicatorRepository.GetQueryableAsync();
         var qmiQuery = await _qualityManagementIndicatorRepository.GetQueryableAsync();
 
-        // Main flat query — tất cả LTI của lab trong kỳ (không lọc ApprovalStatus)
+        // Main flat query — LTI của lab trong kỳ, bỏ chỉ tiêu bị hủy (KH hủy / Từ chối TN)
         var rawQuery = from lti in ltiQuery
                        join lt in ltQuery on lti.LaboratoryTaskId equals lt.Id
                        join trsi in trsiQuery on lti.TestRequestSampleIndicatorId equals trsi.Id
@@ -435,6 +446,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                        from st in stGroup.DefaultIfEmpty()
                        where lt.LaboratoryId == labId
                            && tr.CreationTime >= fromDate && tr.CreationTime < toDateExclusive
+                           && !ReportExclusion.CancelledIndicatorStatuses.Contains(lti.ApprovalStatus)
                        select new
                        {
                            LtiId = lti.Id,
@@ -442,8 +454,6 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                            LtiStandardId = lti.StandardId,
                            LtiStandardName = lti.StandardName,
                            LtiMethodId = lti.MethodId,
-                           LtiApprovalStatus = lti.ApprovalStatus,
-                           LtiCustomerConfirmationDate = lti.CustomerConfirmationDate,
                            TrsId = trs.Id,
                            TrsSampleName = trs.SampleName,
                            TrsSampleCode = trs.SampleCode,
@@ -604,10 +614,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                 KetQua = x.LtiResult ?? "",
                 TrangThai = GetResultStatus(x.LtiResult, si),
                 SoHopDong = (x.TrContractNumber ?? x.TrRequestNumber)?.Trim(),
-                // Cùng quy tắc TotalCost của phiếu: chỉ tiêu KH hủy / từ chối TN đã xác nhận không tính tiền
-                DonGia = LaboratoryTaskIndicator.IsExcludedFromCost(x.LtiApprovalStatus, x.LtiCustomerConfirmationDate)
-                    ? 0m
-                    : x.TrsiUnitPrice,
+                DonGia = x.TrsiUnitPrice,
                 SoMau = countedSampleIds.Add(x.TrsId) ? 1 : 0,
             };
         }).ToList();
@@ -1104,6 +1111,7 @@ public class LabReportAppService : ApplicationService, ILabReportAppService
                     where s.IsDeleted  == false
                        && tr.IsDeleted == false
                        && tr.Status    != TestRequestStatus.Cancelled
+                       && (li == null || !ReportExclusion.CancelledIndicatorStatuses.Contains(li.ApprovalStatus))
                        && tr.RequestDate >= fromDate
                        && tr.RequestDate <  toDateExclusive
                     orderby tr.ContractDate descending, tr.ContractNumber, s.Id,

@@ -24,9 +24,22 @@ public class MeasureUnitCatalog_Tests
     [InlineData(" m3 ")]
     [InlineData("m<sup>3</sup>")]
     [InlineData("<p>M<sup>3</sup></p>")]
+    // Ký tự chỉ số Unicode gõ / dán sẵn = chỉ số có định dạng
+    [InlineData("m³")]
+    [InlineData("M³")]
+    [InlineData("m&#179;")]
     public void Find_Matches_Formatted_Unit_By_Exact_Format_Or_By_Plain_Text(string input)
     {
         Catalog().Find(input).ShouldBe(M3);
+    }
+
+    [Theory]
+    [InlineData("mm H₂O")]
+    [InlineData("mm H2O")]
+    [InlineData("mm H<sub>2</sub>O")]
+    public void Find_Matches_Unicode_Subscript(string input)
+    {
+        Catalog().Find(input).ShouldBe(H2O);
     }
 
     [Theory]
@@ -34,11 +47,13 @@ public class MeasureUnitCatalog_Tests
     [InlineData("<sup>m3</sup>")]
     [InlineData("mg/<sup>kg</sup>")]
     [InlineData("L<sup>ít</sup>")]
-    [InlineData("m³")]
+    // Unicode đúng chữ nhưng sai loại chỉ số
+    [InlineData("m₃")]
+    [InlineData("mm H²O")]
     [InlineData("")]
     [InlineData("<p></p>")]
     [InlineData(null)]
-    public void Find_Rejects_Different_Format_Unicode_Superscript_And_Blank(string? input)
+    public void Find_Rejects_Different_Format_And_Blank(string? input)
     {
         Catalog().Find(input).ShouldBeNull();
     }
@@ -162,6 +177,18 @@ public class MeasureUnitCatalog_Tests
         // Đang lưu "m3" cũ, chọn "m³" trong danh mục → đổi sang bản có định dạng
         catalog.ResolveTaskUnit("m<sup>3</sup>", "m3", null).ShouldBe("m<sup>3</sup>");
         catalog.ResolveTaskUnit("<1 & >0", null, null).ShouldBe("&lt;1 &amp; &gt;0");
+        // Dán ký tự Unicode → lưu bản định dạng của danh mục
+        catalog.ResolveTaskUnit("m³", "mg/kg", null).ShouldBe("m<sup>3</sup>");
+        catalog.ResolveTaskUnit("mm H₂O", null, null).ShouldBe("mm H<sub>2</sub>O");
+    }
+
+    [Fact]
+    public void ResolveTaskUnit_Keeps_Stored_Unicode_Snapshot_When_Unchanged()
+    {
+        // Dữ liệu cũ lưu "m³" Unicode, gửi lại đúng ĐVT đó (dạng nào cũng vậy) → giữ nguyên
+        var catalog = Catalog();
+        catalog.ResolveTaskUnit("m<sup>3</sup>", "m³", null).ShouldBe("m³");
+        catalog.ResolveTaskUnit("m³", "m³", null).ShouldBe("m³");
     }
 
     [Fact]

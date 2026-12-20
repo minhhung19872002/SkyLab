@@ -142,6 +142,26 @@ public static class MeasureUnitText
 
     private readonly record struct ScriptChar(char Char, Script Script);
 
+    /// <summary>
+    /// Ký tự chỉ số Unicode gõ / dán sẵn (m³, H₂O, cm⁻¹) → chữ thường + định dạng &lt;sup&gt; / &lt;sub&gt;,
+    /// để "m³" Unicode trùng với "m&lt;sup&gt;3&lt;/sup&gt;" và khớp "m3" khi so bỏ định dạng.
+    /// </summary>
+    private static readonly Dictionary<char, ScriptChar> UnicodeScriptChars = BuildUnicodeScriptChars();
+
+    private static Dictionary<char, ScriptChar> BuildUnicodeScriptChars()
+    {
+        const string normal = "0123456789+-=()";
+        const string sup = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾";
+        const string sub = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎";
+        var map = new Dictionary<char, ScriptChar>();
+        for (var i = 0; i < normal.Length; i++)
+        {
+            map[sup[i]] = new ScriptChar(normal[i], Script.Sup);
+            map[sub[i]] = new ScriptChar(normal[i], Script.Sub);
+        }
+        return map;
+    }
+
     /// <summary>Tách HTML thành từng ký tự kèm loại chỉ số, đã chuẩn hoá khoảng trắng.</summary>
     private static List<ScriptChar> ToScriptChars(string? value)
     {
@@ -164,6 +184,11 @@ public static class MeasureUnitText
             var script = Current();
             foreach (var ch in decoded)
             {
+                if (UnicodeScriptChars.TryGetValue(ch, out var mapped))
+                {
+                    raw.Add(mapped);
+                    continue;
+                }
                 raw.Add(new ScriptChar(char.IsWhiteSpace(ch) ? ' ' : ch, script));
             }
         }

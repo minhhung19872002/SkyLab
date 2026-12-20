@@ -23,7 +23,7 @@ public sealed record MeasureUnitValue(string Name, string? FormattedName)
     /// mà không cập nhật bản định dạng) → chữ thường đã thoát HTML.
     /// </summary>
     public string Html => MeasureUnitText.IsBlankHtml(FormattedName)
-                          || MeasureUnitText.TextKey(FormattedName) != MeasureUnitText.Key(Name)
+                          || MeasureUnitText.TextKey(FormattedName) != MeasureUnitText.TextKey(MeasureUnitText.ToHtml(Name))
         ? MeasureUnitText.ToHtml(Name)
         : FormattedName!;
 

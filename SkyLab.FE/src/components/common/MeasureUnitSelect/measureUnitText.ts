@@ -55,9 +55,10 @@ export const findCatalogUnit = <T extends { name: string }>(units: T[], value?: 
   return htmlKey ? units.find((unit) => unitKey(unit.name) === htmlKey) : undefined;
 };
 
-/** Chữ để tìm kiếm: bỏ dấu tiếng Việt, chữ thường */
+/** Chữ để tìm kiếm: bỏ dấu tiếng Việt, chữ thường, chỉ số Unicode → chữ số thường (gõ "m³" ra "m3") */
 export const foldUnitSearch = (value?: string | null): string =>
-  cleanUnit(value)
+  Array.from(cleanUnit(value), (ch) => UNICODE_SCRIPT_CHARS.get(ch)?.ch ?? ch)
+    .join("")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -87,6 +88,22 @@ interface ScriptChar {
   script: UnitScript;
 }
 
+/**
+ * Ký tự chỉ số Unicode gõ / dán sẵn (m³, H₂O, cm⁻¹) → chữ thường + định dạng sup / sub — giống BE
+ * UnicodeScriptChars: "m³" Unicode trùng "m<sup>3</sup>", khớp "m3" khi so bỏ định dạng.
+ */
+const UNICODE_SCRIPT_CHARS: ReadonlyMap<string, ScriptChar> = (() => {
+  const normal = "0123456789+-=()";
+  const sup = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾";
+  const sub = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎";
+  const map = new Map<string, ScriptChar>();
+  for (let i = 0; i < normal.length; i++) {
+    map.set(sup[i], { ch: normal[i], script: "sup" });
+    map.set(sub[i], { ch: normal[i], script: "sub" });
+  }
+  return map;
+})();
+
 const toScriptChars = (value?: string | null): ScriptChar[] => {
   const raw: ScriptChar[] = [];
   if (!value) return raw;
@@ -100,6 +117,11 @@ const toScriptChars = (value?: string | null): ScriptChar[] => {
     const decoded = decodeEntities(text).normalize("NFC");
     for (let i = 0; i < decoded.length; i++) {
       const ch = decoded[i];
+      const mapped = UNICODE_SCRIPT_CHARS.get(ch);
+      if (mapped) {
+        raw.push(mapped);
+        continue;
+      }
       raw.push({ ch: UNIT_SPACE_PATTERN.test(ch) ? " " : ch, script });
     }
   };
@@ -212,9 +234,10 @@ export const findCatalogUnitByValue = <T extends { name: string; formattedName?:
  * Không có chữ nào → "".
  */
 export const storedUnitHtml = (unit?: string | null, formattedUnit?: string | null): string => {
-  const plainKey = unitKey(unit);
-  if (!plainKey) return plainUnit(formattedUnit) ? formattedUnit! : "";
-  return formattedUnit && unitTextKey(formattedUnit) === plainKey ? formattedUnit : escapeUnitHtml(cleanUnit(unit));
+  if (!unitKey(unit)) return plainUnit(formattedUnit) ? formattedUnit! : "";
+  const unitHtml = escapeUnitHtml(cleanUnit(unit));
+  // So bỏ định dạng cả 2 bên → Unit "m³" (ký tự Unicode, dữ liệu cũ) cùng chữ với FormattedUnit "m<sup>3</sup>"
+  return formattedUnit && unitTextKey(formattedUnit) === unitTextKey(unitHtml) ? formattedUnit : unitHtml;
 };
 
 /** Cùng ĐVT tính cả định dạng chỉ số trên / dưới (m3 ≠ m³; không phân biệt hoa thường / khoảng trắng / thẻ khác) */

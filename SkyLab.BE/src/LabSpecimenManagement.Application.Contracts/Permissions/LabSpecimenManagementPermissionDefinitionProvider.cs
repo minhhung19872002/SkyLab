@@ -177,6 +177,10 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         userPermission.AddChild(LabSpecimenManagementPermissions.Users.Delete, L("Permission:Users.Delete"));
         userPermission.AddChild(LabSpecimenManagementPermissions.Users.ManageRoles, L("Permission:Users.ManageRoles"));
 
+        // Năng lực thử nghiệm (tab ở Chi tiết nhân viên)
+        var competencyPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.TechnicianCompetencies.Default, L("Permission:TechnicianCompetencies"));
+        competencyPermission.AddChild(LabSpecimenManagementPermissions.TechnicianCompetencies.Manage, L("Permission:TechnicianCompetencies.Manage"));
+
         // Settings Permissions
         var settingsPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.Settings.Default, L("Permission:Settings"));
         settingsPermission.AddChild(LabSpecimenManagementPermissions.Settings.Edit, L("Permission:Settings.Edit"));

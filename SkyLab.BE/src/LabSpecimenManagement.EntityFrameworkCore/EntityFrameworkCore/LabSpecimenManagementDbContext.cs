@@ -30,6 +30,7 @@ using LabSpecimenManagement.PublishedReports;
 using LabSpecimenManagement.TemporaryAccess;
 using LabSpecimenManagement.SupplementaryTasks;
 using LabSpecimenManagement.SamplingTickets;
+using LabSpecimenManagement.TechnicianCompetencies;
 
 namespace LabSpecimenManagement.EntityFrameworkCore;
 
@@ -142,6 +143,11 @@ public partial class LabSpecimenManagementDbContext :
 
     // Đơn vị tính (Master Data)
     public DbSet<MeasureUnit> MeasureUnits { get; set; }
+
+    // Năng lực thử nghiệm (tab ở Chi tiết nhân viên)
+    public DbSet<TechnicianCompetency> TechnicianCompetencies { get; set; }
+    public DbSet<TechnicianCompetencyHistory> TechnicianCompetencyHistories { get; set; }
+    public DbSet<TechnicianCompetencyProfile> TechnicianCompetencyProfiles { get; set; }
 
     // Temporary Access (Cấp quyền tạm thời)
     public DbSet<TemporaryAccessGrant> TemporaryAccessGrants { get; set; }
@@ -691,6 +697,52 @@ public partial class LabSpecimenManagementDbContext :
             b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => new { x.BranchId, x.NormalizedName }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IsActive);
+        });
+
+        // Năng lực thử nghiệm: 1 bộ Nền mẫu – Chỉ tiêu – PP chỉ có 1 ủy quyền đang hiệu lực / thử nghiệm viên / chi nhánh
+        builder.Entity<TechnicianCompetency>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "TechnicianCompetencies", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.EvidenceFileId).HasMaxLength(TechnicianCompetencyConsts.MaxFileIdLength);
+            b.Property(x => x.EvidenceFileName).HasMaxLength(TechnicianCompetencyConsts.MaxFileNameLength);
+            b.Property(x => x.RevokeReason).HasMaxLength(TechnicianCompetencyConsts.MaxReasonLength);
+
+            b.HasIndex(x => new { x.BranchId, x.UserId });
+            b.HasIndex(x => x.EvidenceFileId);
+            b.HasIndex(x => new { x.BranchId, x.UserId, x.SpecimenTypeId, x.IndicatorId, x.TestMethodId })
+                .IsUnique()
+                .AreNullsDistinct(false)
+                .HasFilter("\"IsDeleted\" = false AND \"IsRevoked\" = false");
+        });
+
+        builder.Entity<TechnicianCompetencyHistory>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "TechnicianCompetencyHistories", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.ItemName).IsRequired().HasMaxLength(TechnicianCompetencyConsts.MaxItemNameLength);
+            b.Property(x => x.Detail).IsRequired().HasMaxLength(TechnicianCompetencyConsts.MaxDetailLength);
+            b.Property(x => x.Reason).HasMaxLength(TechnicianCompetencyConsts.MaxReasonLength);
+            b.Property(x => x.EvidenceFileId).HasMaxLength(TechnicianCompetencyConsts.MaxFileIdLength);
+            b.Property(x => x.EvidenceFileName).HasMaxLength(TechnicianCompetencyConsts.MaxFileNameLength);
+
+            b.HasIndex(x => new { x.BranchId, x.UserId, x.CreationTime });
+            b.HasIndex(x => x.EvidenceFileId);
+        });
+
+        // Hồ sơ năng lực chung: 1 hồ sơ / nhân viên / chi nhánh
+        builder.Entity<TechnicianCompetencyProfile>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "TechnicianCompetencyProfiles", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Qualification).HasMaxLength(TechnicianCompetencyConsts.MaxProfileFieldLength);
+            b.Property(x => x.Experience).HasMaxLength(TechnicianCompetencyConsts.MaxProfileFieldLength);
+            b.Property(x => x.Training).HasMaxLength(TechnicianCompetencyConsts.MaxProfileFieldLength);
+
+            b.HasIndex(x => new { x.BranchId, x.UserId }).IsUnique().AreNullsDistinct(false);
         });
 
         // IndicatorGroup configuration

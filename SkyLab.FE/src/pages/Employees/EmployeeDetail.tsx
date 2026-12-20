@@ -16,9 +16,21 @@ import UserInfoTab from "./components/UserInfoTab";
 import UserPermissionsTab from "./components/UserPermissionsTab";
 import UserRolesTab from "./components/UserRolesTab";
 import { PATH_ROUTES } from "../../constants/routes";
+import { PERMISSIONS } from "../../constants/permissionMapping";
+import { authService } from "../../services/authService";
+import { ALL_BRANCHES, getStoredBranch } from "../../services/branchContext";
+import CompetencyTab from "./Competency/CompetencyTab";
+import { isTechnicianAtBranch } from "./Competency/utils";
 import "./EmployeeDetail.css";
 
 const { Title } = Typography;
+
+/** Chi nhánh đang làm việc (chế độ "Tất cả chi nhánh" = null) */
+const getCurrentBranchId = (): string | null => {
+  const stored = getStoredBranch();
+  if (stored === ALL_BRANCHES) return null;
+  return stored ?? authService.getUserInfo()?.currentBranchId ?? null;
+};
 
 const EmployeeDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -39,6 +51,13 @@ const EmployeeDetail: React.FC = () => {
   } = useEmployeeDetail(id || "");
 
   const [activeTab, setActiveTab] = useState<string>("info");
+
+  // Tab Năng lực thử nghiệm: chỉ khi nhân viên là Thử nghiệm viên tại chi nhánh đang chọn
+  const showCompetencyTab =
+    !!employee &&
+    authService.hasPermission(PERMISSIONS.TechnicianCompetencies.Default) &&
+    isTechnicianAtBranch(employee, getCurrentBranchId());
+  const currentTab = activeTab === "competency" && !showCompetencyTab ? "info" : activeTab;
 
   if (loading && !employee) {
     return (
@@ -97,18 +116,19 @@ const EmployeeDetail: React.FC = () => {
 
       <div className="statistics-detail-tabs">
         <Radio.Group
-          value={activeTab}
+          value={currentTab}
           onChange={(e) => setActiveTab(e.target.value)}
           optionType="button"
         >
           <Radio.Button value="info">Thông tin người dùng</Radio.Button>
           <Radio.Button value="permissions">Quyền truy cập</Radio.Button>
           <Radio.Button value="roles">Danh sách nhóm quyền</Radio.Button>
+          {showCompetencyTab && <Radio.Button value="competency">Năng lực thử nghiệm</Radio.Button>}
         </Radio.Group>
       </div>
       <div style={{ borderBottom: "1px solid #f0f0f0" }} />
 
-      {activeTab === "info" && (
+      {currentTab === "info" && (
         <UserInfoTab
           employee={employee}
           loading={loading}
@@ -117,7 +137,7 @@ const EmployeeDetail: React.FC = () => {
         />
       )}
 
-      {activeTab === "permissions" && (
+      {currentTab === "permissions" && (
         <UserPermissionsTab
           permissionGroups={permissionGroups}
           loading={permissionsLoading}
@@ -126,7 +146,7 @@ const EmployeeDetail: React.FC = () => {
         />
       )}
 
-      {activeTab === "roles" && (
+      {currentTab === "roles" && (
         <UserRolesTab
           userRoles={userRoles}
           loading={rolesLoading}
@@ -134,6 +154,8 @@ const EmployeeDetail: React.FC = () => {
           onAddRole={handleAddRole}
         />
       )}
+
+      {currentTab === "competency" && <CompetencyTab userId={employee.id} />}
     </div>
   );
 };

@@ -1,0 +1,238 @@
+.competency-tab {
+  padding-top: 16px;
+}
+
+.competency-banner {
+  background: #e6f7ff;
+  border: 1px solid #91d5ff;
+  border-radius: 6px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  color: #0c4a6e;
+}
+
+.competency-section {
+  background: #fff;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.competency-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.competency-section-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.competency-add-btn {
+  background: linear-gradient(90deg, #1677ff, #4096ff);
+  border: none;
+}
+
+.competency-evidence-link.ant-btn {
+  padding: 0;
+  height: auto;
+  font-size: 12px;
+}
+
+.competency-expired-text {
+  color: #cf1322;
+}
+
+.competency-field-label {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.competency-required {
+  color: #ff4d4f;
+}
+
+/* ---------- Modal Thêm ủy quyền ---------- */
+.competency-groupby {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.competency-picker {
+  display: flex;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  height: 340px;
+  overflow: hidden;
+}
+
+.competency-picker-nav {
+  width: 220px;
+  flex-shrink: 0;
+  border-right: 1px solid #f0f0f0;
+  overflow-y: auto;
+  background: #fafafa;
+}
+
+.competency-picker-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+
+.competency-picker-nav-item:hover {
+  background: #f0f5ff;
+}
+
+.competency-picker-nav-item.active {
+  background: #e6f4ff;
+  border-left-color: #1677ff;
+  font-weight: 600;
+}
+
+.competency-picker-nav-item .ant-tag {
+  margin-inline-end: 0;
+}
+
+.competency-picker-nav-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.competency-picker-body {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 8px 16px;
+}
+
+.competency-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f0f0;
+  margin-bottom: 4px;
+}
+
+.competency-picker-row {
+  display: flex;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #f0f0f0;
+}
+
+.competency-picker-row-name {
+  width: 150px;
+  flex-shrink: 0;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.competency-picker-row-leaves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-width: 0;
+}
+
+.competency-selected {
+  margin: 12px 0 16px;
+}
+
+.competency-selected-empty {
+  margin-top: 6px;
+  color: #8c8c8c;
+  font-size: 13px;
+}
+
+.competency-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  max-height: 110px;
+  overflow-y: auto;
+}
+
+.competency-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #e6f4ff;
+  border: 1px solid #91caff;
+  border-radius: 12px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.competency-chip-remove {
+  cursor: pointer;
+  color: #8c8c8c;
+  font-size: 10px;
+}
+
+.competency-chip-remove:hover {
+  color: #cf1322;
+}
+
+.competency-evaluation-fields .ant-row {
+  row-gap: 12px;
+}
+
+.competency-preset-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.competency-evidence-row {
+  margin-top: 4px;
+}
+
+.competency-evidence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fafafa;
+  border: 1px solid #d9d9d9;
+  border-radius: 6px;
+  padding: 0 4px 0 10px;
+  max-width: 420px;
+}
+
+.competency-evidence-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.competency-error-box {
+  margin-top: 16px;
+  background: #fff1f0;
+  border: 1px solid #ffa39e;
+  color: #cf1322;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+
+.competency-history-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

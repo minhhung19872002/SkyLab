@@ -185,6 +185,9 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.Users.Edit, "Sửa người dùng"),
             (LabSpecimenManagementPermissions.Users.Delete, "Xóa người dùng"),
             (LabSpecimenManagementPermissions.Users.ManageRoles, "Quản lý vai trò người dùng"),
+            // Năng lực thử nghiệm (tab ở Chi tiết nhân viên)
+            (LabSpecimenManagementPermissions.TechnicianCompetencies.Default, "Xem năng lực thử nghiệm"),
+            (LabSpecimenManagementPermissions.TechnicianCompetencies.Manage, "Quản lý năng lực thử nghiệm"),
             // Phân quyền (Role Management)
             (LabSpecimenManagementPermissions.RoleManagement.Default, "Xem phân quyền"),
             (LabSpecimenManagementPermissions.RoleManagement.Create, "Tạo nhóm quyền"),

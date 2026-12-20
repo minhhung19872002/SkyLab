@@ -277,6 +277,12 @@ export const PERMISSIONS = {
     ManageRoles: `${P}.Users.ManageRoles`,
   },
 
+  // Năng lực thử nghiệm (tab ở Chi tiết nhân viên)
+  TechnicianCompetencies: {
+    Default: `${P}.TechnicianCompetencies`,
+    Manage: `${P}.TechnicianCompetencies.Manage`,
+  },
+
   // Role Management
   RoleManagement: {
     Default: `${P}.RoleManagement`,

@@ -251,6 +251,13 @@ public static class LabSpecimenManagementPermissions
         public const string ManageRoles = Default + ".ManageRoles";
     }
 
+    // Năng lực thử nghiệm (tab ở Chi tiết nhân viên)
+    public static class TechnicianCompetencies
+    {
+        public const string Default = GroupName + ".TechnicianCompetencies";
+        public const string Manage = Default + ".Manage";
+    }
+
     // Settings Permissions
     public static class Settings
     {

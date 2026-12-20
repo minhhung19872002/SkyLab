@@ -363,6 +363,10 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             LabSpecimenManagementPermissions.Users.Delete,
             LabSpecimenManagementPermissions.Users.ManageRoles,
 
+            // Năng lực thử nghiệm (chỉ admin; không backfill role khác)
+            LabSpecimenManagementPermissions.TechnicianCompetencies.Default,
+            LabSpecimenManagementPermissions.TechnicianCompetencies.Manage,
+
             // Role Management
             LabSpecimenManagementPermissions.RoleManagement.Default,
             LabSpecimenManagementPermissions.RoleManagement.Create,

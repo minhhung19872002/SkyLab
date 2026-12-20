@@ -33,42 +33,26 @@ public class TechnicianCompetencyChecker : ITransientDependency
 /// <summary>Tập ủy quyền còn hiệu lực của 1 TNV.</summary>
 public class TechnicianCompetencySet
 {
-    private readonly HashSet<(Guid IndicatorId, Guid MethodId)> _pairs = new();
     private readonly HashSet<(Guid? SpecimenTypeId, Guid IndicatorId, Guid MethodId)> _triples = new();
-    private readonly HashSet<(Guid IndicatorId, Guid MethodId)> _pairsWithoutSpecimen = new();
 
     public TechnicianCompetencySet(IEnumerable<TechnicianCompetency> competencies)
     {
         foreach (var c in competencies)
         {
-            _pairs.Add((c.IndicatorId, c.TestMethodId));
             _triples.Add((c.SpecimenTypeId, c.IndicatorId, c.TestMethodId));
-            if (!c.SpecimenTypeId.HasValue)
-            {
-                _pairsWithoutSpecimen.Add((c.IndicatorId, c.TestMethodId));
-            }
         }
     }
 
-    public bool IsEmpty => _pairs.Count == 0;
-
     /// <summary>
-    /// Dòng chỉ tiêu có được ủy quyền không.
+    /// Dòng chỉ tiêu có được ủy quyền không — khớp ĐÚNG bộ ba Nền mẫu + Chỉ tiêu + PP như màn Năng lực thử nghiệm
+    /// (dòng không có nền mẫu chỉ khớp ủy quyền không có nền mẫu, không lấy ủy quyền của nền mẫu khác).
     /// - Chưa có phương pháp → không.
     /// - Chỉ tiêu phụ xét theo chỉ tiêu cha (danh mục năng lực chỉ có chỉ tiêu gốc; con dùng chung PP với cha).
-    /// - Nền mẫu: khớp đúng; dòng không nền mẫu khớp mọi nền mẫu, ủy quyền "không nền mẫu" khớp mọi dòng.
     /// </summary>
     public bool Covers(Guid? specimenTypeId, Guid indicatorId, Guid? parentIndicatorId, Guid? methodId)
     {
         if (!methodId.HasValue) return false;
 
-        var key = parentIndicatorId ?? indicatorId;
-        if (!specimenTypeId.HasValue)
-        {
-            return _pairs.Contains((key, methodId.Value));
-        }
-
-        return _triples.Contains((specimenTypeId, key, methodId.Value)) ||
-               _pairsWithoutSpecimen.Contains((key, methodId.Value));
+        return _triples.Contains((specimenTypeId, parentIndicatorId ?? indicatorId, methodId.Value));
     }
 }

@@ -2933,8 +2933,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                         TechnicianId = li != null ? (Guid?)li.TechnicianId : null,
                         MethodId = li != null ? (Guid?)li.MethodId : null,
 
-                        // Laboratory info (for filtering)
-                        LaboratoryId = lt != null ? (Guid?)lt.LaboratoryId : null,
+                        // Phòng lab (lọc): đã gửi PTN thì theo công việc phòng, chưa gửi thì theo phòng chọn trên phiếu YC
+                        LaboratoryId = lt != null ? (Guid?)lt.LaboratoryId : si.LaboratoryId,
 
                         // Lọc chỉ tiêu / phương pháp (phương pháp: theo PTN nếu đã gửi, ngược lại theo phiếu YC)
                         IndicatorId = si.IndicatorId,
@@ -2947,12 +2947,15 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         // Apply filters
         if (!string.IsNullOrWhiteSpace(input.Search))
         {
-            var searchLower = input.Search.ToLower();
+            // Tìm theo đúng nội dung hiển thị: Số HĐ, Mã mẫu, Tên mẫu, Chỉ tiêu (gồm tên chỉ tiêu cha trên dòng con), Phương pháp
+            var searchLower = input.Search.Trim().ToLower();
             query = query.Where(x =>
                 (x.ContractNumber != null && x.ContractNumber.ToLower().Contains(searchLower)) ||
                 (x.SampleCode != null && x.SampleCode.ToLower().Contains(searchLower)) ||
                 (x.SampleName != null && x.SampleName.ToLower().Contains(searchLower)) ||
-                (x.IndicatorName != null && x.IndicatorName.ToLower().Contains(searchLower)));
+                (x.IndicatorName != null && x.IndicatorName.ToLower().Contains(searchLower)) ||
+                (x.ParentIndicatorName != null && x.ParentIndicatorName.ToLower().Contains(searchLower)) ||
+                (x.MethodName != null && x.MethodName.ToLower().Contains(searchLower)));
         }
 
         if (input.TestRequestStatus.HasValue)

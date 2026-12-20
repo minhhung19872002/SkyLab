@@ -20,6 +20,15 @@
   padding: 16px;
 }
 
+/* Điện thoại: tiêu đề "Quản lý báo cáo kết quả: <Số HĐ>" + tag trạng thái dài hơn màn → cho xuống dòng, không cắt tag */
+@media (max-width: 767px) {
+  .quality-detail-card.list-card > .ant-card-head .ant-card-head-title,
+  .quality-indicator-card > .ant-card-head .ant-card-head-title {
+    white-space: normal;
+    overflow: visible;
+  }
+}
+
 /* QualityManagement - Compact stat cards */
 .quality-stats-grid.dashboard-stats-grid {
   grid-template-columns: repeat(4, 1fr);

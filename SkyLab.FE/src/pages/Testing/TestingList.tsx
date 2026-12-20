@@ -5,8 +5,6 @@ import {
   Button,
   Space,
   Input,
-  Row,
-  Col,
   Select,
   Radio,
   Typography,
@@ -30,11 +28,19 @@ import ResponsiveSelect from "../../components/common/ResponsiveSelect";
 import { ColumnVisibilitySelector } from "../../components/common";
 import { STORAGE_KEYS } from "../../constants/storage";
 import { useHeaderHeight } from "../../hooks";
+import {
+  SAMPLE_LOG_DATE_PLACEHOLDER,
+  renderOmittedTags,
+} from "../QualityManagement/components/sampleLogToolbar";
 import "../../styles/ListCard.css";
 import "../Dashboard/Dashboard.css";
+import "../QualityManagement/components/SampleAssignmentLogTab.css";
 import "./Testing.css";
 
 const { Text } = Typography;
+
+/** Tab "Công việc của Lab": BE (GetListAsync) chỉ tìm theo Số HĐ */
+const LAB_TASK_SEARCH_PLACEHOLDER = "Tìm theo Số hợp đồng";
 
 // Extended tab type to include sample assignment log
 type ExtendedTabType = TestingTabType | "sample-assignment-log";
@@ -371,87 +377,98 @@ const TestingList: React.FC = () => {
           />
         ) : (
           <>
-            {/* Search & Filter */}
-            <Row gutter={[16, 16]} style={{ marginBottom: 0, padding: 16 }}>
-              <Col xs={24} sm={12} md={isAllTab ? 5 : 8}>
-                <Input.Search
-                  placeholder="Tìm theo số hợp đồng..."
-                  prefix={<SearchOutlined />}
-                  value={searchText}
-                  onChange={(e) => handleSearchInputChange(e.target.value)}
-                  onSearch={handleSearch}
-                  allowClear
-                  enterButton
-                />
-              </Col>
-              {isAllTab && (
-                <>
-                  <Col xs={24} sm={12} md={4}>
-                    <RangePicker
-                      value={dateRange}
-                      onChange={handleDateRangeChange}
-                      style={{ width: "100%" }}
-                      format="DD/MM/YY"
+            {/* Search & Filter — cùng bố cục 2 dòng với tab Sổ (.sal-toolbar): đủ chỗ hiện trọn placeholder, thiếu thì xuống dòng */}
+            <div className="sample-assignment-log-tab">
+              <div className="sal-toolbar">
+                <div className="sal-toolbar-row">
+                  <div className="sal-f-search-button sal-f-search-short">
+                    <Input.Search
+                      placeholder={LAB_TASK_SEARCH_PLACEHOLDER}
+                      title={LAB_TASK_SEARCH_PLACEHOLDER}
+                      prefix={<SearchOutlined />}
+                      value={searchText}
+                      onChange={(e) => handleSearchInputChange(e.target.value)}
+                      onSearch={handleSearch}
                       allowClear
+                      enterButton
                     />
-                  </Col>
-                  <Col xs={24} sm={12} md={5}>
-                    <ResponsiveSelect
+                  </div>
+                  {isAllTab && (
+                    <div className="sal-f-date">
+                      <RangePicker
+                        value={dateRange}
+                        onChange={handleDateRangeChange}
+                        style={{ width: "100%" }}
+                        format="DD/MM/YY"
+                        placeholder={SAMPLE_LOG_DATE_PLACEHOLDER}
+                        allowClear
+                      />
+                    </div>
+                  )}
+                  <div className="sal-f-sort">
+                    <Select
+                      value={sorting}
+                      onChange={handleSortChange}
+                      prefix={<SortAscendingOutlined />}
+                      popupMatchSelectWidth={false}
+                    >
+                      <Select.Option value="ContractDate desc">Ngày hợp đồng mới nhất</Select.Option>
+                      <Select.Option value="TransferDate desc">Ngày nhận mẫu mới nhất</Select.Option>
+                      <Select.Option value="TransferDate">Ngày nhận mẫu cũ nhất</Select.Option>
+                      <Select.Option value="RequestCompletionDate desc">Ngày yêu cầu xong mới nhất</Select.Option>
+                      <Select.Option value="RequestCompletionDate">Ngày yêu cầu xong cũ nhất</Select.Option>
+                    </Select>
+                  </div>
+                </div>
+                <div className="sal-toolbar-row">
+                  {isAllTab && (
+                    <div className="sal-f-select">
+                      <ResponsiveSelect
+                        mode="multiple"
+                        style={{ width: "100%" }}
+                        placeholder="Chọn chỉ tiêu"
+                        value={selectedIndicatorIds}
+                        onChange={handleIndicatorChange}
+                        showSearch
+                        filterOption={(input, option) =>
+                          ((option?.label as string) ?? "")
+                            .toLowerCase()
+                            .includes(input.toLowerCase())
+                        }
+                        options={indicators.map((ind) => ({
+                          value: ind.id,
+                          label: ind.name,
+                        }))}
+                        maxTagCount="responsive"
+                        maxTagPlaceholder={renderOmittedTags}
+                        allowClear
+                      />
+                    </div>
+                  )}
+                  <div className="sal-f-select">
+                    <Select
                       mode="multiple"
                       style={{ width: "100%" }}
-                      placeholder="Chọn chỉ tiêu"
-                      value={selectedIndicatorIds}
-                      onChange={handleIndicatorChange}
-                      showSearch
-                      filterOption={(input, option) =>
-                        ((option?.label as string) ?? "")
-                          .toLowerCase()
-                          .includes(input.toLowerCase())
-                      }
-                      options={indicators.map((ind) => ({
-                        value: ind.id,
-                        label: ind.name,
-                      }))}
-                      maxTagCount="responsive"
+                      placeholder="Chọn thử nghiệm viên"
+                      value={technicianFilter}
+                      onChange={handleTechnicianFilterChange}
                       allowClear
-                    />
-                  </Col>
-                </>
-              )}
-              <Col xs={24} sm={6} md={4}>
-                <Select
-                  mode="multiple"
-                  style={{ width: "100%" }}
-                  placeholder="Thử nghiệm viên"
-                  value={technicianFilter}
-                  onChange={handleTechnicianFilterChange}
-                  allowClear
-                  loading={loadingTechnicians}
-                  maxTagCount={1}
-                  optionFilterProp="children"
-                  showSearch
-                >
-                  {technicians.map((tech) => (
-                    <Select.Option key={tech.id} value={tech.id}>
-                      {tech.displayName || tech.userName}
-                    </Select.Option>
-                  ))}
-                </Select>
-              </Col>
-              <Col flex="auto" style={{ display: "flex", justifyContent: "flex-end" }}>
-                <Select
-                  value={sorting}
-                  onChange={handleSortChange}
-                  prefix={<SortAscendingOutlined />}
-                >
-                  <Select.Option value="ContractDate desc">Ngày hợp đồng mới nhất</Select.Option>
-                  <Select.Option value="TransferDate desc">Ngày nhận mẫu mới nhất</Select.Option>
-                  <Select.Option value="TransferDate">Ngày nhận mẫu cũ nhất</Select.Option>
-                  <Select.Option value="RequestCompletionDate desc">Ngày yêu cầu xong mới nhất</Select.Option>
-                  <Select.Option value="RequestCompletionDate">Ngày yêu cầu xong cũ nhất</Select.Option>
-                </Select>
-              </Col>
-            </Row>
+                      loading={loadingTechnicians}
+                      maxTagCount="responsive"
+                      maxTagPlaceholder={renderOmittedTags}
+                      optionFilterProp="children"
+                      showSearch
+                    >
+                      {technicians.map((tech) => (
+                        <Select.Option key={tech.id} value={tech.id}>
+                          {tech.displayName || tech.userName}
+                        </Select.Option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+              </div>
+            </div>
 
             <Table
               columns={columns}

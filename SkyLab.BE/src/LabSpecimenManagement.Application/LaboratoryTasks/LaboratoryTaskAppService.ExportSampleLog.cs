@@ -32,6 +32,8 @@ public partial class LaboratoryTaskAppService
         [QLKTDisplayStatus.QLCLRejected] = "QLCL từ chối",
         [QLKTDisplayStatus.Completed] = "Hoàn thành",
         [QLKTDisplayStatus.RequestCancelled] = "Hủy bỏ",
+        [QLKTDisplayStatus.New] = "Mới",
+        [QLKTDisplayStatus.WaitingForPayment] = "Chờ thanh toán",
     };
 
     private static readonly SampleLogExportRules QlktSampleLogExportRules = new()
@@ -67,6 +69,8 @@ public partial class LaboratoryTaskAppService
         if (row.DeadlineDays.HasValue) return SampleLogExcelExporter.ColorRed;
         if (item.QualityApprovalStatus == QualityIndicatorApprovalStatus.PendingApproval) return SampleLogExcelExporter.ColorPurple;
         if (item.IndicatorApprovalStatus == IndicatorApprovalStatus.Entered) return SampleLogExcelExporter.ColorYellow;
+        // Chỉ tiêu chưa gửi PTN: chỉ tô đỏ khi tới hạn (ở trên) — giống Sổ QLCL
+        if (!item.LaboratoryTaskIndicatorId.HasValue) return null;
         if (item.TestRequestStatus == TestRequestStatus.New
             || item.TestRequestStatus == TestRequestStatus.UnderReview
             || item.IndicatorApprovalStatus == IndicatorApprovalStatus.Pending
@@ -81,6 +85,18 @@ public partial class LaboratoryTaskAppService
     {
         var parts = SampleLogExcelExporter.DescribeCommonFilters(input);
 
+        if (input.LaboratoryIds is { Count: > 0 })
+        {
+            var labIds = input.LaboratoryIds.ToList();
+            var departmentIds = (await _laboratoryRepository.GetListAsync(l => labIds.Contains(l.Id)))
+                .Select(l => l.DepartmentId)
+                .ToList();
+            var names = (await _departmentRepository.GetListAsync(d => departmentIds.Contains(d.Id)))
+                .Select(d => SampleLogExcelExporter.PlainText(d.Name))
+                .OrderBy(n => n);
+            parts.Add($"Phòng lab: {string.Join(", ", names)}");
+        }
+
         if (input.IndicatorIds is { Count: > 0 })
         {
             var ids = input.IndicatorIds.ToList();
@@ -89,6 +105,15 @@ public partial class LaboratoryTaskAppService
                 .OrderBy(n => n)
                 .ToList();
             parts.Add($"Chỉ tiêu: {string.Join(", ", names)}");
+        }
+
+        if (input.MethodIds is { Count: > 0 })
+        {
+            var ids = input.MethodIds.ToList();
+            var names = (await _testMethodRepository.GetListAsync(m => ids.Contains(m.Id)))
+                .Select(m => SampleLogExcelExporter.PlainText(m.Name))
+                .OrderBy(n => n);
+            parts.Add($"Phương pháp: {string.Join(", ", names)}");
         }
 
         if (input.TechnicianIds is { Count: > 0 })

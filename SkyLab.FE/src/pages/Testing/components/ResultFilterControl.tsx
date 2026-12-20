@@ -473,6 +473,7 @@ const ResultFilterControl: React.FC<ResultFilterControlProps> = ({
                 style={{
                   position: 'absolute',
                   left: 0,
+                  right: 0,
                   top: 0,
                   bottom: 0,
                   display: 'flex',
@@ -484,7 +485,8 @@ const ResultFilterControl: React.FC<ResultFilterControlProps> = ({
                   overflow: 'hidden',
                 }}
               >
-                Chọn kết quả
+                {/* Ô hẹp: cắt bằng "…" thay vì cụt chữ */}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Chọn kết quả</span>
               </span>
             )}
             <LimitInput

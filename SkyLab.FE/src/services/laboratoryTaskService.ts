@@ -58,9 +58,21 @@ export interface SampleAssignmentLogQuery {
   fromDate?: string;
   toDate?: string;
   laboratoryId?: string;
+  /** Lọc phòng lab: đã gửi PTN thì theo công việc phòng, chưa gửi thì theo phòng chọn trên phiếu YC */
+  laboratoryIds?: string[];
   indicatorIds?: string[];
+  /** Lọc phương pháp: đã gửi PTN thì theo PTN, chưa gửi thì theo phiếu YC */
+  methodIds?: string[];
   technicianIds?: string[];
   qlktDisplayStatuses?: number[];
+}
+
+/** Phòng lab cho bộ lọc Sổ nhận mẫu giao việc (QLKT) */
+export interface SampleLogLaboratoryLookupDto {
+  id: string;
+  code?: string;
+  name: string;
+  sortOrder: number;
 }
 
 /** Query params ABP cho Sổ nhận mẫu giao việc (mảng dạng Ids[0], Ids[1]...) */
@@ -75,8 +87,14 @@ const toSampleAssignmentLogParams = (input: SampleAssignmentLogQuery): Record<st
     ToDate: input.toDate,
     LaboratoryId: input.laboratoryId,
   };
+  input.laboratoryIds?.forEach((id, index) => {
+    params[`LaboratoryIds[${index}]`] = id;
+  });
   input.indicatorIds?.forEach((id, index) => {
     params[`IndicatorIds[${index}]`] = id;
+  });
+  input.methodIds?.forEach((id, index) => {
+    params[`MethodIds[${index}]`] = id;
   });
   input.technicianIds?.forEach((id, index) => {
     params[`TechnicianIds[${index}]`] = id;
@@ -629,6 +647,16 @@ export const laboratoryTaskService = {
       timeout: 300000, // xuất toàn bộ sổ (không chọn ngày) có thể lâu hơn 30s mặc định
     });
     return response.data;
+  },
+
+  /**
+   * Phòng lab cho bộ lọc Sổ nhận mẫu giao việc (QLKT): chỉ Lab user được xem, Admin thấy tất cả
+   */
+  getSampleAssignmentLogLaboratories: async (): Promise<SampleLogLaboratoryLookupDto[]> => {
+    const response = await api.get<{ items: SampleLogLaboratoryLookupDto[] }>(
+      `${BASE_URL}/sample-assignment-log/laboratories`
+    );
+    return response.data.items ?? [];
   },
 
   /**

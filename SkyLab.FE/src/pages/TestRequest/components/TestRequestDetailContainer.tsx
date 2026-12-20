@@ -627,7 +627,7 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
         {data.status === TestRequestStatus.PendingChangeApproval && (
           <Alert
             message="Có thay đổi đang chờ phê duyệt"
-            description="Dữ liệu hiển thị bên dưới là dữ liệu gốc trước khi thay đổi. Vui lòng vào trang 'Quản lý chất lượng' để phê duyệt hoặc từ chối các thay đổi."
+            description="Dữ liệu hiển thị bên dưới là dữ liệu gốc trước khi thay đổi. Vui lòng vào trang 'Quản lý báo cáo kết quả' để phê duyệt hoặc từ chối các thay đổi."
             type="warning"
             showIcon
             style={{ marginBottom: 16 }}

@@ -198,7 +198,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var hasSearch = !string.IsNullOrWhiteSpace(input.Search);
         if (hasSearch && blindCodes.SeesAllRealCodes)
         {
-            var searchLower = input.Search!.ToLower();
+            var searchLower = input.Search!.Trim().ToLower();
             taskQuery = taskQuery.Where(x =>
                 x.Task.ContractNumber != null && x.Task.ContractNumber.ToLower().Contains(searchLower));
         }
@@ -2424,16 +2424,19 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         // Apply filters — người thấy mã che chỉ tìm được theo mã che (lọc sau khi nạp)
+        // Tìm theo đúng nội dung hiển thị: Số HĐ, Mã mẫu, Tên mẫu, Chỉ tiêu (gồm tên chỉ tiêu cha trên dòng con), Phương pháp
         var blindCodes = await BlindCodes.GetAsync();
         var hasSearch = !string.IsNullOrWhiteSpace(input.Search);
         if (hasSearch && blindCodes.SeesAllRealCodes)
         {
-            var searchLower = input.Search!.ToLower();
+            var searchLower = input.Search!.Trim().ToLower();
             query = query.Where(x =>
                 (x.ContractNumber != null && x.ContractNumber.ToLower().Contains(searchLower)) ||
                 (x.SampleCode != null && x.SampleCode.ToLower().Contains(searchLower)) ||
                 (x.SampleName != null && x.SampleName.ToLower().Contains(searchLower)) ||
-                (x.IndicatorName != null && x.IndicatorName.ToLower().Contains(searchLower)));
+                (x.IndicatorName != null && x.IndicatorName.ToLower().Contains(searchLower)) ||
+                (x.ParentIndicatorName != null && x.ParentIndicatorName.ToLower().Contains(searchLower)) ||
+                (x.MethodName != null && x.MethodName.ToLower().Contains(searchLower)));
         }
 
         if (input.TestRequestStatus.HasValue)
@@ -2515,7 +2518,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             if (hasSearch)
             {
                 allItems = allItems
-                    .Where(x => BlindCodeScope.MatchesSearch(input.Search!, x.ContractNumber, x.SampleCode, x.SampleName, x.IndicatorName))
+                    .Where(x => BlindCodeScope.MatchesSearch(
+                        input.Search!, x.ContractNumber, x.SampleCode, x.SampleName, x.IndicatorName, x.ParentIndicatorName, x.MethodName))
                     .ToList();
             }
 
@@ -2638,6 +2642,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var sampleQuery = await _sampleRepository.GetQueryableAsync();
         var testRequestQuery = await _testRequestRepository.GetQueryableAsync();
         var masterIndicatorQuery = await _indicatorRepository.GetQueryableAsync();
+        var testMethodQuery = await _testMethodRepository.GetQueryableAsync();
 
         var query = from li in labIndicatorQuery
                     join lt in labTaskQuery on li.LaboratoryTaskId equals lt.Id
@@ -2647,6 +2652,11 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                     // LEFT JOIN master chỉ tiêu — master bị xóa mềm thì dòng vẫn được tính, tên lấy từ snapshot
                     join mi in masterIndicatorQuery on si.IndicatorId equals mi.Id into miJoin
                     from mi in miJoin.DefaultIfEmpty()
+                    // Tên chỉ tiêu cha + phương pháp: chỉ để ô tìm kiếm khớp với GetSampleAssignmentLogAsync
+                    join pmi in masterIndicatorQuery on mi.ParentIndicatorId equals (Guid?)pmi.Id into pmiJoin
+                    from pmi in pmiJoin.DefaultIfEmpty()
+                    join tm in testMethodQuery on li.MethodId equals tm.Id into tmJoin
+                    from tm in tmJoin.DefaultIfEmpty()
                     where li.Result != null && li.Result != ""
                     select new
                     {
@@ -2660,6 +2670,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                         IndicatorName = si.IndicatorName != null && si.IndicatorName != ""
                             ? si.IndicatorName
                             : (mi != null ? mi.Name : null),
+                        ParentIndicatorName = pmi != null ? pmi.Name : null,
+                        MethodName = !string.IsNullOrWhiteSpace(li.SubContractMethodName)
+                            ? li.SubContractMethodName
+                            : (li.MethodName != null && li.MethodName != ""
+                                ? li.MethodName
+                                : (tm != null ? tm.Name : null)),
                         // Ngày nhận mẫu = ngày in phiếu thử nghiệm (BM05)
                         TransferDate = tr.FormPrintedDate,
                         TestRequestSampleIndicatorId = si.Id,
@@ -2709,12 +2725,14 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var hasSearch = !string.IsNullOrWhiteSpace(input.Search);
         if (hasSearch && blindCodes.SeesAllRealCodes)
         {
-            var searchLower = input.Search!.ToLower();
+            var searchLower = input.Search!.Trim().ToLower();
             query = query.Where(x =>
                 (x.ContractNumber != null && x.ContractNumber.ToLower().Contains(searchLower)) ||
                 (x.SampleCode != null && x.SampleCode.ToLower().Contains(searchLower)) ||
                 (x.SampleName != null && x.SampleName.ToLower().Contains(searchLower)) ||
-                (x.IndicatorName != null && x.IndicatorName.ToLower().Contains(searchLower)));
+                (x.IndicatorName != null && x.IndicatorName.ToLower().Contains(searchLower)) ||
+                (x.ParentIndicatorName != null && x.ParentIndicatorName.ToLower().Contains(searchLower)) ||
+                (x.MethodName != null && x.MethodName.ToLower().Contains(searchLower)));
         }
 
         if (input.FromDate.HasValue)
@@ -2762,7 +2780,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                     blindCodes.Contract(x.LaboratoryTaskId, x.LaboratoryId, x.ContractNumber),
                     blindCodes.Sample(x.LaboratoryTaskId, x.LaboratoryId, x.SampleCode),
                     x.SampleName,
-                    x.IndicatorName))
+                    x.IndicatorName,
+                    x.ParentIndicatorName,
+                    x.MethodName))
                 .ToList();
         }
 

@@ -525,9 +525,9 @@ const QualityManagementDetail: React.FC = () => {
       <Card
         className="list-card quality-detail-card"
         title={
-          <Space align="center">
+          <Space align="center" wrap size={[8, 4]}>
             <SafetyCertificateOutlined />
-            Quản lý chất lượng: {task.contractNumber}
+            Quản lý báo cáo kết quả: {task.contractNumber}
             {getStatusTag(task.status)}
             {task.taskType === QualityTaskType.ChangeApproval && (
               <Tag color="orange">Phê duyệt thay đổi</Tag>
@@ -675,7 +675,7 @@ const QualityManagementDetail: React.FC = () => {
                 mode="multiple"
                 allowClear
                 placeholder="Chọn chỉ tiêu"
-                style={{ width: 300 }}
+                style={{ width: 300, maxWidth: "100%" }}
                 options={indicatorFilterOptions}
                 value={indicatorFilter}
                 onChange={(values) => {
@@ -775,7 +775,7 @@ const QualityManagementDetail: React.FC = () => {
             className="quality-indicator-card"
             style={{ overflow: "hidden" }}
             title={
-              <Space>
+              <Space wrap size={[8, 4]}>
                 <span>Danh sách chỉ tiêu</span>
                 <StatusTag color="warning">
                   {pendingCount} Chờ duyệt

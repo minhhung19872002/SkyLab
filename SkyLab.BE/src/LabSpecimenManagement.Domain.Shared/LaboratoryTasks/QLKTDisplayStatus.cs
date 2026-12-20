@@ -84,5 +84,15 @@ public enum QLKTDisplayStatus
     /// <summary>
     /// Hủy bỏ yêu cầu - Phiếu yêu cầu thử nghiệm đã bị hủy
     /// </summary>
-    RequestCancelled = 15
+    RequestCancelled = 15,
+
+    /// <summary>
+    /// Mới - chỉ tiêu chưa gửi PTN, phiếu yêu cầu ở trạng thái Mới (chỉ có ở Sổ nhận mẫu giao việc trang QLCV)
+    /// </summary>
+    New = 16,
+
+    /// <summary>
+    /// Chờ thanh toán - chỉ tiêu chưa gửi PTN, phiếu yêu cầu chờ thanh toán (chỉ có ở Sổ nhận mẫu giao việc trang QLCV)
+    /// </summary>
+    WaitingForPayment = 17
 }

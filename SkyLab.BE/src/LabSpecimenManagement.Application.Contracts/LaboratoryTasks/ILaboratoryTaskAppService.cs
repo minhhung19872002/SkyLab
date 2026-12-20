@@ -337,6 +337,11 @@ public interface ILaboratoryTaskAppService : IApplicationService
     Task<QualityManagement.SampleAssignmentLogStatisticsDto> GetSampleAssignmentLogStatisticsAsync();
 
     /// <summary>
+    /// Danh sách phòng lab cho bộ lọc Sổ nhận mẫu giao việc (QLKT): chỉ các lab user được xem, admin thấy tất cả
+    /// </summary>
+    Task<ListResultDto<LaboratoryLookupDto>> GetSampleAssignmentLogLaboratoriesAsync();
+
+    /// <summary>
     /// Xuất Excel Sổ nhận mẫu giao việc (QLKT) theo filter đang chọn, không phân trang
     /// </summary>
     Task<IRemoteStreamContent> ExportSampleAssignmentLogAsync(QualityManagement.GetSampleAssignmentLogInput input);

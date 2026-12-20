@@ -3074,14 +3074,12 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     }
 
     /// <summary>
-    /// Lấy danh sách Sổ nhận mẫu giao việc cho QLKT - hiển thị tất cả công việc của Lab mà user quản lý
+    /// Lấy danh sách Sổ nhận mẫu giao việc cho QLKT - hiển thị tất cả chỉ tiêu của Lab mà user quản lý,
+    /// kể cả chỉ tiêu chưa gửi PTN (giống Sổ của trang Quản lý báo cáo kết quả, nhưng chỉ trong Lab của user).
     /// </summary>
     [Authorize]
     public async Task<PagedResultDto<SampleAssignmentLogDto>> GetSampleAssignmentLogAsync(GetSampleAssignmentLogInput input)
     {
-        var currentUserId = CurrentUser.Id;
-        var isAdmin = CurrentUser.IsInRole(AppConstants.RoleAdmin);
-
         // Get queryables
         var labIndicatorQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
         var labTaskQuery = await _laboratoryTaskRepository.GetQueryableAsync();
@@ -3092,19 +3090,23 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         var testMethodQuery = await _testMethodRepository.GetQueryableAsync();
         var qualityIndicatorQuery = await _qualityIndicatorRepository.GetQueryableAsync();
 
-        // Build base query from LaboratoryTaskIndicator
-        var query = from li in labIndicatorQuery
-                    join lt in labTaskQuery on li.LaboratoryTaskId equals lt.Id
-                    join si in sampleIndicatorQuery on li.TestRequestSampleIndicatorId equals si.Id
+        // Đi từ chỉ tiêu trên phiếu YC, LEFT JOIN chỉ tiêu PTN → có cả chỉ tiêu chưa gửi PTN
+        var query = from si in sampleIndicatorQuery
                     join s in sampleQuery on si.TestRequestSampleId equals s.Id
-                    join tr in testRequestQuery on lt.TestRequestId equals tr.Id
+                    join tr in testRequestQuery on s.TestRequestId equals tr.Id
                     // Left join: chỉ tiêu master bị xóa mềm vẫn giữ dòng, tên lấy từ snapshot
                     join mi in masterIndicatorQuery on si.IndicatorId equals mi.Id into miJoin
                     from mi in miJoin.DefaultIfEmpty()
                     // Chỉ tiêu cha (nếu là chỉ tiêu phụ) — tên dự phòng khi dòng cha không có trong danh sách
                     join pmi in masterIndicatorQuery on mi.ParentIndicatorId equals (Guid?)pmi.Id into pmiJoin
                     from pmi in pmiJoin.DefaultIfEmpty()
-                    join tm in testMethodQuery on li.MethodId equals tm.Id into tmJoin
+                    // Chỉ tiêu PTN (chưa gửi PTN thì null)
+                    join li in labIndicatorQuery on si.Id equals li.TestRequestSampleIndicatorId into liJoin
+                    from li in liJoin.DefaultIfEmpty()
+                    join lt in labTaskQuery on li.LaboratoryTaskId equals lt.Id into ltJoin
+                    from lt in ltJoin.DefaultIfEmpty()
+                    // Phương pháp: theo PTN nếu đã gửi, ngược lại theo phiếu YC
+                    join tm in testMethodQuery on (li != null ? li.MethodId : si.TestMethodId) equals tm.Id into tmJoin
                     from tm in tmJoin.DefaultIfEmpty()
                     join qi in qualityIndicatorQuery on li.Id equals qi.LaboratoryTaskIndicatorId into qiJoin
                     from qi in qiJoin.DefaultIfEmpty()
@@ -3112,11 +3114,11 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                     {
                         // TestRequest info
                         TestRequestId = tr.Id,
-                        LaboratoryTaskId = lt.Id,
+                        LaboratoryTaskId = lt != null ? (Guid?)lt.Id : null,
                         ContractNumber = tr.ContractNumber,
                         ContractDate = tr.ContractDate,
                         TestRequestStatus = tr.Status,
-                        RequestCompletionDate = si.RequestDate ?? tr.ExpectedCompletionDate ?? lt.RequestCompletionDate,
+                        RequestCompletionDate = si.RequestDate ?? tr.ExpectedCompletionDate ?? (lt != null ? lt.RequestCompletionDate : null),
 
                         // Sample info
                         SampleId = s.Id,
@@ -3127,8 +3129,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
                         // Indicator info
                         TestRequestSampleIndicatorId = si.Id,
-                        LaboratoryTaskIndicatorId = li.Id,
-                        IndicatorId = li.Id,
+                        LaboratoryTaskIndicatorId = li != null ? (Guid?)li.Id : null,
+                        IndicatorId = li != null ? li.Id : si.Id,
                         // Snapshot trước, thiếu mới lấy master
                         IndicatorName = si.IndicatorName ?? (mi != null ? mi.Name : null),
                         IndicatorFormattedName = si.IndicatorFormattedName ?? (mi != null ? mi.FormattedName : null),
@@ -3136,66 +3138,56 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                         ParentIndicatorId = mi != null ? mi.ParentIndicatorId : null,
                         ParentIndicatorName = pmi != null ? pmi.Name : null,
                         ParentIndicatorFormattedName = pmi != null ? pmi.FormattedName : null,
-                        MethodId = li.MethodId,
-                        MethodName = li.MethodName ?? (tm != null ? tm.Name : null),
-                        MethodFormattedName = li.MethodFormattedName ?? (tm != null ? tm.FormattedName : null),
-                        Unit = li.Unit,
+                        MethodId = li != null ? li.MethodId : si.TestMethodId,
+                        MethodName = li != null
+                            ? li.MethodName ?? (tm != null ? tm.Name : null)
+                            : (si.TestMethodName != null && si.TestMethodName != "" ? si.TestMethodName : (tm != null ? tm.Name : null)),
+                        MethodFormattedName = li != null
+                            ? li.MethodFormattedName ?? (tm != null ? tm.FormattedName : null)
+                            : (si.TestMethodFormattedName != null && si.TestMethodFormattedName != "" ? si.TestMethodFormattedName : (tm != null ? tm.FormattedName : null)),
+                        Unit = li != null ? li.Unit : null,
                         // Ngày nhận mẫu = ngày in phiếu thử nghiệm (BM05)
                         TransferDate = tr.FormPrintedDate,
-                        TestDate = li.TestDate,
-                        Result = li.Result,
+                        TestDate = li != null ? li.TestDate : null,
+                        Result = li != null ? li.Result : null,
 
                         // Assignment info
-                        TechnicalManagerIds = lt.TechnicalManagerIds,
-                        AssignedById = li.AssignedById,
-                        TechnicianId = li.TechnicianId,
-                        EntryDate = li.EntryDate,
-                        QlktApprovalDate = li.ApprovalDate,
+                        TechnicalManagerIds = lt != null ? lt.TechnicalManagerIds : null,
+                        AssignedById = li != null ? li.AssignedById : null,
+                        TechnicianId = li != null ? li.TechnicianId : null,
+                        EntryDate = li != null ? li.EntryDate : null,
+                        QlktApprovalDate = li != null ? li.ApprovalDate : null,
 
                         // Status
-                        IndicatorApprovalStatus = li.ApprovalStatus,
+                        IndicatorApprovalStatus = li != null ? (IndicatorApprovalStatus?)li.ApprovalStatus : null,
                         QualityApprovalStatus = qi != null ? (QualityIndicatorApprovalStatus?)qi.ApprovalStatus : null,
 
-                        // Laboratory info (for filtering)
-                        LaboratoryId = lt.LaboratoryId
+                        // Phòng lab: đã gửi PTN thì theo công việc phòng, chưa gửi thì theo phòng chọn trên phiếu YC
+                        LaboratoryId = lt != null ? (Guid?)lt.LaboratoryId : si.LaboratoryId
                     };
 
-        // Apply access control for QLKT: Show all tasks of Labs that user manages
-        if (currentUserId.HasValue && !isAdmin)
+        // Phân quyền: Lab user quản lý / hỗ trợ phòng ban (theo phòng lab ở trên), hoặc công việc user được thêm hỗ trợ
+        var accessScope = await GetSampleLogAccessScopeAsync();
+        if (accessScope != null)
         {
-            // Get labs where current user is Technical Manager
-            var managedLaboratoryIds = (await _laboratoryRepository.GetListAsync(
-                lab => lab.TechnicalManagerIds.Contains(currentUserId.Value)))
-                .Select(lab => lab.Id)
-                .ToHashSet();
-
-            // Get task IDs where current user is a supporter
-            var supporterTaskIds = (await _supporterRepository.GetListAsync(s => s.UserId == currentUserId.Value))
-                .Select(s => s.LaboratoryTaskId)
-                .ToHashSet();
-
-            // Get lab IDs where current user is a department supporter (not expired)
-            var departmentSupporterLabIds = (await _departmentSupporterRepository.GetListAsync(
-                ds => ds.UserId == currentUserId.Value && ds.ExpirationDate > DateTime.UtcNow))
-                .Select(ds => ds.LaboratoryId)
-                .ToHashSet();
-
-            // Filter: Show tasks from labs user manages OR tasks where user is supporter OR department supporter labs
+            var labIds = accessScope.LaboratoryIds;
+            var supporterTaskIds = accessScope.SupporterTaskIds;
             query = query.Where(x =>
-                managedLaboratoryIds.Contains(x.LaboratoryId) ||
-                supporterTaskIds.Contains(x.LaboratoryTaskId) ||
-                departmentSupporterLabIds.Contains(x.LaboratoryId));
+                (x.LaboratoryId.HasValue && labIds.Contains(x.LaboratoryId.Value)) ||
+                (x.LaboratoryTaskId.HasValue && supporterTaskIds.Contains(x.LaboratoryTaskId.Value)));
         }
 
         // Apply filters
         if (!string.IsNullOrWhiteSpace(input.Search))
         {
-            var searchLower = input.Search.ToLower();
+            // Tìm theo đúng nội dung hiển thị: Số HĐ, Mã mẫu, Tên mẫu, Chỉ tiêu (gồm tên chỉ tiêu cha trên dòng con), Phương pháp
+            var searchLower = input.Search.Trim().ToLower();
             query = query.Where(x =>
                 (x.ContractNumber != null && x.ContractNumber.ToLower().Contains(searchLower)) ||
                 (x.SampleCode != null && x.SampleCode.ToLower().Contains(searchLower)) ||
                 (x.SampleName != null && x.SampleName.ToLower().Contains(searchLower)) ||
                 (x.IndicatorName != null && x.IndicatorName.ToLower().Contains(searchLower)) ||
+                (x.ParentIndicatorName != null && x.ParentIndicatorName.ToLower().Contains(searchLower)) ||
                 (x.MethodName != null && x.MethodName.ToLower().Contains(searchLower)));
         }
 
@@ -3215,9 +3207,10 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             query = query.Where(x => x.TransferDate < toDateEnd);
         }
 
-        if (input.LaboratoryIds != null && input.LaboratoryIds.Count > 0)
+        if (input.LaboratoryIds is { Count: > 0 })
         {
-            query = query.Where(x => input.LaboratoryIds.Contains(x.LaboratoryId));
+            var laboratoryIds = input.LaboratoryIds.ToList();
+            query = query.Where(x => x.LaboratoryId.HasValue && laboratoryIds.Contains(x.LaboratoryId.Value));
         }
 
         // Filter by IndicatorIds (multi-select) — chọn chỉ tiêu cha thì hiện kèm chỉ tiêu phụ
@@ -3227,6 +3220,13 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             query = query.Where(x =>
                 indicatorIds.Contains(x.MasterIndicatorId) ||
                 (x.ParentIndicatorId.HasValue && indicatorIds.Contains(x.ParentIndicatorId.Value)));
+        }
+
+        // Phương pháp: theo PTN nếu đã gửi, ngược lại theo phiếu YC
+        if (input.MethodIds is { Count: > 0 })
+        {
+            var methodIds = input.MethodIds.ToList();
+            query = query.Where(x => x.MethodId.HasValue && methodIds.Contains(x.MethodId.Value));
         }
 
         // Filter by TechnicianIds (multi-select)
@@ -3266,7 +3266,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             var statusSet = new HashSet<int>(input.QlktDisplayStatuses);
             allItems = allItems.Where(x =>
             {
-                var status = MapQLKTDisplayStatus(
+                var status = MapSampleLogQLKTDisplayStatus(
                     x.IndicatorApprovalStatus,
                     x.MethodId,
                     x.TechnicianId,
@@ -3283,12 +3283,13 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
 
         var items = GetItemsByContractPagination(allItems, input.SkipCount, input.MaxResultCount);
 
-        // TNV theo phân công mẫu thử
-        var trialAssigneeIds = await TrialAssigneeLookup.GetAssigneeIdsAsync(items.Select(x => x.LaboratoryTaskIndicatorId));
+        // TNV theo phân công mẫu thử (chỉ chỉ tiêu đã gửi PTN)
+        var trialAssigneeIds = await TrialAssigneeLookup.GetAssigneeIdsAsync(
+            items.Where(x => x.LaboratoryTaskIndicatorId.HasValue).Select(x => x.LaboratoryTaskIndicatorId!.Value));
 
         // Resolve user names
         var userIds = items
-            .SelectMany(x => x.TechnicalManagerIds.Select(id => (Guid?)id).Append(x.TechnicianId).Append(x.AssignedById))
+            .SelectMany(x => (x.TechnicalManagerIds ?? new List<Guid>()).Select(id => (Guid?)id).Append(x.TechnicianId).Append(x.AssignedById))
             .Concat(trialAssigneeIds.Values.SelectMany(ids => ids).Select(id => (Guid?)id))
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
@@ -3334,13 +3335,17 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             TestDate = x.TestDate,
             Result = x.Result,
             TechnicalManagerName = userNameMap.TechnicalManagerNameOf(x.AssignedById, x.TechnicalManagerIds),
-            TechnicianName = SampleTrialAssigneeLookup.ResolveTechnicianNames(
-                x.LaboratoryTaskIndicatorId, x.TechnicianId, trialAssigneeIds, userNameMap),
+            TechnicianName = x.LaboratoryTaskIndicatorId.HasValue
+                ? SampleTrialAssigneeLookup.ResolveTechnicianNames(
+                    x.LaboratoryTaskIndicatorId.Value, x.TechnicianId, trialAssigneeIds, userNameMap)
+                : null,
             EntryDate = x.EntryDate,
             QlktApprovalDate = x.QlktApprovalDate,
             IndicatorApprovalStatus = x.IndicatorApprovalStatus,
-            TestingStatus = MapSampleAssignmentTestingStatus(x.IndicatorApprovalStatus, x.TestDate, x.Result),
-            QLKTDisplayStatus = MapQLKTDisplayStatus(
+            TestingStatus = x.IndicatorApprovalStatus.HasValue
+                ? MapSampleAssignmentTestingStatus(x.IndicatorApprovalStatus.Value, x.TestDate, x.Result)
+                : null,
+            QLKTDisplayStatus = MapSampleLogQLKTDisplayStatus(
                 x.IndicatorApprovalStatus,
                 x.MethodId,
                 x.TechnicianId,
@@ -3361,63 +3366,52 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     [Authorize]
     public async Task<SampleAssignmentLogStatisticsDto> GetSampleAssignmentLogStatisticsAsync()
     {
-        var currentUserId = CurrentUser.Id;
-        var isAdmin = CurrentUser.IsInRole(AppConstants.RoleAdmin);
-
         // Get queryables
         var labIndicatorQuery = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
         var labTaskQuery = await _laboratoryTaskRepository.GetQueryableAsync();
         var sampleIndicatorQuery = await _sampleIndicatorRepository.GetQueryableAsync();
+        var sampleQuery = await _sampleRepository.GetQueryableAsync();
         var qualityIndicatorQuery = await _qualityIndicatorRepository.GetQueryableAsync();
-
         var testRequestQuery = await _testRequestRepository.GetQueryableAsync();
 
-        // Build base query
-        var query = from li in labIndicatorQuery
-                    join lt in labTaskQuery on li.LaboratoryTaskId equals lt.Id
-                    join tr in testRequestQuery on lt.TestRequestId equals tr.Id
+        // Cùng nguồn dữ liệu với GetSampleAssignmentLogAsync: có cả chỉ tiêu chưa gửi PTN
+        var query = from si in sampleIndicatorQuery
+                    join s in sampleQuery on si.TestRequestSampleId equals s.Id
+                    join tr in testRequestQuery on s.TestRequestId equals tr.Id
+                    join li in labIndicatorQuery on si.Id equals li.TestRequestSampleIndicatorId into liJoin
+                    from li in liJoin.DefaultIfEmpty()
+                    join lt in labTaskQuery on li.LaboratoryTaskId equals lt.Id into ltJoin
+                    from lt in ltJoin.DefaultIfEmpty()
                     join qi in qualityIndicatorQuery on li.Id equals qi.LaboratoryTaskIndicatorId into qiJoin
                     from qi in qiJoin.DefaultIfEmpty()
                     select new
                     {
-                        LaboratoryTaskId = lt.Id,
-                        LaboratoryId = lt.LaboratoryId,
-                        IndicatorApprovalStatus = li.ApprovalStatus,
-                        MethodId = li.MethodId,
-                        TechnicianId = li.TechnicianId,
-                        TestDate = li.TestDate,
-                        Result = li.Result,
+                        LaboratoryTaskId = lt != null ? (Guid?)lt.Id : null,
+                        LaboratoryId = lt != null ? (Guid?)lt.LaboratoryId : si.LaboratoryId,
+                        IndicatorApprovalStatus = li != null ? (IndicatorApprovalStatus?)li.ApprovalStatus : null,
+                        MethodId = li != null ? li.MethodId : si.TestMethodId,
+                        TechnicianId = li != null ? li.TechnicianId : null,
+                        TestDate = li != null ? li.TestDate : null,
+                        Result = li != null ? li.Result : null,
                         QualityApprovalStatus = qi != null ? (QualityIndicatorApprovalStatus?)qi.ApprovalStatus : null,
                         TestRequestStatus = tr.Status,
                     };
 
-        // Apply same access control as GetSampleAssignmentLogAsync (QLKT)
-        if (currentUserId.HasValue && !isAdmin)
+        // Cùng phân quyền với GetSampleAssignmentLogAsync (QLKT)
+        var accessScope = await GetSampleLogAccessScopeAsync();
+        if (accessScope != null)
         {
-            var managedLaboratoryIds = (await _laboratoryRepository.GetListAsync(
-                lab => lab.TechnicalManagerIds.Contains(currentUserId.Value)))
-                .Select(lab => lab.Id)
-                .ToHashSet();
-
-            var supporterTaskIds = (await _supporterRepository.GetListAsync(s => s.UserId == currentUserId.Value))
-                .Select(s => s.LaboratoryTaskId)
-                .ToHashSet();
-
-            var departmentSupporterLabIds = (await _departmentSupporterRepository.GetListAsync(
-                ds => ds.UserId == currentUserId.Value && ds.ExpirationDate > DateTime.UtcNow))
-                .Select(ds => ds.LaboratoryId)
-                .ToHashSet();
-
+            var labIds = accessScope.LaboratoryIds;
+            var supporterTaskIds = accessScope.SupporterTaskIds;
             query = query.Where(x =>
-                managedLaboratoryIds.Contains(x.LaboratoryId) ||
-                supporterTaskIds.Contains(x.LaboratoryTaskId) ||
-                departmentSupporterLabIds.Contains(x.LaboratoryId));
+                (x.LaboratoryId.HasValue && labIds.Contains(x.LaboratoryId.Value)) ||
+                (x.LaboratoryTaskId.HasValue && supporterTaskIds.Contains(x.LaboratoryTaskId.Value)));
         }
 
         // Materialize and compute display status
         var allItems = query.ToList();
         var statusCounts = allItems
-            .Select(x => MapQLKTDisplayStatus(
+            .Select(x => MapSampleLogQLKTDisplayStatus(
                 x.IndicatorApprovalStatus, x.MethodId, x.TechnicianId,
                 x.TestDate, x.Result, x.QualityApprovalStatus, x.TestRequestStatus))
             .ToList();
@@ -3431,6 +3425,114 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             WaitingApproval = statusCounts.Count(s => s == QLKTDisplayStatus.WaitingQLKTApproval),
             ResultRejected = statusCounts.Count(s => s == QLKTDisplayStatus.ResultRejected),
             Completed = statusCounts.Count(s => s == QLKTDisplayStatus.Completed),
+        };
+    }
+
+    /// <summary>
+    /// Phòng lab cho bộ lọc Sổ nhận mẫu giao việc (QLKT): chỉ các Lab user được xem trong Sổ; Admin thấy mọi Lab đang hoạt động.
+    /// </summary>
+    [Authorize]
+    public async Task<ListResultDto<LaboratoryLookupDto>> GetSampleAssignmentLogLaboratoriesAsync()
+    {
+        var accessScope = await GetSampleLogAccessScopeAsync();
+        List<Laboratory> labs;
+        if (accessScope == null)
+        {
+            labs = await _laboratoryRepository.GetListAsync(l => l.IsActive);
+        }
+        else
+        {
+            var labIds = accessScope.LaboratoryIds.ToHashSet();
+            if (accessScope.SupporterTaskIds.Count > 0)
+            {
+                var supporterTaskIds = accessScope.SupporterTaskIds;
+                labIds.UnionWith((await _laboratoryTaskRepository.GetListAsync(t => supporterTaskIds.Contains(t.Id)))
+                    .Select(t => t.LaboratoryId));
+            }
+            labs = await _laboratoryRepository.GetListAsync(l => l.IsActive && labIds.Contains(l.Id));
+        }
+
+        var departmentIds = labs.Select(l => l.DepartmentId).Distinct().ToList();
+        var departmentNames = (await _departmentRepository.GetListAsync(d => departmentIds.Contains(d.Id)))
+            .ToDictionary(d => d.Id, d => d.Name);
+
+        var items = labs
+            .Select(l => new LaboratoryLookupDto
+            {
+                Id = l.Id,
+                Code = l.Code,
+                Name = departmentNames.TryGetValue(l.DepartmentId, out var name) && !string.IsNullOrWhiteSpace(name)
+                    ? name
+                    : l.Code,
+                SortOrder = l.SortOrder,
+            })
+            .OrderBy(l => l.SortOrder)
+            .ThenBy(l => l.Name)
+            .ToList();
+
+        return new ListResultDto<LaboratoryLookupDto>(items);
+    }
+
+    /// <summary>Phạm vi dữ liệu Sổ nhận mẫu giao việc (QLKT) của user.</summary>
+    private sealed class SampleLogAccessScope
+    {
+        /// <summary>Lab user là QLKT hoặc được hỗ trợ phòng ban (còn hạn) — xem mọi chỉ tiêu của Lab, kể cả chưa gửi PTN.</summary>
+        public HashSet<Guid> LaboratoryIds { get; init; } = new();
+
+        /// <summary>Công việc phòng user được thêm hỗ trợ — chỉ xem chỉ tiêu đã gửi PTN của công việc đó.</summary>
+        public HashSet<Guid> SupporterTaskIds { get; init; } = new();
+    }
+
+    /// <summary>Phạm vi Sổ nhận mẫu giao việc của user hiện tại; null = không giới hạn (Admin).</summary>
+    private async Task<SampleLogAccessScope?> GetSampleLogAccessScopeAsync()
+    {
+        var currentUserId = CurrentUser.Id;
+        if (!currentUserId.HasValue || CurrentUser.IsInRole(AppConstants.RoleAdmin))
+        {
+            return null;
+        }
+        var userId = currentUserId.Value;
+
+        var laboratoryIds = (await _laboratoryRepository.GetListAsync(lab => lab.TechnicalManagerIds.Contains(userId)))
+            .Select(lab => lab.Id)
+            .ToHashSet();
+        laboratoryIds.UnionWith((await _departmentSupporterRepository.GetListAsync(
+                ds => ds.UserId == userId && ds.ExpirationDate > DateTime.UtcNow))
+            .Select(ds => ds.LaboratoryId));
+
+        var supporterTaskIds = (await _supporterRepository.GetListAsync(s => s.UserId == userId))
+            .Select(s => s.LaboratoryTaskId)
+            .ToHashSet();
+
+        return new SampleLogAccessScope { LaboratoryIds = laboratoryIds, SupporterTaskIds = supporterTaskIds };
+    }
+
+    /// <summary>
+    /// Trạng thái QLKT của 1 dòng Sổ nhận mẫu giao việc (QLCV). Chỉ tiêu chưa gửi PTN lấy theo trạng thái phiếu YC,
+    /// giống Sổ của trang Quản lý báo cáo kết quả: Mới / Chờ thanh toán / Đang xem xét YC / Hủy bỏ.
+    /// </summary>
+    private static QLKTDisplayStatus MapSampleLogQLKTDisplayStatus(
+        IndicatorApprovalStatus? approvalStatus,
+        Guid? methodId,
+        Guid? technicianId,
+        DateTime? testDate,
+        string? result,
+        QualityIndicatorApprovalStatus? qualityApprovalStatus,
+        TestRequestStatus testRequestStatus)
+    {
+        if (approvalStatus.HasValue)
+        {
+            return MapQLKTDisplayStatus(
+                approvalStatus.Value, methodId, technicianId, testDate, result, qualityApprovalStatus, testRequestStatus);
+        }
+
+        return testRequestStatus switch
+        {
+            TestRequestStatus.Cancelled => QLKTDisplayStatus.RequestCancelled,
+            TestRequestStatus.New => QLKTDisplayStatus.New,
+            TestRequestStatus.PendingPayment => QLKTDisplayStatus.WaitingForPayment,
+            TestRequestStatus.Completed => QLKTDisplayStatus.Completed,
+            _ => QLKTDisplayStatus.UnderReview,
         };
     }
 

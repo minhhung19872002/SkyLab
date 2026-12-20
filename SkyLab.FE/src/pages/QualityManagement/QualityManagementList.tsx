@@ -311,7 +311,7 @@ const QualityManagementList: React.FC = () => {
         title={
           <Space>
             <SafetyCertificateOutlined />
-            Quản lý chất lượng
+            Quản lý báo cáo kết quả
           </Space>
         }
         extra={

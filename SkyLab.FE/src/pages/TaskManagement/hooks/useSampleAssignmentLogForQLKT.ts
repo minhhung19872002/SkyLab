@@ -2,9 +2,19 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { message } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { laboratoryTaskService } from '../../../services/laboratoryTaskService';
-import { indicatorService, IndicatorDto } from '../../../services/masterDataService';
+import {
+  laboratoryTaskService,
+  SampleLogLaboratoryLookupDto,
+} from '../../../services/laboratoryTaskService';
+import {
+  indicatorService,
+  IndicatorDto,
+  testMethodService,
+  TestMethodDto,
+} from '../../../services/masterDataService';
 import { downloadBlobAsFile } from '../../../services/importService';
+import { authService } from '../../../services/authService';
+import { PERMISSIONS } from '../../../constants/permissionMapping';
 import {
   SampleAssignmentLogDto,
   GetSampleAssignmentLogInput,
@@ -25,11 +35,16 @@ interface UseSampleAssignmentLogForQLKTResult {
   searchText: string;
   sorting: string;
   dateRange: [dayjs.Dayjs, dayjs.Dayjs] | null;
+  selectedLaboratoryIds: string[];
   selectedIndicatorIds: string[];
+  selectedMethodIds: string[];
   selectedTechnicianIds: string[];
 
   // Master data
+  /** Chỉ Lab user được xem trong Sổ (Admin: tất cả) */
+  laboratories: SampleLogLaboratoryLookupDto[];
   indicators: IndicatorDto[];
+  methods: TestMethodDto[];
   technicians: UserLookupDto[];
 
   // Pagination
@@ -43,7 +58,9 @@ interface UseSampleAssignmentLogForQLKTResult {
   handleSearchInputChange: (value: string) => void;
   handleSortChange: (value: string) => void;
   handleDateRangeChange: (dates: [dayjs.Dayjs | null, dayjs.Dayjs | null] | null) => void;
+  handleLaboratoryChange: (values: string[]) => void;
   handleIndicatorChange: (values: string[]) => void;
+  handleMethodChange: (values: string[]) => void;
   handleTechnicianChange: (values: string[]) => void;
   handleTableChange: (pagination: { current?: number; pageSize?: number }) => void;
   handleRowDoubleClick: (record: SampleAssignmentLogDto) => void;
@@ -71,11 +88,15 @@ export const useSampleAssignmentLogForQLKT = (
   const [sorting, setSorting] = useState('ContractDate desc');
   const [debouncedSearchText, setDebouncedSearchText] = useState('');
   const [dateRange, setDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null);
+  const [selectedLaboratoryIds, setSelectedLaboratoryIds] = useState<string[]>([]);
   const [selectedIndicatorIds, setSelectedIndicatorIds] = useState<string[]>([]);
+  const [selectedMethodIds, setSelectedMethodIds] = useState<string[]>([]);
   const [selectedTechnicianIds, setSelectedTechnicianIds] = useState<string[]>([]);
 
   // Master data
+  const [laboratories, setLaboratories] = useState<SampleLogLaboratoryLookupDto[]>([]);
   const [indicators, setIndicators] = useState<IndicatorDto[]>([]);
+  const [methods, setMethods] = useState<TestMethodDto[]>([]);
   const [technicians, setTechnicians] = useState<UserLookupDto[]>([]);
 
   const [pagination, setPagination] = useState({
@@ -97,21 +118,13 @@ export const useSampleAssignmentLogForQLKT = (
     };
   }, [searchText]);
 
-  // Load master data for filter dropdowns
+  // Load master data for filter dropdowns (mỗi nguồn độc lập: 1 cái lỗi không làm trống các bộ lọc khác)
   useEffect(() => {
-    const loadMasterData = async () => {
-      try {
-        const [indicatorList, technicianList] = await Promise.all([
-          indicatorService.getActive(true),
-          laboratoryTaskService.getTechniciansByLaboratory(),
-        ]);
-        setIndicators(indicatorList);
-        setTechnicians(technicianList);
-      } catch (error) {
-        console.error('Failed to load filter master data:', error);
-      }
-    };
-    loadMasterData();
+    laboratoryTaskService.getSampleAssignmentLogLaboratories().then(setLaboratories).catch(console.error);
+    // Lọc chỉ tiêu / phương pháp: liệt kê tất cả, gồm cả mục ngừng (phiếu cũ vẫn dùng) — giống Sổ QLCL
+    indicatorService.getActive(true).then(setIndicators).catch(console.error);
+    testMethodService.getAll().then(setMethods).catch(console.error);
+    laboratoryTaskService.getTechniciansByLaboratory().then(setTechnicians).catch(console.error);
   }, []);
 
   // Filter đang chọn (dùng chung cho danh sách và Xuất Excel)
@@ -120,10 +133,15 @@ export const useSampleAssignmentLogForQLKT = (
     search: debouncedSearchText || undefined,
     fromDate: dateRange?.[0]?.startOf('day').format('YYYY-MM-DD') || undefined,
     toDate: dateRange?.[1]?.endOf('day').format('YYYY-MM-DD') || undefined,
+    laboratoryIds: selectedLaboratoryIds.length > 0 ? selectedLaboratoryIds : undefined,
     indicatorIds: selectedIndicatorIds.length > 0 ? selectedIndicatorIds : undefined,
+    methodIds: selectedMethodIds.length > 0 ? selectedMethodIds : undefined,
     technicianIds: selectedTechnicianIds.length > 0 ? selectedTechnicianIds : undefined,
     qlktDisplayStatuses: displayStatusFilter !== undefined ? [displayStatusFilter] : undefined,
-  }), [sorting, debouncedSearchText, dateRange, selectedIndicatorIds, selectedTechnicianIds, displayStatusFilter]);
+  }), [
+    sorting, debouncedSearchText, dateRange, selectedLaboratoryIds, selectedIndicatorIds,
+    selectedMethodIds, selectedTechnicianIds, displayStatusFilter,
+  ]);
 
   // Load data
   const loadData = useCallback(async () => {
@@ -191,8 +209,18 @@ export const useSampleAssignmentLogForQLKT = (
     setPagination(prev => ({ ...prev, current: 1 }));
   }, []);
 
+  const handleLaboratoryChange = useCallback((values: string[]) => {
+    setSelectedLaboratoryIds(values);
+    setPagination(prev => ({ ...prev, current: 1 }));
+  }, []);
+
   const handleIndicatorChange = useCallback((values: string[]) => {
     setSelectedIndicatorIds(values);
+    setPagination(prev => ({ ...prev, current: 1 }));
+  }, []);
+
+  const handleMethodChange = useCallback((values: string[]) => {
+    setSelectedMethodIds(values);
     setPagination(prev => ({ ...prev, current: 1 }));
   }, []);
 
@@ -209,16 +237,26 @@ export const useSampleAssignmentLogForQLKT = (
     }));
   }, []);
 
-  // Navigate to task detail page (QLKT view)
+  // Đã gửi PTN → chi tiết công việc (QLKT); chưa gửi → chi tiết phiếu yêu cầu (nếu có quyền xem phiếu)
   const handleRowDoubleClick = useCallback((record: SampleAssignmentLogDto) => {
-    navigate(PATH_ROUTES.tasks.detail(record.laboratoryTaskId));
+    if (record.laboratoryTaskId) {
+      navigate(PATH_ROUTES.tasks.detail(record.laboratoryTaskId));
+      return;
+    }
+    if (authService.hasAnyPermission([PERMISSIONS.TestRequests.Default])) {
+      navigate(PATH_ROUTES.testRequests.detail(record.testRequestId));
+      return;
+    }
+    message.info('Chỉ tiêu chưa được gửi phòng thí nghiệm');
   }, [navigate]);
 
   const handleReload = useCallback(() => {
     setSearchText('');
     setDebouncedSearchText('');
     setDateRange(null);
+    setSelectedLaboratoryIds([]);
     setSelectedIndicatorIds([]);
+    setSelectedMethodIds([]);
     setSelectedTechnicianIds([]);
     setPagination(prev => ({ ...prev, current: 1 }));
   }, []);
@@ -230,15 +268,21 @@ export const useSampleAssignmentLogForQLKT = (
     searchText,
     sorting,
     dateRange,
+    selectedLaboratoryIds,
     selectedIndicatorIds,
+    selectedMethodIds,
     selectedTechnicianIds,
+    laboratories,
     indicators,
+    methods,
     technicians,
     pagination,
     handleSearchInputChange,
     handleSortChange,
     handleDateRangeChange,
+    handleLaboratoryChange,
     handleIndicatorChange,
+    handleMethodChange,
     handleTechnicianChange,
     handleTableChange,
     handleRowDoubleClick,

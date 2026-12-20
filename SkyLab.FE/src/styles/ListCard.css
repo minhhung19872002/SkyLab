@@ -68,6 +68,13 @@
   }
 }
 
+/* Cột cố định bên trái phủ gần hết bảng (màn hẹp ~320px, hoặc tablet 768px với bảng nhiều cột) → bóng đổ
+   30px (::after) của antd lòi ra ngoài, làm cả trang cuộn ngang. Dùng clip (không phải hidden) → không tạo
+   scroll container, header sticky vẫn chạy. Áp mọi độ rộng: bóng chỉ bị cắt đúng mép bảng. */
+.list-card .ant-table-container {
+  overflow-x: clip;
+}
+
 /* Default buttons - white background with dark icon */
 .list-card > .ant-card-head .ant-card-extra .ant-btn-default {
   background: #FFFFFF;

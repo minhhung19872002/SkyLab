@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import { Table, Input, Select, Tag, Row, Col, Pagination, DatePicker } from 'antd';
+import { Table, Input, Select, Tag, Pagination, DatePicker } from 'antd';
 import { SearchOutlined, SortAscendingOutlined } from '@ant-design/icons';
 import ResponsiveSelect from '../../../components/common/ResponsiveSelect';
 import { EllipsisTooltip } from '../../../components/common';
@@ -29,6 +29,11 @@ import {
   SUB_INDICATOR_COLUMN_KEY,
   type ParentIndicatorSpanFields,
 } from '../../QualityManagement/components/SampleLogIndicatorColumns';
+import {
+  SAMPLE_LOG_DATE_PLACEHOLDER,
+  SAMPLE_LOG_SEARCH_PLACEHOLDER,
+  renderOmittedTags,
+} from '../../QualityManagement/components/sampleLogToolbar';
 
 import { useHeaderHeight } from '../../../hooks';
 import ResultFilterControl from './ResultFilterControl';
@@ -861,99 +866,109 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({
           flex-shrink: 0;
         }
       `}</style>
-      <Row gutter={[8, 8]} style={{ marginBottom: 0, padding: 16 }} align="middle">
-        <Col xs={24} sm={12} lg={5}>
-          <Input.Search
-            placeholder="Tìm theo số HĐ, mã mẫu, tên mẫu, chỉ tiêu..."
-            prefix={<SearchOutlined />}
-            value={searchText}
-            onChange={(e) => handleSearchInputChange(e.target.value)}
-            onSearch={handleSearch}
-            allowClear
-            enterButton
-          />
-        </Col>
-        <Col xs={24} sm={12} lg={3}>
-          <RangePicker
-            value={dateRange}
-            onChange={handleDateRangeChange}
-            style={{ width: '100%' }}
-            format="DD/MM/YY"
-            allowClear
-          />
-        </Col>
-        <Col xs={24} sm={12} lg={4}>
-          <ResponsiveSelect
-            mode="multiple"
-            style={{ width: '100%' }}
-            placeholder="Chọn chỉ tiêu"
-            value={selectedIndicatorIds}
-            onChange={handleIndicatorChange}
-            showSearch
-            filterOption={(input, option) =>
-              ((option?.label as string) ?? '')
-                .toLowerCase()
-                .includes(input.toLowerCase())
-            }
-            options={indicators.map((ind) => ({
-              value: ind.id,
-              label: ind.name,
-            }))}
-            maxTagCount="responsive"
-            allowClear
-          />
-        </Col>
-        <Col xs={24} sm={12} lg={4}>
-          <ResponsiveSelect
-            mode="multiple"
-            style={{ width: '100%' }}
-            placeholder="Thử nghiệm viên"
-            value={technicianFilter}
-            onChange={handleTechnicianFilterChange}
-            allowClear
-            loading={loadingTechnicians}
-            maxTagCount="responsive"
-            optionFilterProp="children"
-            showSearch
-          >
-            {technicians.map((tech) => (
-              <Select.Option key={tech.id} value={tech.id}>
-                {tech.displayName || tech.userName}
-              </Select.Option>
-            ))}
-          </ResponsiveSelect>
-        </Col>
-        <Col xs={24} sm={12} lg={4}>
-          <ResultFilterControl
-            open={resultFilterOpen}
-            value={resultFilter}
-            searchHtml={resultSearchHtml}
-            loading={loadingResults}
-            options={filteredDistinctResults}
-            onOpenChange={(open) => {
-              setResultFilterOpen(open);
-              if (open && distinctResults.length === 0 && !loadingResults) {
-                reloadDistinctResults();
+      {/* Toolbar: dòng 1 tìm kiếm + ngày + sắp xếp, dòng 2 các ô chọn — hết chỗ thì xuống dòng, không cắt placeholder */}
+      <div className="sal-toolbar">
+        <div className="sal-toolbar-row">
+          <div className="sal-f-search-button">
+            <Input.Search
+              placeholder={SAMPLE_LOG_SEARCH_PLACEHOLDER}
+              title={SAMPLE_LOG_SEARCH_PLACEHOLDER}
+              prefix={<SearchOutlined />}
+              value={searchText}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
+              onSearch={handleSearch}
+              allowClear
+              enterButton
+            />
+          </div>
+          <div className="sal-f-date">
+            <RangePicker
+              value={dateRange}
+              onChange={handleDateRangeChange}
+              style={{ width: '100%' }}
+              format="DD/MM/YY"
+              placeholder={SAMPLE_LOG_DATE_PLACEHOLDER}
+              allowClear
+            />
+          </div>
+          <div className="sal-f-sort">
+            <Select
+              value={sorting}
+              onChange={handleSortChange}
+              prefix={<SortAscendingOutlined />}
+              popupMatchSelectWidth={false}
+            >
+              <Select.Option value="ContractDate desc">Ngày hợp đồng mới nhất</Select.Option>
+              <Select.Option value="TransferDate desc">Ngày nhận mẫu mới nhất</Select.Option>
+              <Select.Option value="TransferDate">Ngày nhận mẫu cũ nhất</Select.Option>
+              <Select.Option value="RequestCompletionDate desc">Ngày yêu cầu xong mới nhất</Select.Option>
+              <Select.Option value="RequestCompletionDate">Ngày yêu cầu xong cũ nhất</Select.Option>
+            </Select>
+          </div>
+        </div>
+        <div className="sal-toolbar-row">
+          <div className="sal-f-select">
+            <ResponsiveSelect
+              mode="multiple"
+              style={{ width: '100%' }}
+              placeholder="Chọn chỉ tiêu"
+              value={selectedIndicatorIds}
+              onChange={handleIndicatorChange}
+              showSearch
+              filterOption={(input, option) =>
+                ((option?.label as string) ?? '')
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
               }
-            }}
-            onSearchChange={setResultSearchHtml}
-            onChange={handleResultFilterChange}
-          />
-        </Col>
-        <Col flex="auto" style={{ display: "flex", justifyContent: "flex-end" }}>
-          <Select
-            value={sorting}
-            onChange={handleSortChange}
-            prefix={<SortAscendingOutlined />}
-          >
-            <Select.Option value="ContractDate desc">Ngày hợp đồng mới nhất</Select.Option>
-            <Select.Option value="TransferDate desc">Ngày nhận mẫu mới nhất</Select.Option>
-            <Select.Option value="TransferDate">Ngày nhận mẫu cũ nhất</Select.Option>
-            <Select.Option value="RequestCompletionDate desc">Ngày yêu cầu xong mới nhất</Select.Option>
-            <Select.Option value="RequestCompletionDate">Ngày yêu cầu xong cũ nhất</Select.Option>
-          </Select>
-        </Col>
-      </Row>
+              options={indicators.map((ind) => ({
+                value: ind.id,
+                label: ind.name,
+              }))}
+              maxTagCount="responsive"
+              maxTagPlaceholder={renderOmittedTags}
+              allowClear
+            />
+          </div>
+          <div className="sal-f-select">
+            <ResponsiveSelect
+              mode="multiple"
+              style={{ width: '100%' }}
+              placeholder="Chọn thử nghiệm viên"
+              value={technicianFilter}
+              onChange={handleTechnicianFilterChange}
+              allowClear
+              loading={loadingTechnicians}
+              maxTagCount="responsive"
+              maxTagPlaceholder={renderOmittedTags}
+              optionFilterProp="children"
+              showSearch
+            >
+              {technicians.map((tech) => (
+                <Select.Option key={tech.id} value={tech.id}>
+                  {tech.displayName || tech.userName}
+                </Select.Option>
+              ))}
+            </ResponsiveSelect>
+          </div>
+          <div className="sal-f-select">
+            <ResultFilterControl
+              open={resultFilterOpen}
+              value={resultFilter}
+              searchHtml={resultSearchHtml}
+              loading={loadingResults}
+              options={filteredDistinctResults}
+              onOpenChange={(open) => {
+                setResultFilterOpen(open);
+                if (open && distinctResults.length === 0 && !loadingResults) {
+                  reloadDistinctResults();
+                }
+              }}
+              onSearchChange={setResultSearchHtml}
+              onChange={handleResultFilterChange}
+            />
+          </div>
+        </div>
+      </div>
 
       <SampleLogColorLegend />
 

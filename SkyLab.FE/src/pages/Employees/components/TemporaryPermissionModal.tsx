@@ -39,7 +39,7 @@ const MODULE_OPTIONS = [
   { value: "PhieuYeuCau", label: "Phiếu yêu cầu" },
   { value: "QuanLyCongViec", label: "Quản lý công việc" },
   { value: "QuanLyThuNghiem", label: "Quản lý thử nghiệm" },
-  { value: "QuanLyChatLuong", label: "Quản lý chất lượng" },
+  { value: "QuanLyChatLuong", label: "Quản lý báo cáo kết quả" },
   { value: "QuanLyPhieuThu", label: "Quản lý phiếu thu" },
   { value: "BaoGia", label: "Báo giá" },
   { value: "QuanLyMau", label: "Quản lý mẫu" },

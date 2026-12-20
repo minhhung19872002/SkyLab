@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useState } from "react";
-import { Table, Input, Select, Tag, Row, Col, Pagination, DatePicker } from "antd";
+import { Table, Input, Select, Tag, Pagination, DatePicker } from "antd";
 import { SearchOutlined, SortAscendingOutlined } from "@ant-design/icons";
 import ResponsiveSelect from "../../../components/common/ResponsiveSelect";
 import { EllipsisTooltip } from "../../../components/common";
@@ -34,6 +34,11 @@ import {
   calcParentIndicatorSpans,
   type ParentIndicatorSpanFields,
 } from "../../QualityManagement/components/SampleLogIndicatorColumns";
+import {
+  SAMPLE_LOG_DATE_PLACEHOLDER,
+  SAMPLE_LOG_SEARCH_PLACEHOLDER,
+  renderOmittedTags,
+} from "../../QualityManagement/components/sampleLogToolbar";
 import "../../QualityManagement/components/SampleAssignmentLogTab.css";
 
 const { RangePicker } = DatePicker;
@@ -271,6 +276,11 @@ const getRowColorClass = (record: ProcessedLogItem): string => {
     return "row-yellow";
   }
 
+  // Chỉ tiêu chưa gửi PTN (Mới / Chờ thanh toán / Đang xem xét YC): chỉ tô đỏ khi tới hạn (ở trên) — giống Sổ QLCL
+  if (!record.laboratoryTaskIndicatorId) {
+    return "";
+  }
+
   // Red: New/UnderReview OR Pending OR Testing in progress
   if (
     record.testRequestStatus === TestRequestStatus.New ||
@@ -299,21 +309,54 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({ d
     searchText,
     sorting,
     dateRange,
+    selectedLaboratoryIds,
     selectedIndicatorIds,
+    selectedMethodIds,
     selectedTechnicianIds,
+    laboratories,
     indicators,
+    methods,
     technicians,
     pagination,
     handleSearchInputChange,
     handleSortChange,
     handleDateRangeChange,
+    handleLaboratoryChange,
     handleIndicatorChange,
+    handleMethodChange,
     handleTechnicianChange,
     handleTableChange,
     handleRowDoubleClick,
     handleReload,
     handleExportExcel,
   } = useSampleAssignmentLogForQLKT({ displayStatusFilter });
+
+  // Dropdown lọc: tất cả chỉ tiêu / phương pháp, mục ngừng có ghi chú (giống Sổ QLCL)
+  const laboratoryOptions = useMemo(
+    () => laboratories.map((lab) => ({ value: lab.id, label: lab.name })),
+    [laboratories],
+  );
+  const indicatorOptions = useMemo(
+    () => indicators.map((ind) => ({
+      value: ind.id,
+      label: ind.isActive ? ind.name : `${ind.name} (ngừng)`,
+    })),
+    [indicators],
+  );
+  const methodOptions = useMemo(
+    () => methods.map((m) => ({
+      value: m.id,
+      label: m.isActive ? m.name : `${m.name} (ngừng)`,
+    })),
+    [methods],
+  );
+  const technicianOptions = useMemo(
+    () => technicians.map((tech) => ({
+      value: tech.id,
+      label: tech.displayName || `${tech.name || ""} ${tech.surname || ""}`.trim(),
+    })),
+    [technicians],
+  );
 
   // Expose export to parent (nút Xuất Excel nằm trên header trang)
   React.useEffect(() => {
@@ -635,80 +678,121 @@ const LabSampleAssignmentLogTab: React.FC<LabSampleAssignmentLogTabProps> = ({ d
 
   return (
     <div className="sample-assignment-log-tab">
-      {/* Toolbar */}
-      <Row gutter={[8, 8]} style={{ marginBottom: 0, padding: 16 }} align="middle">
-        <Col xs={24} sm={12} lg={5}>
-          <Input
-            placeholder="Tìm theo Số HĐ, Chỉ tiêu, Phương pháp"
-            prefix={<SearchOutlined />}
-            value={searchText}
-            onChange={(e) => handleSearchInputChange(e.target.value)}
-            allowClear
-          />
-        </Col>
-        <Col xs={24} sm={12} lg={4}>
-          <RangePicker
-            value={dateRange}
-            onChange={handleDateRangeChange}
-            style={{ width: "100%" }}
-            format="DD/MM/YY"
-            allowClear
-          />
-        </Col>
-        <Col xs={24} sm={12} lg={5}>
-          <ResponsiveSelect
-            mode="multiple"
-            style={{ width: "100%" }}
-            placeholder="Chọn chỉ tiêu"
-            value={selectedIndicatorIds}
-            onChange={handleIndicatorChange}
-            showSearch
-            filterOption={(input, option) =>
-              ((option?.label as string) ?? "")
-                .toLowerCase()
-                .includes(input.toLowerCase())
-            }
-            options={indicators.map((ind) => ({
-              value: ind.id,
-              label: ind.name,
-            }))}
-            maxTagCount="responsive"
-            allowClear
-          />
-        </Col>
-        <Col xs={24} sm={12} lg={4}>
-          <ResponsiveSelect
-            mode="multiple"
-            style={{ width: "100%" }}
-            placeholder="Thử nghiệm viên"
-            value={selectedTechnicianIds}
-            onChange={handleTechnicianChange}
-            showSearch
-            filterOption={(input, option) =>
-              ((option?.label as string) ?? "")
-                .toLowerCase()
-                .includes(input.toLowerCase())
-            }
-            options={technicians.map((tech) => ({
-              value: tech.id,
-              label: tech.displayName || `${tech.name || ""} ${tech.surname || ""}`.trim(),
-            }))}
-            maxTagCount="responsive"
-            allowClear
-          />
-        </Col>
-        <Col flex="auto" style={{ display: "flex", justifyContent: "flex-end" }}>
-          <Select
-            value={sorting}
-            onChange={handleSortChange}
-            prefix={<SortAscendingOutlined />}
-          >
-            <Select.Option value="ContractDate desc">Ngày hợp đồng mới nhất</Select.Option>
-            <Select.Option value="RequestCompletionDate desc">Ngày yêu cầu xong mới nhất</Select.Option>
-            <Select.Option value="RequestCompletionDate">Ngày yêu cầu xong cũ nhất</Select.Option>
-          </Select>
-        </Col>
-      </Row>
+      {/* Toolbar: dòng 1 tìm kiếm + ngày + sắp xếp, dòng 2 các ô chọn — hết chỗ thì xuống dòng, không cắt placeholder */}
+      <div className="sal-toolbar">
+        <div className="sal-toolbar-row">
+          <div className="sal-f-search">
+            <Input
+              placeholder={SAMPLE_LOG_SEARCH_PLACEHOLDER}
+              title={SAMPLE_LOG_SEARCH_PLACEHOLDER}
+              prefix={<SearchOutlined />}
+              value={searchText}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
+              allowClear
+            />
+          </div>
+          <div className="sal-f-date">
+            <RangePicker
+              value={dateRange}
+              onChange={handleDateRangeChange}
+              style={{ width: "100%" }}
+              format="DD/MM/YY"
+              placeholder={SAMPLE_LOG_DATE_PLACEHOLDER}
+              allowClear
+            />
+          </div>
+          <div className="sal-f-sort">
+            <Select
+              value={sorting}
+              onChange={handleSortChange}
+              prefix={<SortAscendingOutlined />}
+              popupMatchSelectWidth={false}
+            >
+              <Select.Option value="ContractDate desc">Ngày hợp đồng mới nhất</Select.Option>
+              <Select.Option value="RequestCompletionDate desc">Ngày yêu cầu xong mới nhất</Select.Option>
+              <Select.Option value="RequestCompletionDate">Ngày yêu cầu xong cũ nhất</Select.Option>
+            </Select>
+          </div>
+        </div>
+        <div className="sal-toolbar-row">
+          <div className="sal-f-select">
+            <ResponsiveSelect
+              mode="multiple"
+              style={{ width: "100%" }}
+              placeholder="Chọn phòng lab"
+              value={selectedLaboratoryIds}
+              onChange={handleLaboratoryChange}
+              showSearch
+              filterOption={(input, option) =>
+                ((option?.label as string) ?? "")
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
+              }
+              options={laboratoryOptions}
+              maxTagCount="responsive"
+              maxTagPlaceholder={renderOmittedTags}
+              allowClear
+            />
+          </div>
+          <div className="sal-f-select">
+            <ResponsiveSelect
+              mode="multiple"
+              style={{ width: "100%" }}
+              placeholder="Chọn chỉ tiêu"
+              value={selectedIndicatorIds}
+              onChange={handleIndicatorChange}
+              showSearch
+              filterOption={(input, option) =>
+                ((option?.label as string) ?? "")
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
+              }
+              options={indicatorOptions}
+              maxTagCount="responsive"
+              maxTagPlaceholder={renderOmittedTags}
+              allowClear
+            />
+          </div>
+          <div className="sal-f-select">
+            <ResponsiveSelect
+              mode="multiple"
+              style={{ width: "100%" }}
+              placeholder="Chọn phương pháp"
+              value={selectedMethodIds}
+              onChange={handleMethodChange}
+              showSearch
+              filterOption={(input, option) =>
+                ((option?.label as string) ?? "")
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
+              }
+              options={methodOptions}
+              maxTagCount="responsive"
+              maxTagPlaceholder={renderOmittedTags}
+              allowClear
+            />
+          </div>
+          <div className="sal-f-select">
+            <ResponsiveSelect
+              mode="multiple"
+              style={{ width: "100%" }}
+              placeholder="Chọn thử nghiệm viên"
+              value={selectedTechnicianIds}
+              onChange={handleTechnicianChange}
+              showSearch
+              filterOption={(input, option) =>
+                ((option?.label as string) ?? "")
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
+              }
+              options={technicianOptions}
+              maxTagCount="responsive"
+              maxTagPlaceholder={renderOmittedTags}
+              allowClear
+            />
+          </div>
+        </div>
+      </div>
 
       <SampleLogColorLegend showQlclPending />
 

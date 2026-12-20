@@ -43,7 +43,7 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.TestResults.Edit, "Sửa kết quả"),
             (LabSpecimenManagementPermissions.TestResults.Submit, "Gửi kết quả"),
         }),
-        new PermissionGroupConfig("QuanLyChatLuong", "Quản lý chất lượng", new[]
+        new PermissionGroupConfig("QuanLyChatLuong", "Quản lý báo cáo kết quả", new[]
         {
             (LabSpecimenManagementPermissions.TestResults.Review, "Xem kết quả đã duyệt kỹ thuật"),
             (LabSpecimenManagementPermissions.TestResults.Approve, "Phê duyệt chất lượng"),

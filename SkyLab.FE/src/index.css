@@ -689,6 +689,18 @@ code {
   background-color: transparent !important;
 }
 
+/* Điện thoại: nhãn tab dài (vd "Sổ nhận mẫu giao việc") xuống 2 dòng → tab cao theo chữ thay vì cắt mất dòng 2.
+   Nhãn 1 dòng vẫn cao 40px như cũ. */
+@media (max-width: 575px) {
+  .statistics-detail-tabs .ant-radio-button-wrapper {
+    height: auto;
+    min-height: 40px;
+    padding-block: 8px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 .statistics-detail-card {
   border-radius: 0 14px 14px 14px !important;
   overflow: hidden;

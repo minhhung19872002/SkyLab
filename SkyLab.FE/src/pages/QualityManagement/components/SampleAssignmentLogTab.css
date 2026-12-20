@@ -1,9 +1,103 @@
 .sample-assignment-log-tab {
   padding: 0;
+  /* Bóng mờ ::after của bảng antd thò ra ngoài 30px → trang bị cuộn ngang trên điện thoại.
+     clip (không phải hidden) để không tạo vùng cuộn → header dính của bảng vẫn hoạt động. */
+  overflow-x: clip;
 }
 
 .sample-assignment-log-tab .toolbar {
   margin-bottom: 16px;
+}
+
+/* Thanh lọc Sổ (QLCL + QLCV + QLTN) + tab "Công việc của Lab" (QLTN): 2 dòng — (tìm kiếm, ngày nhận, sắp xếp) / (các ô chọn).
+   flex-basis = bề rộng đủ hiện trọn placeholder (đo theo chữ 14px); hết chỗ thì xuống dòng, không cắt chữ. */
+.sample-assignment-log-tab .sal-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+.sample-assignment-log-tab .sal-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sample-assignment-log-tab .sal-toolbar-row > * {
+  min-width: 0;
+}
+.sample-assignment-log-tab .sal-toolbar .sal-f-search {
+  flex: 1 1 430px;
+}
+.sample-assignment-log-tab .sal-toolbar .sal-f-search-button {
+  flex: 1 1 470px;
+}
+/* Placeholder ngắn (tab "Công việc của Lab" chỉ tìm Số HĐ): 280px đủ cả chữ 16px cảm ứng → dòng 1 không xuống hàng ở 1366 */
+.sample-assignment-log-tab .sal-toolbar .sal-f-search-button.sal-f-search-short {
+  flex-basis: 280px;
+}
+/* Màn rộng: ô tìm kiếm không kéo dài quá mức, ô sắp xếp vẫn dạt phải */
+@media (min-width: 1200px) {
+  .sample-assignment-log-tab .sal-toolbar .sal-f-search,
+  .sample-assignment-log-tab .sal-toolbar .sal-f-search-button {
+    max-width: 600px;
+  }
+}
+.sample-assignment-log-tab .sal-toolbar .sal-f-date {
+  flex: 0 1 320px;
+}
+.sample-assignment-log-tab .sal-toolbar .sal-f-select {
+  flex: 1 1 200px;
+}
+.sample-assignment-log-tab .sal-toolbar .sal-f-sort {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+/* Màn quá hẹp (điện thoại) vẫn không đủ chỗ → placeholder có "…" như nội dung ô bảng */
+.sample-assignment-log-tab .sal-toolbar input {
+  text-overflow: ellipsis;
+}
+/* Thiết bị cảm ứng: chữ ô nhập 16px (index.css) → placeholder dài hơn */
+@media (hover: none) and (pointer: coarse) {
+  .sample-assignment-log-tab .sal-toolbar .sal-f-search {
+    flex-basis: 490px;
+  }
+  .sample-assignment-log-tab .sal-toolbar .sal-f-search-button {
+    flex-basis: 530px;
+  }
+  .sample-assignment-log-tab .sal-toolbar .sal-f-date {
+    flex-basis: 360px;
+  }
+  .sample-assignment-log-tab .sal-toolbar .sal-f-select {
+    flex-basis: 225px;
+  }
+}
+@media (max-width: 575px) {
+  .sample-assignment-log-tab .sal-toolbar {
+    padding: 12px;
+  }
+  .sample-assignment-log-tab .sal-toolbar .sal-f-date {
+    flex-grow: 1;
+  }
+  /* Điện thoại: thu gọn lề ô chọn ngày để "Ngày nhận mẫu từ" không bị cắt (từ 360px) */
+  .sample-assignment-log-tab .sal-toolbar .sal-f-date .ant-picker {
+    padding-inline: 8px;
+  }
+  .sample-assignment-log-tab .sal-toolbar .sal-f-date .ant-picker-range-separator {
+    padding: 0 4px;
+  }
+  .sample-assignment-log-tab .sal-toolbar .sal-f-sort {
+    flex: 1 1 100%;
+  }
+  .sample-assignment-log-tab .sal-toolbar .sal-f-sort .ant-select {
+    width: 100%;
+  }
+}
+/* Điện thoại cảm ứng: ô nhập vẫn 16px (tránh iPhone tự zoom), chỉ placeholder ngày về 14px cho vừa */
+@media (hover: none) and (pointer: coarse) and (max-width: 575px) {
+  .sample-assignment-log-tab .sal-toolbar .sal-f-date .ant-picker-input > input::placeholder {
+    font-size: 14px;
+  }
 }
 
 /* Sort dropdown: align right on desktop, left when wrapped */

@@ -556,6 +556,15 @@ public class LaboratoryTaskController : LabSpecimenManagementController
     }
 
     /// <summary>
+    /// Danh sách phòng lab cho bộ lọc Sổ nhận mẫu giao việc (QLKT)
+    /// </summary>
+    [HttpGet("sample-assignment-log/laboratories")]
+    public virtual async Task<ListResultDto<LaboratoryLookupDto>> GetSampleAssignmentLogLaboratoriesAsync()
+    {
+        return await _laboratoryTaskAppService.GetSampleAssignmentLogLaboratoriesAsync();
+    }
+
+    /// <summary>
     /// Xuất Excel Sổ nhận mẫu giao việc cho QLKT theo filter đang chọn (không phân trang)
     /// </summary>
     [HttpGet("sample-assignment-log/export")]

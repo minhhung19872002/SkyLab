@@ -60,6 +60,8 @@ internal static class SampleReceiptLogSheet
         QLKTDisplayStatus.QLCLRejected => "QLCL từ chối",
         QLKTDisplayStatus.Completed => "Hoàn thành",
         QLKTDisplayStatus.RequestCancelled => "Hủy bỏ",
+        QLKTDisplayStatus.New => "Mới",
+        QLKTDisplayStatus.WaitingForPayment => "Chờ thanh toán",
         _ => "",
     };
 

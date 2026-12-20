@@ -674,7 +674,10 @@ export enum QLKTDisplayStatus {
   WaitingQLCLApproval = 12,     // Chờ QLCL Duyệt
   QLCLRejected = 13,            // QLCL từ chối
   Completed = 14,               // Hoàn thành
-  RequestCancelled = 15         // Hủy bỏ yêu cầu
+  RequestCancelled = 15,        // Hủy bỏ yêu cầu
+  // 2 trạng thái dưới chỉ có ở Sổ nhận mẫu giao việc trang Quản lý công việc (chỉ tiêu chưa gửi PTN)
+  New = 16,                     // Mới (phiếu YC mới)
+  WaitingForPayment = 17        // Chờ thanh toán
 }
 
 export const QLKTDisplayStatusLabels: Record<QLKTDisplayStatus, string> = {
@@ -693,7 +696,9 @@ export const QLKTDisplayStatusLabels: Record<QLKTDisplayStatus, string> = {
   [QLKTDisplayStatus.WaitingQLCLApproval]: 'Chờ QLCL Duyệt',
   [QLKTDisplayStatus.QLCLRejected]: 'QLCL từ chối',
   [QLKTDisplayStatus.Completed]: 'Hoàn thành',
-  [QLKTDisplayStatus.RequestCancelled]: 'Hủy bỏ'
+  [QLKTDisplayStatus.RequestCancelled]: 'Hủy bỏ',
+  [QLKTDisplayStatus.New]: 'Mới',
+  [QLKTDisplayStatus.WaitingForPayment]: 'Chờ thanh toán'
 };
 
 export const QLKTDisplayStatusColors: Record<QLKTDisplayStatus, string> = {
@@ -712,5 +717,7 @@ export const QLKTDisplayStatusColors: Record<QLKTDisplayStatus, string> = {
   [QLKTDisplayStatus.WaitingQLCLApproval]: 'purple',   // Tím - chờ QLCL
   [QLKTDisplayStatus.QLCLRejected]: 'error',           // Đỏ - QLCL từ chối
   [QLKTDisplayStatus.Completed]: 'success',             // Xanh lá - hoàn thành
-  [QLKTDisplayStatus.RequestCancelled]: 'error'         // Đỏ - hủy bỏ yêu cầu
+  [QLKTDisplayStatus.RequestCancelled]: 'error',        // Đỏ - hủy bỏ yêu cầu
+  [QLKTDisplayStatus.New]: 'default',                   // Xám - mới (giống QLCL)
+  [QLKTDisplayStatus.WaitingForPayment]: 'gold'         // Vàng - chờ thanh toán (giống QLCL)
 };

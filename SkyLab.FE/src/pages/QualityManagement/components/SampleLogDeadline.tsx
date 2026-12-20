@@ -16,9 +16,12 @@ const swatchStyle = (background: string): React.CSSProperties => ({
   border: "1px solid rgba(0, 0, 0, 0.15)",
   verticalAlign: "middle",
   marginRight: 6,
+  flexShrink: 0,
 });
 
-const itemStyle: React.CSSProperties = { display: "inline-flex", alignItems: "center", whiteSpace: "nowrap" };
+// Đủ chỗ thì nằm 1 dòng như cũ; màn hẹp (điện thoại) thì chữ tự xuống dòng thay vì tràn ngang trang
+const itemStyle: React.CSSProperties = { display: "inline-flex", alignItems: "center", maxWidth: "100%" };
+const textItemStyle: React.CSSProperties = { maxWidth: "100%" };
 
 export interface SampleLogColorLegendProps {
   /** Trang có màu tím "Chờ QLCL duyệt" (QLCV, QLCL) */
@@ -39,7 +42,7 @@ export const SampleLogColorLegend: React.FC<SampleLogColorLegendProps> = ({ show
     }}
   >
     <span style={{ fontWeight: 600 }}>Chú thích:</span>
-    <span style={itemStyle}>
+    <span style={textItemStyle}>
       <span style={{ ...DEADLINE_TEXT_STYLE, marginRight: 6 }}>Số HĐ / Mã mẫu chữ đỏ đậm</span>
       = Sắp tới hạn / trễ hạn (còn ≤ {SAMPLE_LOG_DEADLINE_WARNING_DAYS} ngày tới Ngày YC xong), cả dòng nền đỏ
     </span>

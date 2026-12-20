@@ -305,7 +305,7 @@ const ServiceDeclarePage = () => {
     (rowKey: string): DeclareRowState => (originalOwn.has(rowKey) ? "own" : takenMap.has(rowKey) ? "taken" : "new"),
     [originalOwn, takenMap]
   );
-  // BA 02/12: ĐVT do người dùng tự nhập — dòng mới để trống, không lấy gợi ý từ danh mục phương pháp
+  // BA 02/12: ĐVT do người dùng tự chọn (danh mục ĐVT) — dòng mới để trống, không lấy gợi ý từ danh mục phương pháp
   const defaultUnitOf = useCallback((rowKey: string) => (originalOwn.get(rowKey)?.unit ?? "").trim(), [originalOwn]);
   const unitOf = useCallback((rowKey: string) => units[rowKey] ?? defaultUnitOf(rowKey), [units, defaultUnitOf]);
 
@@ -609,7 +609,7 @@ const ServiceDeclarePage = () => {
               sharedWith: otherNames.length > 0 ? otherNames.map((n) => `“${n}”`).join(", ") : undefined,
               price,
               unit: unitOf(rowKey),
-              // Chỉ đánh dấu "đã đổi" với dòng có sẵn; dòng mới luôn tự nhập nên không tô
+              // Chỉ đánh dấu "đã đổi" với dòng có sẵn; dòng mới luôn tự chọn nên không tô
               unitChanged: orig != null && units[rowKey] !== undefined && units[rowKey].trim() !== defaultUnitOf(rowKey),
               isSubcontract: subcontracts.has(rowKey),
               priceRequired: price == null && orig?.unitPrice != null,
@@ -828,7 +828,7 @@ const ServiceDeclarePage = () => {
   const problems: string[] = [];
   if (!trimmedServiceName) problems.push("Chưa nhập tên dịch vụ");
   if (stats.noPP > 0) problems.push(`${stats.noPP} chỉ tiêu chưa chọn phương pháp`);
-  if (stats.noUnit > 0) problems.push(`${stats.noUnit} dòng chưa nhập ĐVT`);
+  if (stats.noUnit > 0) problems.push(`${stats.noUnit} dòng chưa chọn ĐVT`);
   if (stats.priceBlank > 0) problems.push(`${stats.priceBlank} dòng đã có giá không được để trống`);
   // Khớp kiểm quyền ở BE (SaveDeclarationAsync): sửa cần Sửa; thêm dòng (kể cả bộ đã có ở dịch vụ khác) cần Tạo;
   // bỏ dòng cần Xóa

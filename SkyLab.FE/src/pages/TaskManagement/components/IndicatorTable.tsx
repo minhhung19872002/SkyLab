@@ -34,7 +34,8 @@ import {
   UpdateSubContractMethodInput,
 } from "../../../types/laboratoryTask";
 import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
-import { IndicatorName, RichTextEditor } from "../../../components/common";
+import { IndicatorName } from "../../../components/common";
+import MeasureUnitSelect from "../../../components/common/MeasureUnitSelect";
 import {
   standardService,
   StandardWithIndicatorsDto,
@@ -217,9 +218,6 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
   });
   const [subContractSubmitting, setSubContractSubmitting] = useState(false);
   const [subContractForm] = Form.useForm<UpdateSubContractMethodInput>();
-
-  // State for local unit edits (optimistic update before API call)
-  const [unitEdits, setUnitEdits] = useState<Record<string, string>>({});
 
   // Load standards on mount
   useEffect(() => {
@@ -606,42 +604,15 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           return value ? <IndicatorName name={value} /> : <Text>-</Text>;
         }
 
-        // Lấy giá trị từ local state nếu có, nếu không thì từ server
-        const displayValue =
-          unitEdits[record.id] !== undefined
-            ? unitEdits[record.id]
-            : value || "";
-
+        // Chỉ chọn ĐVT trong danh mục của chi nhánh; ĐVT đang lưu ngoài danh mục vẫn hiện (snapshot)
         return (
-          <div
-            onBlur={(e) => {
-              // Only trigger save when focus leaves the entire editor
-              if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                const newValue = unitEdits[record.id];
-                if (newValue !== undefined && newValue !== (value || "")) {
-                  onUnitChange(record.id, newValue || null);
-                }
-                // Clear local state sau khi save
-                setUnitEdits((prev) => {
-                  const newState = { ...prev };
-                  delete newState[record.id];
-                  return newState;
-                });
-              }
-            }}
-          >
-            <RichTextEditor
-              value={displayValue}
-              onChange={(html) => {
-                setUnitEdits((prev) => ({
-                  ...prev,
-                  [record.id]: html,
-                }));
-              }}
-              placeholder="-"
-              size="small"
-            />
-          </div>
+          <MeasureUnitSelect
+            size="small"
+            value={value}
+            placeholder="-"
+            style={{ width: "100%" }}
+            onChange={(name) => onUnitChange(record.id, name)}
+          />
         );
       },
     },

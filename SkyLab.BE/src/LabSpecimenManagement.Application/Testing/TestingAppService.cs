@@ -596,7 +596,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             throw new Common.Exceptions.InvalidOperationException("Không thể cập nhật đơn vị tính cho chỉ tiêu đã bị hủy", "indicator");
         }
 
-        indicator.Unit = unit;
+        // Chỉ được chọn ĐVT trong danh mục ĐVT của chi nhánh; ĐVT đang có (snapshot) gửi lại thì giữ nguyên
+        indicator.Unit = await LazyServiceProvider.LazyGetRequiredService<MeasureUnitCatalogProvider>()
+            .ResolveTaskUnitAsync(indicator, unit);
         await _laboratoryTaskIndicatorRepository.UpdateAsync(indicator);
 
         return await MapSingleIndicatorAsync(indicator, task);

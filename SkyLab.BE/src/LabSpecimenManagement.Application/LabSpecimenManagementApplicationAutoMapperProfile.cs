@@ -111,6 +111,9 @@ public class LabSpecimenManagementApplicationAutoMapperProfile : Profile
         // Note mappings
         CreateMap<Note, MasterData.Notes.NoteDto>();
 
+        // Đơn vị tính
+        CreateMap<MeasureUnit, MasterData.MeasureUnits.MeasureUnitDto>();
+
         // NCR mappings
         CreateMap<NCR, NCRDto>();
         CreateMap<CreateNCRDto, NCR>();

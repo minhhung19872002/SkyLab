@@ -162,6 +162,7 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.StorageLocations.Default, "Vị trí lưu kho"),
             (LabSpecimenManagementPermissions.Indicators.Default, "Nhóm chỉ tiêu"),
             (LabSpecimenManagementPermissions.FormTemplates.Default, "Form mẫu"),
+            (LabSpecimenManagementPermissions.MeasureUnits.Default, "Đơn vị tính"),
             (LabSpecimenManagementPermissions.TestResultValues.Default, "Quản lý kết quả"),
             (LabSpecimenManagementPermissions.Notes.Default, "Quản lý ghi chú"),
             (LabSpecimenManagementPermissions.ServiceCatalog.Default, "Dịch vụ & bảng giá"),

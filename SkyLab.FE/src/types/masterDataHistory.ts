@@ -6,6 +6,7 @@ export type MasterDataHistoryEntityType =
   | "laboratories"
   | "sampleTypeCategories"
   | "sampleConditions"
+  | "measureUnits"
   | "specimenTypes"
   | "testMethods"
   | "standards"
@@ -22,6 +23,7 @@ const MASTER_DATA_HISTORY_ENTITY_TYPES: readonly MasterDataHistoryEntityType[] =
   "laboratories",
   "sampleTypeCategories",
   "sampleConditions",
+  "measureUnits",
   "specimenTypes",
   "testMethods",
   "standards",

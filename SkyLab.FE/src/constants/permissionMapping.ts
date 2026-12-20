@@ -253,6 +253,10 @@ export const PERMISSIONS = {
     Edit: `${P}.TestResultValues.Edit`,
     Delete: `${P}.TestResultValues.Delete`,
   },
+  // Tab "Đơn vị tính" — thêm/sửa/xoá theo quyền MasterData.Create/Edit/Delete
+  MeasureUnits: {
+    Default: `${P}.MeasureUnits`,
+  },
   FormTemplates: {
     Default: `${P}.FormTemplates`,
   },

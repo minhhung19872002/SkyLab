@@ -62,6 +62,27 @@ export interface CreateUpdateSampleConditionDto {
   isActive: boolean;
 }
 
+// MeasureUnit (Đơn vị tính) — theo chi nhánh đang làm việc
+export interface MeasureUnitDto {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  creationTime: string;
+}
+
+export interface CreateUpdateMeasureUnitDto {
+  name: string;
+  isActive: boolean;
+}
+
+/** ĐVT đang hoạt động cho các ô chọn ĐVT */
+export interface MeasureUnitLookupDto {
+  id: string;
+  code: string;
+  name: string;
+}
+
 // SpecimenType
 export interface SpecimenTypeDto {
   id: string;
@@ -472,12 +493,14 @@ export interface MasterDataStatisticsDto {
   formTemplateCount: number;
   testResultValueCount: number;
   noteCount: number;
+  measureUnitCount: number;
 }
 
 // Service implementations - Using new API v1 endpoints
 const DEPARTMENT_URL = '/api/v1/departments';
 const SAMPLE_TYPE_CATEGORY_URL = '/api/v1/sample-type-categories';
 const SAMPLE_CONDITION_URL = '/api/v1/sample-conditions';
+const MEASURE_UNIT_URL = '/api/v1/measure-units';
 const SPECIMEN_TYPE_URL = '/api/v1/specimen-types';
 const TEST_METHOD_URL = '/api/v1/test-methods';
 const STANDARD_URL = '/api/v1/standards';
@@ -606,6 +629,40 @@ export const sampleConditionService = {
   },
   toggleActive: async (id: string): Promise<void> => {
     await api.post(`${SAMPLE_CONDITION_URL}/${id}/toggle-active`);
+  },
+};
+
+// Đơn vị tính (ĐVT) — danh mục theo chi nhánh đang làm việc
+export const measureUnitService = {
+  getList: async (params?: { search?: string; isActive?: boolean }): Promise<PagedResultDto<MeasureUnitDto>> => {
+    const response = await api.get<PagedResultDto<MeasureUnitDto>>(MEASURE_UNIT_URL, {
+      params: { skipCount: 0, maxResultCount: 1000, ...params },
+    });
+    return response.data;
+  },
+  get: async (id: string): Promise<MeasureUnitDto> => {
+    const response = await api.get<MeasureUnitDto>(`${MEASURE_UNIT_URL}/${id}`);
+    return response.data;
+  },
+  create: async (data: CreateUpdateMeasureUnitDto): Promise<MeasureUnitDto> => {
+    const response = await api.post<MeasureUnitDto>(MEASURE_UNIT_URL, data);
+    return response.data;
+  },
+  update: async (id: string, data: CreateUpdateMeasureUnitDto): Promise<MeasureUnitDto> => {
+    const response = await api.put<MeasureUnitDto>(`${MEASURE_UNIT_URL}/${id}`, data);
+    return response.data;
+  },
+  delete: async (id: string): Promise<void> => {
+    await api.delete(`${MEASURE_UNIT_URL}/${id}`);
+  },
+  toggleActive: async (id: string): Promise<MeasureUnitDto> => {
+    const response = await api.put<MeasureUnitDto>(`${MEASURE_UNIT_URL}/${id}/toggle-active`);
+    return response.data;
+  },
+  /** ĐVT đang hoạt động của chi nhánh đang làm việc (cho ô chọn ĐVT) — chỉ cần đăng nhập */
+  getActive: async (): Promise<MeasureUnitLookupDto[]> => {
+    const response = await api.get<MeasureUnitLookupDto[]>(`${MEASURE_UNIT_URL}/active`);
+    return Array.isArray(response.data) ? response.data : [];
   },
 };
 

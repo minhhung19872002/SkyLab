@@ -643,10 +643,32 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
             entity.SpecimenTypeId = targetSpecimenTypeId;
         }
 
+        // ĐVT: chỉ được đổi sang ĐVT trong danh mục ĐVT của chi nhánh; ĐVT đang có / của PP (snapshot) giữ nguyên
+        TestMethod? unitMethod;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            unitMethod = await _testMethodRepository.FindAsync(entity.TestMethodId);
+        }
+        string? newUnit = null;
+        if (!string.IsNullOrWhiteSpace(input.Unit))
+        {
+            var unitCatalog = await LazyServiceProvider.LazyGetRequiredService<MeasureUnitCatalogProvider>()
+                .GetAsync(entity.BranchId);
+            newUnit = unitCatalog.ResolvePlain(input.Unit, entity.Unit, unitMethod?.Unit);
+        }
+        if (newUnit != entity.Unit)
+        {
+            // Đổi ĐVT → bản định dạng theo ĐVT mới (giữ như PP → bản định dạng của PP; còn lại = chữ thường)
+            entity.Unit = newUnit;
+            entity.FormattedUnit = newUnit == null
+                ? null
+                : unitMethod != null && newUnit == unitMethod.Unit
+                    ? unitMethod.FormattedUnit
+                    : System.Net.WebUtility.HtmlEncode(newUnit);
+        }
+
         // Update fields
         entity.UnitPrice = input.UnitPrice;
-        entity.Unit = input.Unit;
-        entity.FormattedUnit = input.FormattedUnit;
         entity.IsSubcontract = input.IsSubcontract;
 
         await _testMethodIndicatorRepository.UpdateAsync(entity);

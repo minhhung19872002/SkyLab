@@ -30,6 +30,9 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
     private readonly ServiceGroupMembershipManager _membershipManager;
     private readonly IUserNameProvider _userNameProvider;
 
+    /// <summary>Danh mục ĐVT theo chi nhánh (lấy lazy, không đổi constructor)</summary>
+    private MeasureUnitCatalogProvider MeasureUnits => LazyServiceProvider.LazyGetRequiredService<MeasureUnitCatalogProvider>();
+
     public ServiceCatalogAppService(
         IRepository<TestMethodIndicator, Guid> serviceRepository,
         IRepository<TestMethod, Guid> testMethodRepository,
@@ -131,10 +134,16 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
             }
         }
 
+        var unitCatalog = await MeasureUnits.GetAsync(testMethod.BranchId);
         var newItems = new List<BulkCreateServiceItemInput>();
         var skipped = 0;
         foreach (var item in input.Items)
         {
+            // ĐVT nhập phải có trong danh mục ĐVT (hoặc đúng ĐVT mặc định của PP)
+            if (!string.IsNullOrWhiteSpace(item.Unit))
+            {
+                item.Unit = unitCatalog.ResolvePlain(item.Unit, testMethod.Unit);
+            }
             // SpecimenTypeId null → dịch vụ áp dụng mọi nền mẫu.
             // BA: 1 dịch vụ = chỉ tiêu × nền mẫu × phương pháp → tổ hợp đã có (dù thuộc dịch vụ nào) thì bỏ qua.
             // (API cũ, FE không còn gọi — thêm tên dịch vụ cho bộ đã có dùng Nhập Excel / Gán tên dịch vụ.)
@@ -375,6 +384,17 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
     public async Task<ServiceCatalogItemDto> UpdateAsync(Guid id, UpdateServiceInput input)
     {
         var service = await _serviceRepository.GetAsync(id);
+        if (!string.IsNullOrWhiteSpace(input.Unit))
+        {
+            // ĐVT đổi phải có trong danh mục ĐVT; ĐVT đang có / mặc định của PP (snapshot) thì giữ nguyên
+            TestMethod? method;
+            using (DataFilter.Disable<ISoftDelete>())
+            {
+                method = await _testMethodRepository.FindAsync(service.TestMethodId);
+            }
+            var unitCatalog = await MeasureUnits.GetAsync(service.BranchId);
+            input.Unit = unitCatalog.ResolvePlain(input.Unit, service.Unit, method?.Unit);
+        }
         service.Unit = input.Unit;
         service.FormattedUnit = input.FormattedUnit;
         service.IsSubcontract = input.IsSubcontract;

@@ -24,6 +24,7 @@ public static class MasterDataHistoryTypes
         ["indicatorGroups"] = typeof(IndicatorGroup),
         ["testResultValues"] = typeof(TestResultValue),
         ["notes"] = typeof(Note),
+        ["measureUnits"] = typeof(MeasureUnit),
         ["customers"] = typeof(Customer),
         ["organizations"] = typeof(Organization),
         ["services"] = typeof(TestMethodIndicator),

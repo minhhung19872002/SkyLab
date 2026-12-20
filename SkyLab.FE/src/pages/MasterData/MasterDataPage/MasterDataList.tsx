@@ -26,6 +26,7 @@ import SampleTypeCategoriesTab, {
 import SampleConditionsTab, {
   type SampleConditionActions,
 } from "../SampleStatuses";
+import MeasureUnitsTab, { type MeasureUnitActions } from "../MeasureUnits";
 import ServiceCatalogPage, { type ServiceCatalogActions } from "../ServiceCatalog/ServiceCatalogPage";
 import ExportExcelButton from "./components/ExportExcelButton";
 import { useMasterDataState, useMasterDataSidebar } from "./hooks";
@@ -138,6 +139,7 @@ const MasterDataList: React.FC = () => {
   const [testResultValuesRefreshKey, setTestResultValuesRefreshKey] =
     useState(0);
   const [notesRefreshKey, setNotesRefreshKey] = useState(0);
+  const [measureUnitsRefreshKey, setMeasureUnitsRefreshKey] = useState(0);
 
   const hasVisibleCategories = visibleCategories.length > 0;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -185,6 +187,7 @@ const MasterDataList: React.FC = () => {
   const indicatorGroupsRef = useRef<IndicatorGroupsActions>(null);
   const testResultValuesRef = useRef<TestResultValuesActions>(null);
   const notesRef = useRef<NotesActions>(null);
+  const measureUnitsRef = useRef<MeasureUnitActions>(null);
   const servicesRef = useRef<ServiceCatalogActions>(null);
   const exportServices = useCallback(async () => {
     await servicesRef.current?.exportExcel();
@@ -230,6 +233,7 @@ const MasterDataList: React.FC = () => {
       if (key === "sampleConditions") setSampleConditionsRefreshKey((prev) => prev + 1);
       if (key === "testResultValues") setTestResultValuesRefreshKey((prev) => prev + 1);
       if (key === "notes") setNotesRefreshKey((prev) => prev + 1);
+      if (key === "measureUnits") setMeasureUnitsRefreshKey((prev) => prev + 1);
     },
     [setActiveCategory, setSearchText, setError],
   );
@@ -301,6 +305,17 @@ const MasterDataList: React.FC = () => {
           canCreate &&
           hasVisibleCategories && (
             <Space>
+              {/* Measure Units Tab */}
+              {activeCategory === "measureUnits" && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => measureUnitsRef.current?.handleCreate()}
+                >
+                  Thêm đơn vị tính
+                </Button>
+              )}
+
               {/* Sample Conditions Tab */}
               {activeCategory === "sampleConditions" && (
                 <>
@@ -638,6 +653,7 @@ const MasterDataList: React.FC = () => {
                 activeCategory !== "specimenTypes" &&
                 activeCategory !== "sampleTypeCategories" &&
                 activeCategory !== "sampleConditions" &&
+                activeCategory !== "measureUnits" &&
                 !SELF_MANAGED_TABS.includes(activeCategory) && (
                   <Button
                     type="primary"
@@ -714,6 +730,12 @@ const MasterDataList: React.FC = () => {
                     ref={sampleConditionsRef}
                     onDataChange={() => fetchStatistics()}
                     refreshKey={sampleConditionsRefreshKey}
+                  />
+                ) : key === "measureUnits" ? (
+                  <MeasureUnitsTab
+                    ref={measureUnitsRef}
+                    onDataChange={() => fetchStatistics()}
+                    refreshKey={measureUnitsRefreshKey}
                   />
                 ) : key === "services" ? (
                   activeCategory === "services" && <ServiceCatalogPage ref={servicesRef} />

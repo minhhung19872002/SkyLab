@@ -1,7 +1,8 @@
 import React, { useEffect } from "react";
-import { Modal, Form, InputNumber, Input, Typography } from "antd";
+import { Modal, Form, InputNumber, Typography } from "antd";
 import { TestMethodIndicatorDto } from "../types";
 import { IndicatorName } from "../../../../components/common";
+import MeasureUnitSelect from "../../../../components/common/MeasureUnitSelect";
 
 const { Text } = Typography;
 
@@ -75,14 +76,8 @@ const EditIndicatorModal: React.FC<EditIndicatorModalProps> = ({
           </Form.Item>
         )}
 
-        <Form.Item
-          name="unit"
-          label="Đơn vị tính"
-          rules={[
-            { max: 100, message: "Đơn vị tính không được vượt quá 100 ký tự" },
-          ]}
-        >
-          <Input placeholder="Nhập đơn vị tính (VD: mg/L, CFU/mL)" />
+        <Form.Item name="unit" label="Đơn vị tính">
+          <MeasureUnitSelect placeholder="Chọn ĐVT trong danh mục" />
         </Form.Item>
 
         <Form.Item

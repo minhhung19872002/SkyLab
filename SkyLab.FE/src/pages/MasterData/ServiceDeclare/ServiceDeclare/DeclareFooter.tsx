@@ -21,7 +21,7 @@ export interface DeclareSummary {
 export interface DeclareFooterProps {
   editing: boolean;
   summary: DeclareSummary;
-  /** Lỗi chặn nút lưu (vd "Chưa nhập tên dịch vụ", "2 dòng chưa nhập ĐVT") */
+  /** Lỗi chặn nút lưu (vd "Chưa nhập tên dịch vụ", "2 dòng chưa chọn ĐVT") */
   problems: string[];
   canSubmit: boolean;
   onCancel: () => void;

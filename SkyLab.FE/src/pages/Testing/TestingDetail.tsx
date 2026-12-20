@@ -269,7 +269,7 @@ const TestingDetail: React.FC = () => {
     }
   }, [replaceIndicator]);
 
-  // Đổi ĐVT: lưu khi blur qua API riêng.
+  // Đổi ĐVT (chọn từ danh mục ĐVT): lưu ngay khi chọn qua API riêng.
   // Không track savingIndicatorIds ở đây: ĐVT không cần disable khi lưu, và
   // push/filter trùng id với save PP sẽ mở khóa Select PP sớm hơn dự kiến.
   const handleUnitChange = useCallback(async (

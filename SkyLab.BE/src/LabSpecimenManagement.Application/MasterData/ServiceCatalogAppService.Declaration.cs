@@ -110,9 +110,17 @@ public partial class ServiceCatalogAppService
             throw new UserFriendlyException($"Dịch vụ \"{name}\" đã tồn tại");
         }
 
-        string ResolveUnit(SaveServiceDeclarationItemInput item, TestMethod method)
+        // ĐVT chọn trong danh mục ĐVT (theo chi nhánh của dịch vụ); ĐVT đang có của dòng / mặc định của PP
+        // (kể cả ngoài danh mục — snapshot) thì giữ nguyên. Trống → ĐVT mặc định của PP như cũ.
+        var unitCatalog = await MeasureUnits.GetAsync(editGroup?.BranchId);
+        string ResolveUnit(SaveServiceDeclarationItemInput item, TestMethod method, string? currentUnit = null)
         {
-            var unit = string.IsNullOrWhiteSpace(item.Unit) ? method.Unit : item.Unit.Trim();
+            var unit = string.IsNullOrWhiteSpace(item.Unit)
+                ? method.Unit
+                : unitCatalog.TryResolvePlain(item.Unit, currentUnit, method.Unit)
+                  ?? throw new UserFriendlyException(MeasureUnitCatalog.NotInCatalogMessage(item.Unit)
+                                                     + " (chỉ tiêu " + indicators[item.IndicatorId].Name
+                                                     + " · phương pháp " + method.Name + ")");
             if (string.IsNullOrWhiteSpace(unit))
             {
                 throw new UserFriendlyException("Chưa nhập ĐVT cho chỉ tiêu " + indicators[item.IndicatorId].Name
@@ -214,8 +222,9 @@ public partial class ServiceCatalogAppService
                 }
 
                 var mismatches = new List<string>();
+                // Bộ đã có dùng chung ĐVT của bộ → chỉ so khớp (không phân biệt hoa thường / khoảng trắng)
                 var unit = item.Unit?.Trim();
-                if (!string.IsNullOrEmpty(unit) && unit != other.Unit)
+                if (!string.IsNullOrEmpty(unit) && MeasureUnitText.Key(unit) != MeasureUnitText.Key(other.Unit))
                 {
                     mismatches.Add($"ĐVT \"{other.Unit}\"");
                 }
@@ -338,7 +347,7 @@ public partial class ServiceCatalogAppService
                 var method = methods[service.TestMethodId];
                 var changed = false;
 
-                var unit = ResolveUnit(item, method);
+                var unit = ResolveUnit(item, method, service.Unit);
                 if (unit != service.Unit)
                 {
                     service.Unit = unit;

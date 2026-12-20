@@ -3,7 +3,8 @@ import { Button, Checkbox, Input } from "antd";
 import { NumericFormat } from "react-number-format";
 import { CopyOutlined } from "../../../../components/common/Icon";
 import { PENDING_PRICE_LABEL, formatPrice } from "../../ServiceCatalog/ServiceCatalog/utils";
-import { UNIT_MAX_LENGTH, type DeclareRowState } from "./utils";
+import MeasureUnitSelect from "../../../../components/common/MeasureUnitSelect";
+import type { DeclareRowState } from "./utils";
 
 export interface MethodPriceRowProps {
   rowKey: string;
@@ -23,7 +24,7 @@ export interface MethodPriceRowProps {
   price: number | null;
   /** ĐVT của chỉ tiêu (hiển thị trên phiếu kết quả) đang hiện trong ô */
   unit: string;
-  /** ĐVT đã gõ khác mặc định → tô xanh */
+  /** ĐVT đã chọn khác ĐVT đang lưu → tô xanh */
   unitChanged: boolean;
   isSubcontract: boolean;
   /** Dòng có sẵn đã có giá mà bị xóa trống → lỗi */
@@ -159,14 +160,13 @@ const MethodPriceRow = React.memo<MethodPriceRowProps>(function MethodPriceRow({
     >
       <div style={gridStyle}>
         {name}
-        <Input
+        {/* ĐVT chọn trong danh mục ĐVT; ĐVT đang lưu ngoài danh mục vẫn hiện + giữ nguyên (snapshot) */}
+        <MeasureUnitSelect
           value={unit}
-          maxLength={UNIT_MAX_LENGTH}
-          placeholder="Nhập ĐVT"
           aria-label={`Đơn vị tính ${label}`}
           status={unitEmpty ? "error" : undefined}
           style={unitEmpty ? unitEmptyStyle : unitChanged ? unitChangedStyle : unitDefaultStyle}
-          onChange={(e) => onUnitChange(rowKey, e.target.value)}
+          onChange={(name) => onUnitChange(rowKey, name ?? "")}
         />
         <NumericFormat
           value={price ?? ""}

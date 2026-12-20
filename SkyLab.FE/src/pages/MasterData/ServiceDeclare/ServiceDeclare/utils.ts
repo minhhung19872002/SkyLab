@@ -172,9 +172,6 @@ export const mergeUnique = (base: string[], extra: string[]): string[] => {
   return [...base, ...extra.filter((x) => !seen.has(x) && (seen.add(x), true))];
 };
 
-/** ĐVT tối đa trên phiếu (theo mẫu BA) */
-export const UNIT_MAX_LENGTH = 30;
-
 export type QuickFillScope = "empty" | "all";
 
 /** Ô số bước ①②③④: xong = xanh lá, đang làm = xanh dương, chưa tới = xám */

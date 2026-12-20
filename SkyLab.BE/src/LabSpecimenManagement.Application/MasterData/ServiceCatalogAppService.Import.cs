@@ -118,6 +118,7 @@ public partial class ServiceCatalogAppService
             "A = thêm, U = cập nhật, D = xóa, trống = bỏ qua dòng.\n" +
             "Bắt buộc: Tên dịch vụ, Nền mẫu, Chỉ tiêu, Tên phương pháp.\n" +
             "1 bộ Nền + Chỉ tiêu + Phương pháp thuộc được nhiều tên dịch vụ (mỗi tên 1 dòng), dùng chung 1 ĐVT / 1 đơn giá / 1 HĐ phụ.\n" +
+            "ĐVT: chọn trong danh mục Đơn vị tính (giữ nguyên ĐVT đang có của bộ / của phương pháp vẫn được).\n" +
             "A: ĐVT trống = ĐVT của phương pháp, Đơn giá trống = Chờ định giá, HĐ phụ trống = N. " +
             "Bộ đã có ở tên khác = thêm tên trên dòng (ĐVT / giá / HĐ phụ để trống hoặc ghi giống).\n" +
             "U: ô trống = giữ nguyên, áp cho mọi tên của bộ. Giá mới áp dụng từ hôm nay.\n" +
@@ -150,6 +151,22 @@ public partial class ServiceCatalogAppService
 
         ws.Range("H2:H1048576").CreateDataValidation().List($"{ImportValidationSheetName}!$A$1:$A$2", true);
         ws.Range("I2:I1048576").CreateDataValidation().List($"{ImportValidationSheetName}!$B$1:$B$3", true);
+
+        // Cột ĐVT: dropdown danh mục ĐVT của chi nhánh (chỉ cảnh báo — ĐVT đang có ngoài danh mục vẫn ghi lại được)
+        var unitNames = ctx.UnitCatalog.Names.OrderBy(n => n, ImportNameComparer).ToList();
+        if (unitNames.Count > 0)
+        {
+            for (var i = 0; i < unitNames.Count; i++)
+            {
+                validation.Cell(i + 1, 3).SetValue(unitNames[i]);
+            }
+            var unitValidation = ws.Range("F2:F1048576").CreateDataValidation();
+            unitValidation.List($"{ImportValidationSheetName}!$C$1:$C${unitNames.Count}", true);
+            unitValidation.IgnoreBlanks = true;
+            unitValidation.ErrorStyle = XLErrorStyle.Warning;
+            unitValidation.ErrorTitle = "Đơn vị tính";
+            unitValidation.ErrorMessage = "ĐVT không có trong danh mục Đơn vị tính — chỉ được giữ nguyên ĐVT đang có của bộ / của phương pháp.";
+        }
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -420,6 +437,22 @@ public partial class ServiceCatalogAppService
             if (dto.Errors.Count > 0 || action == null || !methodId.HasValue || !indicatorId.HasValue || !specimenOk)
             {
                 continue;
+            }
+
+            // ĐVT phải có trong danh mục ĐVT của chi nhánh; ĐVT đang có của bộ / ĐVT của PP (snapshot,
+            // kể cả ngoài danh mục — vd. "-") ghi lại thì giữ nguyên. Chuẩn hoá về đúng chữ đang lưu / trong danh mục.
+            if (dto.Unit != null)
+            {
+                var key = (methodId.Value, indicatorId.Value, specimenTypeId);
+                var resolvedUnit = ctx.UnitCatalog.TryResolvePlain(dto.Unit,
+                    existingByKey.GetValueOrDefault(key)?.Unit,
+                    ctx.Methods.Get(methodId.Value).Unit);
+                if (resolvedUnit == null)
+                {
+                    dto.Errors.Add(MeasureUnitCatalog.NotInCatalogMessage(dto.Unit));
+                    continue;
+                }
+                dto.Unit = resolvedUnit;
             }
             items.Add(new ServiceImportItem(dto, (methodId.Value, indicatorId.Value, specimenTypeId), action));
         }
@@ -1016,6 +1049,7 @@ public partial class ServiceCatalogAppService
             Specimens = new ImportLookup<SpecimenType>(specimens, s => s.Id, s => s.Name, s => s.Code, s => s.IsActive),
             Groups = groups.GroupBy(g => ImportKey(g.Name)).ToDictionary(g => g.Key, g => g.First()),
             GroupsById = groups.ToDictionary(g => g.Id),
+            UnitCatalog = await MeasureUnits.GetAsync(),
         };
     }
 
@@ -1183,6 +1217,8 @@ public partial class ServiceCatalogAppService
         /// <summary>Tên dịch vụ theo khóa so khớp</summary>
         public Dictionary<string, ServiceGroup> Groups { get; init; } = new();
         public Dictionary<Guid, ServiceGroup> GroupsById { get; init; } = new();
+        /// <summary>Danh mục ĐVT đang hoạt động của chi nhánh</summary>
+        public MeasureUnitCatalog UnitCatalog { get; init; } = null!;
     }
 
     private sealed class ServiceImportAnalysis

@@ -218,6 +218,9 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         // Master Data - Form Templates Permissions (Form mẫu)
         myGroup.AddPermission(LabSpecimenManagementPermissions.FormTemplates.Default, L("Permission:FormTemplates"));
 
+        // Master Data - Đơn vị tính (quyền xem tab)
+        myGroup.AddPermission(LabSpecimenManagementPermissions.MeasureUnits.Default, L("Permission:MeasureUnits"));
+
         // Role Management Permissions (Quản lý phân quyền)
         var roleManagementPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.RoleManagement.Default, L("Permission:RoleManagement"));
         roleManagementPermission.AddChild(LabSpecimenManagementPermissions.RoleManagement.Create, L("Permission:RoleManagement.Create"));

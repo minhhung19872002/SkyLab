@@ -23,6 +23,7 @@ export const categoryPermissionMap: Record<string, string> = {
   indicators: PERMISSIONS.Indicators.Default,
   indicatorGroups: PERMISSIONS.Indicators.Default, // trước đây nhóm quản lý trong màn chỉ tiêu → giữ cùng quyền
   formTemplates: PERMISSIONS.FormTemplates.Default,
+  measureUnits: PERMISSIONS.MeasureUnits.Default,
   testResultValues: PERMISSIONS.TestResultValues.Default,
   notes: PERMISSIONS.Notes.Default,
   services: PERMISSIONS.ServiceCatalog.Default,
@@ -41,6 +42,7 @@ export const categoryLabels: Record<string, string> = {
   indicators: "Chỉ tiêu",
   indicatorGroups: "Nhóm chỉ tiêu",
   formTemplates: "Form mẫu",
+  measureUnits: "Đơn vị tính",
   testResultValues: "Quản lý kết quả",
   notes: "Quản lý ghi chú",
   services: "Dịch vụ & Bảng giá",
@@ -270,6 +272,8 @@ export const getStatCount = (
       return statistics.indicatorGroupCount || 0;
     case "formTemplates":
       return statistics.formTemplateCount;
+    case "measureUnits":
+      return statistics.measureUnitCount || 0;
     case "testResultValues":
       return statistics.testResultValueCount || 0;
     case "notes":

@@ -42,6 +42,8 @@ public class MasterDataHistoryAppService : ApplicationService, IMasterDataHistor
         "IsDeleted", "DeleterId", "DeletionTime",
         // Dữ liệu đã tách riêng theo chi nhánh → chi nhánh của bản ghi không phải thông tin người dùng cần xem
         "BranchId",
+        // Khoá chống trùng tên ĐVT (sinh từ Tên)
+        "NormalizedName",
     };
 
     private static readonly Dictionary<string, string> PropertyLabels = new(StringComparer.OrdinalIgnoreCase)

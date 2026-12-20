@@ -68,6 +68,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     /// <summary>Snapshot master data cho chứng từ (lấy lazy, không đổi constructor)</summary>
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
     private QualityTaskStatusUpdater QualityTaskStatusUpdater => LazyServiceProvider.LazyGetRequiredService<QualityTaskStatusUpdater>();
+    private MeasureUnitCatalogProvider MeasureUnits => LazyServiceProvider.LazyGetRequiredService<MeasureUnitCatalogProvider>();
 
     public LaboratoryTaskAppService(
         IRepository<LaboratoryTask, Guid> laboratoryTaskRepository,
@@ -958,7 +959,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         }
 
         taskIndicator.Result = input.Result;
-        taskIndicator.Unit = input.Unit;
+        // null = theo ĐVT của phương pháp (như cũ); có giá trị thì phải là ĐVT trong danh mục (hoặc giữ ĐVT đang có)
+        taskIndicator.Unit = input.Unit == null ? null : await MeasureUnits.ResolveTaskUnitAsync(taskIndicator, input.Unit);
         taskIndicator.EntryDate = DateTime.Now;
         taskIndicator.EnteredById = CurrentUser.Id;
         taskIndicator.ApprovalStatus = IndicatorApprovalStatus.Entered;
@@ -1361,7 +1363,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             throw new Common.Exceptions.InvalidOperationException("Không thể cập nhật đơn vị tính cho chỉ tiêu đã bị hủy", "indicator");
         }
 
-        taskIndicator.Unit = unit;
+        // Chỉ được chọn ĐVT trong danh mục ĐVT của chi nhánh; ĐVT đang có (snapshot) gửi lại thì giữ nguyên
+        taskIndicator.Unit = await MeasureUnits.ResolveTaskUnitAsync(taskIndicator, unit);
         await _laboratoryTaskIndicatorRepository.UpdateAsync(taskIndicator);
 
         return await MapToIndicatorDtoAsync(taskIndicator);

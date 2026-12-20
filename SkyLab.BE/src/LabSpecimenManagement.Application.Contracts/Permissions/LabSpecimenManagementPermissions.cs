@@ -310,6 +310,12 @@ public static class LabSpecimenManagementPermissions
         public const string Delete = Default + ".Delete";
     }
 
+    // Master Data - Đơn vị tính (chỉ quyền xem tab; thao tác theo quyền chung MasterData)
+    public static class MeasureUnits
+    {
+        public const string Default = GroupName + ".MeasureUnits";
+    }
+
     // Master Data - Form Templates Permissions (Form mẫu)
     public static class FormTemplates
     {

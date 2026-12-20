@@ -21,7 +21,8 @@ import {
   TestingSampleDto,
 } from "../../../../types/testing";
 import TrialGrid, { TrialGridProps } from "./TrialGrid";
-import { ResultOption, UnitEditCell } from "./TrialInputs";
+import { ResultOption } from "./TrialInputs";
+import MeasureUnitSelect from "../../../../components/common/MeasureUnitSelect";
 import {
   canBulkEditMethod,
   formatDateOnly,
@@ -207,7 +208,16 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
       render: (_, row) => {
         if (row._isParentWithChildren) return dash;
         if (!isUnitEditable(row)) return row.unit ? <IndicatorName name={row.unit} /> : dash;
-        return <UnitEditCell value={row.unit} onCommit={(unit) => onUnitChange(row.id, unit)} />;
+        // Chỉ chọn ĐVT trong danh mục của chi nhánh; ĐVT đang lưu ngoài danh mục vẫn hiện (snapshot)
+        return (
+          <MeasureUnitSelect
+            size="small"
+            value={row.unit}
+            placeholder="-"
+            style={{ width: "100%" }}
+            onChange={(unit) => onUnitChange(row.id, unit)}
+          />
+        );
       },
     },
     {

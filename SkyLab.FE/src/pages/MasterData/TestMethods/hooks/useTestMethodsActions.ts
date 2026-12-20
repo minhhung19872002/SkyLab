@@ -169,7 +169,8 @@ export const useTestMethodsActions = ({
         editingIndicator.testMethodId,
         editingIndicator.indicatorId,
         editingIndicator.specimenTypeId || undefined,
-        data
+        // Modal không có ô HĐ phụ → gửi lại giá trị đang có, không thì BE ghi về false
+        { ...data, isSubcontract: editingIndicator.isSubcontract }
       );
       message.success("Cập nhật chỉ tiêu thành công!");
       setEditIndicatorModalOpen(false);

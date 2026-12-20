@@ -354,6 +354,9 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             // Master Data - Form Templates
             LabSpecimenManagementPermissions.FormTemplates.Default,
 
+            // Master Data - Đơn vị tính (chỉ admin; không backfill role khác)
+            LabSpecimenManagementPermissions.MeasureUnits.Default,
+
             // Users
             LabSpecimenManagementPermissions.Users.Default,
             LabSpecimenManagementPermissions.Users.Create,

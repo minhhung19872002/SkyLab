@@ -140,6 +140,9 @@ public partial class LabSpecimenManagementDbContext :
     // Notes (Master Data)
     public DbSet<Note> Notes { get; set; }
 
+    // Đơn vị tính (Master Data)
+    public DbSet<MeasureUnit> MeasureUnits { get; set; }
+
     // Temporary Access (Cấp quyền tạm thời)
     public DbSet<TemporaryAccessGrant> TemporaryAccessGrants { get; set; }
     public DbSet<SupplementaryTask> SupplementaryTasks { get; set; }
@@ -672,6 +675,21 @@ public partial class LabSpecimenManagementDbContext :
 
             // Filtered unique index - only enforce uniqueness for non-deleted records
             b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => x.IsActive);
+        });
+
+        // Đơn vị tính (ĐVT) - mã + tên không trùng trong 1 chi nhánh (bỏ qua bản ghi đã xoá)
+        builder.Entity<MeasureUnit>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "MeasureUnits", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Code).IsRequired().HasMaxLength(50);
+            b.Property(x => x.Name).IsRequired().HasMaxLength(MeasureUnitText.MaxNameLength);
+            b.Property(x => x.NormalizedName).IsRequired().HasMaxLength(MeasureUnitText.MaxNameLength);
+
+            b.HasIndex(x => new { x.BranchId, x.Code }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
+            b.HasIndex(x => new { x.BranchId, x.NormalizedName }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => x.IsActive);
         });
 

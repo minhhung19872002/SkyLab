@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { AutoComplete, Input } from "antd";
-import RichTextEditor from "../../../../components/common/RichTextEditor";
 
 /*
  * Ô nhập lá (leaf) có buffer cục bộ: gõ không re-render cả bảng, chỉ báo lên khi blur/chọn.
@@ -84,39 +83,5 @@ export const TrialNoteInput = React.memo<TrialNoteInputProps>(function TrialNote
       }}
       onPressEnter={(e) => e.currentTarget.blur()}
     />
-  );
-});
-
-export interface UnitEditCellProps {
-  value?: string;
-  onCommit: (unit: string | null) => void;
-}
-
-/**
- * Sửa ĐVT (rich text). Baseline chốt lúc focus; blur hẳn khỏi editor mới lưu và chỉ khi đã sửa.
- * Xoá trắng vẫn gửi html ("<p></p>"), không gửi null — null làm BE fallback về ĐVT mặc định của PP.
- */
-export const UnitEditCell = React.memo<UnitEditCellProps>(function UnitEditCell({ value, onCommit }) {
-  const [edit, setEdit] = useState<{ baseline: string; current: string } | null>(null);
-  const unitValue = value ?? "";
-
-  return (
-    <div
-      onFocus={() => setEdit((prev) => prev ?? { baseline: unitValue, current: unitValue })}
-      onBlur={(e) => {
-        if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-        if (edit && edit.current !== edit.baseline) onCommit(edit.current || null);
-        setEdit(null);
-      }}
-    >
-      <RichTextEditor
-        value={edit ? edit.current : unitValue}
-        onChange={(html) =>
-          setEdit((prev) => ({ baseline: prev?.baseline ?? unitValue, current: html }))
-        }
-        placeholder="-"
-        size="small"
-      />
-    </div>
   );
 });

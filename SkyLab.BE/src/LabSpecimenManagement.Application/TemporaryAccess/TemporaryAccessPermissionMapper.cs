@@ -6,11 +6,11 @@ namespace LabSpecimenManagement.TemporaryAccess;
 
 public static class TemporaryAccessPermissionMapper
 {
-    // Groups available in the "Cấp quyền tạm thời" modal (13 groups — excludes MasterData and QuanTriHeThong)
+    // Groups available in the "Cấp quyền tạm thời" modal (12 groups — excludes MasterData and QuanTriHeThong)
     private static readonly HashSet<string> AllowedGroupNames = new()
     {
         "PhieuYeuCau", "QuanLyCongViec", "QuanLyChatLuong", "QuanLyThuNghiem",
-        "QuanLyPhieuThu", "BaoGia", "QuanLyMau", "BaoCao", "NCR",
+        "QuanLyPhieuThu", "BaoGia", "QuanLyMau", "NCR",
         "ThongKe", "ThongKePhongLab", "NhaThauPhu", "CoSoDoanhNghiep"
     };
 

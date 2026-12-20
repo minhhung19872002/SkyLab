@@ -43,7 +43,6 @@ const MODULE_OPTIONS = [
   { value: "QuanLyPhieuThu", label: "Quản lý phiếu thu" },
   { value: "BaoGia", label: "Báo giá" },
   { value: "QuanLyMau", label: "Quản lý mẫu" },
-  { value: "BaoCao", label: "Báo cáo" },
   { value: "NCR", label: "Báo cáo NCR" },
   { value: "ThongKe", label: "Thống kê" },
   { value: "ThongKePhongLab", label: "Thống kê phòng lab" },

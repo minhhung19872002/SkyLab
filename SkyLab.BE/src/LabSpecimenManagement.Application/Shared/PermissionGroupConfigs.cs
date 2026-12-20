@@ -83,17 +83,8 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.Specimens.Delete, "Xóa mẫu"),
         }),
 
-        // ==================== BÁO CÁO ====================
-        new PermissionGroupConfig("BaoCao", "Báo cáo", new[]
-        {
-            (LabSpecimenManagementPermissions.Reports.Default, "Xem báo cáo"),
-            (LabSpecimenManagementPermissions.Reports.Create, "Tạo báo cáo"),
-            (LabSpecimenManagementPermissions.Reports.Edit, "Sửa báo cáo"),
-            (LabSpecimenManagementPermissions.Reports.Delete, "Xóa báo cáo"),
-            (LabSpecimenManagementPermissions.Reports.Approve, "Duyệt báo cáo"),
-            (LabSpecimenManagementPermissions.Reports.Export, "Xuất báo cáo"),
-            (LabSpecimenManagementPermissions.Reports.Send, "Gửi báo cáo"),
-        }),
+        // Nhóm "Báo cáo" (Reports.*) đã ẩn khỏi màn phân quyền: module /reports cũ không còn trên menu,
+        // không dùng trong luồng nghiệp vụ (In KQ ở QLCL không đi theo quyền này). Quyền vẫn đăng ký trong ABP.
 
         // ==================== NCR ====================
         new PermissionGroupConfig("NCR", "Báo cáo NCR", new[]

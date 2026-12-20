@@ -13,7 +13,7 @@ import {
 } from "antd";
 import StatusTag from "../../../components/common/StatusTag";
 import type { TableRowSelection } from "antd/es/table/interface";
-import { CheckOutlined, CloseOutlined } from "../../../components/common/Icon";
+import { CheckOutlined, CloseOutlined, TeamOutlined } from "../../../components/common/Icon";
 import {
   formatDate,
   stripPTags,
@@ -49,6 +49,7 @@ import SampleTrialPanel, { SampleTrialPanelProps } from "./SampleTrials/SampleTr
 import {
   getLatestTrialApprovalDate,
   isTrialApprovable,
+  isTrialAssignable,
   isTrialRejectable,
   isTrialResendable,
   isTrialSelectable,
@@ -474,6 +475,45 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         {extraAction}
       </Space>
     );
+  };
+
+  // Chế độ mẫu thử: mỗi dòng ↔ các mẫu thử còn phân công được (cha combo = gộp mẫu thử của con)
+  const assignableTrialIdsByRow = useMemo(() => {
+    const result: Record<string, string[]> = {};
+    if (!trialMode || !trialPerms.canAssign) return result;
+    sortedIndicators.forEach((ind) => {
+      result[ind.id] = (ind.trials ?? [])
+        .filter((t) => isTrialAssignable(ind, t))
+        .map((t) => t.id);
+    });
+    sortedIndicators.forEach((ind) => {
+      const parentId = ind.parentIndicatorId ? subToParentMapping[ind.id] : "";
+      if (parentId && result[parentId]) result[parentId].push(...(result[ind.id] ?? []));
+    });
+    return result;
+  }, [trialMode, trialPerms.canAssign, sortedIndicators, subToParentMapping]);
+
+  const showAssignColumn = Object.values(assignableTrialIdsByRow).some((ids) => ids.length > 0);
+
+  // Cột "Thao tác": nút "Phân công" theo từng dòng chỉ tiêu (dòng cha = phân công hết chỉ tiêu phụ)
+  const assignColumn = {
+    title: "Thao tác",
+    key: "trialAssign",
+    width: 130,
+    fixed: "right" as const,
+    render: (_: unknown, record: IndicatorWithPosition) => {
+      const ids = assignableTrialIdsByRow[record.id] ?? [];
+      if (!trialMode || ids.length === 0) return null;
+      return (
+        <Button
+          size="small"
+          icon={<TeamOutlined />}
+          onClick={() => trialMode.onOpenBulkAssign(ids)}
+        >
+          {ids.length > 1 ? `Phân công (${ids.length})` : "Phân công"}
+        </Button>
+      );
+    },
   };
 
   const columns = [
@@ -1283,6 +1323,7 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         }
       },
     },
+    ...(showAssignColumn ? [assignColumn] : []),
   ];
 
   // Chỉ tiêu phụ không có checkbox riêng: tick chỉ tiêu cha = chọn tất cả chỉ tiêu phụ chọn được
@@ -1431,7 +1472,7 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         rowKey="id"
         pagination={false}
         size="small"
-        scroll={{ x: 2170 }}
+        scroll={{ x: showAssignColumn ? 2300 : 2170 }}
         loading={loading}
         rowSelection={trialRowSelection ?? rowSelection}
         expandable={

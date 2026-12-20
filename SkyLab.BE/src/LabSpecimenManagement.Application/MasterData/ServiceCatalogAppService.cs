@@ -135,15 +135,18 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
         }
 
         var unitCatalog = await MeasureUnits.GetAsync(testMethod.BranchId);
+        var methodUnit = MeasureUnitValue.Stored(testMethod.Unit, testMethod.FormattedUnit);
+        var unitByItem = new Dictionary<BulkCreateServiceItemInput, MeasureUnitValue?>();
         var newItems = new List<BulkCreateServiceItemInput>();
         var skipped = 0;
         foreach (var item in input.Items)
         {
-            // ĐVT nhập phải có trong danh mục ĐVT (hoặc đúng ĐVT mặc định của PP)
-            if (!string.IsNullOrWhiteSpace(item.Unit))
-            {
-                item.Unit = unitCatalog.ResolvePlain(item.Unit, testMethod.Unit);
-            }
+            // ĐVT nhập phải có trong danh mục ĐVT (hoặc đúng ĐVT mặc định của PP); trống → ĐVT của PP
+            var itemUnit = string.IsNullOrWhiteSpace(item.Unit)
+                ? methodUnit
+                : unitCatalog.Resolve(item.Unit, methodUnit);
+            unitByItem[item] = itemUnit;
+            item.Unit = itemUnit?.Name;
             // SpecimenTypeId null → dịch vụ áp dụng mọi nền mẫu.
             // BA: 1 dịch vụ = chỉ tiêu × nền mẫu × phương pháp → tổ hợp đã có (dù thuộc dịch vụ nào) thì bỏ qua.
             // (API cũ, FE không còn gọi — thêm tên dịch vụ cho bộ đã có dùng Nhập Excel / Gán tên dịch vụ.)
@@ -152,7 +155,7 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
                 skipped++;
                 continue;
             }
-            if (string.IsNullOrWhiteSpace(item.Unit) && string.IsNullOrWhiteSpace(testMethod.Unit))
+            if (itemUnit == null)
             {
                 throw new UserFriendlyException("Chưa nhập ĐVT (tiêu hao) cho chỉ tiêu "
                                                 + existingIndicators[item.IndicatorId].Name);
@@ -169,17 +172,16 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
 
         var created = newItems.Select(item =>
         {
-            var unit = string.IsNullOrWhiteSpace(item.Unit) ? testMethod.Unit : item.Unit.Trim();
-            // ĐVT giữ như phương pháp → dùng bản có định dạng của phương pháp; sửa tay → text thường
-            var formattedUnit = unit == testMethod.Unit ? testMethod.FormattedUnit : System.Net.WebUtility.HtmlEncode(unit);
+            // ĐVT giữ như phương pháp → bản có định dạng của phương pháp; chọn trong danh mục → bản định dạng của danh mục
+            var unit = unitByItem[item]!;
             return new TestMethodIndicator(
                 GuidGenerator.Create(),
                 input.TestMethodId,
                 item.IndicatorId,
                 item.UnitPrice,
                 item.SpecimenTypeId,
-                unit,
-                formattedUnit)
+                unit.Name,
+                unit.FormattedName)
             {
                 SortOrder = ++sortOrder,
                 ServiceGroupId = serviceGroup.Id,
@@ -384,7 +386,13 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
     public async Task<ServiceCatalogItemDto> UpdateAsync(Guid id, UpdateServiceInput input)
     {
         var service = await _serviceRepository.GetAsync(id);
-        if (!string.IsNullOrWhiteSpace(input.Unit))
+        // Bản có định dạng được dùng khi cùng chữ với Unit (hoặc không gửi Unit)
+        var unitInput = string.IsNullOrWhiteSpace(input.Unit)
+                        || (!MeasureUnitText.IsBlankHtml(input.FormattedUnit)
+                            && MeasureUnitText.TextKey(input.FormattedUnit) == MeasureUnitText.TextKey(input.Unit))
+            ? input.FormattedUnit
+            : input.Unit;
+        if (MeasureUnitText.TextKey(unitInput).Length > 0)
         {
             // ĐVT đổi phải có trong danh mục ĐVT; ĐVT đang có / mặc định của PP (snapshot) thì giữ nguyên
             TestMethod? method;
@@ -393,10 +401,17 @@ public partial class ServiceCatalogAppService : ApplicationService, IServiceCata
                 method = await _testMethodRepository.FindAsync(service.TestMethodId);
             }
             var unitCatalog = await MeasureUnits.GetAsync(service.BranchId);
-            input.Unit = unitCatalog.ResolvePlain(input.Unit, service.Unit, method?.Unit);
+            var unit = unitCatalog.Resolve(unitInput,
+                MeasureUnitValue.Stored(service.Unit, service.FormattedUnit),
+                method == null ? null : MeasureUnitValue.Stored(method.Unit, method.FormattedUnit));
+            service.Unit = unit.Name;
+            service.FormattedUnit = unit.FormattedName;
         }
-        service.Unit = input.Unit;
-        service.FormattedUnit = input.FormattedUnit;
+        else
+        {
+            service.Unit = null;
+            service.FormattedUnit = null;
+        }
         service.IsSubcontract = input.IsSubcontract;
         service.SubcontractorId = input.IsSubcontract ? input.SubcontractorId : null;
         await _serviceRepository.UpdateAsync(service, autoSave: true);

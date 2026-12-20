@@ -66,13 +66,19 @@ export interface CreateUpdateSampleConditionDto {
 export interface MeasureUnitDto {
   id: string;
   code: string;
+  /** Tên chữ thường (bỏ định dạng) */
   name: string;
+  /** Tên HTML có chỉ số trên / dưới (chỉ <sup> / <sub>), vd. "m<sup>3</sup>" */
+  formattedName: string;
   isActive: boolean;
   creationTime: string;
 }
 
 export interface CreateUpdateMeasureUnitDto {
-  name: string;
+  /** Chữ thường — chỉ dùng khi không gửi formattedName */
+  name?: string;
+  /** Tên HTML có chỉ số trên / dưới; BE tự chuẩn hoá và lấy chữ thường từ đây */
+  formattedName?: string;
   isActive: boolean;
 }
 
@@ -81,6 +87,7 @@ export interface MeasureUnitLookupDto {
   id: string;
   code: string;
   name: string;
+  formattedName: string;
 }
 
 // SpecimenType

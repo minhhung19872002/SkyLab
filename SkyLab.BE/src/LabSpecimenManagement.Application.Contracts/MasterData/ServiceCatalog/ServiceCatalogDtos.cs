@@ -114,8 +114,8 @@ public class BulkCreateServiceItemInput
     [Range(0, double.MaxValue)]
     public decimal? UnitPrice { get; set; }
 
-    /// <summary>ĐVT (tiêu hao) — trống = theo đơn vị của phương pháp</summary>
-    [StringLength(100)]
+    /// <summary>ĐVT (tiêu hao) — trống = theo đơn vị của phương pháp. Chữ thường hoặc HTML có chỉ số trên / dưới.</summary>
+    [StringLength(MeasureUnitText.MaxFormattedNameLength)]
     public string? Unit { get; set; }
 
     public bool IsSubcontract { get; set; }
@@ -211,7 +211,8 @@ public class SaveServiceDeclarationItemInput
     [Range(0, double.MaxValue)]
     public decimal? UnitPrice { get; set; }
 
-    [StringLength(100)]
+    /// <summary>ĐVT: chữ thường hoặc HTML có chỉ số trên / dưới (ô chọn ĐVT gửi bản định dạng của danh mục).</summary>
+    [StringLength(MeasureUnitText.MaxFormattedNameLength)]
     public string? Unit { get; set; }
 
     public bool IsSubcontract { get; set; }

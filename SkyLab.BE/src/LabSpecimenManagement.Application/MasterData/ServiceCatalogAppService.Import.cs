@@ -249,7 +249,7 @@ public partial class ServiceCatalogAppService
         foreach (var plan in analysis.Plans.Where(p => p.Existing == null))
         {
             var method = ctx.Methods.Get(plan.TestMethodId);
-            var unit = plan.Unit ?? method.Unit;
+            var unit = ResolveImportUnit(ctx, plan.Unit, method, existing: null);
             var order = sortOrders.GetValueOrDefault(plan.TestMethodId) + 1;
             sortOrders[plan.TestMethodId] = order;
             created.Add((plan, new TestMethodIndicator(
@@ -258,8 +258,8 @@ public partial class ServiceCatalogAppService
                 plan.IndicatorId,
                 plan.UnitPrice,
                 plan.SpecimenTypeId,
-                unit,
-                FormatUnit(unit, method))
+                unit?.Name,
+                unit?.FormattedName)
             {
                 SortOrder = order,
                 ServiceGroupId = GroupIdOf(plan.Groups![0]),
@@ -307,8 +307,9 @@ public partial class ServiceCatalogAppService
             }
             if (plan.Unit != null && plan.Unit != service.Unit)
             {
-                service.Unit = plan.Unit;
-                service.FormattedUnit = FormatUnit(plan.Unit, method);
+                var unit = ResolveImportUnit(ctx, plan.Unit, method, service)!;
+                service.Unit = unit.Name;
+                service.FormattedUnit = unit.FormattedName;
             }
             if (plan.IsSubcontract.HasValue && plan.IsSubcontract.Value != service.IsSubcontract)
             {
@@ -444,9 +445,11 @@ public partial class ServiceCatalogAppService
             if (dto.Unit != null)
             {
                 var key = (methodId.Value, indicatorId.Value, specimenTypeId);
-                var resolvedUnit = ctx.UnitCatalog.TryResolvePlain(dto.Unit,
-                    existingByKey.GetValueOrDefault(key)?.Unit,
-                    ctx.Methods.Get(methodId.Value).Unit);
+                var existingUnit = existingByKey.GetValueOrDefault(key);
+                var method = ctx.Methods.Get(methodId.Value);
+                var resolvedUnit = ctx.UnitCatalog.TryResolve(dto.Unit,
+                    existingUnit == null ? null : MeasureUnitValue.Stored(existingUnit.Unit, existingUnit.FormattedUnit),
+                    MeasureUnitValue.Stored(method.Unit, method.FormattedUnit))?.Name;
                 if (resolvedUnit == null)
                 {
                     dto.Errors.Add(MeasureUnitCatalog.NotInCatalogMessage(dto.Unit));
@@ -1116,8 +1119,24 @@ public partial class ServiceCatalogAppService
         return subId;
     }
 
-    private static string? FormatUnit(string? unit, TestMethod method)
-        => unit == method.Unit ? method.FormattedUnit : WebUtility.HtmlEncode(unit ?? "");
+    /// <summary>
+    /// ĐVT (chữ thường, đã kiểm tra ở bước đọc file) → kèm bản có định dạng: đúng ĐVT đang có của bộ / của PP
+    /// thì lấy bản đang lưu, chọn trong danh mục thì lấy bản định dạng của danh mục (ô Excel "m3" → "m³").
+    /// Trống → ĐVT của PP.
+    /// </summary>
+    private static MeasureUnitValue? ResolveImportUnit(ServiceImportContext ctx, string? unit, TestMethod method,
+        TestMethodIndicator? existing)
+    {
+        var methodUnit = MeasureUnitValue.Stored(method.Unit, method.FormattedUnit);
+        if (MeasureUnitText.TextKey(unit).Length == 0)
+        {
+            return methodUnit;
+        }
+        return ctx.UnitCatalog.TryResolve(unit,
+                   existing == null ? null : MeasureUnitValue.Stored(existing.Unit, existing.FormattedUnit),
+                   methodUnit)
+               ?? new MeasureUnitValue(unit!, MeasureUnitText.ToHtml(unit!));
+    }
 
     private static void Skip(ServiceImportRowDto dto, string message)
     {

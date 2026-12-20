@@ -10,7 +10,14 @@ public class MeasureUnitImportRow
     /// <summary>Số dòng trong file Excel (dòng 1 = tiêu đề).</summary>
     public int RowNumber { get; set; }
 
+    /// <summary>Tên chữ thường (đã bỏ định dạng, đã chuẩn hoá).</summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Tên có định dạng chỉ số trên / dưới đọc từ ô Excel (HTML chuẩn, chỉ &lt;sup&gt; / &lt;sub&gt;).
+    /// Trống → theo <see cref="Name"/>.
+    /// </summary>
+    public string? FormattedName { get; set; }
 }
 
 /// <summary>
@@ -21,6 +28,9 @@ public class MeasureUnitImportPreviewItem
     public int RowNumber { get; set; }
 
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>Tên có định dạng chỉ số trên / dưới (HTML chỉ gồm &lt;sup&gt; / &lt;sub&gt;) – để hiển thị và lưu.</summary>
+    public string FormattedName { get; set; } = string.Empty;
 
     public bool IsValid { get; set; }
 

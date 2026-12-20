@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { Modal, Form, InputNumber, Typography } from "antd";
 import { TestMethodIndicatorDto } from "../types";
 import { IndicatorName } from "../../../../components/common";
-import MeasureUnitSelect from "../../../../components/common/MeasureUnitSelect";
+import MeasureUnitSelect, { formatUnit, plainUnit, storedUnitHtml } from "../../../../components/common/MeasureUnitSelect";
 
 const { Text } = Typography;
 
@@ -27,8 +27,8 @@ const EditIndicatorModal: React.FC<EditIndicatorModalProps> = ({
     if (open && indicator) {
       form.setFieldsValue({
         unitPrice: indicator.unitPrice,
-        unit: indicator.unit || "",
-        formattedUnit: indicator.formattedUnit || "",
+        // ĐVT dạng HTML (chỉ số trên / dưới) — dòng cũ chưa có bản định dạng thì chữ thường
+        unit: storedUnitHtml(indicator.unit, indicator.formattedUnit),
       });
     }
   }, [open, indicator, form]);
@@ -38,8 +38,8 @@ const EditIndicatorModal: React.FC<EditIndicatorModalProps> = ({
       const values = await form.validateFields();
       onOk({
         unitPrice: values.unitPrice,
-        unit: values.unit || undefined,
-        formattedUnit: values.formattedUnit || undefined,
+        // BE lấy bản định dạng theo danh mục ĐVT (giữ nguyên ĐVT đang lưu nếu trùng) → không gửi formattedUnit
+        unit: plainUnit(values.unit) ? formatUnit(values.unit) : undefined,
       });
     } catch {
       // validation failed

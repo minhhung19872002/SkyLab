@@ -541,6 +541,209 @@ public class MeasureUnitImportTests : LabSpecimenManagementEntityFrameworkCoreTe
 
     #endregion
 
+    #region Chỉ số trên / dưới (công thức hoá học)
+
+    /// <summary>1 đoạn chữ trong ô Excel: chữ + chỉ số trên (sup) / dưới (sub) / thường (null) + đậm.</summary>
+    private sealed record Run(string Text, string? Script = null, bool Bold = false);
+
+    /// <summary>File xlsx: mỗi dòng 1 ô rich text ghép từ các đoạn.</summary>
+    private static byte[] BuildRichFile(params Run[][] rows)
+    {
+        using var workbook = new XLWorkbook();
+        var ws = workbook.Worksheets.Add("Sheet1");
+        ws.Cell(1, 1).Value = MeasureUnitImportValidator.NameColumn;
+        for (var i = 0; i < rows.Length; i++)
+        {
+            // CreateRichText() dựng lại ô (mất định dạng các đoạn trước) → chỉ gọi 1 lần mỗi ô
+            var richText = ws.Cell(i + 2, 1).CreateRichText();
+            foreach (var run in rows[i])
+            {
+                var rich = richText.AddText(run.Text);
+                if (run.Script == "sup") rich.SetVerticalAlignment(XLFontVerticalTextAlignmentValues.Superscript);
+                if (run.Script == "sub") rich.SetVerticalAlignment(XLFontVerticalTextAlignmentValues.Subscript);
+                if (run.Bold) rich.SetBold();
+            }
+        }
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    private static Run[] R(params Run[] runs) => runs;
+
+    [Fact]
+    public async Task Rich_Text_Superscript_Subscript_Is_Imported_As_Formatted_Name()
+    {
+        var branch = await CreateBranchAsync();
+        var file = BuildRichFile(
+            R(new Run("m"), new Run("3", "sup")),
+            R(new Run("mg CaCO"), new Run("3", "sub"), new Run("/L")),
+            R(new Run("CFU/cm"), new Run("2", "sup"), new Run("  ")),
+            R(new Run("µg", Bold: true), new Run("/Nm"), new Run("3", "sup", Bold: true)),
+            R(new Run("<1 & >0")));
+
+        var preview = await PreviewAsync(branch.Id, file);
+        preview.ValidationResult.IsValid.ShouldBeTrue();
+        preview.Items.Select(x => x.FormattedName).ShouldBe(new[]
+        {
+            "m<sup>3</sup>", "mg CaCO<sub>3</sub>/L", "CFU/cm<sup>2</sup>", "µg/Nm<sup>3</sup>", "&lt;1 &amp; &gt;0"
+        });
+        preview.Items.Select(x => x.Name).ShouldBe(new[] { "m3", "mg CaCO3/L", "CFU/cm2", "µg/Nm3", "<1 & >0" });
+
+        (await ImportAsync(branch.Id, file)).Success.ShouldBeTrue();
+        var units = await GetUnitsAsync(branch.Id);
+        units.Select(x => (x.Name, x.FormattedName, x.NormalizedName)).ShouldBe(new[]
+        {
+            ("m3", "m<sup>3</sup>", "m3"),
+            ("mg CaCO3/L", "mg CaCO<sub>3</sub>/L", "mg caco3/l"),
+            ("CFU/cm2", "CFU/cm<sup>2</sup>", "cfu/cm2"),
+            ("µg/Nm3", "µg/Nm<sup>3</sup>", "µg/nm3"),
+            ("<1 & >0", "&lt;1 &amp; &gt;0", "<1 & >0"),
+        });
+    }
+
+    [Fact]
+    public async Task Whole_Cell_Superscript_Style_Is_Read()
+    {
+        var branch = await CreateBranchAsync();
+        using var workbook = new XLWorkbook();
+        var ws = workbook.Worksheets.Add("Sheet1");
+        ws.Cell(1, 1).Value = MeasureUnitImportValidator.NameColumn;
+        ws.Cell(2, 1).Value = "o";
+        ws.Cell(2, 1).Style.Font.VerticalAlignment = XLFontVerticalTextAlignmentValues.Superscript;
+        ws.Cell(3, 1).Value = "mL";
+        ws.Cell(3, 1).Style.Font.Bold = true;
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+
+        var preview = await PreviewAsync(branch.Id, stream.ToArray());
+
+        preview.Items.Select(x => x.FormattedName).ShouldBe(new[] { "<sup>o</sup>", "mL" });
+    }
+
+    [Fact]
+    public async Task Plain_And_Formatted_Same_Text_Are_Duplicates_In_File_And_Against_Existing()
+    {
+        var branch = await CreateBranchAsync();
+        await SeedUnitAsync(branch.Id, "DVT-0001", "H<sub>2</sub>O");
+
+        var preview = await PreviewAsync(branch.Id, BuildRichFile(
+            R(new Run("m3")),
+            R(new Run("M"), new Run("3", "sup")),
+            R(new Run("h2o"))));
+
+        preview.ValidationResult.IsValid.ShouldBeFalse();
+        preview.ValidationResult.Errors.ShouldContain(e => e.RowNumber == 3 && e.ErrorMessage == "Đơn vị tính trùng với dòng 2 trong file");
+        preview.ValidationResult.Errors.ShouldContain(e => e.RowNumber == 4 && e.ErrorMessage == "Đơn vị tính đã tồn tại");
+    }
+
+    [Fact]
+    public async Task Fifty_Plain_Chars_With_Format_Are_Saved()
+    {
+        var branch = await CreateBranchAsync();
+        var runs = Enumerable.Range(0, 25).SelectMany(_ => new[] { new Run("a"), new Run("2", "sup") }).ToArray();
+
+        var result = await ImportAsync(branch.Id, BuildRichFile(runs));
+
+        result.Success.ShouldBeTrue();
+        var unit = (await GetUnitsAsync(branch.Id)).ShouldHaveSingleItem();
+        unit.Name.Length.ShouldBe(50);
+        unit.FormattedName.ShouldStartWith("a<sup>2</sup>a<sup>2</sup>");
+    }
+
+    [Fact]
+    public async Task Template_Writes_Formatted_Name_As_Rich_Text_And_Round_Trips_As_Duplicates()
+    {
+        var branch = await CreateBranchAsync();
+        await SeedUnitAsync(branch.Id, "DVT-0001", "m<sup>3</sup>");
+        await SeedUnitAsync(branch.Id, "DVT-0002", "&lt;1 &amp; &gt;0");
+        await SeedUnitAsync(branch.Id, "DVT-0003", "mm H<sub>2</sub>O");
+
+        var template = await GetTemplateAsync(branch.Id);
+
+        using (var workbook = new XLWorkbook(new MemoryStream(template)))
+        {
+            var ws = workbook.Worksheet(1);
+            // Sắp theo chữ thường: "<1 & >0", "m3", "mm H2O"
+            ws.Cell(2, 1).GetString().ShouldBe("<1 & >0");
+            ws.Cell(3, 1).GetString().ShouldBe("m3");
+            ws.Cell(3, 1).HasRichText.ShouldBeTrue();
+            var runs = ws.Cell(3, 1).GetRichText().ToList();
+            runs.Select(r => r.Text).ShouldBe(new[] { "m", "3" });
+            runs[1].VerticalAlignment.ShouldBe(XLFontVerticalTextAlignmentValues.Superscript);
+            ws.Cell(4, 1).GetRichText().Last().VerticalAlignment.ShouldBe(XLFontVerticalTextAlignmentValues.Baseline);
+        }
+
+        // Tải template lên lại nguyên vẹn → mọi dòng đã tồn tại; định dạng đọc lại đúng như đã lưu
+        var preview = await PreviewAsync(branch.Id, template);
+        preview.Items.Select(x => x.FormattedName).ShouldBe(new[] { "&lt;1 &amp; &gt;0", "m<sup>3</sup>", "mm H<sub>2</sub>O" });
+        preview.Items.ShouldAllBe(x => x.Errors.Contains("Đơn vị tính đã tồn tại"));
+    }
+
+    [Fact]
+    public async Task Error_File_Keeps_Rich_Text_Of_Uploaded_Cells()
+    {
+        var branch = await CreateBranchAsync();
+        var preview = await PreviewAsync(branch.Id, BuildRichFile(
+            R(new Run("m"), new Run("3", "sup")),
+            R(new Run("m3"))));
+
+        preview.ErrorFileBase64.ShouldNotBeNullOrEmpty();
+        using var workbook = new XLWorkbook(new MemoryStream(Convert.FromBase64String(preview.ErrorFileBase64!)));
+        var cell = workbook.Worksheet(1).Cell(2, 1);
+        cell.GetRichText().Last().VerticalAlignment.ShouldBe(XLFontVerticalTextAlignmentValues.Superscript);
+    }
+
+    [Fact]
+    public async Task Manual_Create_Update_Use_Formatted_Name_And_Plain_Duplicate_Check()
+    {
+        var branch = await CreateBranchAsync();
+        using (_currentBranch.Change(branch.Id))
+        {
+            var m3 = await WithUnitOfWorkAsync(() => _measureUnitAppService.CreateAsync(
+                new CreateUpdateMeasureUnitDto { Name = "m3", FormattedName = "<p>m<sup>3</sup></p>", IsActive = true }));
+            m3.Name.ShouldBe("m3");
+            m3.FormattedName.ShouldBe("m<sup>3</sup>");
+
+            // Chỉ có Name (client cũ) → chữ thường thoát HTML, không hiểu nhầm thành thẻ
+            var special = await WithUnitOfWorkAsync(() => _measureUnitAppService.CreateAsync(
+                new CreateUpdateMeasureUnitDto { Name = "<1 & >0", IsActive = true }));
+            special.Name.ShouldBe("<1 & >0");
+            special.FormattedName.ShouldBe("&lt;1 &amp; &gt;0");
+
+            // m3 / M³ / m₃ đều trùng chữ với m³
+            foreach (var dup in new[] { "m3", "M<sup>3</sup>", "<p>m<sub>3</sub></p>" })
+            {
+                var ex = await Should.ThrowAsync<UserFriendlyException>(() => WithUnitOfWorkAsync(() =>
+                    _measureUnitAppService.CreateAsync(new CreateUpdateMeasureUnitDto { FormattedName = dup, IsActive = true })));
+                ex.Message.ShouldBe($"Đơn vị tính \"{MeasureUnitText.Plain(dup)}\" đã tồn tại. Vui lòng nhập tên khác.");
+            }
+
+            // Chỉ đổi định dạng của chính nó → được
+            var updated = await WithUnitOfWorkAsync(() => _measureUnitAppService.UpdateAsync(m3.Id,
+                new CreateUpdateMeasureUnitDto { FormattedName = "m<sub>3</sub>", IsActive = true }));
+            updated.FormattedName.ShouldBe("m<sub>3</sub>");
+
+            // Trống / chỉ có thẻ / quá 50 chữ
+            await Should.ThrowAsync<UserFriendlyException>(() => WithUnitOfWorkAsync(() =>
+                _measureUnitAppService.CreateAsync(new CreateUpdateMeasureUnitDto { FormattedName = "<p><sup> </sup></p>", IsActive = true })));
+            var tooLong = await Should.ThrowAsync<UserFriendlyException>(() => WithUnitOfWorkAsync(() =>
+                _measureUnitAppService.CreateAsync(new CreateUpdateMeasureUnitDto
+                    { FormattedName = "<sup>" + new string('x', 51) + "</sup>", IsActive = true })));
+            tooLong.Message.ShouldBe("Tên đơn vị tính tối đa 50 ký tự");
+
+            var lookup = await WithUnitOfWorkAsync(() => _measureUnitAppService.GetActiveAsync());
+            lookup.Select(x => (x.Name, x.FormattedName)).ShouldBe(new[]
+            {
+                ("<1 & >0", "&lt;1 &amp; &gt;0"),
+                ("m3", "m<sub>3</sub>"),
+            });
+        }
+    }
+
+    #endregion
+
     #region Chi nhánh
 
     [Fact]

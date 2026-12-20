@@ -23,6 +23,12 @@ import { authService } from "../../../services/authService";
 import { PERMISSIONS } from "../../../constants/permissionMapping";
 import { useHeaderHeight, useLeaveConfirm } from "../../../hooks";
 import ServiceDeclareView from "./ServiceDeclare/ServiceDeclareView";
+import {
+  formatUnit,
+  isSameFormattedUnit,
+  plainUnit,
+  storedUnitHtml,
+} from "../../../components/common/MeasureUnitSelect/measureUnitText";
 import type { IndicatorTreeGroupView } from "./ServiceDeclare/IndicatorTreePanel";
 import type { PriceBlockView } from "./ServiceDeclare/PriceBlockSection";
 import type { IndicatorMethodCardView, MethodRowView } from "./ServiceDeclare/IndicatorMethodCard";
@@ -306,7 +312,14 @@ const ServiceDeclarePage = () => {
     [originalOwn, takenMap]
   );
   // BA 02/12: ĐVT do người dùng tự chọn (danh mục ĐVT) — dòng mới để trống, không lấy gợi ý từ danh mục phương pháp
-  const defaultUnitOf = useCallback((rowKey: string) => (originalOwn.get(rowKey)?.unit ?? "").trim(), [originalOwn]);
+  // ĐVT dạng HTML (chỉ số trên / dưới): bản định dạng đã lưu, dòng cũ chưa có thì chữ thường đã thoát
+  const defaultUnitOf = useCallback(
+    (rowKey: string) => {
+      const orig = originalOwn.get(rowKey);
+      return storedUnitHtml(orig?.unit, orig?.formattedUnit);
+    },
+    [originalOwn]
+  );
   const unitOf = useCallback((rowKey: string) => units[rowKey] ?? defaultUnitOf(rowKey), [units, defaultUnitOf]);
 
   // ---------- Khối nền mẫu + dòng giá ----------
@@ -364,7 +377,9 @@ const ServiceDeclarePage = () => {
       const own = defaultUnitOf(r.rowKey);
       if (own) return own;
       const parentTaken = takenMap.get(r.parentRowKey);
-      return rowStateOf(r.parentRowKey) === "taken" ? (parentTaken?.unit ?? "").trim() : unitOf(r.parentRowKey);
+      return rowStateOf(r.parentRowKey) === "taken"
+        ? storedUnitHtml(parentTaken?.unit, parentTaken?.formattedUnit)
+        : unitOf(r.parentRowKey);
     },
     [unitOf, defaultUnitOf, takenMap, rowStateOf]
   );
@@ -385,7 +400,7 @@ const ServiceDeclarePage = () => {
       if (!orig) return false;
       return (
         rowPrice(r) !== orig.unitPrice ||
-        rowUnit(r).trim() !== (orig.unit ?? "").trim() ||
+        !isSameFormattedUnit(rowUnit(r), storedUnitHtml(orig.unit, orig.formattedUnit)) ||
         rowSubcontract(r) !== orig.isSubcontract
       );
     },
@@ -428,7 +443,7 @@ const ServiceDeclarePage = () => {
         sub++;
       }
       perBlock.set(r.columnKey, s);
-      if (!unitOf(r.rowKey).trim()) noUnit++;
+      if (!plainUnit(unitOf(r.rowKey))) noUnit++;
       if (r.state === "new") newCount++;
       else {
         present.add(r.rowKey);
@@ -601,7 +616,7 @@ const ServiceDeclarePage = () => {
               taken: takenService
                 ? {
                     by: serviceOwnerName(takenService),
-                    unit: takenService.unit ?? null,
+                    unit: storedUnitHtml(takenService.unit, takenService.formattedUnit) || null,
                     price: takenService.unitPrice ?? null,
                     isSubcontract: takenService.isSubcontract,
                   }
@@ -610,7 +625,8 @@ const ServiceDeclarePage = () => {
               price,
               unit: unitOf(rowKey),
               // Chỉ đánh dấu "đã đổi" với dòng có sẵn; dòng mới luôn tự chọn nên không tô
-              unitChanged: orig != null && units[rowKey] !== undefined && units[rowKey].trim() !== defaultUnitOf(rowKey),
+              unitChanged:
+                orig != null && units[rowKey] !== undefined && !isSameFormattedUnit(units[rowKey], defaultUnitOf(rowKey)),
               isSubcontract: subcontracts.has(rowKey),
               priceRequired: price == null && orig?.unitPrice != null,
               canCopy:
@@ -881,7 +897,8 @@ const ServiceDeclarePage = () => {
         indicatorId: r.indicatorId,
         specimenTypeId: r.specimenTypeId,
         unitPrice: rowPrice(r),
-        unit: rowUnit(r).trim() || null,
+        // HTML chuẩn (chỉ <sup> / <sub>) → BE giữ nguyên ĐVT đang lưu nếu trùng, khác thì lấy theo danh mục ĐVT
+        unit: plainUnit(rowUnit(r)) ? formatUnit(rowUnit(r)) : null,
         isSubcontract: rowSubcontract(r),
         subcontractorId: orig?.subcontractorId ?? null,
       };

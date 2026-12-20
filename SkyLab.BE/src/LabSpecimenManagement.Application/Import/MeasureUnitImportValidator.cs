@@ -8,7 +8,8 @@ namespace LabSpecimenManagement.Import;
 /// Kiểm tra dữ liệu import Đơn vị tính (không đụng DB). Chỉ thêm mới:
 /// tên trống / quá dài, tên trùng dòng khác trong file, tên trùng ĐVT đã có
 /// (không phân biệt hoa/thường, kể cả đang ngừng sử dụng) → dòng lỗi.
-/// So trùng bằng <see cref="MeasureUnitText.Key"/> — đúng khoá NormalizedName khi thêm tay.
+/// So trùng bằng <see cref="MeasureUnitText.Key"/> của chữ thường (bỏ qua định dạng chỉ số trên / dưới: m3 = m³)
+/// — đúng khoá NormalizedName khi thêm tay. Giới hạn 50 ký tự tính trên chữ, không tính định dạng.
 /// </summary>
 public static class MeasureUnitImportValidator
 {
@@ -43,6 +44,9 @@ public static class MeasureUnitImportValidator
             {
                 RowNumber = row.RowNumber,
                 Name = row.Name,
+                FormattedName = string.IsNullOrEmpty(row.FormattedName)
+                    ? MeasureUnitText.ToHtml(row.Name)
+                    : row.FormattedName,
                 IsValid = true
             };
             result.Items.Add(item);
@@ -69,6 +73,8 @@ public static class MeasureUnitImportValidator
             {
                 if (row.Name.Length > NameMaxLength)
                     AddError($"Tên đơn vị tính tối đa {NameMaxLength} ký tự (hiện {row.Name.Length})", row.Name);
+                else if (item.FormattedName.Length > MeasureUnitText.MaxFormattedNameLength)
+                    AddError("Tên đơn vị tính có quá nhiều đoạn chỉ số trên / dưới. Vui lòng gộp bớt định dạng.", row.Name);
 
                 if (firstRowByKey.TryGetValue(key, out var firstRow))
                     AddError($"Đơn vị tính trùng với dòng {firstRow} trong file", row.Name);

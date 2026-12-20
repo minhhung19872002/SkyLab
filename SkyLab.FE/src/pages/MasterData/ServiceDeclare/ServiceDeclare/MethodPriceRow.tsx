@@ -3,7 +3,7 @@ import { Button, Checkbox, Input } from "antd";
 import { NumericFormat } from "react-number-format";
 import { CopyOutlined } from "../../../../components/common/Icon";
 import { PENDING_PRICE_LABEL, formatPrice } from "../../ServiceCatalog/ServiceCatalog/utils";
-import MeasureUnitSelect from "../../../../components/common/MeasureUnitSelect";
+import MeasureUnitSelect, { MeasureUnitLabel, plainUnit } from "../../../../components/common/MeasureUnitSelect";
 import type { DeclareRowState } from "./utils";
 
 export interface MethodPriceRowProps {
@@ -18,11 +18,12 @@ export interface MethodPriceRowProps {
   /** Sửa dịch vụ: dòng mới thêm → tag "Mới" */
   showNewTag: boolean;
   /** taken: bộ đã có — tên dịch vụ đang chứa ("" = chưa thuộc dịch vụ) + ĐVT / giá / HĐ phụ dùng chung */
+  /** unit: ĐVT dạng HTML (chỉ số trên / dưới) */
   taken?: { by: string; unit: string | null; price: number | null; isSubcontract: boolean };
   /** own: bộ còn thuộc các dịch vụ khác (tên nối dấu phẩy) → sửa ĐVT / giá / HĐ phụ áp cho cả các dịch vụ đó */
   sharedWith?: string;
   price: number | null;
-  /** ĐVT của chỉ tiêu (hiển thị trên phiếu kết quả) đang hiện trong ô */
+  /** ĐVT của chỉ tiêu (hiển thị trên phiếu kết quả) đang hiện trong ô — HTML (chỉ số trên / dưới) */
   unit: string;
   /** ĐVT đã chọn khác ĐVT đang lưu → tô xanh */
   unitChanged: boolean;
@@ -135,8 +136,8 @@ const MethodPriceRow = React.memo<MethodPriceRowProps>(function MethodPriceRow({
       <div className="svc-declare-price-row" style={{ borderTop: "1px solid #f5f5f5", background: "#fafafa" }}>
         <div style={gridStyle}>
           {name}
-          <span style={takenValue} title={taken.unit ?? undefined}>
-            {taken.unit || "—"}
+          <span style={takenValue} title={plainUnit(taken.unit) || undefined}>
+            <MeasureUnitLabel value={taken.unit} empty="—" />
           </span>
           <span style={takenValue}>{taken.price != null ? `${formatPrice(taken.price)} đ` : PENDING_PRICE_LABEL}</span>
           <span />
@@ -150,7 +151,7 @@ const MethodPriceRow = React.memo<MethodPriceRowProps>(function MethodPriceRow({
     );
   }
 
-  const unitEmpty = !unit.trim();
+  const unitEmpty = !plainUnit(unit);
   const copyEnabled = canCopy && price != null;
   const copyTitle = `Dùng giá này cho ${indicatorName} – ${methodName} ở mọi nền mẫu có phương pháp này`;
   return (

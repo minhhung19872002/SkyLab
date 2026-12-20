@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using ClosedXML.Excel;
 using LabSpecimenManagement.Branches;
+using LabSpecimenManagement.Common;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
 using Volo.Abp;
@@ -16,6 +17,7 @@ namespace LabSpecimenManagement.Import;
 // Tải template = đổ sẵn ĐVT đang có của chi nhánh (cả đang ngừng) để người nhập biết cái gì đã có.
 // Import chỉ thêm mới: tên trùng ĐVT đã có / trùng trong file → lỗi, không ghi gì
 // (dòng đổ sẵn phải xóa đi trước khi nhập). Giống import Tình trạng mẫu.
+// Chỉ số trên / dưới (m³, H₂O): đọc từ định dạng Superscript / Subscript của chữ trong ô, template ghi ra đúng định dạng.
 public partial class ImportAppService
 {
     private IRepository<MeasureUnit, Guid> MeasureUnitRepository
@@ -39,7 +41,9 @@ public partial class ImportAppService
         var rowNum = 2;
         foreach (var unit in units)
         {
-            ws.Cell(rowNum, 1).Value = unit.Name ?? "";
+            ExcelHtmlText.Write(ws.Cell(rowNum, 1), string.IsNullOrEmpty(unit.FormattedName)
+                ? MeasureUnitText.ToHtml(unit.Name ?? "")
+                : unit.FormattedName);
             rowNum++;
         }
 
@@ -97,7 +101,7 @@ public partial class ImportAppService
             .Select((item, index) => new MeasureUnit(
                 _guidGenerator.Create(),
                 MeasureUnitCode.Format(maxNumber + index + 1),
-                item.Name))
+                item.FormattedName))
             .ToList();
         await MeasureUnitRepository.InsertManyAsync(entities);
 
@@ -147,19 +151,54 @@ public partial class ImportAppService
         var lastRowUsed = worksheet.LastRowUsed()?.RowNumber() ?? 1;
         for (var rowNum = 2; rowNum <= lastRowUsed; rowNum++)
         {
-            // Chuẩn hoá đúng như khi lưu ĐVT (NFC, NBSP, gộp khoảng trắng) — tên lưu ra giống tên dùng để so trùng
-            var name = MeasureUnitText.Clean(worksheet.Cell(rowNum, 1).GetString());
+            // Chuẩn hoá đúng như khi lưu ĐVT (NFC, NBSP, gộp khoảng trắng, chỉ giữ chỉ số trên / dưới)
+            // — tên lưu ra giống tên dùng để so trùng
+            var formattedName = MeasureUnitText.Format(ReadMeasureUnitCellHtml(worksheet.Cell(rowNum, 1)));
+            var name = MeasureUnitText.Plain(formattedName);
             if (name.Length == 0)
                 continue;
 
             rows.Add(new MeasureUnitImportRow
             {
                 RowNumber = rowNum,
-                Name = name
+                Name = name,
+                FormattedName = formattedName
             });
         }
 
         return rows;
+    }
+
+    /// <summary>
+    /// Ô tên ĐVT → HTML chỉ có &lt;sup&gt; / &lt;sub&gt;: chữ thoát HTML ("&lt;1 &amp; &gt;0" giữ nguyên chữ),
+    /// Superscript / Subscript theo từng đoạn chữ (rich text) hoặc cả ô. Đậm / nghiêng... bỏ qua.
+    /// </summary>
+    private static string ReadMeasureUnitCellHtml(IXLCell cell)
+    {
+        if (cell.IsEmpty())
+            return string.Empty;
+
+        static string Wrap(string text, XLFontVerticalTextAlignmentValues align)
+        {
+            var html = MeasureUnitText.ToHtml(text);
+            return align switch
+            {
+                XLFontVerticalTextAlignmentValues.Superscript => $"<sup>{html}</sup>",
+                XLFontVerticalTextAlignmentValues.Subscript => $"<sub>{html}</sub>",
+                _ => html,
+            };
+        }
+
+        if (!cell.HasRichText)
+            return Wrap(cell.GetString(), cell.Style.Font.VerticalAlignment);
+
+        var sb = new System.Text.StringBuilder();
+        foreach (var run in cell.GetRichText())
+        {
+            if (!string.IsNullOrEmpty(run.Text))
+                sb.Append(Wrap(run.Text, run.VerticalAlignment));
+        }
+        return sb.ToString();
     }
 
     private byte[] GenerateMeasureUnitErrorFile(MemoryStream originalStream, List<ImportRowError> errors)

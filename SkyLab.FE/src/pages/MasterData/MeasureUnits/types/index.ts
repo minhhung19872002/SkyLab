@@ -14,7 +14,10 @@ export interface MeasureUnitActions {
 // Import Excel (template 1 cột: Tên đơn vị tính — mã DVT-XXXX tự sinh)
 export interface MeasureUnitImportPreviewItem {
   rowNumber: number;
+  /** Chữ thường */
   name: string;
+  /** HTML có chỉ số trên / dưới đọc từ định dạng Excel */
+  formattedName: string;
   isValid: boolean;
   errors: string[];
 }

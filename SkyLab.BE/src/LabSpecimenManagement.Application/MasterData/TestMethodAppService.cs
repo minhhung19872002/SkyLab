@@ -649,22 +649,21 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
         {
             unitMethod = await _testMethodRepository.FindAsync(entity.TestMethodId);
         }
-        string? newUnit = null;
-        if (!string.IsNullOrWhiteSpace(input.Unit))
+        // ĐVT gửi lên: chữ thường hoặc HTML có chỉ số trên / dưới (ô chọn ĐVT gửi bản định dạng của danh mục)
+        MeasureUnitValue? newUnit = null;
+        if (MeasureUnitText.TextKey(input.Unit).Length > 0)
         {
             var unitCatalog = await LazyServiceProvider.LazyGetRequiredService<MeasureUnitCatalogProvider>()
                 .GetAsync(entity.BranchId);
-            newUnit = unitCatalog.ResolvePlain(input.Unit, entity.Unit, unitMethod?.Unit);
+            newUnit = unitCatalog.Resolve(input.Unit,
+                MeasureUnitValue.Stored(entity.Unit, entity.FormattedUnit),
+                unitMethod == null ? null : MeasureUnitValue.Stored(unitMethod.Unit, unitMethod.FormattedUnit));
         }
-        if (newUnit != entity.Unit)
+        if (newUnit?.Name != entity.Unit || newUnit?.FormattedName != entity.FormattedUnit)
         {
-            // Đổi ĐVT → bản định dạng theo ĐVT mới (giữ như PP → bản định dạng của PP; còn lại = chữ thường)
-            entity.Unit = newUnit;
-            entity.FormattedUnit = newUnit == null
-                ? null
-                : unitMethod != null && newUnit == unitMethod.Unit
-                    ? unitMethod.FormattedUnit
-                    : System.Net.WebUtility.HtmlEncode(newUnit);
+            // Đổi ĐVT → bản định dạng theo ĐVT mới (giữ như PP → bản định dạng của PP; trong danh mục → bản của danh mục)
+            entity.Unit = newUnit?.Name;
+            entity.FormattedUnit = newUnit?.FormattedName;
         }
 
         // Update fields

@@ -10,6 +10,7 @@ import { MeasureUnitDto } from "../types";
 import { authService } from "../../../../services/authService";
 import { PERMISSIONS } from "../../../../constants/permissionMapping";
 import MasterDataHistoryButton from "../../../../components/common/MasterDataHistory/MasterDataHistoryButton";
+import { MeasureUnitLabel, catalogUnitHtml } from "../../../../components/common/MeasureUnitSelect";
 
 export const getMeasureUnitColumns = (
   handleEdit: (record: MeasureUnitDto) => void,
@@ -37,7 +38,12 @@ export const getMeasureUnitColumns = (
       title: "Tên ĐVT",
       dataIndex: "name",
       key: "name",
-      ellipsis: true,
+      ellipsis: { showTitle: false },
+      render: (_, record) => (
+        <span title={record.name}>
+          <MeasureUnitLabel value={catalogUnitHtml(record)} />
+        </span>
+      ),
     },
     {
       title: "Trạng thái",

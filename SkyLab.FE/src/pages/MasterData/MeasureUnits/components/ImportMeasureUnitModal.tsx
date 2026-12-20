@@ -4,6 +4,7 @@ import type { ColumnsType } from "antd/es/table";
 import type { UploadFile } from "antd/es/upload/interface";
 import { DownloadOutlined, UploadOutlined } from "../../../../components/common/Icon";
 import type { MeasureUnitImportPreviewDto, MeasureUnitImportPreviewItem } from "../types";
+import { MeasureUnitLabel, catalogUnitHtml } from "../../../../components/common/MeasureUnitSelect";
 
 export interface ImportMeasureUnitModalProps {
   open: boolean;
@@ -63,7 +64,11 @@ const columns: ColumnsType<MeasureUnitImportPreviewItem> = [
     title: "Tên đơn vị tính",
     dataIndex: "name",
     key: "name",
-    render: (text: string) => <span style={{ wordBreak: "break-word" }}>{text || "-"}</span>,
+    render: (_, record) => (
+      <span style={{ wordBreak: "break-word" }}>
+        <MeasureUnitLabel value={catalogUnitHtml(record)} empty="-" />
+      </span>
+    ),
   },
   {
     title: "Trạng thái",

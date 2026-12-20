@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using LabSpecimenManagement.MasterData;
 using Shouldly;
@@ -100,6 +101,69 @@ public class MeasureUnitImportValidator_Tests
 
         result.Items[0].IsValid.ShouldBeTrue();
         result.Items[1].Errors.ShouldHaveSingleItem().ShouldBe("Tên đơn vị tính tối đa 50 ký tự (hiện 51)");
+    }
+
+    private static MeasureUnitImportRow FormattedRow(int rowNumber, string html)
+    {
+        var formatted = MeasureUnitText.Format(html);
+        return new() { RowNumber = rowNumber, Name = MeasureUnitText.Plain(formatted), FormattedName = formatted };
+    }
+
+    [Fact]
+    public void Formatted_Name_Is_Kept_In_Preview_And_Plain_Row_Gets_Escaped_Html()
+    {
+        var result = MeasureUnitImportValidator.Validate(
+            new[] { FormattedRow(2, "m<sup>3</sup>"), Row(3, "<1 & >0") },
+            NoExisting);
+
+        result.ValidationResult.IsValid.ShouldBeTrue();
+        result.Items[0].Name.ShouldBe("m3");
+        result.Items[0].FormattedName.ShouldBe("m<sup>3</sup>");
+        result.Items[1].FormattedName.ShouldBe("&lt;1 &amp; &gt;0");
+    }
+
+    [Fact]
+    public void Duplicate_Ignores_Sup_Sub_Format_In_File_And_Existing()
+    {
+        var result = MeasureUnitImportValidator.Validate(
+            new[] { Row(2, "m3"), FormattedRow(3, "M<sup>3</sup>"), FormattedRow(4, "m<sub>3</sub>"), FormattedRow(5, "H<sub>2</sub>O") },
+            new[] { ("h2o", true) });
+
+        result.Items[0].IsValid.ShouldBeTrue();
+        result.Items[1].Errors.ShouldHaveSingleItem().ShouldBe("Đơn vị tính trùng với dòng 2 trong file");
+        result.Items[2].Errors.ShouldHaveSingleItem().ShouldBe("Đơn vị tính trùng với dòng 2 trong file");
+        result.Items[3].Errors.ShouldHaveSingleItem().ShouldBe("Đơn vị tính đã tồn tại");
+        result.NewUnits.ShouldBe(1);
+    }
+
+    [Fact]
+    public void Max_Length_Counts_Plain_Text_Only()
+    {
+        // 50 chữ, mỗi chữ 1 đoạn chỉ số trên / dưới xen kẽ → HTML dài hơn 50 nhưng vẫn hợp lệ
+        var html50 = string.Concat(System.Linq.Enumerable.Range(0, 25).Select(_ => "a<sup>2</sup>"));
+        var html51 = html50 + "b";
+
+        var result = MeasureUnitImportValidator.Validate(new[] { FormattedRow(2, html50), FormattedRow(3, html51) }, NoExisting);
+
+        result.Items[0].Name.Length.ShouldBe(50);
+        result.Items[0].FormattedName.Length.ShouldBeGreaterThan(50);
+        result.Items[0].IsValid.ShouldBeTrue();
+        result.Items[1].Errors.ShouldHaveSingleItem().ShouldBe("Tên đơn vị tính tối đa 50 ký tự (hiện 51)");
+    }
+
+    [Fact]
+    public void Too_Fragmented_Format_Is_Error()
+    {
+        // 50 chữ xen kẽ trên / dưới → mỗi chữ 1 thẻ, HTML > 500
+        var html = string.Concat(System.Linq.Enumerable.Range(0, 25).Select(_ => "<sup>a</sup><sub>b</sub>"));
+        var row = FormattedRow(2, html);
+        row.Name.Length.ShouldBe(50);
+        row.FormattedName!.Length.ShouldBeGreaterThan(MeasureUnitText.MaxFormattedNameLength);
+
+        var result = MeasureUnitImportValidator.Validate(new[] { row }, NoExisting);
+
+        result.Items[0].Errors.ShouldHaveSingleItem()
+            .ShouldBe("Tên đơn vị tính có quá nhiều đoạn chỉ số trên / dưới. Vui lòng gộp bớt định dạng.");
     }
 
     [Theory]

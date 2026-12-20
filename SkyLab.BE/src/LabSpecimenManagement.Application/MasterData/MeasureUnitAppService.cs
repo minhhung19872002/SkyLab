@@ -66,7 +66,7 @@ public class MeasureUnitAppService : ApplicationService, IMeasureUnitAppService
 
     public async Task<MeasureUnitDto> CreateAsync(CreateUpdateMeasureUnitDto input)
     {
-        var name = ValidateName(input.Name);
+        var name = ValidateName(input);
         await EnsureNameNotDuplicatedAsync(name, _currentBranch.Id, excludeId: null);
 
         var entity = new MeasureUnit(GuidGenerator.Create(), await GenerateCodeAsync(), name)
@@ -81,7 +81,7 @@ public class MeasureUnitAppService : ApplicationService, IMeasureUnitAppService
     public async Task<MeasureUnitDto> UpdateAsync(Guid id, CreateUpdateMeasureUnitDto input)
     {
         var entity = await _repository.GetAsync(id);
-        var name = ValidateName(input.Name);
+        var name = ValidateName(input);
         await EnsureNameNotDuplicatedAsync(name, entity.BranchId, excludeId: id);
 
         entity.SetName(name);
@@ -112,13 +112,21 @@ public class MeasureUnitAppService : ApplicationService, IMeasureUnitAppService
             query
                 .WhereActive()
                 .OrderBy(x => x.Name)
-                .Select(x => new MeasureUnitLookupDto { Id = x.Id, Code = x.Code, Name = x.Name }));
+                .Select(x => new MeasureUnitLookupDto { Id = x.Id, Code = x.Code, Name = x.Name, FormattedName = x.FormattedName }));
         return items;
     }
 
-    private static string ValidateName(string? input)
+    /// <summary>
+    /// Tên ĐVT dạng HTML chuẩn (<see cref="MeasureUnitText.Format"/>) từ ô soạn thảo (FormattedName),
+    /// không có thì từ tên chữ thường (Name). Giới hạn 50 ký tự tính trên chữ (không tính định dạng).
+    /// </summary>
+    private static string ValidateName(CreateUpdateMeasureUnitDto input)
     {
-        var name = MeasureUnitText.Clean(input);
+        var formatted = string.IsNullOrWhiteSpace(input.FormattedName) || MeasureUnitText.IsBlankHtml(input.FormattedName)
+            ? MeasureUnitText.ToHtml(MeasureUnitText.Clean(input.Name))
+            : MeasureUnitText.Format(input.FormattedName);
+
+        var name = MeasureUnitText.Plain(formatted);
         if (name.Length == 0)
         {
             throw new UserFriendlyException("Vui lòng nhập tên đơn vị tính");
@@ -127,12 +135,20 @@ public class MeasureUnitAppService : ApplicationService, IMeasureUnitAppService
         {
             throw new UserFriendlyException($"Tên đơn vị tính tối đa {MeasureUnitText.MaxNameLength} ký tự");
         }
-        return name;
+        if (formatted.Length > MeasureUnitText.MaxFormattedNameLength)
+        {
+            throw new UserFriendlyException("Tên đơn vị tính có quá nhiều đoạn chỉ số trên / dưới. Vui lòng gộp bớt định dạng.");
+        }
+        return formatted;
     }
 
-    /// <summary>Trùng tên (không phân biệt hoa thường, bỏ khoảng trắng thừa) với ĐVT chưa xoá của cùng chi nhánh → lỗi.</summary>
-    private async Task EnsureNameNotDuplicatedAsync(string name, Guid? branchId, Guid? excludeId)
+    /// <summary>
+    /// Trùng tên (không phân biệt hoa thường, bỏ khoảng trắng thừa, bỏ qua định dạng: m3 = m³)
+    /// với ĐVT chưa xoá của cùng chi nhánh → lỗi.
+    /// </summary>
+    private async Task EnsureNameNotDuplicatedAsync(string formattedName, Guid? branchId, Guid? excludeId)
     {
+        var name = MeasureUnitText.Plain(formattedName);
         var key = MeasureUnitText.Key(name);
         bool exists;
         if (branchId.HasValue)

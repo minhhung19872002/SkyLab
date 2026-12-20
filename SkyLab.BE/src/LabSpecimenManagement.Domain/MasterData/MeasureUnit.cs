@@ -21,6 +21,12 @@ public class MeasureUnit : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBra
     /// <summary>Tên ĐVT (chữ thường, không định dạng)</summary>
     public string Name { get; private set; }
 
+    /// <summary>
+    /// Tên ĐVT có định dạng chỉ số trên / dưới (HTML chỉ gồm &lt;sup&gt; / &lt;sub&gt;, vd. "m&lt;sup&gt;3&lt;/sup&gt;").
+    /// Không có định dạng thì là <see cref="Name"/> đã thoát HTML. Xem <see cref="MeasureUnitText.Format"/>.
+    /// </summary>
+    public string FormattedName { get; private set; }
+
     /// <summary>Khoá chống trùng tên trong chi nhánh (<see cref="MeasureUnitText.Key"/> của <see cref="Name"/>).</summary>
     public string NormalizedName { get; private set; }
 
@@ -31,6 +37,10 @@ public class MeasureUnit : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBra
     {
     }
 
+    /// <param name="name">
+    /// Tên ĐVT dạng HTML (chỉ &lt;sup&gt; / &lt;sub&gt; được giữ). Chữ thường có ký tự &amp; &lt; &gt;
+    /// phải thoát trước bằng <see cref="MeasureUnitText.ToHtml"/>.
+    /// </param>
     public MeasureUnit(Guid id, string code, string name) : base(id)
     {
         Code = code;
@@ -38,9 +48,11 @@ public class MeasureUnit : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBra
         IsActive = true;
     }
 
+    /// <summary>Đặt tên từ HTML (xem tham số của constructor): lưu cả bản định dạng và chữ thường; chống trùng theo chữ thường.</summary>
     public void SetName(string name)
     {
-        Name = MeasureUnitText.Clean(name);
+        FormattedName = MeasureUnitText.Format(name);
+        Name = MeasureUnitText.Plain(FormattedName);
         NormalizedName = MeasureUnitText.Key(Name);
     }
 }

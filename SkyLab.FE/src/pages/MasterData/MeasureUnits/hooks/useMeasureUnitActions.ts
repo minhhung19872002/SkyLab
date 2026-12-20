@@ -5,6 +5,7 @@ import { measureUnitService, MeasureUnitDto } from "../../../../services/masterD
 import { MeasureUnitFormData } from "../schemas";
 import { getApiErrorMessage } from "../../../../utils/errorHandler";
 import { invalidateMeasureUnitOptions } from "../../../../components/common/MeasureUnitSelect/measureUnitOptions";
+import { catalogUnitHtml, formatUnit } from "../../../../components/common/MeasureUnitSelect/measureUnitText";
 
 interface UseMeasureUnitActionsProps {
   fetchData: () => Promise<void>;
@@ -31,7 +32,7 @@ export const useMeasureUnitActions = ({ fetchData, onDataChange }: UseMeasureUni
 
   const handleEdit = useCallback((unit: MeasureUnitDto, form: UseFormReturn<MeasureUnitFormData>) => {
     setEditingUnit(unit);
-    form.reset({ name: unit.name, isActive: unit.isActive });
+    form.reset({ name: catalogUnitHtml(unit), isActive: unit.isActive });
     setModalOpen(true);
   }, []);
 
@@ -70,7 +71,8 @@ export const useMeasureUnitActions = ({ fetchData, onDataChange }: UseMeasureUni
     data: MeasureUnitFormData,
     form: UseFormReturn<MeasureUnitFormData>
   ) => {
-    const payload = { name: data.name.trim(), isActive: data.isActive ?? true };
+    // Gửi HTML chuẩn (chỉ <sup> / <sub>); BE lấy chữ thường từ đây để kiểm trùng / tìm kiếm
+    const payload = { formattedName: formatUnit(data.name), isActive: data.isActive ?? true };
     setModalLoading(true);
     try {
       if (editingUnit) {

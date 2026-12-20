@@ -2,6 +2,7 @@ import React, { useRef, useState } from "react";
 import { Button, Checkbox, Input, Tag, Tooltip } from "antd";
 import { NumericFormat } from "react-number-format";
 import { IndicatorName } from "../../../../components/common";
+import { MeasureUnitLabel, storedUnitHtml } from "../../../../components/common/MeasureUnitSelect";
 import { CheckCircleOutlined, DeleteOutlined, StopOutlined } from "../../../../components/common/Icon";
 import type { ServiceCatalogItemDto } from "../../../../services/serviceCatalogService";
 import { formatPrice, otherGroupNamesOf, PENDING_PRICE_LABEL } from "./utils";
@@ -181,7 +182,7 @@ const ServiceRow = React.memo<ServiceRowProps>(function ServiceRow({
         <span className="svc-clamp">{service.testMethodName}</span>
       </span>
       <span className="svc-unit" title={service.unit ?? undefined}>
-        {service.unit || "—"}
+        <MeasureUnitLabel value={storedUnitHtml(service.unit, service.formattedUnit)} empty="—" />
       </span>
       <span className="svc-price-cell">
         {isEditing ? (

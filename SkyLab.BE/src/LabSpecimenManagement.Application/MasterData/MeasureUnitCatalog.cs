@@ -13,73 +13,129 @@ using Volo.Abp.Linq;
 namespace LabSpecimenManagement.MasterData;
 
 /// <summary>
+/// 1 ĐVT gồm chữ thường (<see cref="Name"/>, lưu ở cột Unit) và bản có định dạng chỉ số trên / dưới
+/// (<see cref="FormattedName"/>, HTML, lưu ở cột FormattedUnit). Bản ĐVT đã lưu có thể chưa có FormattedName.
+/// </summary>
+public sealed record MeasureUnitValue(string Name, string? FormattedName)
+{
+    /// <summary>
+    /// HTML để so khớp / hiển thị: bản có định dạng; chưa có, hoặc lệch chữ với <see cref="Name"/> (dữ liệu cũ sửa ĐVT
+    /// mà không cập nhật bản định dạng) → chữ thường đã thoát HTML.
+    /// </summary>
+    public string Html => MeasureUnitText.IsBlankHtml(FormattedName)
+                          || MeasureUnitText.TextKey(FormattedName) != MeasureUnitText.Key(Name)
+        ? MeasureUnitText.ToHtml(Name)
+        : FormattedName!;
+
+    /// <summary>ĐVT đã lưu ở 1 dòng dữ liệu (Unit + FormattedUnit); không có chữ nào → null.</summary>
+    public static MeasureUnitValue? Stored(string? unit, string? formattedUnit)
+    {
+        if (!string.IsNullOrWhiteSpace(unit))
+        {
+            return new MeasureUnitValue(unit, formattedUnit);
+        }
+        return MeasureUnitText.IsBlankHtml(formattedUnit)
+            ? null
+            : new MeasureUnitValue(MeasureUnitText.Plain(formattedUnit), formattedUnit);
+    }
+}
+
+/// <summary>
 /// Danh mục ĐVT đang hoạt động của 1 chi nhánh, dùng để kiểm tra ĐVT người dùng chọn / nhập.
 /// <para>Quy tắc snapshot: ĐVT đã lưu (kể cả không có / không còn trong danh mục) được giữ nguyên;
 /// muốn đổi thì chỉ được đổi sang ĐVT đang hoạt động trong danh mục. So khớp không phân biệt hoa thường.</para>
+/// <para>Định dạng chỉ số trên / dưới (m³, H₂O): chữ nhập có định dạng phải khớp đúng định dạng;
+/// chữ nhập không định dạng (ô Excel, dữ liệu cũ) khớp theo chữ → "m3" = "m³" trong danh mục.</para>
 /// </summary>
 public sealed class MeasureUnitCatalog
 {
-    private readonly Dictionary<string, string> _nameByKey;
+    private readonly Dictionary<string, MeasureUnitValue> _byFormatKey = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MeasureUnitValue> _byTextKey = new(StringComparer.Ordinal);
 
-    public MeasureUnitCatalog(IEnumerable<string> names)
+    public MeasureUnitCatalog(IEnumerable<MeasureUnitValue> units)
     {
-        _nameByKey = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var name in names)
+        foreach (var unit in units)
         {
-            var key = MeasureUnitText.Key(name);
-            if (key.Length > 0)
+            var textKey = MeasureUnitText.TextKey(unit.Html);
+            if (textKey.Length == 0)
             {
-                _nameByKey.TryAdd(key, name);
+                continue;
+            }
+            // Danh mục không có 2 ĐVT trùng chữ (chống trùng bỏ qua định dạng) → chỉ phòng dữ liệu bẩn: giữ ĐVT đầu tiên
+            if (_byTextKey.TryAdd(textKey, unit))
+            {
+                _byFormatKey[MeasureUnitText.FormatKey(unit.Html)] = unit;
             }
         }
     }
 
-    /// <summary>Tên các ĐVT trong danh mục (đang hoạt động)</summary>
-    public IReadOnlyCollection<string> Names => _nameByKey.Values;
-
-    /// <summary>Tên ĐVT trong danh mục khớp với chữ nhập (chữ thường hoặc HTML); không có → null.</summary>
-    public string? FindName(string? input)
+    /// <summary>Danh mục chỉ có chữ thường (không định dạng).</summary>
+    public MeasureUnitCatalog(IEnumerable<string> names)
+        : this(names.Select(n => new MeasureUnitValue(n, null)))
     {
-        var key = MeasureUnitText.Key(input);
-        if (key.Length == 0)
+    }
+
+    /// <summary>Các ĐVT trong danh mục (đang hoạt động)</summary>
+    public IReadOnlyCollection<MeasureUnitValue> Units => _byTextKey.Values;
+
+    /// <summary>Tên chữ thường các ĐVT trong danh mục (đang hoạt động) – cho dropdown Excel.</summary>
+    public IReadOnlyCollection<string> Names => _byTextKey.Values.Select(x => x.Name).ToList();
+
+    /// <summary>
+    /// Chữ nhập (chữ thường hoặc HTML) là cùng ĐVT với <paramref name="candidateHtml"/> (HTML / chữ thường):
+    /// trùng cả định dạng, hoặc chữ nhập không định dạng và trùng chữ.
+    /// </summary>
+    public static bool Same(string? input, string? candidateHtml)
+    {
+        var textKey = MeasureUnitText.TextKey(input);
+        if (textKey.Length == 0 || textKey != MeasureUnitText.TextKey(candidateHtml))
+        {
+            return false;
+        }
+        return !MeasureUnitText.HasFormat(input)
+               || MeasureUnitText.FormatKey(input) == MeasureUnitText.FormatKey(candidateHtml);
+    }
+
+    /// <summary>ĐVT trong danh mục khớp với chữ nhập (xem <see cref="Same"/>); không có → null.</summary>
+    public MeasureUnitValue? Find(string? input)
+    {
+        var textKey = MeasureUnitText.TextKey(input);
+        if (textKey.Length == 0)
         {
             return null;
         }
-        if (_nameByKey.TryGetValue(key, out var name))
+        if (_byFormatKey.TryGetValue(MeasureUnitText.FormatKey(input), out var unit))
         {
-            return name;
+            return unit;
         }
-
-        var htmlKey = MeasureUnitText.HtmlKey(input);
-        return htmlKey.Length > 0 && _nameByKey.TryGetValue(htmlKey, out name) ? name : null;
+        return !MeasureUnitText.HasFormat(input) && _byTextKey.TryGetValue(textKey, out unit) ? unit : null;
     }
 
     /// <summary>
-    /// ĐVT chữ thường (dịch vụ / bảng giá): trùng 1 trong các ĐVT đang có (<paramref name="keepIfSame"/>)
-    /// → giữ nguyên ĐVT đó; ngược lại phải có trong danh mục → trả tên trong danh mục. Không hợp lệ → null.
+    /// ĐVT của dịch vụ / bảng giá (Unit + FormattedUnit): trùng 1 trong các ĐVT đang có (<paramref name="keepIfSame"/>)
+    /// → giữ nguyên đúng ĐVT đó; ngược lại phải có trong danh mục → ĐVT trong danh mục. Trống / không hợp lệ → null.
     /// </summary>
-    public string? TryResolvePlain(string? input, params string?[] keepIfSame)
+    public MeasureUnitValue? TryResolve(string? input, params MeasureUnitValue?[] keepIfSame)
     {
-        var key = MeasureUnitText.Key(input);
-        if (key.Length == 0)
+        if (MeasureUnitText.TextKey(input).Length == 0)
         {
             return null;
         }
 
         foreach (var current in keepIfSame)
         {
-            if (!string.IsNullOrWhiteSpace(current) && MeasureUnitText.Key(current) == key)
+            if (current != null && Same(input, current.Html))
             {
                 return current;
             }
         }
 
-        return FindName(input);
+        return Find(input);
     }
 
-    /// <inheritdoc cref="TryResolvePlain"/>
-    public string ResolvePlain(string? input, params string?[] keepIfSame)
-        => TryResolvePlain(input, keepIfSame) ?? throw NotInCatalog(input);
+    /// <inheritdoc cref="TryResolve"/>
+    public MeasureUnitValue Resolve(string? input, params MeasureUnitValue?[] keepIfSame)
+        => TryResolve(input, keepIfSame) ?? throw NotInCatalog(input);
 
     /// <summary>
     /// ĐVT chỉ tiêu của công việc (lưu dạng HTML):
@@ -87,7 +143,7 @@ public sealed class MeasureUnitCatalog
     /// <item>Trống → <see cref="MeasureUnitText.BlankHtml"/> (ĐVT trống, không fallback về ĐVT của phương pháp).</item>
     /// <item>Trùng ĐVT đang hiển thị (<paramref name="stored"/>, hoặc ĐVT mặc định của phương pháp khi chưa lưu) → giữ nguyên.</item>
     /// <item>Trùng ĐVT mặc định của phương pháp → lấy đúng ĐVT đó.</item>
-    /// <item>Còn lại phải có trong danh mục → lưu tên trong danh mục; không có → lỗi.</item>
+    /// <item>Còn lại phải có trong danh mục → lưu tên có định dạng trong danh mục; không có → lỗi.</item>
     /// </list>
     /// </summary>
     public string? ResolveTaskUnit(string? input, string? stored, string? methodDefault)
@@ -97,23 +153,21 @@ public sealed class MeasureUnitCatalog
             return MeasureUnitText.BlankHtml;
         }
 
-        var key = MeasureUnitText.HtmlKey(input);
         var displayed = string.IsNullOrEmpty(stored) ? methodDefault : stored;
-        if (!string.IsNullOrEmpty(displayed) && MeasureUnitText.HtmlKey(displayed) == key)
+        if (!string.IsNullOrEmpty(displayed) && Same(input, displayed))
         {
             return stored;
         }
-        if (!string.IsNullOrEmpty(methodDefault) && MeasureUnitText.HtmlKey(methodDefault) == key)
+        if (!string.IsNullOrEmpty(methodDefault) && Same(input, methodDefault))
         {
             return methodDefault;
         }
 
-        var name = FindName(input) ?? throw NotInCatalog(input);
-        return MeasureUnitText.ToHtml(name);
+        return (Find(input) ?? throw NotInCatalog(input)).Html;
     }
 
     public static string NotInCatalogMessage(string? input)
-        => $"Đơn vị tính \"{MeasureUnitText.CleanHtml(input)}\" không có trong danh mục Đơn vị tính (hoặc đã ngừng hoạt động) của chi nhánh. Vui lòng chọn ĐVT trong danh mục.";
+        => $"Đơn vị tính \"{MeasureUnitText.Plain(input)}\" không có trong danh mục Đơn vị tính (hoặc đã ngừng hoạt động) của chi nhánh. Vui lòng chọn ĐVT trong danh mục.";
 
     public static UserFriendlyException NotInCatalog(string? input) => new(NotInCatalogMessage(input));
 }
@@ -160,7 +214,8 @@ public class MeasureUnitCatalogProvider : ITransientDependency
         }
 
         var catalog = await GetAsync(indicator.BranchId);
-        return catalog.ResolveTaskUnit(unit, indicator.Unit, method?.FormattedUnit ?? method?.Unit);
+        var methodDefault = method == null ? null : MeasureUnitValue.Stored(method.Unit, method.FormattedUnit)?.Html;
+        return catalog.ResolveTaskUnit(unit, indicator.Unit, methodDefault);
     }
 
     public async Task<MeasureUnitCatalog> GetAsync(Guid? branchId = null)
@@ -169,17 +224,21 @@ public class MeasureUnitCatalogProvider : ITransientDependency
         if (!branchId.HasValue)
         {
             // Không xác định được chi nhánh → theo filter chi nhánh mặc định của request
-            var query = await _repository.GetQueryableAsync();
-            return new MeasureUnitCatalog(await _asyncExecuter.ToListAsync(
-                query.Where(x => x.IsActive).Select(x => x.Name)));
+            return await LoadAsync(x => x.IsActive);
         }
 
         // Lấy đúng chi nhánh của dữ liệu đang sửa (kể cả khi đang xem "Tất cả chi nhánh")
         using (_dataFilter.Disable<IMultiBranch>())
         {
-            var query = await _repository.GetQueryableAsync();
-            return new MeasureUnitCatalog(await _asyncExecuter.ToListAsync(
-                query.Where(x => x.BranchId == branchId && x.IsActive).Select(x => x.Name)));
+            return await LoadAsync(x => x.BranchId == branchId && x.IsActive);
         }
+    }
+
+    private async Task<MeasureUnitCatalog> LoadAsync(System.Linq.Expressions.Expression<Func<MeasureUnit, bool>> predicate)
+    {
+        var query = await _repository.GetQueryableAsync();
+        var units = await _asyncExecuter.ToListAsync(
+            query.Where(predicate).OrderBy(x => x.Code).Select(x => new { x.Name, x.FormattedName }));
+        return new MeasureUnitCatalog(units.Select(x => new MeasureUnitValue(x.Name, x.FormattedName)));
     }
 }

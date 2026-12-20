@@ -35,7 +35,7 @@ import {
 } from "../../../types/laboratoryTask";
 import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
 import { IndicatorName } from "../../../components/common";
-import MeasureUnitSelect from "../../../components/common/MeasureUnitSelect";
+import MeasureUnitSelect, { MeasureUnitLabel } from "../../../components/common/MeasureUnitSelect";
 import {
   standardService,
   StandardWithIndicatorsDto,
@@ -643,7 +643,7 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           onUnitChange;
 
         if (!canEditUnit) {
-          return value ? <IndicatorName name={value} /> : <Text>-</Text>;
+          return <MeasureUnitLabel value={value} empty={<Text>-</Text>} />;
         }
 
         // Chỉ chọn ĐVT trong danh mục của chi nhánh; ĐVT đang lưu ngoài danh mục vẫn hiện (snapshot)

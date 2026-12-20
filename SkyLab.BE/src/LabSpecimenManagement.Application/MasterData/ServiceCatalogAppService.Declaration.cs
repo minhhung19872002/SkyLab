@@ -113,15 +113,18 @@ public partial class ServiceCatalogAppService
         // ĐVT chọn trong danh mục ĐVT (theo chi nhánh của dịch vụ); ĐVT đang có của dòng / mặc định của PP
         // (kể cả ngoài danh mục — snapshot) thì giữ nguyên. Trống → ĐVT mặc định của PP như cũ.
         var unitCatalog = await MeasureUnits.GetAsync(editGroup?.BranchId);
-        string ResolveUnit(SaveServiceDeclarationItemInput item, TestMethod method, string? currentUnit = null)
+        MeasureUnitValue ResolveUnit(SaveServiceDeclarationItemInput item, TestMethod method, TestMethodIndicator? current = null)
         {
-            var unit = string.IsNullOrWhiteSpace(item.Unit)
-                ? method.Unit
-                : unitCatalog.TryResolvePlain(item.Unit, currentUnit, method.Unit)
+            var methodUnit = MeasureUnitValue.Stored(method.Unit, method.FormattedUnit);
+            var unit = MeasureUnitText.TextKey(item.Unit).Length == 0
+                ? methodUnit
+                : unitCatalog.TryResolve(item.Unit,
+                      current == null ? null : MeasureUnitValue.Stored(current.Unit, current.FormattedUnit),
+                      methodUnit)
                   ?? throw new UserFriendlyException(MeasureUnitCatalog.NotInCatalogMessage(item.Unit)
                                                      + " (chỉ tiêu " + indicators[item.IndicatorId].Name
                                                      + " · phương pháp " + method.Name + ")");
-            if (string.IsNullOrWhiteSpace(unit))
+            if (unit == null)
             {
                 throw new UserFriendlyException("Chưa nhập ĐVT cho chỉ tiêu " + indicators[item.IndicatorId].Name
                                                 + " · phương pháp " + method.Name);
@@ -222,9 +225,9 @@ public partial class ServiceCatalogAppService
                 }
 
                 var mismatches = new List<string>();
-                // Bộ đã có dùng chung ĐVT của bộ → chỉ so khớp (không phân biệt hoa thường / khoảng trắng)
-                var unit = item.Unit?.Trim();
-                if (!string.IsNullOrEmpty(unit) && MeasureUnitText.Key(unit) != MeasureUnitText.Key(other.Unit))
+                // Bộ đã có dùng chung ĐVT của bộ → chỉ so khớp chữ (không phân biệt hoa thường / khoảng trắng / định dạng)
+                var unitKey = MeasureUnitText.TextKey(item.Unit);
+                if (unitKey.Length > 0 && unitKey != MeasureUnitText.TextKey(other.Unit))
                 {
                     mismatches.Add($"ĐVT \"{other.Unit}\"");
                 }
@@ -294,8 +297,8 @@ public partial class ServiceCatalogAppService
                     item.IndicatorId,
                     item.UnitPrice,
                     item.SpecimenTypeId,
-                    unit,
-                    FormatUnit(unit, method))
+                    unit.Name,
+                    unit.FormattedName)
                 {
                     SortOrder = sortOrder,
                     ServiceGroupId = group!.Id,
@@ -347,11 +350,11 @@ public partial class ServiceCatalogAppService
                 var method = methods[service.TestMethodId];
                 var changed = false;
 
-                var unit = ResolveUnit(item, method, service.Unit);
-                if (unit != service.Unit)
+                var unit = ResolveUnit(item, method, service);
+                if (unit.Name != service.Unit || unit.FormattedName != service.FormattedUnit)
                 {
-                    service.Unit = unit;
-                    service.FormattedUnit = FormatUnit(unit, method);
+                    service.Unit = unit.Name;
+                    service.FormattedUnit = unit.FormattedName;
                     changed = true;
                 }
                 if (item.IsSubcontract != service.IsSubcontract)

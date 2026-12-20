@@ -19,8 +19,6 @@ export interface DepartmentDto {
   name: string;
   description?: string;
   isActive: boolean;
-  /** Phòng lấy mẫu: nhân viên của phòng được chọn làm "Người lấy mẫu" ở Quản lý lấy mẫu */
-  isSamplingDepartment: boolean;
   sortOrder: number;
   creationTime: string;
 }
@@ -30,7 +28,6 @@ export interface CreateUpdateDepartmentDto {
   name: string;
   description?: string;
   isActive: boolean;
-  isSamplingDepartment?: boolean;
   sortOrder?: number;
 }
 

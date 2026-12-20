@@ -71,7 +71,7 @@ export const samplingTicketService = {
     return response.data;
   },
 
-  /** Danh sách "Người lấy mẫu": nhân viên chi nhánh thuộc phòng ban tick "Phòng lấy mẫu" (chưa tick phòng nào → toàn bộ nhân viên) */
+  /** Danh sách "Người lấy mẫu": toàn bộ nhân viên đang hoạt động của chi nhánh */
   getSamplers: async (): Promise<UserLookupDto[]> => {
     // BE bọc ListResultDto thành `data: [...]` (wrapper bỏ lớp items) → nhận cả 2 dạng
     const response = await api.get<UserLookupDto[] | { items?: UserLookupDto[] }>(`${BASE_URL}/samplers`);

@@ -24,7 +24,7 @@ export interface TicketInfoFormProps {
 
 /**
  * "Thông tin phiếu": phiếu thử nghiệm (bắt buộc — số phiếu lấy mẫu chính là số phiếu thử nghiệm),
- * người lấy mẫu (bắt buộc, nhân viên thuộc khoa phòng tick "Phòng lấy mẫu"), ngày hẹn (không giới hạn)
+ * người lấy mẫu (bắt buộc, nhân viên của chi nhánh), ngày hẹn (không giới hạn)
  */
 const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
   form,

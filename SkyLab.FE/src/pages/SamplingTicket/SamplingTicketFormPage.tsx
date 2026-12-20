@@ -87,7 +87,7 @@ const SamplingTicketFormPage: React.FC = () => {
     [message]
   );
 
-  // Danh sách người lấy mẫu: nhân viên chi nhánh thuộc khoa phòng tick "Phòng lấy mẫu"
+  // Danh sách người lấy mẫu: toàn bộ nhân viên đang hoạt động của chi nhánh
   useEffect(() => {
     if (!allowed) return;
     let cancelled = false;
@@ -108,7 +108,7 @@ const SamplingTicketFormPage: React.FC = () => {
     };
   }, [allowed, message]);
 
-  // Người lấy mẫu hiện tại của phiếu có thể không còn trong danh sách (đổi khoa phòng / bỏ tick) → vẫn hiện tên
+  // Người lấy mẫu hiện tại của phiếu có thể không còn trong danh sách (đã nghỉ / rời chi nhánh) → vẫn hiện tên
   const samplers = useMemo(() => {
     if (!ticket?.samplerId || samplerList.some((u) => u.id === ticket.samplerId)) return samplerList;
     const current: UserLookupDto = {

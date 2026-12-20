@@ -39,7 +39,8 @@ public class Department : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBran
     public int SortOrder { get; set; }
 
     /// <summary>
-    /// Phòng lấy mẫu: nhân viên thuộc phòng này được chọn làm "Người lấy mẫu" ở phiếu lấy mẫu hiện trường.
+    /// Phòng lấy mẫu (KHÔNG còn dùng từ 2026-12-20: BA bỏ ô tick, "Người lấy mẫu" lấy toàn bộ NV chi nhánh).
+    /// Giữ cột để không mất dữ liệu đã tick nếu sau này bật lại.
     /// </summary>
     public bool IsSamplingDepartment { get; set; }
 

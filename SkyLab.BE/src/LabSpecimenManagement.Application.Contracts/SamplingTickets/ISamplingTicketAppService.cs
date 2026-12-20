@@ -19,8 +19,7 @@ public interface ISamplingTicketAppService : IApplicationService
     Task<SamplingTestRequestPreviewDto> GetTestRequestPreviewAsync(Guid testRequestId);
 
     /// <summary>
-    /// Danh sách "Người lấy mẫu": nhân viên (đang hoạt động) của chi nhánh đang chọn thuộc các phòng ban tick "Phòng lấy mẫu".
-    /// Chi nhánh chưa tick phòng nào → trả về toàn bộ nhân viên của chi nhánh.
+    /// Danh sách "Người lấy mẫu": toàn bộ nhân viên (đang hoạt động) của chi nhánh đang chọn.
     /// </summary>
     Task<ListResultDto<UserLookupDto>> GetSamplerLookupAsync();
 

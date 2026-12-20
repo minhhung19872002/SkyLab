@@ -125,7 +125,7 @@ export interface GetSamplingTicketCalendarInput {
 
 export interface CreateUpdateSamplingTicketDto {
   testRequestId: string;
-  /** Người lấy mẫu (nhân viên phòng lấy mẫu) */
+  /** Người lấy mẫu (nhân viên của chi nhánh) */
   samplerId: string;
   appointmentDate: string;
 }

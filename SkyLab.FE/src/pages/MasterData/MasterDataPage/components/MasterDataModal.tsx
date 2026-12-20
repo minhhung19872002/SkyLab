@@ -1,5 +1,5 @@
 import React from "react";
-import { Modal, Form, Input, Select, Row, Col, Checkbox } from "antd";
+import { Modal, Form, Input, Select, Row, Col } from "antd";
 import type { FormInstance } from "antd";
 import { MasterDataItem, UserLookupDto } from "../types";
 import { categoryLabels } from "../constants";
@@ -168,15 +168,6 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                     </Form.Item>
                   </Col>
                 </Row>
-              )}
-              {activeCategory === "departments" && (
-                <Form.Item
-                  name="isSamplingDepartment"
-                  valuePropName="checked"
-                  extra="Nhân viên thuộc phòng này được chọn làm “Người lấy mẫu” ở Quản lý lấy mẫu"
-                >
-                  <Checkbox>Phòng lấy mẫu</Checkbox>
-                </Form.Item>
               )}
               {activeCategory === "testMethods" && (
                 <Form.Item name="standard" label="Tiêu chuẩn">

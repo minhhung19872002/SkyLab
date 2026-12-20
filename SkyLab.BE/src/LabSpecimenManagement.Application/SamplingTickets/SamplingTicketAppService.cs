@@ -785,23 +785,17 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         => Truncate(DisplayCode(tr.ContractNumber, tr.RequestNumber), SamplingTicketConsts.MaxTicketNumberLength)!;
 
     /// <summary>
-    /// Nhân viên đang hoạt động của chi nhánh thuộc các phòng ban tick "Phòng lấy mẫu".
-    /// Chi nhánh chưa tick phòng nào → toàn bộ nhân viên của chi nhánh.
+    /// Toàn bộ nhân viên đang hoạt động của chi nhánh (không lọc theo khoa phòng).
     /// </summary>
     private async Task<List<UserLookupDto>> LoadSamplersAsync(Guid? branchId)
     {
-        List<Department> departments;
+        Dictionary<Guid, string> departmentNames;
         using (DataFilter.Disable<IMultiBranch>())
         {
             var deptQuery = (await _departmentRepository.GetQueryableAsync())
                 .Where(d => !branchId.HasValue || d.BranchId == branchId);
-            departments = await AsyncExecuter.ToListAsync(deptQuery);
+            departmentNames = (await AsyncExecuter.ToListAsync(deptQuery)).ToDictionary(d => d.Id, d => d.Name);
         }
-        var departmentNames = departments.ToDictionary(d => d.Id, d => d.Name);
-        var samplingDepartmentIds = departments
-            .Where(d => d.IsSamplingDepartment && d.IsActive)
-            .Select(d => d.Id)
-            .ToHashSet();
 
         var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
         var profiles = await BranchProfiles.GetManyAsync(users, branchId);
@@ -811,9 +805,6 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         {
             var profile = profiles[user.Id];
             if (!profile.IsMember) continue;
-            if (samplingDepartmentIds.Count > 0
-                && (!profile.DepartmentId.HasValue || !samplingDepartmentIds.Contains(profile.DepartmentId.Value)))
-                continue;
 
             result.Add(new UserLookupDto
             {
@@ -837,7 +828,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
 
     /// <summary>
     /// Kiểm tra người lấy mẫu được chọn. Khi sửa phiếu mà giữ nguyên người cũ thì cho qua
-    /// (kể cả khi người đó đã chuyển phòng / phòng bỏ tick "Phòng lấy mẫu").
+    /// (kể cả khi người đó đã nghỉ / rời chi nhánh).
     /// </summary>
     private async Task<(Guid Id, string Name)> ResolveSamplerAsync(
         Guid? samplerId, Guid? branchId, Guid? currentSamplerId, string? currentSamplerName)
@@ -849,7 +840,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             return (samplerId.Value, currentSamplerName!);
 
         var sampler = (await LoadSamplersAsync(branchId)).FirstOrDefault(u => u.Id == samplerId.Value)
-            ?? throw new UserFriendlyException("Người lấy mẫu không thuộc phòng lấy mẫu của chi nhánh (hoặc đã ngừng hoạt động).");
+            ?? throw new UserFriendlyException("Người lấy mẫu không thuộc chi nhánh (hoặc đã ngừng hoạt động).");
         return (sampler.Id, Truncate(sampler.DisplayName, SamplingTicketConsts.MaxNameLength)!);
     }
 

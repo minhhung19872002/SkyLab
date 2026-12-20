@@ -11,7 +11,7 @@ import {
   RightOutlined,
   UndoOutlined,
 } from "../../../components/common/Icon";
-import { SamplingTicketDto, SamplingTicketStatus } from "../../../types/samplingTicket";
+import { SamplingTicketDto } from "../../../types/samplingTicket";
 import AsyncButton from "../shared/AsyncButton";
 import SamplingStatusTag from "../shared/SamplingStatusTag";
 import BulkTouchPanel, { BulkTouchFooter } from "./BulkTouchPanel";
@@ -78,8 +78,6 @@ const SamplingEntryTouch: React.FC<SamplingEntryTouchProps> = (p) => {
   );
   const current = items[idx];
   const draft = current ? p.drafts[current.id] : undefined;
-  const approved =
-    ticket.status === SamplingTicketStatus.NotSampled || ticket.status === SamplingTicketStatus.Sampled;
   const canBulk = p.canEdit && pendingCount > 0;
   const selectedCount = p.bulkSelected.length;
   const allPendingSelected = pendingCount > 0 && selectedCount === pendingCount;
@@ -96,15 +94,6 @@ const SamplingEntryTouch: React.FC<SamplingEntryTouchProps> = (p) => {
       {right}
     </div>
   );
-
-  if (!approved) {
-    return (
-      <div className="sampling-touch">
-        {topBar("Lấy mẫu", p.onBack)}
-        <EntryBanners ticket={ticket} canEdit={p.canEdit} />
-      </div>
-    );
-  }
 
   const selectAllButton = pendingCount > 0 && (
     <Button type="link" onClick={p.onBulkSelectAllPending} style={{ padding: 0 }}>

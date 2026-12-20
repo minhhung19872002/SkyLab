@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.SamplingTickets;
 using LabSpecimenManagement.SamplingTickets.Dtos;
+using LabSpecimenManagement.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp;
@@ -44,6 +45,10 @@ public class SamplingTicketController : LabSpecimenManagementController
     public virtual Task<SamplingTestRequestPreviewDto> GetTestRequestPreviewAsync(Guid testRequestId)
         => _appService.GetTestRequestPreviewAsync(testRequestId);
 
+    [HttpGet("samplers")]
+    public virtual Task<ListResultDto<UserLookupDto>> GetSamplerLookupAsync()
+        => _appService.GetSamplerLookupAsync();
+
     [HttpGet("export")]
     [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Export)]
     public virtual async Task<IActionResult> ExportAsync([FromQuery] GetSamplingTicketListInput input)
@@ -66,16 +71,6 @@ public class SamplingTicketController : LabSpecimenManagementController
     [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Edit)]
     public virtual Task<SamplingTicketDto> UpdateAsync(Guid id, [FromBody] CreateUpdateSamplingTicketDto input)
         => _appService.UpdateAsync(id, input);
-
-    [HttpPost("{id:guid}/approve")]
-    [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Approve)]
-    public virtual Task<SamplingTicketDto> ApproveAsync(Guid id)
-        => _appService.ApproveAsync(id);
-
-    [HttpPost("{id:guid}/reject")]
-    [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Approve)]
-    public virtual Task<SamplingTicketDto> RejectAsync(Guid id, [FromBody] RejectSamplingTicketDto input)
-        => _appService.RejectAsync(id, input);
 
     [HttpPost("{id:guid}/items/confirm")]
     [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Sample)]

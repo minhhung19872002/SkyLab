@@ -25,7 +25,10 @@ export interface StatusMeta {
   iconTone: string;
 }
 
-/** Chờ duyệt vàng, trễ hạn đỏ, chưa lấy xanh dương, đã lấy xanh lá, từ chối cam đỏ */
+/**
+ * Trễ hạn đỏ, chưa lấy xanh dương, đã lấy xanh lá.
+ * "Chờ duyệt" / "Từ chối" chỉ còn để hiển thị an toàn dữ liệu cũ (đã bỏ phê duyệt, migration chuyển hết sang Chưa lấy mẫu).
+ */
 export const DISPLAY_STATUS_META: Record<SamplingTicketDisplayStatus, StatusMeta> = {
   [SamplingTicketDisplayStatus.PendingApproval]: {
     label: "Chờ duyệt",
@@ -82,11 +85,9 @@ export const DISPLAY_STATUS_META: Record<SamplingTicketDisplayStatus, StatusMeta
 /** Thứ tự các thẻ thống kê / bộ lọc */
 export const STATUS_FILTERS: { key: string; label: string; status?: SamplingTicketDisplayStatus }[] = [
   { key: "all", label: "Tất cả" },
-  { key: "cho", label: "Chờ duyệt", status: SamplingTicketDisplayStatus.PendingApproval },
   { key: "tre", label: "Trễ hạn", status: SamplingTicketDisplayStatus.Overdue },
   { key: "chua", label: "Chưa lấy mẫu", status: SamplingTicketDisplayStatus.NotSampled },
   { key: "xong", label: "Đã lấy mẫu", status: SamplingTicketDisplayStatus.Sampled },
-  { key: "tuchoi", label: "Từ chối", status: SamplingTicketDisplayStatus.Rejected },
 ];
 
 export const STATUS_OPTIONS = STATUS_FILTERS.filter((f) => f.status !== undefined).map((f) => ({
@@ -98,7 +99,7 @@ export const SORT_OPTIONS = [
   { value: "", label: "Ngày hẹn gần nhất" },
   { value: "appointmentDate desc", label: "Ngày hẹn xa nhất" },
   { value: "creationTime desc", label: "Mới tạo gần đây" },
-  { value: "ticketNumber asc", label: "Số phiếu A → Z" },
+  { value: "ticketNumber asc", label: "Số phiếu thử nghiệm A → Z" },
 ];
 
 export const toDisplayStatus = (
@@ -123,13 +124,16 @@ export const fmtDateTime = (v?: string | null) => (v ? dayjs(v).format("DD/MM/YY
 
 /** Ngày gửi lên API dạng yyyy-MM-dd (không kèm múi giờ) */
 export const toApiDate = (d: dayjs.Dayjs) => d.format("YYYY-MM-DD");
-/** Thời điểm gửi lên API theo giờ địa phương (server dùng Clock Local) */
-export const toApiDateTime = (d: dayjs.Dayjs) => d.format("YYYY-MM-DDTHH:mm:ss");
+/**
+ * Thời điểm gửi lên API dạng ISO có múi giờ (UTC "Z") — server tự đổi về giờ của nó.
+ * Không gửi giờ "trần" không offset: server chạy UTC sẽ hiểu nhầm giờ VN thành UTC (lệch +7h).
+ */
+export const toApiDateTime = (d: dayjs.Dayjs) => d.toISOString();
 
 export const imageUrl = (fileId: string) => fileService.getFileUrl(fileId);
 
 const ACTION_TEXT: Record<SamplingTicketLogAction, string> = {
-  [SamplingTicketLogAction.Created]: "Tạo phiếu lấy mẫu và gửi duyệt",
+  [SamplingTicketLogAction.Created]: "Tạo phiếu lấy mẫu",
   [SamplingTicketLogAction.Updated]: "Cập nhật phiếu lấy mẫu",
   [SamplingTicketLogAction.Resubmitted]: "Chỉnh sửa và gửi duyệt lại",
   [SamplingTicketLogAction.Approved]: "Phê duyệt phiếu lấy mẫu",
@@ -168,7 +172,6 @@ export interface SamplingTicketPermissions {
   canCreate: boolean;
   canEdit: boolean;
   canDelete: boolean;
-  canApprove: boolean;
   canSample: boolean;
   canExport: boolean;
 }
@@ -178,7 +181,6 @@ export const getSamplingPermissions = (): SamplingTicketPermissions => ({
   canCreate: authService.hasPermission(PERMISSIONS.SamplingTickets.Create),
   canEdit: authService.hasPermission(PERMISSIONS.SamplingTickets.Edit),
   canDelete: authService.hasPermission(PERMISSIONS.SamplingTickets.Delete),
-  canApprove: authService.hasPermission(PERMISSIONS.SamplingTickets.Approve),
   canSample: authService.hasPermission(PERMISSIONS.SamplingTickets.Sample),
   canExport: authService.hasPermission(PERMISSIONS.SamplingTickets.Export),
 });
@@ -187,11 +189,9 @@ export const getSamplingPermissions = (): SamplingTicketPermissions => ({
 export const countOf = (stats: SamplingTicketStatsDto | null, key: string) => {
   if (!stats) return 0;
   switch (key) {
-    case "cho": return stats.pendingApproval;
     case "tre": return stats.overdue;
     case "chua": return stats.notSampled;
     case "xong": return stats.sampled;
-    case "tuchoi": return stats.rejected;
     default: return stats.total;
   }
 };

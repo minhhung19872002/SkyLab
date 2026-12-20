@@ -20,7 +20,6 @@
     "Permission:SamplingTickets.Create": "Tạo phiếu lấy mẫu",
     "Permission:SamplingTickets.Edit": "Sửa phiếu lấy mẫu",
     "Permission:SamplingTickets.Delete": "Xóa phiếu lấy mẫu",
-    "Permission:SamplingTickets.Approve": "Duyệt / từ chối phiếu lấy mẫu",
     "Permission:SamplingTickets.Sample": "Nhập lấy mẫu",
     "Permission:SamplingTickets.Export": "Xuất Excel phiếu lấy mẫu",
 

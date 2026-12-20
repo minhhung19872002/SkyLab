@@ -15,7 +15,7 @@ public class SamplingTicket : FullAuditedAggregateRoot<Guid>, IMultiBranch
     /// <summary>Chi nhánh sở hữu dữ liệu (suy ra từ phiếu thử nghiệm khi tạo).</summary>
     public Guid? BranchId { get; set; }
 
-    /// <summary>Số phiếu lấy mẫu (nhập tự do, duy nhất trong chi nhánh).</summary>
+    /// <summary>Số phiếu lấy mẫu = số phiếu thử nghiệm lúc tạo/sửa (bản lưu; hiển thị luôn đọc lại từ PTN).</summary>
     public string TicketNumber { get; set; } = string.Empty;
 
     public Guid TestRequestId { get; set; }
@@ -24,8 +24,9 @@ public class SamplingTicket : FullAuditedAggregateRoot<Guid>, IMultiBranch
     /// <summary>Ngày hẹn lấy mẫu (chỉ phần ngày).</summary>
     public DateTime AppointmentDate { get; set; }
 
-    public SamplingTicketStatus Status { get; set; } = SamplingTicketStatus.PendingApproval;
+    public SamplingTicketStatus Status { get; set; } = SamplingTicketStatus.NotSampled;
 
+    // Các trường duyệt / từ chối: luồng phê duyệt đã bỏ (2026-12), giữ cột để không mất dữ liệu cũ.
     public DateTime? ApprovedAt { get; set; }
     public Guid? ApprovedById { get; set; }
     public string? ApprovedByName { get; set; }
@@ -35,7 +36,7 @@ public class SamplingTicket : FullAuditedAggregateRoot<Guid>, IMultiBranch
     public string? RejectedByName { get; set; }
     public string? RejectionReason { get; set; }
 
-    /// <summary>Người lấy mẫu = người xác nhận lấy mẫu đầu tiên / gần nhất.</summary>
+    /// <summary>Người lấy mẫu: chọn khi tạo/sửa phiếu (nhân viên phòng lấy mẫu). Người bấm xác nhận từng mẫu lưu ở item.TakenBy.</summary>
     public Guid? SamplerId { get; set; }
     public string? SamplerName { get; set; }
 
@@ -51,6 +52,6 @@ public class SamplingTicket : FullAuditedAggregateRoot<Guid>, IMultiBranch
         TicketNumber = ticketNumber;
         TestRequestId = testRequestId;
         AppointmentDate = appointmentDate.Date;
-        Status = SamplingTicketStatus.PendingApproval;
+        Status = SamplingTicketStatus.NotSampled;
     }
 }

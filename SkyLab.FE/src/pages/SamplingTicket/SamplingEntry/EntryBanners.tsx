@@ -8,24 +8,14 @@ export interface EntryBannersProps {
   canEdit: boolean;
 }
 
-/** Thông báo theo trạng thái phiếu: chưa duyệt / trễ hạn / đã lấy đủ */
+/** Thông báo theo trạng thái phiếu: không có quyền / trễ hạn / đã lấy đủ */
 const EntryBanners: React.FC<EntryBannersProps> = ({ ticket, canEdit }) => {
-  const notApproved =
-    ticket.status === SamplingTicketStatus.PendingApproval || ticket.status === SamplingTicketStatus.Rejected;
   const overdue = ticket.displayStatus === SamplingTicketDisplayStatus.Overdue;
   const done = ticket.status === SamplingTicketStatus.Sampled;
-  const noPermission = !notApproved && !canEdit;
-  if (!notApproved && !overdue && !done && !noPermission) return null;
+  const noPermission = !canEdit;
+  if (!overdue && !done && !noPermission) return null;
   return (
     <Space direction="vertical" size={8} style={{ width: "100%" }}>
-      {notApproved && (
-        <Alert
-          type="warning"
-          showIcon
-          message="Phiếu chưa được phê duyệt"
-          description="Chỉ nhập được lấy mẫu sau khi quản lý phê duyệt phiếu."
-        />
-      )}
       {noPermission && (
         <Alert type="warning" showIcon message="Bạn không có quyền nhập lấy mẫu. Liên hệ quản trị để được cấp quyền." />
       )}

@@ -19,4 +19,7 @@ public class CreateUpdateDepartmentDto
 
     [Range(0, int.MaxValue, ErrorMessage = "Thứ tự sắp xếp phải là số nguyên không âm")]
     public int SortOrder { get; set; } = 0;
+
+    /// <summary>Phòng lấy mẫu (nguồn danh sách "Người lấy mẫu").</summary>
+    public bool IsSamplingDepartment { get; set; }
 }

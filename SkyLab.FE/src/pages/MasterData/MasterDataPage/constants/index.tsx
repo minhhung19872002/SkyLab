@@ -175,6 +175,17 @@ export const getColumns = (
     });
   }
 
+  if (activeCategory === "departments") {
+    baseColumns.push({
+      title: "Phòng lấy mẫu",
+      dataIndex: "isSamplingDepartment",
+      key: "isSamplingDepartment",
+      width: 130,
+      align: "center",
+      render: (v?: boolean) => (v ? <Tag color="blue">Phòng lấy mẫu</Tag> : null),
+    });
+  }
+
   baseColumns.push({
     title: "Trạng thái",
     dataIndex: "isActive",

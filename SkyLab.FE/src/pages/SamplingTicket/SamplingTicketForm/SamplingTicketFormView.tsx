@@ -1,12 +1,12 @@
 import React from "react";
-import { Alert, Button, Card, Col, Empty, FormInstance, Row, Space, Spin, Tag } from "antd";
-import { ArrowLeftOutlined, SendOutlined } from "../../../components/common/Icon";
+import { Button, Card, Col, Empty, FormInstance, Row, Space, Spin, Tag } from "antd";
+import { ArrowLeftOutlined, SaveOutlined } from "../../../components/common/Icon";
+import { UserLookupDto } from "../../../services/userService";
 import {
   SamplingTestRequestLookupDto,
   SamplingTestRequestPreviewDto,
   SamplingTicketDisplayStatus,
   SamplingTicketDto,
-  SamplingTicketStatus,
 } from "../../../types/samplingTicket";
 import "../../../styles/ListCard.css";
 import "../SamplingTicket.css";
@@ -25,6 +25,8 @@ export interface SamplingTicketFormViewProps {
   form: FormInstance<TicketFormValues>;
   options: SamplingTestRequestLookupDto[];
   optionsLoading: boolean;
+  samplers: UserLookupDto[];
+  samplersLoading: boolean;
   preview: SamplingTestRequestPreviewDto | null;
   previewLoading: boolean;
   onSearchTestRequest: (text: string) => void;
@@ -40,6 +42,8 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
   form,
   options,
   optionsLoading,
+  samplers,
+  samplersLoading,
   preview,
   previewLoading,
   onSearchTestRequest,
@@ -47,9 +51,7 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
   onCancel,
   onSubmit,
 }) => {
-  const isRejected = ticket?.status === SamplingTicketStatus.Rejected;
   const title = isEdit ? `Sửa phiếu lấy mẫu ${ticket?.ticketNumber ?? ""}` : "Tạo phiếu lấy mẫu";
-  const submitLabel = isRejected ? "Gửi duyệt lại" : isEdit ? "Lưu & gửi duyệt" : "Gửi duyệt";
 
   const content = (
     <>
@@ -57,6 +59,8 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
         form={form}
         options={options}
         optionsLoading={optionsLoading}
+        samplers={samplers}
+        samplersLoading={samplersLoading}
         onSearchTestRequest={onSearchTestRequest}
         onTestRequestChange={onTestRequestChange}
       />
@@ -71,7 +75,7 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
           <SampleListTable
             samples={preview.samples}
             loading={previewLoading}
-            status={ticket?.displayStatus ?? SamplingTicketDisplayStatus.PendingApproval}
+            status={ticket?.displayStatus ?? SamplingTicketDisplayStatus.NotSampled}
           />
         </>
       ) : (
@@ -106,8 +110,8 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
               </Space>
               <Space wrap>
                 <Button onClick={onCancel}>Hủy</Button>
-                <AsyncButton type="primary" icon={<SendOutlined />} onClick={onSubmit}>
-                  {submitLabel}
+                <AsyncButton type="primary" icon={<SaveOutlined />} onClick={onSubmit}>
+                  Lưu
                 </AsyncButton>
               </Space>
             </div>
@@ -116,20 +120,6 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
           <div className="sampling-steps-bar">
             <SamplingSteps status={ticket?.status} />
           </div>
-
-          {isRejected && (
-            <Alert
-              type="error"
-              showIcon
-              style={{ marginBottom: 16 }}
-              message={
-                <span>
-                  Quản lý đã từ chối phiếu. Lý do: <b>{ticket?.rejectionReason || "—"}</b>. Vui lòng chỉnh lại và
-                  gửi duyệt.
-                </span>
-              }
-            />
-          )}
 
           {isEdit ? (
             <Row gutter={[16, 0]}>

@@ -7,7 +7,7 @@ import { usePageTitleOverride } from "../../hooks/usePageTitle";
 import { MOBILE_QUERY, RAIL_QUERY, useMediaQuery } from "../../hooks/useNavLayout";
 import { specimenTypeService } from "../../services/masterDataService";
 import { samplingTicketService } from "../../services/samplingTicketService";
-import { ConfirmSamplingItemInput, SamplingTicketDto, SamplingTicketStatus } from "../../types/samplingTicket";
+import { ConfirmSamplingItemInput, SamplingTicketDto } from "../../types/samplingTicket";
 import "./SamplingTicket.css";
 import SamplingEntryDesktop from "./SamplingEntry/SamplingEntryDesktop";
 import SamplingEntryTouch from "./SamplingEntry/SamplingEntryTouch";
@@ -148,16 +148,15 @@ const SamplingEntryPage: React.FC = () => {
     return [...specimenTypesRaw, ...extra];
   }, [specimenTypesRaw, ticket?.items]);
 
-  const approved =
-    ticket?.status === SamplingTicketStatus.NotSampled || ticket?.status === SamplingTicketStatus.Sampled;
-  const canEdit = perms.canSample && approved;
+  // Đã bỏ phê duyệt: phiếu tạo xong là lấy mẫu được ngay
+  const canEdit = perms.canSample;
   const pendingItems = useMemo(() => ticket?.items.filter((i) => !i.isTaken) ?? [], [ticket?.items]);
 
   const currentTakenAt = useCallback(
     () => {
       const now = dayjs();
-      // desktop chọn tay: không gửi thời điểm ở tương lai (BE cũng chặn)
-      return toApiDateTime(touch || !takenAt || takenAt.isAfter(now) ? now : takenAt);
+      // mobile/iPad luôn lấy thời điểm xác nhận; desktop dùng giờ chọn tay (tương lai được, lùi tối đa 00:00 hôm qua — BE chặn)
+      return toApiDateTime(touch || !takenAt ? now : takenAt);
     },
     [touch, takenAt]
   );

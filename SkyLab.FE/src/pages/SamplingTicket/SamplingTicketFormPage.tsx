@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { PATH_ROUTES } from "../../constants/routes";
 import { usePageTitleOverride } from "../../hooks/usePageTitle";
 import { samplingTicketService } from "../../services/samplingTicketService";
+import { UserLookupDto } from "../../services/userService";
 import {
   SamplingTestRequestLookupDto,
   SamplingTestRequestPreviewDto,
@@ -15,7 +16,9 @@ import SamplingTicketFormView from "./SamplingTicketForm/SamplingTicketFormView"
 import { TicketFormValues } from "./SamplingTicketForm/TicketInfoForm";
 import { apiErrorMessage, getSamplingPermissions, toApiDate } from "./shared/utils";
 
-const EDITABLE = [SamplingTicketStatus.PendingApproval, SamplingTicketStatus.Rejected];
+/** Sửa được khi chưa có mẫu nào được xác nhận lấy (BE kiểm tra lại) */
+const isEditable = (t: SamplingTicketDto) =>
+  t.status !== SamplingTicketStatus.Sampled && t.items.every((i) => !i.isTaken);
 
 const SamplingTicketFormPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -32,6 +35,8 @@ const SamplingTicketFormPage: React.FC = () => {
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [preview, setPreview] = useState<SamplingTestRequestPreviewDto | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [samplerList, setSamplerList] = useState<UserLookupDto[]>([]);
+  const [samplersLoading, setSamplersLoading] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout>>();
   const lookupSeq = useRef(0);
   const previewSeq = useRef(0);
@@ -82,6 +87,39 @@ const SamplingTicketFormPage: React.FC = () => {
     [message]
   );
 
+  // Danh sách người lấy mẫu: nhân viên chi nhánh thuộc khoa phòng tick "Phòng lấy mẫu"
+  useEffect(() => {
+    if (!allowed) return;
+    let cancelled = false;
+    setSamplersLoading(true);
+    samplingTicketService
+      .getSamplers()
+      .then((items) => {
+        if (!cancelled) setSamplerList(items);
+      })
+      .catch((err) => {
+        if (!cancelled) message.error(apiErrorMessage(err, "Không tải được danh sách người lấy mẫu"));
+      })
+      .finally(() => {
+        if (!cancelled) setSamplersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [allowed, message]);
+
+  // Người lấy mẫu hiện tại của phiếu có thể không còn trong danh sách (đổi khoa phòng / bỏ tick) → vẫn hiện tên
+  const samplers = useMemo(() => {
+    if (!ticket?.samplerId || samplerList.some((u) => u.id === ticket.samplerId)) return samplerList;
+    const current: UserLookupDto = {
+      id: ticket.samplerId,
+      userName: "",
+      displayName: ticket.samplerName || "—",
+      isActive: true,
+    };
+    return [current, ...samplerList];
+  }, [samplerList, ticket?.samplerId, ticket?.samplerName]);
+
   // Khởi tạo: tạo mới → tải danh sách PTN; sửa → tải phiếu + PTN hiện tại
   useEffect(() => {
     if (!allowed) {
@@ -99,8 +137,8 @@ const SamplingTicketFormPage: React.FC = () => {
       .get(id)
       .then((t) => {
         if (cancelled) return;
-        if (!EDITABLE.includes(t.status)) {
-          message.info("Phiếu đã được duyệt, không thể sửa");
+        if (!isEditable(t)) {
+          message.info("Phiếu đã có mẫu được xác nhận lấy, không thể sửa");
           navigate(PATH_ROUTES.samplingTickets.detail(id), { replace: true });
           return;
         }
@@ -117,7 +155,7 @@ const SamplingTicketFormPage: React.FC = () => {
         ]);
         form.setFieldsValue({
           testRequestId: t.testRequestId,
-          ticketNumber: t.ticketNumber,
+          samplerId: t.samplerId,
           appointmentDate: dayjs(t.appointmentDate),
         });
         loadOptions(undefined, t.testRequestId);
@@ -158,14 +196,14 @@ const SamplingTicketFormPage: React.FC = () => {
     }
     const payload = {
       testRequestId: values.testRequestId!,
-      ticketNumber: values.ticketNumber!.trim(),
+      samplerId: values.samplerId!,
       appointmentDate: toApiDate(values.appointmentDate!),
     };
     try {
       const saved = id
         ? await samplingTicketService.update(id, payload)
         : await samplingTicketService.create(payload);
-      message.success(id ? "Đã lưu và gửi duyệt lại phiếu lấy mẫu" : "Đã tạo phiếu lấy mẫu và gửi duyệt");
+      message.success(id ? "Đã lưu phiếu lấy mẫu" : "Đã tạo phiếu lấy mẫu");
       navigate(PATH_ROUTES.samplingTickets.detail(saved.id), { replace: true });
     } catch (err) {
       message.error(apiErrorMessage(err, "Lưu phiếu lấy mẫu thất bại"));
@@ -180,6 +218,8 @@ const SamplingTicketFormPage: React.FC = () => {
       form={form}
       options={options}
       optionsLoading={optionsLoading}
+      samplers={samplers}
+      samplersLoading={samplersLoading}
       preview={preview}
       previewLoading={previewLoading}
       onSearchTestRequest={handleSearchTestRequest}

@@ -7,6 +7,7 @@ import {
   EditOutlined,
   EyeOutlined,
   ExperimentOutlined,
+  FileTextOutlined,
   PictureOutlined,
 } from "../../../components/common/Icon";
 import {
@@ -76,9 +77,9 @@ const canTakeSample = (s: SamplingTicketDisplayStatus) =>
   s === SamplingTicketDisplayStatus.NotSampled ||
   s === SamplingTicketDisplayStatus.Overdue;
 
-const canEditTicket = (s: SamplingTicketDisplayStatus) =>
-  s === SamplingTicketDisplayStatus.PendingApproval ||
-  s === SamplingTicketDisplayStatus.Rejected;
+/** Sửa phiếu được khi chưa có mẫu nào được xác nhận lấy */
+const canEditTicket = (row: SamplingTicketListItemDto) =>
+  row.displayStatus !== SamplingTicketDisplayStatus.Sampled && row.takenSamples === 0;
 
 const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
   data,
@@ -99,41 +100,36 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
 
   const columns: ColumnsType<SamplingTicketListItemDto> = [
     {
-      title: "Số phiếu lấy mẫu",
+      // Số phiếu lấy mẫu = số phiếu thử nghiệm
+      title: "Số phiếu lấy mẫu / thử nghiệm",
       dataIndex: "ticketNumber",
-      width: 150,
+      width: 240,
       fixed: "left",
       render: (v: string, row) => (
-        <a
-          onClick={(e) => {
-            e.stopPropagation();
-            onView(row);
-          }}
-          style={{ fontWeight: 500 }}
-        >
-          {v}
-        </a>
-      ),
-    },
-    {
-      title: "Số phiếu thử nghiệm",
-      dataIndex: "testRequestCode",
-      width: 240,
-      render: (v: string, row) => (
         <div style={{ minWidth: 0 }}>
-          {v ? (
+          <Space size={4}>
             <a
               onClick={(e) => {
                 e.stopPropagation();
-                onOpenTestRequest(row);
+                onView(row);
               }}
-              title="Xem phiếu thử nghiệm"
+              style={{ fontWeight: 500 }}
+              title="Xem phiếu lấy mẫu"
             >
-              {v}
+              {v || row.testRequestCode || "—"}
             </a>
-          ) : (
-            <Text type="secondary">—</Text>
-          )}
+            <Tooltip title="Xem phiếu thử nghiệm">
+              <Button
+                type="link"
+                size="small"
+                icon={<FileTextOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenTestRequest(row);
+                }}
+              />
+            </Tooltip>
+          </Space>
           <Text
             type="secondary"
             style={{ fontSize: 12 }}
@@ -239,14 +235,8 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
               onClick={() => onView(row)}
             />
           </Tooltip>
-          {perms.canEdit && canEditTicket(row.displayStatus) && (
-            <Tooltip
-              title={
-                row.displayStatus === SamplingTicketDisplayStatus.Rejected
-                  ? "Sửa và gửi lại"
-                  : "Sửa phiếu"
-              }
-            >
+          {perms.canEdit && canEditTicket(row) && (
+            <Tooltip title="Sửa phiếu">
               <Button
                 type="link"
                 icon={<EditOutlined />}

@@ -256,7 +256,6 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             LabSpecimenManagementPermissions.SamplingTickets.Create,
             LabSpecimenManagementPermissions.SamplingTickets.Edit,
             LabSpecimenManagementPermissions.SamplingTickets.Delete,
-            LabSpecimenManagementPermissions.SamplingTickets.Approve,
             LabSpecimenManagementPermissions.SamplingTickets.Sample,
             LabSpecimenManagementPermissions.SamplingTickets.Export,
 

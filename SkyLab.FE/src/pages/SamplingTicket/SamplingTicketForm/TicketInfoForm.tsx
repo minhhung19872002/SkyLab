@@ -1,12 +1,13 @@
 import React from "react";
-import { Col, DatePicker, Form, FormInstance, Input, Row, Select, Spin, Typography } from "antd";
+import { Col, DatePicker, Form, FormInstance, Row, Select, Spin, Typography } from "antd";
 import { SamplingTestRequestLookupDto } from "../../../types/samplingTicket";
+import { UserLookupDto } from "../../../services/userService";
 
 const { Title } = Typography;
 
 export interface TicketFormValues {
   testRequestId?: string;
-  ticketNumber?: string;
+  samplerId?: string;
   appointmentDate?: import("dayjs").Dayjs;
 }
 
@@ -14,16 +15,23 @@ export interface TicketInfoFormProps {
   form: FormInstance<TicketFormValues>;
   options: SamplingTestRequestLookupDto[];
   optionsLoading: boolean;
+  samplers: UserLookupDto[];
+  samplersLoading: boolean;
   disabled?: boolean;
   onSearchTestRequest: (text: string) => void;
   onTestRequestChange: (id?: string) => void;
 }
 
-/** "Thông tin phiếu": phiếu thử nghiệm (bắt buộc), số phiếu lấy mẫu (nhập tay), ngày hẹn (không giới hạn) */
+/**
+ * "Thông tin phiếu": phiếu thử nghiệm (bắt buộc — số phiếu lấy mẫu chính là số phiếu thử nghiệm),
+ * người lấy mẫu (bắt buộc, nhân viên thuộc khoa phòng tick "Phòng lấy mẫu"), ngày hẹn (không giới hạn)
+ */
 const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
   form,
   options,
   optionsLoading,
+  samplers,
+  samplersLoading,
   disabled,
   onSearchTestRequest,
   onTestRequestChange,
@@ -37,7 +45,7 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
             name="testRequestId"
             label="Phiếu thử nghiệm"
             rules={[{ required: true, message: "Vui lòng chọn phiếu thử nghiệm" }]}
-            extra="Chỉ hiện phiếu có hình thức “Lấy mẫu tại nhà” và chưa có phiếu lấy mẫu"
+            extra="Chỉ hiện phiếu có hình thức “Lấy mẫu tại nhà” và chưa có phiếu lấy mẫu. Số phiếu lấy mẫu = số phiếu thử nghiệm."
           >
             <Select
               showSearch
@@ -56,14 +64,23 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
         </Col>
         <Col xs={24} md={8}>
           <Form.Item
-            name="ticketNumber"
-            label="Số phiếu lấy mẫu"
-            rules={[
-              { required: true, whitespace: true, message: "Vui lòng nhập số phiếu lấy mẫu" },
-              { max: 64, message: "Tối đa 64 ký tự" },
-            ]}
+            name="samplerId"
+            label="Người lấy mẫu"
+            rules={[{ required: true, message: "Vui lòng chọn người lấy mẫu" }]}
           >
-            <Input placeholder="Nhập số phiếu lấy mẫu" maxLength={64} />
+            <Select
+              showSearch
+              allowClear
+              placeholder="Chọn người lấy mẫu"
+              optionFilterProp="search"
+              loading={samplersLoading}
+              notFoundContent={samplersLoading ? <Spin size="small" /> : "Không có nhân viên phù hợp"}
+              options={samplers.map((u) => ({
+                value: u.id,
+                label: u.departmentName ? `${u.displayName} · ${u.departmentName}` : u.displayName,
+                search: `${u.displayName} ${u.userName} ${u.departmentName ?? ""}`,
+              }))}
+            />
           </Form.Item>
         </Col>
         <Col xs={24} md={8}>

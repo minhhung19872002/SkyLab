@@ -59,9 +59,8 @@ public static class PermissionGroupConfigs
         {
             (LabSpecimenManagementPermissions.SamplingTickets.Default, "Xem phiếu lấy mẫu"),
             (LabSpecimenManagementPermissions.SamplingTickets.Create, "Tạo phiếu lấy mẫu"),
-            (LabSpecimenManagementPermissions.SamplingTickets.Edit, "Sửa / gửi lại phiếu lấy mẫu"),
+            (LabSpecimenManagementPermissions.SamplingTickets.Edit, "Sửa phiếu lấy mẫu"),
             (LabSpecimenManagementPermissions.SamplingTickets.Delete, "Xóa phiếu lấy mẫu"),
-            (LabSpecimenManagementPermissions.SamplingTickets.Approve, "Duyệt / từ chối phiếu lấy mẫu"),
             (LabSpecimenManagementPermissions.SamplingTickets.Sample, "Nhập lấy mẫu"),
             (LabSpecimenManagementPermissions.SamplingTickets.Export, "Xuất Excel phiếu lấy mẫu"),
         }),

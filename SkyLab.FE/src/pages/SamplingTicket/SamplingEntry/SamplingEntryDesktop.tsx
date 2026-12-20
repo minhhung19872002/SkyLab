@@ -7,11 +7,11 @@ import "../../../styles/ListCard.css";
 import "../SamplingTicket.css";
 import CustomerInfoCard from "../shared/CustomerInfoCard";
 import SamplingStatusTag from "../shared/SamplingStatusTag";
-import { fmtDate, fmtDateTime } from "../shared/utils";
+import { fmtDate } from "../shared/utils";
 import BulkEntryPanel from "./BulkEntryPanel";
 import EntryBanners from "./EntryBanners";
 import SingleEntryList from "./SingleEntryList";
-import { disableFutureDate, disableFutureTime, EntryMode, SampleDraft, SpecimenTypeOption } from "./utils";
+import { disableTooOldDate, EntryMode, SampleDraft, SpecimenTypeOption } from "./utils";
 
 const { Title, Text } = Typography;
 
@@ -74,20 +74,16 @@ const SamplingEntryDesktop: React.FC<SamplingEntryDesktopProps> = (p) => {
             <Title level={5}>Thông tin phiếu lấy mẫu</Title>
             <div className="detail-column-list">
               <div className="detail-item">
-                <Text type="secondary">Số phiếu lấy mẫu:</Text>
-                <Text strong>{ticket.ticketNumber}</Text>
-              </div>
-              <div className="detail-item">
-                <Text type="secondary">Phiếu thử nghiệm:</Text>
-                <Text strong>{ticket.testRequestCode || "—"}</Text>
+                <Text type="secondary">Số phiếu lấy mẫu / thử nghiệm:</Text>
+                <Text strong>{ticket.testRequestCode || ticket.ticketNumber || "—"}</Text>
               </div>
               <div className="detail-item">
                 <Text type="secondary">Ngày hẹn lấy mẫu:</Text>
                 <Text strong>{fmtDate(ticket.appointmentDate)}</Text>
               </div>
               <div className="detail-item">
-                <Text type="secondary">Ngày phê duyệt:</Text>
-                <Text strong>{fmtDateTime(ticket.approvedAt)}</Text>
+                <Text type="secondary">Người lấy mẫu:</Text>
+                <Text strong>{ticket.samplerName || "—"}</Text>
               </div>
             </div>
           </div>
@@ -114,8 +110,7 @@ const SamplingEntryDesktop: React.FC<SamplingEntryDesktopProps> = (p) => {
                 format="DD/MM/YYYY HH:mm"
                 value={p.takenAt}
                 onChange={p.onTakenAtChange}
-                disabledDate={disableFutureDate}
-                disabledTime={disableFutureTime}
+                disabledDate={disableTooOldDate}
                 disabled={!p.canEdit}
                 placeholder="Mặc định: thời điểm xác nhận"
                 style={{ width: 240 }}

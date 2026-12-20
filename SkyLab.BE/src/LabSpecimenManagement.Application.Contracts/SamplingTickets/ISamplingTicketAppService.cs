@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using LabSpecimenManagement.SamplingTickets.Dtos;
+using LabSpecimenManagement.Users;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 
@@ -17,14 +18,17 @@ public interface ISamplingTicketAppService : IApplicationService
     Task<List<SamplingTestRequestLookupDto>> GetTestRequestLookupAsync(GetSamplingTestRequestLookupInput input);
     Task<SamplingTestRequestPreviewDto> GetTestRequestPreviewAsync(Guid testRequestId);
 
-    /// <summary>Tạo phiếu = gửi duyệt (trạng thái Chờ duyệt).</summary>
+    /// <summary>
+    /// Danh sách "Người lấy mẫu": nhân viên (đang hoạt động) của chi nhánh đang chọn thuộc các phòng ban tick "Phòng lấy mẫu".
+    /// Chi nhánh chưa tick phòng nào → trả về toàn bộ nhân viên của chi nhánh.
+    /// </summary>
+    Task<ListResultDto<UserLookupDto>> GetSamplerLookupAsync();
+
+    /// <summary>Tạo phiếu → trạng thái Chưa lấy mẫu (không qua phê duyệt). Số phiếu = số phiếu thử nghiệm.</summary>
     Task<SamplingTicketDto> CreateAsync(CreateUpdateSamplingTicketDto input);
 
-    /// <summary>Sửa phiếu khi Chờ duyệt / Từ chối. Phiếu bị từ chối sửa xong = gửi lại → Chờ duyệt.</summary>
+    /// <summary>Sửa phiếu khi chưa có mẫu nào được xác nhận lấy.</summary>
     Task<SamplingTicketDto> UpdateAsync(Guid id, CreateUpdateSamplingTicketDto input);
-
-    Task<SamplingTicketDto> ApproveAsync(Guid id);
-    Task<SamplingTicketDto> RejectAsync(Guid id, RejectSamplingTicketDto input);
 
     Task<SamplingTicketDto> ConfirmItemsAsync(Guid id, ConfirmSamplingItemsDto input);
     Task<SamplingTicketDto> RevertItemAsync(Guid id, Guid itemId);

@@ -9,7 +9,7 @@ export interface SampleListTableProps {
   loading?: boolean;
   /** Trạng thái mẫu đồng bộ theo trạng thái phiếu */
   status: SamplingTicketDisplayStatus;
-  /** Mẫu đã lấy (khi phiếu đã duyệt) */
+  /** Mẫu đã lấy (khi phiếu đã có mẫu được xác nhận lấy) */
   takenIds?: Set<string>;
 }
 

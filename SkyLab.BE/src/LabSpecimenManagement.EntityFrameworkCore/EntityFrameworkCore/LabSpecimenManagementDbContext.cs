@@ -1632,8 +1632,8 @@ public partial class LabSpecimenManagementDbContext :
             b.HasOne(x => x.TestRequest).WithMany().HasForeignKey(x => x.TestRequestId).OnDelete(DeleteBehavior.Restrict);
             b.HasMany(x => x.Items).WithOne(x => x.SamplingTicket).HasForeignKey(x => x.SamplingTicketId).OnDelete(DeleteBehavior.Cascade);
 
-            // Số phiếu duy nhất trong chi nhánh; 1 phiếu thử nghiệm chỉ có 1 phiếu lấy mẫu
-            b.HasIndex(x => new { x.BranchId, x.TicketNumber }).IsUnique().AreNullsDistinct(false).HasFilter("\"IsDeleted\" = false");
+            // Số phiếu = số PTN (có thể trùng số hợp đồng) → không unique; 1 PTN 1 phiếu đã chặn bằng index TestRequestId.
+            b.HasIndex(x => new { x.BranchId, x.TicketNumber });
             b.HasIndex(x => x.TestRequestId).IsUnique().HasFilter("\"IsDeleted\" = false");
             b.HasIndex(x => new { x.Status, x.AppointmentDate });
         });

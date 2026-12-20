@@ -17,11 +17,7 @@ const TicketInfoCard: React.FC<TicketInfoCardProps> = ({ ticket }) => {
       <Title level={5}>Thông tin phiếu</Title>
       <div className="detail-column-list detail-grid-2">
         <div className="detail-item">
-          <Text type="secondary">Số phiếu lấy mẫu:</Text>
-          <Text strong>{ticket.ticketNumber}</Text>
-        </div>
-        <div className="detail-item">
-          <Text type="secondary">Phiếu thử nghiệm:</Text>
+          <Text type="secondary">Số phiếu lấy mẫu / thử nghiệm:</Text>
           <span>
             <Text strong>{ticket.testRequestCode || "—"}</Text>
             {ticket.requestNumber && ticket.requestNumber !== ticket.testRequestCode && (
@@ -35,17 +31,6 @@ const TicketInfoCard: React.FC<TicketInfoCardProps> = ({ ticket }) => {
             {fmtDate(ticket.appointmentDate)}
             {overdue && ticket.overdueDays > 0 && ` · quá hẹn ${ticket.overdueDays} ngày`}
           </Text>
-        </div>
-        <div className="detail-item">
-          <Text type="secondary">Ngày phê duyệt:</Text>
-          {ticket.approvedAt ? (
-            <span>
-              <Text strong>{fmtDateTime(ticket.approvedAt)}</Text>
-              {ticket.approvedByName && <Text type="secondary"> · {ticket.approvedByName}</Text>}
-            </span>
-          ) : (
-            <Text>—</Text>
-          )}
         </div>
         <div className="detail-item">
           <Text type="secondary">Người lấy mẫu:</Text>

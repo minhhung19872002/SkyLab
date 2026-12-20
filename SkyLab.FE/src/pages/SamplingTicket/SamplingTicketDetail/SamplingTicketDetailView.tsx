@@ -1,22 +1,14 @@
 import React from "react";
-import { Alert, Button, Card, FormInstance, Result, Space, Spin } from "antd";
-import {
-  ArrowLeftOutlined,
-  CameraOutlined,
-  CheckOutlined,
-  CloseOutlined,
-  EditOutlined,
-} from "../../../components/common/Icon";
+import { Alert, Button, Card, Result, Space, Spin } from "antd";
+import { ArrowLeftOutlined, CameraOutlined, EditOutlined } from "../../../components/common/Icon";
 import { SamplingTicketDisplayStatus, SamplingTicketDto, SamplingTicketStatus } from "../../../types/samplingTicket";
 import "../../../styles/ListCard.css";
 import "../SamplingTicket.css";
-import AsyncButton from "../shared/AsyncButton";
 import CustomerInfoCard from "../shared/CustomerInfoCard";
 import SamplingHistoryTimeline from "../shared/SamplingHistoryTimeline";
 import SamplingStatusTag from "../shared/SamplingStatusTag";
 import SamplingSteps from "../shared/SamplingSteps";
 import { SamplingTicketPermissions } from "../SamplingTicketList/SamplingTicketTable";
-import RejectTicketModal, { RejectFormValues } from "./RejectTicketModal";
 import SampleResultList from "./SampleResultList";
 import TicketInfoCard from "./TicketInfoCard";
 
@@ -26,16 +18,10 @@ export interface SamplingTicketDetailViewProps {
   isMobile: boolean;
   perms: SamplingTicketPermissions;
   openKeys: string[];
-  rejectOpen: boolean;
-  rejectForm: FormInstance<RejectFormValues>;
   onOpenKeysChange: (keys: string[]) => void;
   onBack: () => void;
   onEdit: () => void;
   onSample: () => void;
-  onApprove: () => Promise<void>;
-  onOpenReject: () => void;
-  onCancelReject: () => void;
-  onConfirmReject: () => Promise<void>;
 }
 
 const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
@@ -44,16 +30,10 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
   isMobile,
   perms,
   openKeys,
-  rejectOpen,
-  rejectForm,
   onOpenKeysChange,
   onBack,
   onEdit,
   onSample,
-  onApprove,
-  onOpenReject,
-  onCancelReject,
-  onConfirmReject,
 }) => {
   if (!ticket) {
     return (
@@ -72,35 +52,20 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
   }
 
   const st = ticket.status;
-  const isPending = st === SamplingTicketStatus.PendingApproval;
-  const isRejected = st === SamplingTicketStatus.Rejected;
-  const isApproved = st === SamplingTicketStatus.NotSampled;
   const isSampled = st === SamplingTicketStatus.Sampled;
+  const isNotSampled = !isSampled;
+  /** Sửa phiếu được khi chưa có mẫu nào được xác nhận lấy */
+  const canEditTicket = isNotSampled && ticket.items.every((i) => !i.isTaken);
   const isOverdue = ticket.displayStatus === SamplingTicketDisplayStatus.Overdue;
 
   const actions = (
     <Space wrap>
-      {isPending && perms.canEdit && (
+      {canEditTicket && perms.canEdit && (
         <Button icon={<EditOutlined />} onClick={onEdit}>
           Sửa
         </Button>
       )}
-      {isPending && perms.canApprove && (
-        <>
-          <Button danger icon={<CloseOutlined />} onClick={onOpenReject}>
-            Từ chối
-          </Button>
-          <AsyncButton type="primary" icon={<CheckOutlined />} onClick={onApprove}>
-            Phê duyệt
-          </AsyncButton>
-        </>
-      )}
-      {isRejected && perms.canEdit && (
-        <Button type="primary" icon={<EditOutlined />} onClick={onEdit}>
-          Sửa & gửi lại
-        </Button>
-      )}
-      {isApproved && perms.canSample && (
+      {isNotSampled && perms.canSample && (
         <Button type="primary" icon={<CameraOutlined />} onClick={onSample}>
           Lấy mẫu
         </Button>
@@ -115,27 +80,6 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
 
   const alerts = (
     <>
-      {isRejected && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={
-            <span>
-              Quản lý đã từ chối phiếu. Lý do: <b>{ticket.rejectionReason || "—"}</b>
-              {ticket.rejectedByName && ` (${ticket.rejectedByName})`}. Vui lòng chỉnh lại và gửi duyệt.
-            </span>
-          }
-        />
-      )}
-      {isPending && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="Phiếu đang chờ quản lý phê duyệt. Sau khi duyệt mới có thể lấy mẫu."
-        />
-      )}
       {isOverdue && (
         <Alert
           type="error"
@@ -199,8 +143,6 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
           </div>
         </Card>
       </div>
-
-      <RejectTicketModal open={rejectOpen} form={rejectForm} onCancel={onCancelReject} onConfirm={onConfirmReject} />
     </Spin>
   );
 };

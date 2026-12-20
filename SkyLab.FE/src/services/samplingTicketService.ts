@@ -10,6 +10,7 @@ import {
   SamplingTicketListItemDto,
   SamplingTicketStatsDto,
 } from '../types/samplingTicket';
+import type { UserLookupDto } from './userService';
 
 const BASE_URL = '/api/v1/sampling-tickets';
 
@@ -43,7 +44,7 @@ export const samplingTicketService = {
     return response.data;
   },
 
-  /** Sửa phiếu (Chờ duyệt / Bị từ chối) → phiếu quay về Chờ duyệt */
+  /** Sửa phiếu (khi chưa có mẫu nào được xác nhận lấy) */
   update: async (id: string, data: CreateUpdateSamplingTicketDto): Promise<SamplingTicketDto> => {
     const response = await api.put<SamplingTicketDto>(`${BASE_URL}/${id}`, data);
     return response.data;
@@ -51,16 +52,6 @@ export const samplingTicketService = {
 
   delete: async (id: string): Promise<void> => {
     await api.delete(`${BASE_URL}/${id}`);
-  },
-
-  approve: async (id: string): Promise<SamplingTicketDto> => {
-    const response = await api.post<SamplingTicketDto>(`${BASE_URL}/${id}/approve`);
-    return response.data;
-  },
-
-  reject: async (id: string, reason: string): Promise<SamplingTicketDto> => {
-    const response = await api.post<SamplingTicketDto>(`${BASE_URL}/${id}/reject`, { reason });
-    return response.data;
   },
 
   /** Xác nhận đã lấy 1 hoặc nhiều mẫu (kèm nền mẫu, lượng, tình trạng, hình ảnh) */
@@ -78,6 +69,14 @@ export const samplingTicketService = {
   complete: async (id: string): Promise<SamplingTicketDto> => {
     const response = await api.post<SamplingTicketDto>(`${BASE_URL}/${id}/complete`);
     return response.data;
+  },
+
+  /** Danh sách "Người lấy mẫu": nhân viên chi nhánh thuộc phòng ban tick "Phòng lấy mẫu" (chưa tick phòng nào → toàn bộ nhân viên) */
+  getSamplers: async (): Promise<UserLookupDto[]> => {
+    // BE bọc ListResultDto thành `data: [...]` (wrapper bỏ lớp items) → nhận cả 2 dạng
+    const response = await api.get<UserLookupDto[] | { items?: UserLookupDto[] }>(`${BASE_URL}/samplers`);
+    const data = response.data;
+    return Array.isArray(data) ? data : (data?.items ?? []);
   },
 
   /** PTN đủ điều kiện tạo phiếu: hình thức "Lấy mẫu tại nhà", chưa có phiếu */

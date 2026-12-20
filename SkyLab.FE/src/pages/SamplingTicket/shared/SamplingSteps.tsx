@@ -9,25 +9,15 @@ export interface SamplingStepsProps {
   block?: boolean;
 }
 
-/** Thanh tiến trình: 1 Tạo phiếu → 2 Phê duyệt → 3 Lấy mẫu */
+/** Thanh tiến trình: 1 Tạo phiếu → 2 Lấy mẫu (đã bỏ bước phê duyệt) */
 const SamplingSteps: React.FC<SamplingStepsProps> = ({ status, block }) => {
   let current = 0;
   let stepStatus: "wait" | "process" | "finish" | "error" = "process";
-  switch (status) {
-    case SamplingTicketStatus.PendingApproval:
-      current = 1;
-      break;
-    case SamplingTicketStatus.Rejected:
-      current = 1;
-      stepStatus = "error";
-      break;
-    case SamplingTicketStatus.NotSampled:
-      current = 2;
-      break;
-    case SamplingTicketStatus.Sampled:
-      current = 2;
-      stepStatus = "finish";
-      break;
+  if (status === SamplingTicketStatus.Sampled) {
+    current = 1;
+    stepStatus = "finish";
+  } else if (status !== undefined) {
+    current = 1;
   }
   return (
     <Steps
@@ -35,12 +25,8 @@ const SamplingSteps: React.FC<SamplingStepsProps> = ({ status, block }) => {
       current={current}
       status={stepStatus}
       responsive={false}
-      items={[
-        { title: "Tạo phiếu" },
-        { title: status === SamplingTicketStatus.Rejected ? "Bị từ chối" : "Phê duyệt" },
-        { title: "Lấy mẫu" },
-      ]}
-      style={block ? undefined : { maxWidth: 560 }}
+      items={[{ title: "Tạo phiếu" }, { title: "Lấy mẫu" }]}
+      style={block ? undefined : { maxWidth: 400 }}
     />
   );
 };

@@ -9,6 +9,7 @@ namespace LabSpecimenManagement.SamplingTickets.Dtos;
 /// <summary>Dòng danh sách phiếu lấy mẫu.</summary>
 public class SamplingTicketListItemDto : EntityDto<Guid>
 {
+    /// <summary>Số phiếu lấy mẫu = số phiếu thử nghiệm (ContractNumber, rỗng thì RequestNumber).</summary>
     public string TicketNumber { get; set; } = string.Empty;
     public Guid TestRequestId { get; set; }
 
@@ -30,27 +31,23 @@ public class SamplingTicketListItemDto : EntityDto<Guid>
     /// <summary>Số ngày quá hẹn (0 nếu không trễ).</summary>
     public int OverdueDays { get; set; }
 
+    public Guid? SamplerId { get; set; }
     public string? SamplerName { get; set; }
     public int TotalSamples { get; set; }
     public int TakenSamples { get; set; }
     public int ImageCount { get; set; }
 
-    public DateTime? ApprovedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 
     /// <summary>Thời điểm lấy mẫu sớm nhất (hiển thị cột "Ngày lấy mẫu").</summary>
     public DateTime? FirstTakenAt { get; set; }
 
-    public string? RejectionReason { get; set; }
     public DateTime CreationTime { get; set; }
 }
 
 /// <summary>Chi tiết phiếu lấy mẫu (kèm mẫu, ảnh, lịch sử).</summary>
 public class SamplingTicketDto : SamplingTicketListItemDto
 {
-    public string? ApprovedByName { get; set; }
-    public DateTime? RejectedAt { get; set; }
-    public string? RejectedByName { get; set; }
     public string? CreatorName { get; set; }
 
     public List<SamplingTicketItemDto> Items { get; set; } = new();
@@ -129,8 +126,6 @@ public class GetSamplingTicketCalendarInput
 public class SamplingTicketStatsDto
 {
     public int Total { get; set; }
-    public int PendingApproval { get; set; }
-    public int Rejected { get; set; }
     public int NotSampled { get; set; }
     public int Overdue { get; set; }
     public int Sampled { get; set; }
@@ -141,19 +136,12 @@ public class CreateUpdateSamplingTicketDto
     [Required]
     public Guid TestRequestId { get; set; }
 
+    /// <summary>Người lấy mẫu (nhân viên thuộc phòng lấy mẫu của chi nhánh).</summary>
     [Required]
-    [StringLength(SamplingTicketConsts.MaxTicketNumberLength)]
-    public string TicketNumber { get; set; } = string.Empty;
+    public Guid? SamplerId { get; set; }
 
     [Required]
     public DateTime AppointmentDate { get; set; }
-}
-
-public class RejectSamplingTicketDto
-{
-    [Required]
-    [StringLength(SamplingTicketConsts.MaxReasonLength)]
-    public string Reason { get; set; } = string.Empty;
 }
 
 public class SamplingImageInput

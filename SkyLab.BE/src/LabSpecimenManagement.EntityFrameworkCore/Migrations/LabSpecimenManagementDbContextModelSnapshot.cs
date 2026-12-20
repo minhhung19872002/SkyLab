@@ -1295,6 +1295,9 @@ namespace LabSpecimenManagement.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("IsDeleted");
 
+                    b.Property<bool>("IsSamplingDepartment")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("LastModificationTime")
                         .HasColumnType("timestamp without time zone")
                         .HasColumnName("LastModificationTime");
@@ -4075,11 +4078,7 @@ namespace LabSpecimenManagement.Migrations
                         .IsUnique()
                         .HasFilter("\"IsDeleted\" = false");
 
-                    b.HasIndex("BranchId", "TicketNumber")
-                        .IsUnique()
-                        .HasFilter("\"IsDeleted\" = false");
-
-                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("BranchId", "TicketNumber"), false);
+                    b.HasIndex("BranchId", "TicketNumber");
 
                     b.HasIndex("Status", "AppointmentDate");
 

@@ -30,11 +30,9 @@ export interface SamplingCalendarProps {
 const MAX_IN_CELL = 2;
 
 const LEGEND: SamplingTicketDisplayStatus[] = [
-  SamplingTicketDisplayStatus.PendingApproval,
   SamplingTicketDisplayStatus.Overdue,
   SamplingTicketDisplayStatus.NotSampled,
   SamplingTicketDisplayStatus.Sampled,
-  SamplingTicketDisplayStatus.Rejected,
 ];
 
 const MODE_OPTIONS = [
@@ -75,7 +73,7 @@ const StatusBadge: React.FC<{ e: SamplingTicketListItemDto }> = ({ e }) => {
 };
 
 const eventTitle = (e: SamplingTicketListItemDto) =>
-  [e.ticketNumber, e.testRequestCode, e.customerName, badgeText(e)].filter(Boolean).join(" · ");
+  [e.testRequestCode || e.ticketNumber, e.customerName, badgeText(e)].filter(Boolean).join(" · ");
 
 type EventProps = { e: SamplingTicketListItemDto; onClick: (e: SamplingTicketListItemDto) => void };
 
@@ -127,9 +125,6 @@ const DayRow: React.FC<EventProps> = ({ e, onClick }) => (
       <div>{e.customerName || "—"}</div>
     </div>
     <div className="meta">
-      <div>
-        Số phiếu lấy mẫu: <span>{e.ticketNumber}</span>
-      </div>
       <div>
         Người lấy mẫu: <span>{e.samplerName || "—"}</span>
       </div>

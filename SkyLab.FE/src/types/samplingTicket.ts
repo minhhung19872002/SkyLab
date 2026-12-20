@@ -1,4 +1,4 @@
-/** Trạng thái lưu trong DB của phiếu lấy mẫu hiện trường */
+/** Trạng thái lưu trong DB của phiếu lấy mẫu hiện trường. 0/1 = luồng phê duyệt cũ (đã bỏ, dữ liệu đã chuyển về Chưa lấy mẫu). */
 export enum SamplingTicketStatus {
   PendingApproval = 0,
   Rejected = 1,
@@ -28,6 +28,7 @@ export enum SamplingTicketLogAction {
 
 export interface SamplingTicketListItemDto {
   id: string;
+  /** Số phiếu lấy mẫu = số phiếu thử nghiệm (= testRequestCode) */
   ticketNumber: string;
   testRequestId: string;
   /** Số hợp đồng, không có thì số phiếu yêu cầu */
@@ -41,14 +42,13 @@ export interface SamplingTicketListItemDto {
   status: SamplingTicketStatus;
   displayStatus: SamplingTicketDisplayStatus;
   overdueDays: number;
+  samplerId?: string;
   samplerName?: string;
   totalSamples: number;
   takenSamples: number;
   imageCount: number;
-  approvedAt?: string;
   completedAt?: string;
   firstTakenAt?: string;
-  rejectionReason?: string;
   creationTime: string;
 }
 
@@ -94,9 +94,6 @@ export interface SamplingTicketLogDto {
 }
 
 export interface SamplingTicketDto extends SamplingTicketListItemDto {
-  approvedByName?: string;
-  rejectedAt?: string;
-  rejectedByName?: string;
   creatorName?: string;
   items: SamplingTicketItemDto[];
   logs: SamplingTicketLogDto[];
@@ -104,8 +101,6 @@ export interface SamplingTicketDto extends SamplingTicketListItemDto {
 
 export interface SamplingTicketStatsDto {
   total: number;
-  pendingApproval: number;
-  rejected: number;
   notSampled: number;
   overdue: number;
   sampled: number;
@@ -130,7 +125,8 @@ export interface GetSamplingTicketCalendarInput {
 
 export interface CreateUpdateSamplingTicketDto {
   testRequestId: string;
-  ticketNumber: string;
+  /** Người lấy mẫu (nhân viên phòng lấy mẫu) */
+  samplerId: string;
   appointmentDate: string;
 }
 
@@ -156,6 +152,7 @@ export interface ConfirmSamplingItemInput {
 }
 
 export interface ConfirmSamplingItemsDto {
+  /** ISO có múi giờ (toISOString) để BE quy đúng giờ server */
   takenAt?: string;
   items: ConfirmSamplingItemInput[];
 }

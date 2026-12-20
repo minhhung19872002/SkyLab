@@ -22,7 +22,7 @@ const toneOf = (key: string) => {
 
 /** Thống kê yêu cầu lấy mẫu (theo mock BA): thanh tiêu đề thu gọn/mở rộng + thẻ bấm để lọc */
 const SamplingStatsCards: React.FC<SamplingStatsCardsProps> = ({ stats, activeKey, open, onToggle, onSelect }) => {
-  const filters = STATUS_FILTERS.filter((f) => f.key !== "tuchoi" || (stats?.rejected ?? 0) > 0);
+  const filters = STATUS_FILTERS;
   return (
     <div className="sampling-stats">
       <div className="sampling-stats-bar">

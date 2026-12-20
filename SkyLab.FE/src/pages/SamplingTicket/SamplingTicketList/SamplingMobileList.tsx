@@ -1,7 +1,7 @@
 import React from "react";
 import { Button, Empty, Input, Spin } from "antd";
 import dayjs from "dayjs";
-import { ClockCircleOutlined, EnvironmentOutlined } from "../../../components/common/Icon";
+import { ClockCircleOutlined, EnvironmentOutlined, UserOutlined } from "../../../components/common/Icon";
 import {
   SamplingTicketDisplayStatus,
   SamplingTicketListItemDto,
@@ -44,25 +44,13 @@ const metaLine = (r: SamplingTicketListItemDto): React.ReactNode => {
       const at = r.completedAt || r.firstTakenAt;
       return `${at ? `Lấy lúc ${dayjs(at).format("HH:mm · DD/MM/YYYY")} · ` : ""}${r.takenSamples}/${r.totalSamples} mẫu`;
     }
-    case SamplingTicketDisplayStatus.PendingApproval:
-      return `Dự kiến ${fmtAppointment(r.appointmentDate)} · ${r.totalSamples} mẫu`;
     default:
       return `Hẹn ${fmtAppointment(r.appointmentDate)} · ${count}`;
   }
 };
 
-const note = (r: SamplingTicketListItemDto) => {
-  if (r.displayStatus === SamplingTicketDisplayStatus.PendingApproval) return "Đang chờ quản lý duyệt, chưa thể lấy mẫu";
-  if (r.displayStatus === SamplingTicketDisplayStatus.Rejected)
-    return `Bị từ chối${r.rejectionReason ? `: ${r.rejectionReason}` : ""}`;
-  return null;
-};
-
 const toneClass = (s: SamplingTicketDisplayStatus) => {
   switch (s) {
-    case SamplingTicketDisplayStatus.PendingApproval:
-    case SamplingTicketDisplayStatus.Rejected:
-      return " is-muted";
     case SamplingTicketDisplayStatus.Overdue:
       return " is-overdue";
     case SamplingTicketDisplayStatus.Sampled:
@@ -99,7 +87,7 @@ const SamplingMobileList: React.FC<SamplingMobileListProps> = ({
         allowClear
       />
       <div className="sampling-chip-row">
-        {STATUS_FILTERS.filter((f) => f.key !== "tuchoi" || (stats?.rejected ?? 0) > 0).map((f) => (
+        {STATUS_FILTERS.map((f) => (
           <button
             key={f.key}
             type="button"
@@ -118,7 +106,6 @@ const SamplingMobileList: React.FC<SamplingMobileListProps> = ({
       ) : (
         <div className="sampling-ticket-grid">
           {data.map((r) => {
-            const n = note(r);
             const inProgress =
               r.takenSamples > 0 &&
               r.totalSamples > 0 &&
@@ -142,6 +129,12 @@ const SamplingMobileList: React.FC<SamplingMobileListProps> = ({
                     <span>{r.address}</span>
                   </div>
                 )}
+                {r.samplerName && (
+                  <div className="stc-line">
+                    <UserOutlined />
+                    <span>{r.samplerName}</span>
+                  </div>
+                )}
                 <div className="stc-line">
                   <ClockCircleOutlined />
                   <span>{metaLine(r)}</span>
@@ -151,7 +144,6 @@ const SamplingMobileList: React.FC<SamplingMobileListProps> = ({
                     <div style={{ width: `${Math.round((r.takenSamples / r.totalSamples) * 100)}%` }} />
                   </div>
                 )}
-                {n && <div className="stc-note">{n}</div>}
               </button>
             );
           })}

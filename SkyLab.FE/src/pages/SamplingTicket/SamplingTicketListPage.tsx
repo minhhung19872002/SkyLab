@@ -266,7 +266,7 @@ const SamplingTicketListPage: React.FC = () => {
     [navigate]
   );
 
-  /** Mobile: phiếu đã duyệt mở thẳng màn lấy mẫu, còn lại mở xem phiếu */
+  /** Mobile: phiếu chưa lấy / trễ hạn mở thẳng màn lấy mẫu, còn lại mở xem phiếu */
   const handleOpenMobile = useCallback(
     (row: SamplingTicketListItemDto) => {
       const canGoSampling =

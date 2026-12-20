@@ -124,17 +124,8 @@ export const filterItems = (items: SamplingTicketItemDto[], filter: PickerFilter
   });
 };
 
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-
-/** DatePicker: không cho chọn ngày sau hôm nay (thời gian lấy mẫu không được ở tương lai) */
-export const disableFutureDate = (d: Dayjs) => d.isAfter(dayjs(), "day");
-
-/** DatePicker showTime: trong hôm nay không cho chọn giờ/phút sau hiện tại */
-export const disableFutureTime = (d: Dayjs | null) => {
-  const now = dayjs();
-  if (!d || !d.isSame(now, "day")) return {};
-  return {
-    disabledHours: () => range(now.hour() + 1, 24),
-    disabledMinutes: (h: number) => (h === now.hour() ? range(now.minute() + 1, 60) : []),
-  };
-};
+/**
+ * DatePicker thời gian lấy mẫu: tương lai chọn thoải mái, quá khứ chỉ lùi tối đa đến 00:00 hôm qua
+ * (BE kiểm tra lại theo giờ Việt Nam).
+ */
+export const disableTooOldDate = (d: Dayjs) => d.isBefore(dayjs().subtract(1, "day").startOf("day"));

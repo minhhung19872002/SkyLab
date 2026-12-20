@@ -11,7 +11,7 @@ export interface SamplingHistoryTimelineProps {
   newestFirst?: boolean;
 }
 
-/** "Lịch sử xử lý": ghi lại từ lúc tạo phiếu → duyệt/từ chối → lấy từng mẫu → hoàn tất */
+/** "Lịch sử xử lý": ghi lại từ lúc tạo phiếu → lấy từng mẫu → hoàn tất */
 const SamplingHistoryTimeline: React.FC<SamplingHistoryTimelineProps> = ({ logs, newestFirst }) => {
   const list = newestFirst ? [...logs].reverse() : logs;
   return (
@@ -20,7 +20,7 @@ const SamplingHistoryTimeline: React.FC<SamplingHistoryTimelineProps> = ({ logs,
       {list.length === 0 ? (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="Chưa có hoạt động. Lịch sử được ghi sau khi gửi duyệt."
+          description="Chưa có hoạt động. Lịch sử được ghi sau khi tạo phiếu."
         />
       ) : (
         <Timeline

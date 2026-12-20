@@ -10,17 +10,20 @@ using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.SamplingTickets.Dtos;
 using LabSpecimenManagement.TestRequests;
+using LabSpecimenManagement.Users;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Identity;
 
 namespace LabSpecimenManagement.SamplingTickets;
 
 /// <summary>
 /// Quản lý phiếu lấy mẫu hiện trường.
-/// Luồng: Chờ duyệt → (Duyệt) Chưa lấy mẫu → Đã lấy mẫu; Chờ duyệt → (Từ chối) Từ chối → (Gửi lại) Chờ duyệt.
+/// Luồng: Tạo phiếu → Chưa lấy mẫu → Đã lấy mẫu (không còn bước phê duyệt).
+/// Số phiếu lấy mẫu = số phiếu thử nghiệm (đọc từ PTN khi hiển thị nên đổi số hợp đồng là đổi theo).
 /// "Trễ hẹn" = Chưa lấy mẫu và ngày hẹn &lt; hôm nay (tính khi đọc).
 /// </summary>
 [RemoteService(IsEnabled = false)]
@@ -34,6 +37,10 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;
     private readonly IRepository<TestRequestSample, Guid> _sampleRepository;
     private readonly IRepository<SpecimenType, Guid> _specimenTypeRepository;
+    private readonly IRepository<Department, Guid> _departmentRepository;
+    private readonly IIdentityUserRepository _userRepository;
+
+    private UserBranchProfileProvider BranchProfiles => LazyServiceProvider.LazyGetRequiredService<UserBranchProfileProvider>();
 
     public SamplingTicketAppService(
         IRepository<SamplingTicket, Guid> ticketRepository,
@@ -42,7 +49,9 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         IRepository<SamplingTicketLog, Guid> logRepository,
         IRepository<TestRequest, Guid> testRequestRepository,
         IRepository<TestRequestSample, Guid> sampleRepository,
-        IRepository<SpecimenType, Guid> specimenTypeRepository)
+        IRepository<SpecimenType, Guid> specimenTypeRepository,
+        IRepository<Department, Guid> departmentRepository,
+        IIdentityUserRepository userRepository)
     {
         _ticketRepository = ticketRepository;
         _itemRepository = itemRepository;
@@ -51,6 +60,8 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         _testRequestRepository = testRequestRepository;
         _sampleRepository = sampleRepository;
         _specimenTypeRepository = specimenTypeRepository;
+        _departmentRepository = departmentRepository;
+        _userRepository = userRepository;
     }
 
     // ==================== ĐỌC ====================
@@ -80,8 +91,6 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             stats.Total += g.Count;
             switch (g.Status)
             {
-                case SamplingTicketStatus.PendingApproval: stats.PendingApproval += g.Count; break;
-                case SamplingTicketStatus.Rejected: stats.Rejected += g.Count; break;
                 case SamplingTicketStatus.Sampled: stats.Sampled += g.Count; break;
                 case SamplingTicketStatus.NotSampled:
                     if (g.Overdue) stats.Overdue += g.Count; else stats.NotSampled += g.Count;
@@ -99,7 +108,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         var query = await BuildRowQueryAsync(input.Search, input.Status, input.FromDate, input.ToDate);
         var rows = await AsyncExecuter.ToListAsync(query
             .OrderBy(r => r.Ticket.AppointmentDate)
-            .ThenBy(r => r.Ticket.TicketNumber)
+            .ThenBy(r => r.ContractNumber ?? r.RequestNumber)
             .Take(2000));
         return rows.Select(MapRow).ToList();
     }
@@ -111,10 +120,6 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             ?? throw new EntityNotFoundException(typeof(SamplingTicket), id);
 
         var dto = ObjectMapperFree.Copy(MapRow(row), new SamplingTicketDto());
-        var ticket = row.Ticket;
-        dto.ApprovedByName = ticket.ApprovedByName;
-        dto.RejectedAt = ticket.RejectedAt;
-        dto.RejectedByName = ticket.RejectedByName;
 
         var items = await AsyncExecuter.ToListAsync(
             (await _itemRepository.GetQueryableAsync()).Where(i => i.SamplingTicketId == id).OrderBy(i => i.SortOrder));
@@ -249,22 +254,32 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         };
     }
 
-    // ==================== TẠO / SỬA / DUYỆT ====================
+    // ==================== NGƯỜI LẤY MẪU ====================
+
+    public async Task<ListResultDto<UserLookupDto>> GetSamplerLookupAsync()
+    {
+        var samplers = await LoadSamplersAsync(BranchProfiles.CurrentBranchId);
+        return new ListResultDto<UserLookupDto>(samplers);
+    }
+
+    // ==================== TẠO / SỬA ====================
 
     [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Create)]
     public async Task<SamplingTicketDto> CreateAsync(CreateUpdateSamplingTicketDto input)
     {
         var tr = await GetEligibleTestRequestAsync(input.TestRequestId, currentTicketId: null);
-        var ticketNumber = NormalizeTicketNumber(input.TicketNumber);
-        await EnsureTicketNumberUniqueAsync(tr.BranchId, ticketNumber, currentTicketId: null);
+        var (samplerId, samplerName) = await ResolveSamplerAsync(input.SamplerId, tr.BranchId, null, null);
 
         var samples = await LoadActiveSamplesAsync(tr.Id);
         if (samples.Count == 0)
             throw new UserFriendlyException("Phiếu thử nghiệm chưa có mẫu nào để lấy.");
 
-        var ticket = new SamplingTicket(GuidGenerator.Create(), ticketNumber, tr.Id, input.AppointmentDate)
+        var ticket = new SamplingTicket(GuidGenerator.Create(), TicketNumberOf(tr), tr.Id, input.AppointmentDate)
         {
             BranchId = tr.BranchId,
+            Status = SamplingTicketStatus.NotSampled,
+            SamplerId = samplerId,
+            SamplerName = samplerName,
         };
 
         try
@@ -272,12 +287,12 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             await _ticketRepository.InsertAsync(ticket, autoSave: true);
             await InsertItemsAsync(ticket, samples);
             await AddLogAsync(ticket, SamplingTicketLogAction.Created, null, ticket.Status,
-                $"Tạo phiếu ({samples.Count} mẫu) và gửi duyệt");
+                $"Tạo phiếu ({samples.Count} mẫu), người lấy mẫu: {samplerName}");
             await CurrentUnitOfWork!.SaveChangesAsync();
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))
         {
-            throw new UserFriendlyException("Số phiếu lấy mẫu đã tồn tại hoặc phiếu thử nghiệm đã có phiếu lấy mẫu.");
+            throw new UserFriendlyException("Phiếu thử nghiệm này đã có phiếu lấy mẫu.");
         }
 
         return await GetAsync(ticket.Id);
@@ -287,96 +302,49 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
     public async Task<SamplingTicketDto> UpdateAsync(Guid id, CreateUpdateSamplingTicketDto input)
     {
         var ticket = await _ticketRepository.GetAsync(id, includeDetails: false);
-        if (ticket.Status != SamplingTicketStatus.PendingApproval && ticket.Status != SamplingTicketStatus.Rejected)
-            throw new UserFriendlyException("Chỉ sửa được phiếu đang Chờ duyệt hoặc bị Từ chối.");
+        var anyTaken = await _itemRepository.AnyAsync(i => i.SamplingTicketId == id && i.IsTaken);
+        if (ticket.Status == SamplingTicketStatus.Sampled || anyTaken)
+            throw new UserFriendlyException("Phiếu đã có mẫu được xác nhận lấy, không thể sửa.");
 
         var tr = await GetEligibleTestRequestAsync(input.TestRequestId, currentTicketId: ticket.Id);
         if (tr.BranchId != ticket.BranchId)
             throw new UserFriendlyException("Phiếu thử nghiệm thuộc chi nhánh khác.");
 
-        var ticketNumber = NormalizeTicketNumber(input.TicketNumber);
-        await EnsureTicketNumberUniqueAsync(ticket.BranchId, ticketNumber, ticket.Id);
+        var (samplerId, samplerName) = await ResolveSamplerAsync(input.SamplerId, ticket.BranchId, ticket.SamplerId, ticket.SamplerName);
 
         var samples = await LoadActiveSamplesAsync(tr.Id);
         if (samples.Count == 0)
             throw new UserFriendlyException("Phiếu thử nghiệm chưa có mẫu nào để lấy.");
 
         var oldStatus = ticket.Status;
-        ticket.TicketNumber = ticketNumber;
+        var testRequestChanged = ticket.TestRequestId != tr.Id;
+        ticket.TicketNumber = TicketNumberOf(tr);
         ticket.TestRequestId = tr.Id;
         ticket.AppointmentDate = input.AppointmentDate.Date;
-        ticket.Status = SamplingTicketStatus.PendingApproval;
+        ticket.SamplerId = samplerId;
+        ticket.SamplerName = samplerName;
+        ticket.Status = SamplingTicketStatus.NotSampled;
+        ticket.CompletedAt = null;
 
-        // Chưa duyệt nên chưa có mẫu nào được lấy → đồng bộ lại toàn bộ danh sách mẫu theo PTN.
-        await DeleteItemsAsync(ticket.Id);
+        // Chưa có mẫu nào được lấy → đồng bộ lại danh sách mẫu theo PTN
+        // (cùng PTN thì giữ dòng cũ để không mất ảnh / thông tin đã nhập của mẫu bị "sửa lại").
+        await SyncItemsAsync(ticket, samples, testRequestChanged);
 
         try
         {
             await _ticketRepository.UpdateAsync(ticket, autoSave: true);
-            await InsertItemsAsync(ticket, samples);
-
-            if (oldStatus == SamplingTicketStatus.Rejected)
-                await AddLogAsync(ticket, SamplingTicketLogAction.Resubmitted, oldStatus, ticket.Status, "Sửa phiếu và gửi lại");
-            else
-                await AddLogAsync(ticket, SamplingTicketLogAction.Updated, oldStatus, ticket.Status, "Cập nhật thông tin phiếu");
-
+            await AddLogAsync(ticket, SamplingTicketLogAction.Updated,
+                oldStatus == ticket.Status ? null : oldStatus,
+                oldStatus == ticket.Status ? null : ticket.Status,
+                "Cập nhật thông tin phiếu");
             await CurrentUnitOfWork!.SaveChangesAsync();
         }
         catch (Exception ex) when (IsDuplicateKeyException(ex))
         {
-            throw new UserFriendlyException("Số phiếu lấy mẫu đã tồn tại hoặc phiếu thử nghiệm đã có phiếu lấy mẫu.");
+            throw new UserFriendlyException("Phiếu thử nghiệm này đã có phiếu lấy mẫu.");
         }
 
         return await GetAsync(ticket.Id);
-    }
-
-    [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Approve)]
-    public async Task<SamplingTicketDto> ApproveAsync(Guid id)
-    {
-        var ticket = await _ticketRepository.GetAsync(id, includeDetails: false);
-        if (ticket.Status != SamplingTicketStatus.PendingApproval)
-            throw new UserFriendlyException("Chỉ phê duyệt được phiếu đang Chờ duyệt.");
-
-        var oldStatus = ticket.Status;
-        ticket.Status = SamplingTicketStatus.NotSampled;
-        ticket.ApprovedAt = Clock.Now;
-        ticket.ApprovedById = CurrentUser.Id;
-        ticket.ApprovedByName = CurrentUserName;
-        ticket.RejectionReason = null;
-        ticket.RejectedAt = null;
-        ticket.RejectedById = null;
-        ticket.RejectedByName = null;
-
-        await _ticketRepository.UpdateAsync(ticket);
-        await AddLogAsync(ticket, SamplingTicketLogAction.Approved, oldStatus, ticket.Status, "Phê duyệt phiếu");
-        await CurrentUnitOfWork!.SaveChangesAsync();
-
-        return await GetAsync(id);
-    }
-
-    [Authorize(LabSpecimenManagementPermissions.SamplingTickets.Approve)]
-    public async Task<SamplingTicketDto> RejectAsync(Guid id, RejectSamplingTicketDto input)
-    {
-        var reason = input.Reason?.Trim();
-        if (string.IsNullOrEmpty(reason))
-            throw new UserFriendlyException("Vui lòng nhập lý do từ chối.");
-
-        var ticket = await _ticketRepository.GetAsync(id, includeDetails: false);
-        if (ticket.Status != SamplingTicketStatus.PendingApproval)
-            throw new UserFriendlyException("Chỉ từ chối được phiếu đang Chờ duyệt.");
-
-        var oldStatus = ticket.Status;
-        ticket.Status = SamplingTicketStatus.Rejected;
-        ticket.RejectedAt = Clock.Now;
-        ticket.RejectedById = CurrentUser.Id;
-        ticket.RejectedByName = CurrentUserName;
-        ticket.RejectionReason = reason;
-
-        await _ticketRepository.UpdateAsync(ticket);
-        await AddLogAsync(ticket, SamplingTicketLogAction.Rejected, oldStatus, ticket.Status, reason);
-        await CurrentUnitOfWork!.SaveChangesAsync();
-
-        return await GetAsync(id);
     }
 
     // ==================== LẤY MẪU ====================
@@ -386,16 +354,19 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
     {
         var ticket = await _ticketRepository.GetAsync(id, includeDetails: false);
         if (ticket.Status != SamplingTicketStatus.NotSampled && ticket.Status != SamplingTicketStatus.Sampled)
-            throw new UserFriendlyException("Phiếu chưa được phê duyệt nên chưa thể lấy mẫu.");
+            throw new UserFriendlyException("Trạng thái phiếu không hợp lệ để lấy mẫu.");
 
         if (input.Items == null || input.Items.Count == 0)
             throw new UserFriendlyException("Chưa chọn mẫu nào.");
         if (input.Items.Select(x => x.ItemId).Distinct().Count() != input.Items.Count)
             throw new UserFriendlyException("Danh sách mẫu bị trùng.");
 
+        // Thời gian lấy mẫu: tương lai không giới hạn, quá khứ lùi tối đa đến 00:00 hôm qua (theo lịch Việt Nam).
+        // FE gửi ISO có múi giờ (…Z) nên ABP quy đúng về giờ server, so sánh được với mốc dưới đây.
         var takenAt = input.TakenAt ?? Clock.Now;
-        if (takenAt > Clock.Now.AddMinutes(5))
-            throw new UserFriendlyException("Thời gian lấy mẫu không được ở tương lai.");
+        var yesterdayVn = VietnamTime.Today.AddDays(-1);
+        if (takenAt < VietnamTime.StartOfDayToServerTime(yesterdayVn))
+            throw new UserFriendlyException($"Thời gian lấy mẫu chỉ được lùi tối đa đến 00:00 ngày {yesterdayVn:dd/MM/yyyy}.");
         var itemIds = input.Items.Select(x => x.ItemId).ToList();
         var items = await AsyncExecuter.ToListAsync(
             (await _itemRepository.GetQueryableAsync()).Where(i => i.SamplingTicketId == id && itemIds.Contains(i.Id)));
@@ -495,9 +466,6 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             }
         }
 
-        ticket.SamplerId = userId;
-        ticket.SamplerName = userName;
-
         var note = BuildTakenNote(newlyTaken, updated, totalImages);
         await AddLogAsync(ticket, SamplingTicketLogAction.SampleTaken, null, null, note);
         await CurrentUnitOfWork!.SaveChangesAsync();
@@ -514,7 +482,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
     {
         var ticket = await _ticketRepository.GetAsync(id, includeDetails: false);
         if (ticket.Status != SamplingTicketStatus.NotSampled && ticket.Status != SamplingTicketStatus.Sampled)
-            throw new UserFriendlyException("Phiếu chưa được phê duyệt.");
+            throw new UserFriendlyException("Trạng thái phiếu không hợp lệ.");
 
         var item = await _itemRepository.FirstOrDefaultAsync(i => i.Id == itemId && i.SamplingTicketId == id)
             ?? throw new EntityNotFoundException(typeof(SamplingTicketItem), itemId);
@@ -552,7 +520,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         if (ticket.Status == SamplingTicketStatus.Sampled)
             return await GetAsync(id);
         if (ticket.Status != SamplingTicketStatus.NotSampled)
-            throw new UserFriendlyException("Phiếu chưa được phê duyệt.");
+            throw new UserFriendlyException("Trạng thái phiếu không hợp lệ.");
 
         var itemQuery = (await _itemRepository.GetQueryableAsync()).Where(i => i.SamplingTicketId == id);
         var remaining = await AsyncExecuter.CountAsync(itemQuery.Where(i => !i.IsTaken));
@@ -589,11 +557,12 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         using var workbook = new XLWorkbook();
         var ws = workbook.Worksheets.Add("Phiếu lấy mẫu");
 
+        // Số phiếu lấy mẫu = số phiếu thử nghiệm → chỉ còn 1 cột
         var headers = new[]
         {
-            "STT", "Số phiếu lấy mẫu", "Số phiếu thử nghiệm", "Khách hàng", "Người liên hệ", "Số điện thoại",
+            "STT", "Số phiếu lấy mẫu / thử nghiệm", "Khách hàng", "Người liên hệ", "Số điện thoại",
             "Địa chỉ", "Ngày hẹn lấy mẫu", "Trạng thái", "Quá hẹn (ngày)", "Người lấy mẫu",
-            "Tổng số mẫu", "Đã lấy", "Số hình ảnh", "Ngày lấy mẫu", "Thời gian hoàn tất", "Lý do từ chối",
+            "Tổng số mẫu", "Đã lấy", "Số hình ảnh", "Ngày lấy mẫu", "Thời gian hoàn tất",
         };
         for (var c = 0; c < headers.Length; c++)
             ws.Cell(1, c + 1).Value = headers[c];
@@ -608,31 +577,29 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         foreach (var x in rows)
         {
             ws.Cell(r, 1).Value = r - 1;
-            ws.Cell(r, 2).Value = x.TicketNumber;
-            ws.Cell(r, 3).Value = x.TestRequestCode;
-            ws.Cell(r, 4).Value = x.CustomerName;
-            ws.Cell(r, 5).Value = x.ContactPerson ?? "";
-            ws.Cell(r, 6).Value = x.Phone ?? "";
-            ws.Cell(r, 7).Value = x.Address ?? "";
-            ws.Cell(r, 8).Value = x.AppointmentDate;
-            ws.Cell(r, 8).Style.DateFormat.Format = "dd/MM/yyyy";
-            ws.Cell(r, 9).Value = DisplayStatusText(x.DisplayStatus);
-            if (x.OverdueDays > 0) ws.Cell(r, 10).Value = x.OverdueDays;
-            ws.Cell(r, 11).Value = x.SamplerName ?? "";
-            ws.Cell(r, 12).Value = x.TotalSamples;
-            ws.Cell(r, 13).Value = x.TakenSamples;
-            ws.Cell(r, 14).Value = x.ImageCount;
+            ws.Cell(r, 2).Value = x.TestRequestCode;
+            ws.Cell(r, 3).Value = x.CustomerName;
+            ws.Cell(r, 4).Value = x.ContactPerson ?? "";
+            ws.Cell(r, 5).Value = x.Phone ?? "";
+            ws.Cell(r, 6).Value = x.Address ?? "";
+            ws.Cell(r, 7).Value = x.AppointmentDate;
+            ws.Cell(r, 7).Style.DateFormat.Format = "dd/MM/yyyy";
+            ws.Cell(r, 8).Value = DisplayStatusText(x.DisplayStatus);
+            if (x.OverdueDays > 0) ws.Cell(r, 9).Value = x.OverdueDays;
+            ws.Cell(r, 10).Value = x.SamplerName ?? "";
+            ws.Cell(r, 11).Value = x.TotalSamples;
+            ws.Cell(r, 12).Value = x.TakenSamples;
+            ws.Cell(r, 13).Value = x.ImageCount;
             if (x.FirstTakenAt.HasValue)
             {
-                ws.Cell(r, 15).Value = x.FirstTakenAt.Value;
-                ws.Cell(r, 15).Style.DateFormat.Format = "dd/MM/yyyy HH:mm";
+                ws.Cell(r, 14).Value = VietnamTime.FromServerTime(x.FirstTakenAt.Value);
+                ws.Cell(r, 14).Style.DateFormat.Format = "dd/MM/yyyy HH:mm";
             }
             if (x.CompletedAt.HasValue)
             {
-                ws.Cell(r, 16).Value = x.CompletedAt.Value;
-                ws.Cell(r, 16).Style.DateFormat.Format = "dd/MM/yyyy HH:mm";
+                ws.Cell(r, 15).Value = VietnamTime.FromServerTime(x.CompletedAt.Value);
+                ws.Cell(r, 15).Style.DateFormat.Format = "dd/MM/yyyy HH:mm";
             }
-            ws.Cell(r, 17).Value = x.DisplayStatus == SamplingTicketDisplayStatus.Rejected ? x.RejectionReason ?? "" : "";
 
             if (x.DisplayStatus == SamplingTicketDisplayStatus.Overdue)
                 ws.Range(r, 1, r, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF1F0");
@@ -682,8 +649,6 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         {
             tickets = status.Value switch
             {
-                SamplingTicketDisplayStatus.PendingApproval => tickets.Where(t => t.Status == SamplingTicketStatus.PendingApproval),
-                SamplingTicketDisplayStatus.Rejected => tickets.Where(t => t.Status == SamplingTicketStatus.Rejected),
                 SamplingTicketDisplayStatus.Sampled => tickets.Where(t => t.Status == SamplingTicketStatus.Sampled),
                 SamplingTicketDisplayStatus.Overdue => tickets.Where(t => t.Status == SamplingTicketStatus.NotSampled && t.AppointmentDate < today),
                 SamplingTicketDisplayStatus.NotSampled => tickets.Where(t => t.Status == SamplingTicketStatus.NotSampled && t.AppointmentDate >= today),
@@ -745,8 +710,8 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             "appointmentdate asc" or "appointmentdate" => query.OrderBy(r => r.Ticket.AppointmentDate).ThenByDescending(r => r.Ticket.CreationTime),
             "creationtime asc" => query.OrderBy(r => r.Ticket.CreationTime),
             "creationtime desc" => query.OrderByDescending(r => r.Ticket.CreationTime),
-            "ticketnumber asc" or "ticketnumber" => query.OrderBy(r => r.Ticket.TicketNumber),
-            "ticketnumber desc" => query.OrderByDescending(r => r.Ticket.TicketNumber),
+            "ticketnumber asc" or "ticketnumber" => query.OrderBy(r => r.ContractNumber ?? r.RequestNumber),
+            "ticketnumber desc" => query.OrderByDescending(r => r.ContractNumber ?? r.RequestNumber),
             // Mặc định "Ngày hẹn gần nhất": phiếu chưa xong lên trước, trong nhóm xếp theo ngày hẹn tăng dần
             _ => query
                 .OrderBy(r => r.Ticket.Status == SamplingTicketStatus.Sampled ? 1 : 0)
@@ -764,7 +729,8 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         return new SamplingTicketListItemDto
         {
             Id = t.Id,
-            TicketNumber = t.TicketNumber,
+            // Số phiếu lấy mẫu luôn = số phiếu thử nghiệm hiện tại (đổi số hợp đồng → đổi theo)
+            TicketNumber = DisplayCode(r.ContractNumber, r.RequestNumber),
             TestRequestId = t.TestRequestId,
             TestRequestCode = DisplayCode(r.ContractNumber, r.RequestNumber),
             RequestNumber = r.RequestNumber,
@@ -776,14 +742,13 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             Status = t.Status,
             DisplayStatus = overdue ? SamplingTicketDisplayStatus.Overdue : (SamplingTicketDisplayStatus)(int)t.Status,
             OverdueDays = overdue ? (int)(today - t.AppointmentDate.Date).TotalDays : 0,
+            SamplerId = t.SamplerId,
             SamplerName = t.SamplerName,
             TotalSamples = r.TotalSamples,
             TakenSamples = r.TakenSamples,
             ImageCount = r.ImageCount,
-            ApprovedAt = t.ApprovedAt,
             CompletedAt = t.CompletedAt,
             FirstTakenAt = r.FirstTakenAt,
-            RejectionReason = t.RejectionReason,
             CreationTime = t.CreationTime,
         };
     }
@@ -815,30 +780,81 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         return tr;
     }
 
-    private static string NormalizeTicketNumber(string? value)
-    {
-        var v = value?.Trim() ?? string.Empty;
-        if (v.Length == 0)
-            throw new UserFriendlyException("Vui lòng nhập số phiếu lấy mẫu.");
-        if (v.Length > SamplingTicketConsts.MaxTicketNumberLength)
-            throw new UserFriendlyException($"Số phiếu lấy mẫu tối đa {SamplingTicketConsts.MaxTicketNumberLength} ký tự.");
-        return v;
-    }
+    /// <summary>Số phiếu lấy mẫu = số phiếu thử nghiệm (ContractNumber, rỗng thì RequestNumber).</summary>
+    private static string TicketNumberOf(TestRequest tr)
+        => Truncate(DisplayCode(tr.ContractNumber, tr.RequestNumber), SamplingTicketConsts.MaxTicketNumberLength)!;
 
-    private async Task EnsureTicketNumberUniqueAsync(Guid? branchId, string ticketNumber, Guid? currentTicketId)
+    /// <summary>
+    /// Nhân viên đang hoạt động của chi nhánh thuộc các phòng ban tick "Phòng lấy mẫu".
+    /// Chi nhánh chưa tick phòng nào → toàn bộ nhân viên của chi nhánh.
+    /// </summary>
+    private async Task<List<UserLookupDto>> LoadSamplersAsync(Guid? branchId)
     {
-        // Kiểm tra trong đúng chi nhánh của phiếu (kể cả khi user đang xem "Tất cả chi nhánh")
+        List<Department> departments;
         using (DataFilter.Disable<IMultiBranch>())
         {
-            var lower = ticketNumber.ToLower();
-            var duplicated = await _ticketRepository.AnyAsync(t =>
-                t.BranchId == branchId
-                && t.TicketNumber.ToLower() == lower
-                && (!currentTicketId.HasValue || t.Id != currentTicketId.Value));
-            if (duplicated)
-                throw new UserFriendlyException($"Số phiếu lấy mẫu \"{ticketNumber}\" đã tồn tại.");
+            var deptQuery = (await _departmentRepository.GetQueryableAsync())
+                .Where(d => !branchId.HasValue || d.BranchId == branchId);
+            departments = await AsyncExecuter.ToListAsync(deptQuery);
         }
+        var departmentNames = departments.ToDictionary(d => d.Id, d => d.Name);
+        var samplingDepartmentIds = departments
+            .Where(d => d.IsSamplingDepartment && d.IsActive)
+            .Select(d => d.Id)
+            .ToHashSet();
+
+        var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
+        var profiles = await BranchProfiles.GetManyAsync(users, branchId);
+
+        var result = new List<UserLookupDto>();
+        foreach (var user in users)
+        {
+            var profile = profiles[user.Id];
+            if (!profile.IsMember) continue;
+            if (samplingDepartmentIds.Count > 0
+                && (!profile.DepartmentId.HasValue || !samplingDepartmentIds.Contains(profile.DepartmentId.Value)))
+                continue;
+
+            result.Add(new UserLookupDto
+            {
+                Id = user.Id,
+                UserName = user.UserName,
+                Name = user.Name,
+                Surname = user.Surname,
+                DisplayName = UserDisplayName(user),
+                Email = user.Email,
+                PhoneNumber = user.PhoneNumber,
+                Position = profile.Position,
+                DepartmentName = profile.DepartmentId.HasValue && departmentNames.TryGetValue(profile.DepartmentId.Value, out var name)
+                    ? name
+                    : null,
+                IsActive = user.IsActive,
+            });
+        }
+
+        return result.OrderBy(u => u.DisplayName).ToList();
     }
+
+    /// <summary>
+    /// Kiểm tra người lấy mẫu được chọn. Khi sửa phiếu mà giữ nguyên người cũ thì cho qua
+    /// (kể cả khi người đó đã chuyển phòng / phòng bỏ tick "Phòng lấy mẫu").
+    /// </summary>
+    private async Task<(Guid Id, string Name)> ResolveSamplerAsync(
+        Guid? samplerId, Guid? branchId, Guid? currentSamplerId, string? currentSamplerName)
+    {
+        if (!samplerId.HasValue || samplerId.Value == Guid.Empty)
+            throw new UserFriendlyException("Vui lòng chọn người lấy mẫu.");
+
+        if (currentSamplerId == samplerId && !string.IsNullOrWhiteSpace(currentSamplerName))
+            return (samplerId.Value, currentSamplerName!);
+
+        var sampler = (await LoadSamplersAsync(branchId)).FirstOrDefault(u => u.Id == samplerId.Value)
+            ?? throw new UserFriendlyException("Người lấy mẫu không thuộc phòng lấy mẫu của chi nhánh (hoặc đã ngừng hoạt động).");
+        return (sampler.Id, Truncate(sampler.DisplayName, SamplingTicketConsts.MaxNameLength)!);
+    }
+
+    private static string UserDisplayName(IdentityUser user)
+        => !string.IsNullOrWhiteSpace(user.Name) ? $"{user.Surname} {user.Name}".Trim() : user.UserName;
 
     private async Task<List<TestRequestSample>> LoadActiveSamplesAsync(Guid testRequestId)
     {
@@ -871,6 +887,60 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         var images = await _imageRepository.GetListAsync(x => ids.Contains(x.SamplingTicketItemId));
         await _imageRepository.DeleteManyAsync(images);
         await _itemRepository.DeleteManyAsync(items);
+    }
+
+    /// <summary>
+    /// Đồng bộ danh sách mẫu của phiếu theo PTN (chỉ gọi khi chưa có mẫu nào được lấy).
+    /// Đổi PTN → làm lại toàn bộ; cùng PTN → giữ dòng mẫu cũ (kèm ảnh), bỏ mẫu đã huỷ, thêm mẫu mới.
+    /// </summary>
+    private async Task SyncItemsAsync(SamplingTicket ticket, List<TestRequestSample> samples, bool testRequestChanged)
+    {
+        if (testRequestChanged)
+        {
+            await DeleteItemsAsync(ticket.Id);
+            await InsertItemsAsync(ticket, samples);
+            return;
+        }
+
+        var existing = await _itemRepository.GetListAsync(i => i.SamplingTicketId == ticket.Id);
+        var activeSampleIds = samples.Select(s => s.Id).ToHashSet();
+
+        var removed = existing.Where(i => !activeSampleIds.Contains(i.TestRequestSampleId)).ToList();
+        if (removed.Count > 0)
+        {
+            var removedIds = removed.Select(i => i.Id).ToList();
+            await _imageRepository.DeleteManyAsync(
+                await _imageRepository.GetListAsync(x => removedIds.Contains(x.SamplingTicketItemId)));
+            await _itemRepository.DeleteManyAsync(removed);
+        }
+
+        var bySample = existing.Where(i => activeSampleIds.Contains(i.TestRequestSampleId))
+            .GroupBy(i => i.TestRequestSampleId)
+            .ToDictionary(g => g.Key, g => g.First());
+        var order = 0;
+        var toInsert = new List<SamplingTicketItem>();
+        foreach (var s in samples)
+        {
+            order++;
+            if (bySample.TryGetValue(s.Id, out var item))
+            {
+                item.SortOrder = order;
+                item.SampleCode = s.SampleCode;
+                item.SampleName = s.SampleName;
+                await _itemRepository.UpdateAsync(item);
+                continue;
+            }
+            toInsert.Add(new SamplingTicketItem(GuidGenerator.Create(), ticket.Id, s.Id, order, s.SampleCode, s.SampleName)
+            {
+                BranchId = ticket.BranchId,
+                SpecimenTypeId = s.SpecimenTypeId,
+                SpecimenTypeName = s.SpecimenTypeName,
+                Quantity = s.SampleQuantity,
+                Condition = s.StatusText,
+            });
+        }
+        if (toInsert.Count > 0)
+            await _itemRepository.InsertManyAsync(toInsert);
     }
 
     /// <summary>Lấy đủ mẫu → phiếu chuyển "Đã lấy mẫu".</summary>
@@ -933,8 +1003,6 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
 
     private static string DisplayStatusText(SamplingTicketDisplayStatus s) => s switch
     {
-        SamplingTicketDisplayStatus.PendingApproval => "Chờ duyệt",
-        SamplingTicketDisplayStatus.Rejected => "Từ chối",
         SamplingTicketDisplayStatus.NotSampled => "Chưa lấy mẫu",
         SamplingTicketDisplayStatus.Overdue => "Trễ hẹn",
         SamplingTicketDisplayStatus.Sampled => "Đã lấy mẫu",

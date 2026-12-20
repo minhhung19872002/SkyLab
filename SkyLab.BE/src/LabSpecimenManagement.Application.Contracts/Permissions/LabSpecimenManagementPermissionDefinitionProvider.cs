@@ -262,7 +262,6 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Create, L("Permission:SamplingTickets.Create"));
         samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Edit, L("Permission:SamplingTickets.Edit"));
         samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Delete, L("Permission:SamplingTickets.Delete"));
-        samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Approve, L("Permission:SamplingTickets.Approve"));
         samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Sample, L("Permission:SamplingTickets.Sample"));
         samplingTicketPermission.AddChild(LabSpecimenManagementPermissions.SamplingTickets.Export, L("Permission:SamplingTickets.Export"));
     }

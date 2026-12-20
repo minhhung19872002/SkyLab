@@ -65,7 +65,6 @@
     "Permission:SamplingTickets.Create": "Create",
     "Permission:SamplingTickets.Edit": "Edit",
     "Permission:SamplingTickets.Delete": "Delete",
-    "Permission:SamplingTickets.Approve": "Approve / reject",
     "Permission:SamplingTickets.Sample": "Record sampling",
     "Permission:SamplingTickets.Export": "Export Excel"
   }

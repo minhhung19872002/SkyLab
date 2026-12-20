@@ -38,6 +38,11 @@ public class Department : FullAuditedAggregateRoot<Guid>, IHasActive, IMultiBran
     /// </summary>
     public int SortOrder { get; set; }
 
+    /// <summary>
+    /// Phòng lấy mẫu: nhân viên thuộc phòng này được chọn làm "Người lấy mẫu" ở phiếu lấy mẫu hiện trường.
+    /// </summary>
+    public bool IsSamplingDepartment { get; set; }
+
     protected Department()
     {
     }

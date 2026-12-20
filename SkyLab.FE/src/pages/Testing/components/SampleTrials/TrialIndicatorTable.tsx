@@ -7,6 +7,7 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   HistoryOutlined,
+  LockOutlined,
   StopOutlined,
   SyncOutlined,
   WarningOutlined,
@@ -168,6 +169,11 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
           style={{ paddingLeft: row._isSubIndicator ? 24 : 0 }}
         >
           {value ? <IndicatorName name={value} formattedName={row.indicatorFormattedName} /> : "-"}
+          {row.lacksCompetency && (
+            <Tooltip title="Bạn chưa được ủy quyền năng lực thử nghiệm (nền mẫu – chỉ tiêu – phương pháp) cho chỉ tiêu này, chỉ được xem">
+              <LockOutlined style={{ color: "#faad14", marginLeft: 6 }} />
+            </Tooltip>
+          )}
         </div>
       ),
     },
@@ -316,7 +322,11 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
         const name = row.indicatorName || "";
         return (
           <Space size={2}>
-            {canPerformActions && CANNOT_TEST_STATUSES.has(row.testingStatus) && (
+            {canPerformActions &&
+              CANNOT_TEST_STATUSES.has(row.testingStatus) &&
+              !row.lacksCompetency &&
+              // TNV được giao mẫu thử / QLKT – hỗ trợ (BE chặn tương tự)
+              (row.trials ?? []).some((t) => t.isMine || t.canEdit || t.canApprove || t.canReject) && (
               <Tooltip title="Báo không thể thử nghiệm">
                 <Button
                   type="text"

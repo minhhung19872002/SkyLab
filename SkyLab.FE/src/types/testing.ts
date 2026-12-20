@@ -162,6 +162,7 @@ export interface TestingDetailDto {
   totalIndicatorCount: number;
   samples: TestingSampleDto[];
   isMy: boolean;  // Có phải công việc của user hiện tại hay không
+  lacksCompetency?: boolean;  // TNV được giao nhưng không có ủy quyền năng lực cho chỉ tiêu nào → cả màn chỉ xem
   testRequestStatus?: TestRequestStatus;  // Trạng thái phiếu yêu cầu
 }
 
@@ -177,6 +178,7 @@ export interface TestingSampleDto {
   afterTestingImages: SampleTestingImageDto[];   // Hình sau TN (max 5)
   indicators: TestingIndicatorDto[];
   isReceived: boolean;                           // KTV đã nhận mẫu chưa
+  canUploadImages?: boolean;                     // Được tải / xoá hình trước – sau TN (QLKT / hỗ trợ / TNV có ủy quyền năng lực)
   receivedDate?: string;                         // Ngày nhận mẫu
   receivedByUserName?: string;                   // Tên KTV nhận mẫu
   takenSampleCount?: number;                     // Số mẫu lấy (= số mẫu thử của mỗi chỉ tiêu)
@@ -211,6 +213,7 @@ export interface TestingIndicatorDto {
   canEdit: boolean;
   canCheckIn: boolean;          // Có thể check-in (Thực hiện) không
   canSubmit: boolean;           // Có thể gửi kết quả không
+  lacksCompetency?: boolean;    // TNV được giao nhưng không có ủy quyền năng lực (Nền mẫu – CT – PP) → chỉ xem
   images: IndicatorImageDto[];  // Hình ảnh chỉ tiêu (max 5)
   standardId?: string;          // ID tiêu chuẩn so sánh (set by QLKT)
   standardName?: string;        // Tên tiêu chuẩn

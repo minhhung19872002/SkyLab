@@ -12,6 +12,7 @@ using LabSpecimenManagement.MasterData.Snapshots;
 using LabSpecimenManagement.Notifications;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.QualityManagement;
+using LabSpecimenManagement.TechnicianCompetencies;
 using LabSpecimenManagement.TestRequests;
 using LabSpecimenManagement.Testing.BlindCodes;
 using Microsoft.AspNetCore.Authorization;
@@ -421,9 +422,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var indicator = await _laboratoryTaskIndicatorRepository.GetAsync(indicatorId);
         var task = await _laboratoryTaskRepository.GetAsync(indicator.LaboratoryTaskId);
 
-        if (!await CanEditIndicatorAsync(indicator, task, CurrentUser.Id))
+        await EnsureCanEditIndicatorAsync(indicator, task);
+
+        // TNV chỉ được đổi sang phương pháp mình có ủy quyền năng lực (đổi xong vẫn thao tác được)
+        if (!await IsTrialManagerAsync(task) && !await IsCompetentForAsync(indicator, methodId))
         {
-            throw new ForbiddenAccessException("Bạn không có quyền chỉnh sửa chỉ tiêu này");
+            throw new ForbiddenAccessException("Bạn chưa được ủy quyền năng lực thử nghiệm cho phương pháp này");
         }
 
         if (indicator.ApprovalStatus == IndicatorApprovalStatus.Approved)
@@ -533,6 +537,14 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                 continue;
             }
 
+            // TNV: dòng không có ủy quyền năng lực (PP hiện tại) chỉ xem; PP mới cũng phải có ủy quyền
+            if (!canEditAllTaskIndicators &&
+                (!await IsCompetentForAsync(indicator, indicator.MethodId) ||
+                 !await IsCompetentForAsync(indicator, input.MethodId)))
+            {
+                continue;
+            }
+
             if (indicator.ApprovalStatus == IndicatorApprovalStatus.Approved ||
                 indicator.ApprovalStatus == IndicatorApprovalStatus.CustomerCancelled)
             {
@@ -581,10 +593,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var indicator = await _laboratoryTaskIndicatorRepository.GetAsync(indicatorId);
         var task = await _laboratoryTaskRepository.GetAsync(indicator.LaboratoryTaskId);
 
-        if (!await CanEditIndicatorAsync(indicator, task, CurrentUser.Id))
-        {
-            throw new ForbiddenAccessException("Bạn không có quyền chỉnh sửa chỉ tiêu này");
-        }
+        await EnsureCanEditIndicatorAsync(indicator, task);
 
         if (indicator.ApprovalStatus == IndicatorApprovalStatus.Approved)
         {
@@ -760,37 +769,101 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         return TestingStatus.NotStarted;
     }
 
-    private async Task<bool> CanEditIndicatorAsync(LaboratoryTaskIndicator indicator, LaboratoryTask task, Guid? currentUserId)
+    private async Task<bool> CanEditIndicatorAsync(LaboratoryTaskIndicator indicator, LaboratoryTask task, Guid? currentUserId) =>
+        (await GetIndicatorAccessAsync(indicator, task, currentUserId)).CanEdit;
+
+    /// <summary>
+    /// Quyền thao tác 1 chỉ tiêu ở màn Chi tiết thử nghiệm (currentUserId = người dùng hiện tại):
+    /// QLKT / người hỗ trợ của task luôn được; TNV được giao (chỉ tiêu / ≥1 mẫu thử) chỉ được khi có ủy quyền
+    /// năng lực còn hiệu lực cho Nền mẫu – Chỉ tiêu – PP của dòng, không có thì chỉ xem (LacksCompetency).
+    /// </summary>
+    private async Task<(bool CanEdit, bool LacksCompetency)> GetIndicatorAccessAsync(
+        LaboratoryTaskIndicator indicator,
+        LaboratoryTask task,
+        Guid? currentUserId,
+        TestRequestSampleIndicator? sampleIndicator = null,
+        Indicator? masterIndicator = null)
     {
         if (!currentUserId.HasValue)
         {
-            return false;
+            return (false, false);
         }
 
-        // Technical manager can always edit
-        if (task.TechnicalManagerIds.Contains(currentUserId.Value))
+        // QLKT / người hỗ trợ (giao KTV, duyệt/từ chối, gửi QLCL): không xét năng lực
+        if (await IsTrialManagerAsync(task))
         {
-            return true;
+            return (true, false);
         }
 
-        // Assigned technician can edit (được giao ≥1 mẫu thử của chỉ tiêu)
-        if (indicator.TechnicianId == currentUserId.Value ||
-            await TrialAssigneeRepository.AnyAsync(a =>
-                a.LaboratoryTaskIndicatorId == indicator.Id && a.UserId == currentUserId.Value))
+        // TNV được giao chỉ tiêu (dữ liệu cũ) hoặc ≥1 mẫu thử của chỉ tiêu
+        var isAssigned = indicator.TechnicianId == currentUserId.Value ||
+                         await TrialAssigneeRepository.AnyAsync(a =>
+                             a.LaboratoryTaskIndicatorId == indicator.Id && a.UserId == currentUserId.Value);
+        if (!isAssigned)
         {
-            return true;
+            return (false, false);
         }
 
-        // Supporter can edit (có quyền giao KTV, duyệt/từ chối, gửi QLCL)
-        var isSupporter = await _supporterRepository.AnyAsync(s =>
-            s.LaboratoryTaskId == task.Id && s.UserId == currentUserId.Value);
-        if (isSupporter)
-        {
-            return true;
-        }
-
-        return false;
+        var competent = await IsCompetentForAsync(indicator, indicator.MethodId, sampleIndicator, masterIndicator);
+        return (competent, !competent);
     }
+
+    private async Task EnsureCanEditIndicatorAsync(LaboratoryTaskIndicator indicator, LaboratoryTask task)
+    {
+        var access = await GetIndicatorAccessAsync(indicator, task, CurrentUser.Id);
+        if (!access.CanEdit)
+        {
+            throw new ForbiddenAccessException(access.LacksCompetency
+                ? LacksCompetencyMessage
+                : "Bạn không có quyền chỉnh sửa chỉ tiêu này");
+        }
+    }
+
+    private TechnicianCompetencySet? _myCompetencies;
+
+    /// <summary>Ủy quyền năng lực còn hiệu lực của người dùng hiện tại (nạp 1 lần / request)</summary>
+    private async Task<TechnicianCompetencySet> GetMyCompetenciesAsync()
+    {
+        if (_myCompetencies != null) return _myCompetencies;
+        _myCompetencies = CurrentUser.Id.HasValue
+            ? await LazyServiceProvider.LazyGetRequiredService<TechnicianCompetencyChecker>().LoadValidAsync(CurrentUser.Id.Value)
+            : new TechnicianCompetencySet(Array.Empty<TechnicianCompetency>());
+        return _myCompetencies;
+    }
+
+    /// <summary>Người dùng hiện tại có ủy quyền cho dòng chỉ tiêu này với phương pháp <paramref name="methodId"/> không</summary>
+    private async Task<bool> IsCompetentForAsync(
+        LaboratoryTaskIndicator indicator,
+        Guid? methodId,
+        TestRequestSampleIndicator? sampleIndicator = null,
+        Indicator? masterIndicator = null)
+    {
+        sampleIndicator ??= await _sampleIndicatorRepository.FindAsync(indicator.TestRequestSampleIndicatorId);
+        if (sampleIndicator == null) return false;
+        masterIndicator ??= await Snapshot.FindIncludingDeletedAsync<Indicator>(sampleIndicator.IndicatorId);
+
+        var competencies = await GetMyCompetenciesAsync();
+        return competencies.Covers(sampleIndicator.SpecimenTypeId, sampleIndicator.IndicatorId,
+            masterIndicator?.ParentIndicatorId, methodId);
+    }
+
+    /// <summary>
+    /// Bộ lọc mẫu thử theo năng lực cho TNV: true = dòng chỉ tiêu được ủy quyền năng lực.
+    /// null = không giới hạn (QLKT / người hỗ trợ).
+    /// </summary>
+    private async Task<Func<Guid, bool>?> BuildCompetencyGateAsync(SampleTrialContext ctx, bool canManage)
+    {
+        if (canManage) return null;
+        var competencies = await GetMyCompetenciesAsync();
+        var allowed = ctx.Rows
+            .Where(r => competencies.Covers(r.SpecimenTypeId, r.IndicatorId, r.ParentIndicatorId, r.MethodId))
+            .Select(r => r.Id)
+            .ToHashSet();
+        return id => allowed.Contains(id);
+    }
+
+    private const string LacksCompetencyMessage =
+        "Bạn chưa được ủy quyền năng lực thử nghiệm (nền mẫu – chỉ tiêu – phương pháp) cho chỉ tiêu này nên chỉ được xem";
 
     /// <summary>
     /// Tự động cập nhật trạng thái task dựa trên trạng thái các indicators.
@@ -1069,8 +1142,24 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
         // Group indicators by sample
         var sampleGroups = new Dictionary<Guid, TestingSampleDto>();
-        var trialDtos = await TrialManager.BuildDtosAsync(trialCtx, await IsTrialManagerAsync(task));
+        var canManageTrials = await IsTrialManagerAsync(task);
+        var competencyGate = await BuildCompetencyGateAsync(trialCtx, canManageTrials);
+        var trialDtos = await TrialManager.BuildDtosAsync(trialCtx, canManageTrials, competencyGate);
         MaskTrialCodes(trialDtos, trialCtx, task, blindCodes);
+
+        // Năng lực thử nghiệm: dòng chỉ tiêu (không tính dòng cha combo, chỉ tiêu đã huỷ) TNV được giao
+        // → có ủy quyền thì thao tác được, không thì chỉ xem. Không còn dòng nào có ủy quyền → cả màn chỉ xem.
+        var myCompetentRowIds = new HashSet<Guid>();
+        if (competencyGate != null && currentUserId.HasValue)
+        {
+            var myRows = GetMyIndicatorIds(trialCtx, currentUserId.Value)
+                .Where(id => !trialCtx.ParentRowIds.Contains(id) &&
+                             trialCtx.IndicatorById.TryGetValue(id, out var row) &&
+                             row.ApprovalStatus != IndicatorApprovalStatus.CustomerCancelled)
+                .ToList();
+            myCompetentRowIds = myRows.Where(competencyGate).ToHashSet();
+            dto.LacksCompetency = myRows.Count > 0 && myCompetentRowIds.Count == 0;
+        }
 
         foreach (var taskIndicator in taskIndicators)
         {
@@ -1088,7 +1177,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                     SampleName = sample?.SampleName,
                     SampleQuantity = sample?.SampleQuantity,
                     StatusText = sample?.StatusText,
-                    TakenSampleCount = sample?.TakenSampleCount
+                    TakenSampleCount = sample?.TakenSampleCount,
+                    CanUploadImages = canManageTrials ||
+                                      trialCtx.Rows.Any(r => r.SampleId == sampleId && myCompetentRowIds.Contains(r.Id))
                 };
 
                 // Load sample images from TestRequest (readonly)
@@ -1255,7 +1346,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         // Determine if can edit
-        var hasPermission = await CanEditIndicatorAsync(taskIndicator, task, CurrentUser.Id);
+        var access = await GetIndicatorAccessAsync(taskIndicator, task, CurrentUser.Id, sampleIndicator, indicator);
+        var hasPermission = access.CanEdit;
         var canEdit = taskIndicator.ApprovalStatus != IndicatorApprovalStatus.Approved && hasPermission;
 
         // Determine if can check-in (Thực hiện)
@@ -1317,6 +1409,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             CanEdit = canEdit,
             CanCheckIn = canCheckIn,
             CanSubmit = canSubmit,
+            LacksCompetency = access.LacksCompetency,
             Images = indicatorImages.OrderBy(x => x.CreationTime).Select(x => new IndicatorImageDto
             {
                 Id = x.Id,
@@ -1649,6 +1742,43 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
     #region Sample Testing Image APIs
 
     /// <summary>
+    /// Tải / xoá hình trước – sau thử nghiệm của 1 mẫu: QLKT / người hỗ trợ, hoặc TNV được giao ≥1 chỉ tiêu
+    /// của mẫu (chỉ tiêu / mẫu thử) có ủy quyền năng lực còn hiệu lực.
+    /// </summary>
+    private async Task<bool> CanManageSampleImagesAsync(LaboratoryTask task, Guid sampleId)
+    {
+        var userId = CurrentUser.Id;
+        if (!userId.HasValue) return false;
+        if (await IsTrialManagerAsync(task)) return true;
+
+        var assignedTrialRowIds = (await TrialAssigneeRepository.GetListAsync(a =>
+                a.LaboratoryTaskId == task.Id && a.UserId == userId.Value))
+            .Select(a => a.LaboratoryTaskIndicatorId)
+            .ToHashSet();
+        var myRows = (await _laboratoryTaskIndicatorRepository.GetListAsync(x => x.LaboratoryTaskId == task.Id))
+            .Where(i => (i.TechnicianId == userId.Value || assignedTrialRowIds.Contains(i.Id)) &&
+                        i.ApprovalStatus != IndicatorApprovalStatus.CustomerCancelled)
+            .ToList();
+        if (myRows.Count == 0) return false;
+
+        var sampleIndicatorIds = myRows.Select(i => i.TestRequestSampleIndicatorId).ToList();
+        var sampleIndicatorById = (await _sampleIndicatorRepository.GetListAsync(si =>
+                sampleIndicatorIds.Contains(si.Id) && si.TestRequestSampleId == sampleId))
+            .ToDictionary(si => si.Id);
+
+        foreach (var row in myRows)
+        {
+            if (!sampleIndicatorById.TryGetValue(row.TestRequestSampleIndicatorId, out var sampleIndicator)) continue;
+            if (await IsCompetentForAsync(row, row.MethodId, sampleIndicator))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Upload sample testing image (before/after testing)
     /// </summary>
     [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
@@ -1663,15 +1793,8 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var task = await _laboratoryTaskRepository.GetAsync(laboratoryTaskId);
         var currentUserId = CurrentUser.Id;
 
-        // Validate: QLKT / người hỗ trợ, hoặc TNV được giao chỉ tiêu / mẫu thử của phiếu được upload
-        var taskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(x => x.LaboratoryTaskId == laboratoryTaskId);
-        var hasPermission = currentUserId.HasValue &&
-                            (await IsTrialManagerAsync(task) ||
-                             taskIndicators.Any(i => i.TechnicianId == currentUserId) ||
-                             await TrialAssigneeRepository.AnyAsync(a =>
-                                 a.LaboratoryTaskId == laboratoryTaskId && a.UserId == currentUserId.Value));
-
-        if (!hasPermission)
+        // Validate: QLKT / người hỗ trợ, hoặc TNV được giao ≥1 chỉ tiêu của mẫu có ủy quyền năng lực
+        if (!currentUserId.HasValue || !await CanManageSampleImagesAsync(task, input.SampleId))
         {
             throw new ForbiddenAccessException("Bạn không có quyền upload hình ảnh cho mẫu này");
         }
@@ -1738,8 +1861,10 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var task = await _laboratoryTaskRepository.GetAsync(image.LaboratoryTaskId);
         var currentUserId = CurrentUser.Id;
 
-        // Validate: Chỉ người tạo hoặc QLKT / người hỗ trợ được xóa
-        if (image.CreatorId != currentUserId && !await IsTrialManagerAsync(task))
+        // Validate: QLKT / người hỗ trợ, hoặc người tạo còn quyền tải hình của mẫu (được giao + có ủy quyền năng lực)
+        var canDelete = await IsTrialManagerAsync(task) ||
+                        (image.CreatorId == currentUserId && await CanManageSampleImagesAsync(task, image.SampleId));
+        if (!canDelete)
         {
             throw new ForbiddenAccessException("Bạn không có quyền xóa hình ảnh này");
         }
@@ -1804,11 +1929,13 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         }
 
         // Validate: Chỉ KTV được assign cho indicator này hoặc QLKT mới được upload
+        // TNV phải có ủy quyền năng lực cho chỉ tiêu
         var hasPermission = currentUserId.HasValue &&
                             (task.TechnicalManagerIds.Contains(currentUserId.Value) ||
-                             indicator.TechnicianId == currentUserId ||
-                             await TrialAssigneeRepository.AnyAsync(a =>
-                                 a.LaboratoryTaskIndicatorId == indicator.Id && a.UserId == currentUserId.Value));
+                             ((indicator.TechnicianId == currentUserId ||
+                               await TrialAssigneeRepository.AnyAsync(a =>
+                                   a.LaboratoryTaskIndicatorId == indicator.Id && a.UserId == currentUserId.Value)) &&
+                              (await IsTrialManagerAsync(task) || await IsCompetentForAsync(indicator, indicator.MethodId))));
 
         if (!hasPermission)
         {
@@ -1868,8 +1995,10 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         var task = await _laboratoryTaskRepository.GetAsync(indicator.LaboratoryTaskId);
         var currentUserId = CurrentUser.Id;
 
-        // Validate: Chỉ người tạo hoặc QLKT mới được xóa
-        var canDelete = image.CreatorId == currentUserId || (currentUserId.HasValue && task.TechnicalManagerIds.Contains(currentUserId.Value));
+        // Validate: Chỉ người tạo hoặc QLKT mới được xóa (người tạo là TNV không có ủy quyền năng lực → chỉ xem)
+        var canDelete = (currentUserId.HasValue && task.TechnicalManagerIds.Contains(currentUserId.Value)) ||
+                        (image.CreatorId == currentUserId &&
+                         !(await GetIndicatorAccessAsync(indicator, task, currentUserId)).LacksCompetency);
         if (!canDelete)
         {
             throw new ForbiddenAccessException("Bạn không có quyền xóa hình ảnh này");
@@ -1950,6 +2079,12 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             throw new ForbiddenAccessException("Bạn không có quyền nhận mẫu này");
         }
 
+        // TNV phải có ≥1 chỉ tiêu của mẫu được ủy quyền năng lực
+        if (!isSupporter && !await CanManageSampleImagesAsync(task, sampleId))
+        {
+            throw new ForbiddenAccessException(LacksCompetencyMessage);
+        }
+
         // Kiểm tra đã nhận chưa
         var existingReceived = await _sampleReceivedRepository.FirstOrDefaultAsync(x =>
             x.LaboratoryTaskId == laboratoryTaskId && x.SampleId == sampleId);
@@ -2009,6 +2144,9 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
         {
             throw new EntityNotFoundException("LaboratoryTaskIndicator", indicatorId);
         }
+
+        // Chỉ TNV được giao (có ủy quyền năng lực) / QLKT / người hỗ trợ
+        await EnsureCanEditIndicatorAsync(indicator, task);
 
         // Validate indicator can be marked as cannot test
         // Allow for: Pending, Rejected (KQ bị từ chối), MethodChanged, AcceptedForTesting, TestingRejected

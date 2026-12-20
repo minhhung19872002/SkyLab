@@ -228,6 +228,17 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
         />
       )}
 
+      {/* TNV chưa được ủy quyền năng lực cho chỉ tiêu nào của mình → chỉ xem */}
+      {detail.lacksCompetency && (
+        <Alert
+          message="Bạn chỉ có quyền xem"
+          description="Bạn chưa được ủy quyền năng lực thử nghiệm (nền mẫu – chỉ tiêu – phương pháp) cho các chỉ tiêu được giao, hoặc ủy quyền đã hết hạn / bị thu hồi. Liên hệ quản lý để được khai báo năng lực thử nghiệm."
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
       {/* Urgent Alert */}
       {isUrgent && (
         <Alert

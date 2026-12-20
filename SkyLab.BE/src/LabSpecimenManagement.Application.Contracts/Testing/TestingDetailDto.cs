@@ -98,6 +98,12 @@ public class TestingDetailDto : EntityDto<Guid>
     public bool IsMy { get; set; }
 
     /// <summary>
+    /// TNV được giao nhưng không có ủy quyền năng lực thử nghiệm cho chỉ tiêu nào của mình → cả màn chỉ xem
+    /// (QLKT / người hỗ trợ luôn false)
+    /// </summary>
+    public bool LacksCompetency { get; set; }
+
+    /// <summary>
     /// Trạng thái phiếu yêu cầu - Test Request Status
     /// </summary>
     public TestRequestStatus? TestRequestStatus { get; set; }
@@ -160,6 +166,12 @@ public class TestingSampleDto
     /// KTV đã nhận mẫu chưa
     /// </summary>
     public bool IsReceived { get; set; }
+
+    /// <summary>
+    /// Được tải / xoá hình trước – sau thử nghiệm của mẫu: QLKT / người hỗ trợ, hoặc TNV có ≥1 chỉ tiêu
+    /// của mẫu được giao + có ủy quyền năng lực
+    /// </summary>
+    public bool CanUploadImages { get; set; }
 
     /// <summary>
     /// Ngày nhận mẫu
@@ -343,6 +355,11 @@ public class TestingIndicatorDto
     /// Có thể gửi kết quả hay không
     /// </summary>
     public bool CanSubmit { get; set; }
+
+    /// <summary>
+    /// TNV được giao chỉ tiêu nhưng không có ủy quyền năng lực còn hiệu lực (Nền mẫu – Chỉ tiêu – PP) → chỉ xem
+    /// </summary>
+    public bool LacksCompetency { get; set; }
 
     /// <summary>
     /// Danh sách hình ảnh của chỉ tiêu (max 5)

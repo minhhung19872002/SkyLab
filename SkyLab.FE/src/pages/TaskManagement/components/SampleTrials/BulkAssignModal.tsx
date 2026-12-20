@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Checkbox, Empty, Input, Modal, Radio, Typography } from "antd";
+import { Button, Checkbox, Empty, Input, Modal, Radio, Tag, Typography } from "antd";
 import { IndicatorName } from "../../../../components/common";
+import { CaretDownOutlined, CaretRightOutlined } from "../../../../components/common/Icon";
 import {
   LaboratoryTaskIndicatorDto,
   SampleTrialAssignMode,
@@ -13,6 +14,8 @@ const { Text } = Typography;
 
 export interface BulkAssignScopeRow {
   indicator: LaboratoryTaskIndicatorDto;
+  /** Tên chỉ tiêu cha (chỉ có khi dòng là chỉ tiêu phụ) */
+  parentName?: string;
   trials: SampleTrialDto[];
 }
 
@@ -59,9 +62,12 @@ const BulkAssignModal: React.FC<BulkAssignModalProps> = ({ open, scope, technici
   const [showErrors, setShowErrors] = useState(false);
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  // Nhóm xem trước đang thu gọn (mặc định mở hết)
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!open) return;
+    setCollapsed(new Set());
     setQuery("");
     setSelected([]);
     setMode("add");
@@ -99,18 +105,18 @@ const BulkAssignModal: React.FC<BulkAssignModalProps> = ({ open, scope, technici
   const peopleError = showErrors && selected.length === 0;
 
   let changed = 0;
+  // Xem trước: mẫu → nhóm theo chỉ tiêu / chỉ tiêu phụ → mẫu thử
   const preview = activeScope.map((s) => ({
+    sampleId: s.sampleId,
     title: s.title,
-    items: s.rows.flatMap((r) =>
-      r.trials.map((t) => {
+    groups: s.rows.map((r) => {
+      const items = r.trials.map((t) => {
         const nowIds = t.assignees.map((a) => a.userId);
         const afterIds = isReplace ? [...selected] : [...nowIds, ...selected.filter((id) => !nowIds.includes(id))];
         const same =
           afterIds.length === nowIds.length && afterIds.every((id) => nowIds.includes(id));
-        if (!same) changed++;
         return {
           trial: t,
-          indicator: r.indicator,
           now: t.assignees.map((a) => assigneeName(a.userId, a.userName, technicians)).join(", "),
           after: afterIds
             .map((id) => {
@@ -120,9 +126,29 @@ const BulkAssignModal: React.FC<BulkAssignModalProps> = ({ open, scope, technici
             .join(", "),
           same,
         };
-      }),
-    ),
+      });
+      const changedCount = items.filter((p) => !p.same).length;
+      changed += changedCount;
+      return {
+        key: `${s.sampleId}:${r.indicator.id}`,
+        indicator: r.indicator,
+        parentName: r.parentName,
+        isSub: !!r.indicator.parentIndicatorId,
+        items,
+        changedCount,
+      };
+    }),
   }));
+
+  const toggleGroup = (key: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const allGroupKeys = preview.flatMap((s) => s.groups.map((g) => g.key));
+  const allCollapsed = allGroupKeys.length > 0 && allGroupKeys.every((k) => collapsed.has(k));
 
   const handleSave = async () => {
     if (activeTrials.length === 0) return;
@@ -326,41 +352,113 @@ const BulkAssignModal: React.FC<BulkAssignModalProps> = ({ open, scope, technici
 
       {/* 4. Xem trước */}
       <div style={{ ...box, marginBottom: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
           <Text style={sectionTitle}>4. Xem trước</Text>
           {activeTrials.length > 0 && (
-            <Text type="secondary">
-              Thay đổi {changed}/{activeTrials.length} mẫu thử
-            </Text>
+            <span style={{ display: "inline-flex", alignItems: "baseline", gap: 8 }}>
+              <Text type="secondary">
+                Thay đổi {changed}/{activeTrials.length} mẫu thử
+              </Text>
+              <Button
+                size="small"
+                type="link"
+                style={{ padding: 0 }}
+                onClick={() => setCollapsed(allCollapsed ? new Set() : new Set(allGroupKeys))}
+              >
+                {allCollapsed ? "Mở tất cả" : "Thu gọn tất cả"}
+              </Button>
+            </span>
           )}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "2fr 1.5fr 1.5fr", gap: 8, padding: "4px 8px", background: "#fafafa", fontWeight: 500 }}>
-          <span>Mẫu thử / Chỉ tiêu</span>
+          <span>Mẫu thử</span>
           <span>Hiện tại</span>
           <span>Sau khi lưu</span>
         </div>
-        {preview.map((g) => (
-          <div key={g.title}>
-            <div style={{ padding: "6px 8px 2px", color: "#8c8c8c", fontSize: 12 }}>{g.title}</div>
-            {g.items.map((p) => (
-              <div
-                key={p.trial.id}
-                style={{ display: "grid", gridTemplateColumns: "2fr 1.5fr 1.5fr", gap: 8, padding: "4px 8px", borderBottom: "1px solid #f5f5f5" }}
-              >
-                <span>
-                  <Text strong style={{ fontSize: 13 }}>
-                    {p.trial.code}
-                  </Text>{" "}
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    {p.indicator.indicatorName}
-                  </Text>
-                </span>
-                <span style={{ color: "#595959" }}>{p.now || "Chưa có người"}</span>
-                <span style={p.same ? { color: "#595959" } : { color: "#0958d9", fontWeight: 500 }}>
-                  {p.after || "Chưa có người"}
-                </span>
-              </div>
-            ))}
+        {preview.map((s) => (
+          <div key={s.sampleId}>
+            <div style={{ padding: "6px 8px 2px", color: "#8c8c8c", fontSize: 12 }}>{s.title}</div>
+            {s.groups.map((g) => {
+              const isOpen = !collapsed.has(g.key);
+              return (
+                <div key={g.key}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isOpen}
+                    onClick={() => toggleGroup(g.key)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        toggleGroup(g.key);
+                      }
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "5px 8px",
+                      paddingLeft: g.isSub ? 20 : 8,
+                      cursor: "pointer",
+                      background: "#f7f9fc",
+                      borderBottom: "1px solid #f0f0f0",
+                      userSelect: "none",
+                    }}
+                  >
+                    {isOpen ? (
+                      <CaretDownOutlined style={{ fontSize: 11, color: "#8c8c8c" }} />
+                    ) : (
+                      <CaretRightOutlined style={{ fontSize: 11, color: "#8c8c8c" }} />
+                    )}
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      {g.isSub && (
+                        <Tag color="blue" style={{ marginRight: 6, fontSize: 11, lineHeight: "16px", padding: "0 4px" }}>
+                          Chỉ tiêu phụ
+                        </Tag>
+                      )}
+                      {g.isSub && g.parentName && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {g.parentName} ›{" "}
+                        </Text>
+                      )}
+                      <Text strong style={{ fontSize: 13 }}>
+                        <IndicatorName name={g.indicator.indicatorName ?? ""} formattedName={g.indicator.indicatorFormattedName} />
+                      </Text>
+                      {g.indicator.methodName && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {" "}· {g.indicator.methodName}
+                        </Text>
+                      )}
+                    </span>
+                    <Text type="secondary" style={{ fontSize: 12, flexShrink: 0 }}>
+                      Thay đổi {g.changedCount}/{g.items.length} mẫu thử
+                    </Text>
+                  </div>
+                  {isOpen &&
+                    g.items.map((p) => (
+                      <div
+                        key={p.trial.id}
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "2fr 1.5fr 1.5fr",
+                          gap: 8,
+                          padding: "4px 8px",
+                          paddingLeft: g.isSub ? 40 : 28,
+                          borderBottom: "1px solid #f5f5f5",
+                        }}
+                      >
+                        <Text strong style={{ fontSize: 13 }}>
+                          {p.trial.code}
+                        </Text>
+                        <span style={{ color: "#595959" }}>{p.now || "Chưa có người"}</span>
+                        <span style={p.same ? { color: "#595959" } : { color: "#0958d9", fontWeight: 500 }}>
+                          {p.after || "Chưa có người"}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>

@@ -98,7 +98,10 @@ const TestingDetail: React.FC = () => {
   // Ưu tiên isMy: nếu task là của user hiện tại thì cho phép thao tác bất kể view mode
   // Disable tất cả khi phiếu yêu cầu đã bị hủy
   const canPerformActions =
-    !isTestRequestCancelled && !!detail?.isMy && (canInputResult || canEditResult || canSendResult);
+    !isTestRequestCancelled &&
+    !!detail?.isMy &&
+    !detail?.lacksCompetency && // TNV không có ủy quyền năng lực cho chỉ tiêu nào → chỉ xem
+    (canInputResult || canEditResult || canSendResult);
 
   // Column visibility state for indicator table
   const [indicatorVisibleColumns, setIndicatorVisibleColumns] = useState<string[]>(() => {
@@ -398,6 +401,7 @@ const TestingDetail: React.FC = () => {
       trialCount: Math.max(1, ...leafIndicators.map((ind) => ind.trials?.length ?? 0)),
       canUpload:
         canPerformActions &&
+        imagesSample.canUploadImages !== false &&
         !imagesSample.indicators.every((ind) => ind.testingStatus === IndicatorTestingStatus.Done),
     };
   }, [imagesSample, canPerformActions]);
@@ -444,7 +448,7 @@ const TestingDetail: React.FC = () => {
       const updatedRootCount = updated.filter((u) => rootIds.has(u.id)).length;
       if (updatedRootCount < rootIds.size) {
         message.warning(
-          `Đã cập nhật phương pháp cho ${updatedRootCount}/${rootIds.size} chỉ tiêu (bỏ qua chỉ tiêu không đủ điều kiện)`
+          `Đã cập nhật phương pháp cho ${updatedRootCount}/${rootIds.size} chỉ tiêu (bỏ qua chỉ tiêu không đủ điều kiện hoặc chưa được ủy quyền năng lực thử nghiệm với phương pháp này)`
         );
       } else {
         message.success(`Đã cập nhật phương pháp cho ${updatedRootCount} chỉ tiêu`);

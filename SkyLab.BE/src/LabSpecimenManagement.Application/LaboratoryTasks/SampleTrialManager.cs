@@ -543,8 +543,10 @@ public class SampleTrialManager : ITransientDependency
 
     /// <summary>
     /// Dựng DTO mẫu thử theo chỉ tiêu. canManage = QLKT / hỗ trợ của task (được duyệt / từ chối / sửa mọi mẫu thử).
+    /// editGate (màn Chi tiết thử nghiệm): dòng chỉ tiêu (LaboratoryTaskIndicatorId) TNV được sửa theo năng lực; null = không giới hạn.
     /// </summary>
-    public async Task<Dictionary<Guid, List<SampleTrialDto>>> BuildDtosAsync(SampleTrialContext ctx, bool canManage)
+    public async Task<Dictionary<Guid, List<SampleTrialDto>>> BuildDtosAsync(
+        SampleTrialContext ctx, bool canManage, Func<Guid, bool>? editGate = null)
     {
         var currentUserId = _currentUser.Id;
         var userIds = ctx.Assignees.Select(a => (Guid?)a.UserId)
@@ -567,7 +569,8 @@ public class SampleTrialManager : ITransientDependency
             {
                 var assignees = ctx.AssigneesOf(trial.Id);
                 var isMine = currentUserId.HasValue && assignees.Any(a => a.UserId == currentUserId.Value);
-                var canEdit = (isMine || canManage) && IsEditable(indicator, trial);
+                var canEdit = (isMine || canManage) && IsEditable(indicator, trial) &&
+                              (editGate == null || editGate(trial.LaboratoryTaskIndicatorId));
                 return new SampleTrialDto
                 {
                     Id = trial.Id,

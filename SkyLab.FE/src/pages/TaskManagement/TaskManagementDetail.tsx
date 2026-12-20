@@ -1418,6 +1418,11 @@ const TaskManagementDetail: React.FC = () => {
         rows: sample.indicators
           .map((indicator) => ({
             indicator,
+            parentName: indicator.parentIndicatorId
+              ? sample.indicators.find(
+                  (p) => !p.parentIndicatorId && p.indicatorId === indicator.parentIndicatorId,
+                )?.indicatorName
+              : undefined,
             trials: (indicator.trials ?? []).filter((t) => wanted.has(t.id)),
           }))
           .filter((row) => row.trials.length > 0),

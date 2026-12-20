@@ -3815,6 +3815,192 @@ namespace LabSpecimenManagement.Migrations
                     b.ToTable("AppReceipts", (string)null);
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.ReportVersions.ReportVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BranchName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<DateTime?>("DestroyedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("DestroyedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DestroyedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("IsLegacy")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("PendingDestructionAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("PrintNote")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("PrintedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("PrinterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PrinterName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("QualityManagementTaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TemplateNames")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<Guid>("TestRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("VicePresidentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("VicePresidentName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("QualityManagementTaskId");
+
+                    b.HasIndex("TestRequestId", "VersionNumber")
+                        .IsUnique();
+
+                    b.ToTable("AppReportVersions", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.ReportVersions.ReportVersionFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("IndicatorIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("LaboratoryName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid>("ReportVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SampleCodes")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("SampleIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StoredFileName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("TemplateName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("ReportVersionId");
+
+                    b.ToTable("AppReportVersionFiles", (string)null);
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.ReportVersions.ReportVersionLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp without time zone")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<string>("CreatorName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ReportVersionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId");
+
+                    b.HasIndex("ReportVersionId", "CreationTime");
+
+                    b.ToTable("AppReportVersionLogs", (string)null);
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.Reports.Report", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8673,6 +8859,15 @@ namespace LabSpecimenManagement.Migrations
                     b.Navigation("TestRequest");
                 });
 
+            modelBuilder.Entity("LabSpecimenManagement.ReportVersions.ReportVersionFile", b =>
+                {
+                    b.HasOne("LabSpecimenManagement.ReportVersions.ReportVersion", null)
+                        .WithMany("Files")
+                        .HasForeignKey("ReportVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LabSpecimenManagement.Reports.ReportTestResult", b =>
                 {
                     b.HasOne("LabSpecimenManagement.Reports.Report", "Report")
@@ -9093,6 +9288,11 @@ namespace LabSpecimenManagement.Migrations
             modelBuilder.Entity("LabSpecimenManagement.Receipts.Receipt", b =>
                 {
                     b.Navigation("PaymentHistories");
+                });
+
+            modelBuilder.Entity("LabSpecimenManagement.ReportVersions.ReportVersion", b =>
+                {
+                    b.Navigation("Files");
                 });
 
             modelBuilder.Entity("LabSpecimenManagement.SamplingTickets.SamplingTicket", b =>

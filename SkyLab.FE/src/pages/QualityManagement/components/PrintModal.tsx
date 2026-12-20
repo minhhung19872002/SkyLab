@@ -15,6 +15,7 @@ import {
   Col,
   Collapse,
   Card,
+  Tag,
 } from "antd";
 import {
   PrinterOutlined,
@@ -212,6 +213,8 @@ const PrintModal: React.FC<PrintModalProps> = ({
     [],
   );
   const [showResults, setShowResults] = useState(false);
+  // Mã phiên bản báo cáo vừa tạo (mỗi lần In kết quả = 1 phiên bản mới)
+  const [generatedVersionCode, setGeneratedVersionCode] = useState<string>();
   const [viewedFiles, setViewedFiles] = useState<Set<string>>(new Set());
   const [vicePresidents, setVicePresidents] = useState<UserLookupDto[]>([]);
   const [selectedVicePresidentId, setSelectedVicePresidentId] = useState<
@@ -628,7 +631,8 @@ const PrintModal: React.FC<PrintModalProps> = ({
         selectedVicePresidentId,
       );
 
-      message.success(`Đã tạo ${result.results.length} phiếu kết quả`);
+      message.success(`Đã tạo ${result.results.length} phiếu kết quả${result.versionCode ? ` — phiên bản ${result.versionCode}` : ""}`);
+      setGeneratedVersionCode(result.versionCode);
 
       // Store results and show results view
       setGeneratedResults(result.results);
@@ -809,6 +813,7 @@ const PrintModal: React.FC<PrintModalProps> = ({
           <span>
             <FileWordOutlined style={{ marginRight: 8, color: "#2b579a" }} />
             Kết quả đã tạo ({generatedResults.length} file)
+            {generatedVersionCode && <Tag color="blue" style={{ marginLeft: 8 }}>{generatedVersionCode}</Tag>}
           </span>
         }
         open={visible}

@@ -26,7 +26,7 @@ RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish .
 
 # Create directories for logs, uploaded images, and temp files
-RUN mkdir -p /app/Logs /app/wwwroot/images /app/wwwroot/temp && \
+RUN mkdir -p /app/Logs /app/wwwroot/images /app/wwwroot/temp /app/wwwroot/report-versions && \
     chown -R 1000:2000 /app/wwwroot /app/Logs
 
 # Set environment variables (will be overridden by docker-compose/deployment)

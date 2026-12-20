@@ -130,6 +130,7 @@ services:
       - uploaded_images:/app/wwwroot/images
       - backend_keys:/app/wwwroot/Keys # OpenIddict keys — losing them logs everyone out
       - backend_temp:/app/wwwroot/temp # docx files for WOPI/Collabora
+      - backend_report_versions:/app/wwwroot/report-versions # files of printed report versions, kept permanently for reprint
     depends_on:
       skylab-postgres: { condition: service_healthy }
       skylab-redis: { condition: service_healthy }
@@ -160,3 +161,4 @@ volumes:
   backend_keys:
   uploaded_images:
   backend_temp:
+  backend_report_versions:

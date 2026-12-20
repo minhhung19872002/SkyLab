@@ -284,7 +284,7 @@ const PrintMixedIndicatorModal: React.FC<PrintMixedIndicatorModalProps> = ({
           note || undefined,
           selectedVicePresidentId,
         );
-        message.success(`Đã tạo ${result.results.length} phiếu kết quả`);
+        message.success(`Đã tạo ${result.results.length} phiếu kết quả${result.versionCode ? ` — phiên bản ${result.versionCode}` : ""}`);
         setGeneratedResults(result.results);
         setShowResults(true);
       } else {
@@ -295,7 +295,7 @@ const PrintMixedIndicatorModal: React.FC<PrintMixedIndicatorModalProps> = ({
           selectedMixedTemplate || undefined,
           selectedVicePresidentId,
         );
-        message.success("Đã tạo phiếu kết quả");
+        message.success(`Đã tạo phiếu kết quả${result.versionCode ? ` — phiên bản ${result.versionCode}` : ""}`);
         window.open(`/document-editor?file=${encodeURIComponent(result.fileName)}`, "_blank");
         setSelectedIndicatorIds([]);
         setNote("");

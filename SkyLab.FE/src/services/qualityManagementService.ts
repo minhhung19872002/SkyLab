@@ -162,8 +162,8 @@ export const qualityManagementService = {
   },
 
   // Task Actions
-  printSingleResult: async (taskId: string, indicatorId: string, note?: string, templateName?: string, vicePresidentId?: string): Promise<{ fileName: string }> => {
-    const response = await api.post<{ fileName: string }>(`${BASE_URL}/${taskId}/print-single`, { indicatorId, note, templateName, vicePresidentId });
+  printSingleResult: async (taskId: string, indicatorId: string, note?: string, templateName?: string, vicePresidentId?: string): Promise<{ fileName: string; versionCode?: string }> => {
+    const response = await api.post<{ fileName: string; versionCode?: string }>(`${BASE_URL}/${taskId}/print-single`, { indicatorId, note, templateName, vicePresidentId });
     return response.data;
   },
 
@@ -175,8 +175,8 @@ export const qualityManagementService = {
     vicePresidentId?: string,
     selectedMasterNoteIds?: string[],
     freeTextNote?: string,
-  ): Promise<{ fileName: string }> => {
-    const response = await api.post<{ fileName: string }>(`${BASE_URL}/${taskId}/print-mixed`, {
+  ): Promise<{ fileName: string; versionCode?: string }> => {
+    const response = await api.post<{ fileName: string; versionCode?: string }>(`${BASE_URL}/${taskId}/print-mixed`, {
       indicatorIds, note, templateName, vicePresidentId, selectedMasterNoteIds, freeTextNote,
     });
     return response.data;
@@ -189,8 +189,8 @@ export const qualityManagementService = {
     templateNames: string[],
     note?: string,
     vicePresidentId?: string
-  ): Promise<{ results: Array<{ fileName: string; laboratoryId: string; laboratoryName: string; templateName: string }> }> => {
-    const response = await api.post<{ results: Array<{ fileName: string; laboratoryId: string; laboratoryName: string; templateName: string }> }>(
+  ): Promise<{ results: Array<{ fileName: string; laboratoryId: string; laboratoryName: string; templateName: string }>; versionCode?: string }> => {
+    const response = await api.post<{ results: Array<{ fileName: string; laboratoryId: string; laboratoryName: string; templateName: string }>; versionCode?: string }>(
       `${BASE_URL}/${taskId}/print-multi-single`,
       { indicatorIds, templateNames, note, vicePresidentId }
     );
@@ -205,8 +205,8 @@ export const qualityManagementService = {
     vicePresidentId?: string,
     selectedMasterNoteIds?: string[],
     freeTextNote?: string,
-  ): Promise<{ results: Array<{ fileName: string; sampleCode: string; templateName: string }> }> => {
-    const response = await api.post<{ results: Array<{ fileName: string; sampleCode: string; templateName: string }> }>(
+  ): Promise<{ results: Array<{ fileName: string; sampleCode: string; templateName: string }>; versionCode?: string }> => {
+    const response = await api.post<{ results: Array<{ fileName: string; sampleCode: string; templateName: string }>; versionCode?: string }>(
       `${BASE_URL}/${taskId}/print-mixed-per-sample`,
       { indicatorIds, note, templateName, vicePresidentId, selectedMasterNoteIds, freeTextNote }
     );

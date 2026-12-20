@@ -77,6 +77,8 @@ export interface PrintResultItem {
 // Print multi result output for batch print
 export interface PrintMultiResultOutput {
   results: PrintResultItem[];
+  /** Mã phiên bản báo cáo vừa tạo (vd "PYC001-V2") */
+  versionCode?: string;
 }
 
 // Preview test request form input - matches BE PreviewTestRequestFormInput
@@ -420,8 +422,8 @@ export const testRequestService = {
     indicatorId: string,
     note?: string,
     templateName?: string
-  ): Promise<{ fileName: string }> => {
-    const response = await api.post<{ fileName: string }>(`${BASE_URL}/${testRequestId}/print-single`, {
+  ): Promise<{ fileName: string; versionCode?: string }> => {
+    const response = await api.post<{ fileName: string; versionCode?: string }>(`${BASE_URL}/${testRequestId}/print-single`, {
       indicatorId,
       note,
       templateName
@@ -438,8 +440,8 @@ export const testRequestService = {
     note?: string,
     templateName?: string,
     vicePresidentId?: string
-  ): Promise<{ fileName: string }> => {
-    const response = await api.post<{ fileName: string }>(`${BASE_URL}/${testRequestId}/print-mixed`, {
+  ): Promise<{ fileName: string; versionCode?: string }> => {
+    const response = await api.post<{ fileName: string; versionCode?: string }>(`${BASE_URL}/${testRequestId}/print-mixed`, {
       indicatorIds,
       note,
       templateName,

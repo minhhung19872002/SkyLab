@@ -10,6 +10,7 @@ using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.MasterData.Snapshots;
 using LabSpecimenManagement.Notifications;
 using LabSpecimenManagement.PublishedReports;
+using LabSpecimenManagement.ReportVersions;
 using LabSpecimenManagement.ResultForms;
 using LabSpecimenManagement.TestRequests;
 using LabSpecimenManagement.Testing;
@@ -60,6 +61,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
     private SampleResultPrintGuard PrintGuard => LazyServiceProvider.LazyGetRequiredService<SampleResultPrintGuard>();
     private QualityTaskStatusUpdater TaskStatusUpdater => LazyServiceProvider.LazyGetRequiredService<QualityTaskStatusUpdater>();
+    private ReportVersionManager ReportVersions => LazyServiceProvider.LazyGetRequiredService<ReportVersionManager>();
 
     public QualityManagementAppService(
         IRepository<QualityManagementTask, Guid> taskRepository,
@@ -1109,6 +1111,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         }
 
         await PrintGuard.EnsureSamplesReadyToPrintAsync(new[] { indicatorId });
+        await ReportVersions.EnsureLegacyVersionAsync(task.TestRequestId);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(taskId, new List<Guid> { indicatorId });
@@ -1149,9 +1152,14 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         // Cập nhật task status dựa vào số chỉ tiêu đã in
         await UpdateTaskStatusAfterPrintAsync(task);
 
+        var version = await ReportVersions.CreateVersionAsync(task, ReportVersionSource.QualityManagement,
+            new[] { new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName } },
+            new[] { indicatorId }, note, vicePresidentId);
+
         return new PrintResultOutputDto
         {
-            FileName = result.FileName
+            FileName = result.FileName,
+            VersionCode = version.Code
         };
     }
 
@@ -1171,6 +1179,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         }
 
         await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
+        await ReportVersions.EnsureLegacyVersionAsync(task.TestRequestId);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(taskId, input.IndicatorIds);
@@ -1219,9 +1228,14 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         // Cập nhật task status dựa vào số chỉ tiêu đã in
         await UpdateTaskStatusAfterPrintAsync(task);
 
+        var version = await ReportVersions.CreateVersionAsync(task, ReportVersionSource.QualityManagement,
+            new[] { new GeneratedReportFile { FileName = result.FileName, TemplateName = input.TemplateName } },
+            input.IndicatorIds, input.Note, input.VicePresidentId);
+
         return new PrintResultOutputDto
         {
-            FileName = result.FileName
+            FileName = result.FileName,
+            VersionCode = version.Code
         };
     }
 
@@ -1239,6 +1253,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         }
 
         await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
+        await ReportVersions.EnsureLegacyVersionAsync(task.TestRequestId);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(taskId, input.IndicatorIds);
@@ -1289,6 +1304,15 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
         await UpdateTaskStatusAfterPrintAsync(task);
 
+        var version = await ReportVersions.CreateVersionAsync(task, ReportVersionSource.QualityManagement,
+            results.Select(r => new GeneratedReportFile
+            {
+                FileName = r.FileName,
+                TemplateName = input.TemplateName ?? "QLNN",
+                SampleCodeHint = r.SampleCode
+            }).ToList(),
+            input.IndicatorIds, input.Note, input.VicePresidentId);
+
         return new PrintMultiResultOutputDto
         {
             Results = results.Select(r => new PrintResultItemDto
@@ -1296,7 +1320,8 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 FileName = r.FileName,
                 SampleCode = r.SampleCode ?? "",
                 TemplateName = input.TemplateName ?? "QLNN"
-            }).ToList()
+            }).ToList(),
+            VersionCode = version.Code
         };
     }
 
@@ -1342,6 +1367,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         }
 
         await PrintGuard.EnsureSamplesReadyToPrintAsync(input.IndicatorIds);
+        await ReportVersions.EnsureLegacyVersionAsync(task.TestRequestId);
 
         // Build mapping: indicator -> (labId, labName, sampleId, sampleCode, sampleName)
         var indicatorMapping = new Dictionary<Guid, (Guid LabId, string LabName, Guid SampleId, string SampleCode, string SampleName)>();
@@ -1376,6 +1402,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
         // Generate PDFs for each (lab × sample × template) combination
         var results = new List<PrintResultItemDto>();
+        var versionFiles = new List<GeneratedReportFile>();
 
         foreach (var labSampleGroup in labSampleGroups)
         {
@@ -1419,6 +1446,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                     SampleName = sampleName,
                     TemplateName = templateName
                 });
+                versionFiles.Add(new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName, IndicatorIds = labSampleIndicatorIds });
 
                 // Tạo record PublishedReport (log lịch sử in)
                 var publishedReport = new PublishedReport(
@@ -1450,6 +1478,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
 
             results.Add(QT10PrintHelper.BuildCombinedPrintResultItem(result, templateName, indicatorMapping.Values
                 .Select(m => (m.LabId, m.LabName, m.SampleId, m.SampleName))));
+            versionFiles.Add(new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName, IndicatorIds = allIndicatorIds });
 
             await _publishedReportRepository.InsertAsync(new PublishedReport(
                 GuidGenerator.Create(),
@@ -1478,9 +1507,13 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
         // Cập nhật task status dựa vào số chỉ tiêu đã in
         await UpdateTaskStatusAfterPrintAsync(task);
 
+        var version = await ReportVersions.CreateVersionAsync(task, ReportVersionSource.QualityManagement,
+            versionFiles, input.IndicatorIds, input.Note, input.VicePresidentId);
+
         return new PrintMultiResultOutputDto
         {
-            Results = results
+            Results = results,
+            VersionCode = version.Code
         };
     }
 

@@ -320,3 +320,8 @@
 .quality-change-approval-modal .ant-table-tbody > tr:last-child > td:last-child {
   border-radius: 0 !important;
 }
+
+/* Tab Quản lý phiên bản báo cáo: dòng Chờ tiêu hủy nền đỏ nhạt */
+.report-version-row-pending > td {
+  background: #fff1f0 !important;
+}

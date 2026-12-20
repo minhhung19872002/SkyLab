@@ -16,6 +16,7 @@ using LabSpecimenManagement.MasterData.Snapshots;
 using LabSpecimenManagement.Notifications;
 using LabSpecimenManagement.PublishedReports;
 using LabSpecimenManagement.QualityManagement;
+using LabSpecimenManagement.ReportVersions;
 using LabSpecimenManagement.ResultForms;
 using LabSpecimenManagement.Testing;
 using Volo.Abp;
@@ -156,6 +157,7 @@ public partial class TestRequestAppService :
     /// <summary>Snapshot master data cho chứng từ (lazy, không đổi constructor)</summary>
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
     private SampleResultPrintGuard PrintGuard => LazyServiceProvider.LazyGetRequiredService<SampleResultPrintGuard>();
+    private ReportVersionManager ReportVersions => LazyServiceProvider.LazyGetRequiredService<ReportVersionManager>();
 
     /// <summary>Admin sửa tên chỉ tiêu trên phiếu (lazy, không đổi constructor)</summary>
     private IndicatorNameEditor IndicatorNames => LazyServiceProvider.LazyGetRequiredService<IndicatorNameEditor>();
@@ -4280,6 +4282,7 @@ public partial class TestRequestAppService :
 
         // Get quality task for this indicator
         var qualityTask = await _qualityTaskRepository.GetAsync(indicator.QualityManagementTaskId);
+        await ReportVersions.EnsureLegacyVersionAsync(qualityTask.TestRequestId);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(qualityTask.Id, new List<Guid> { indicatorId });
@@ -4312,9 +4315,14 @@ public partial class TestRequestAppService :
             await Repository.UpdateAsync(testRequest);
         }
 
+        var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,
+            new[] { new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName } },
+            new[] { indicatorId }, note, vicePresidentId);
+
         return new PrintResultOutputDto
         {
-            FileName = result.FileName
+            FileName = result.FileName,
+            VersionCode = version.Code
         };
     }
 
@@ -4342,6 +4350,7 @@ public partial class TestRequestAppService :
         // Get first indicator to find quality task
         var firstIndicator = indicatorsToPrint.First();
         var qualityTask = await _qualityTaskRepository.GetAsync(firstIndicator.QualityManagementTaskId);
+        await ReportVersions.EnsureLegacyVersionAsync(qualityTask.TestRequestId);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(qualityTask.Id, indicatorIds);
@@ -4378,9 +4387,14 @@ public partial class TestRequestAppService :
             await Repository.UpdateAsync(testRequest);
         }
 
+        var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,
+            new[] { new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName } },
+            indicatorIds, note, vicePresidentId);
+
         return new PrintResultOutputDto
         {
-            FileName = result.FileName
+            FileName = result.FileName,
+            VersionCode = version.Code
         };
     }
 
@@ -4404,6 +4418,7 @@ public partial class TestRequestAppService :
 
         var firstIndicator = indicatorsToPrint.First();
         var qualityTask = await _qualityTaskRepository.GetAsync(firstIndicator.QualityManagementTaskId);
+        await ReportVersions.EnsureLegacyVersionAsync(qualityTask.TestRequestId);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, indicatorLabMap) = await ResolvePrintDateByLabAsync(qualityTask.Id, input.IndicatorIds);
@@ -4437,6 +4452,15 @@ public partial class TestRequestAppService :
             await Repository.UpdateAsync(testRequest);
         }
 
+        var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,
+            results.Select(r => new GeneratedReportFile
+            {
+                FileName = r.FileName,
+                TemplateName = input.TemplateName ?? "QLNN",
+                SampleCodeHint = r.SampleCode
+            }).ToList(),
+            input.IndicatorIds, input.Note, input.VicePresidentId);
+
         return new PrintMultiResultOutputDto
         {
             Results = results.Select(r => new PrintResultItemDto
@@ -4444,7 +4468,8 @@ public partial class TestRequestAppService :
                 FileName = r.FileName,
                 SampleCode = r.SampleCode ?? "",
                 TemplateName = input.TemplateName ?? "QLNN"
-            }).ToList()
+            }).ToList(),
+            VersionCode = version.Code
         };
     }
 
@@ -4485,6 +4510,7 @@ public partial class TestRequestAppService :
         // Get first indicator to find quality task
         var firstIndicator = qualityIndicators.First();
         var qualityTask = await _qualityTaskRepository.GetAsync(firstIndicator.QualityManagementTaskId);
+        await ReportVersions.EnsureLegacyVersionAsync(qualityTask.TestRequestId);
 
         // Xác định ngày in theo Lab
         var (printDate, perLabDates, _) = await ResolvePrintDateByLabAsync(qualityTask.Id, input.IndicatorIds);
@@ -4547,6 +4573,7 @@ public partial class TestRequestAppService :
                 masterLabNames.GetValueOrDefault(labId)) ?? "");
 
         var results = new List<PrintResultItemDto>();
+        var versionFiles = new List<GeneratedReportFile>();
 
         // Generate ((lab-sample combinations) × templates) PDFs
         foreach (var templateName in input.TemplateNames)
@@ -4568,6 +4595,7 @@ public partial class TestRequestAppService :
                 results.Add(QT10PrintHelper.BuildCombinedPrintResultItem(combinedResult, templateName, combinedIndicators
                     .Select(qi => indicatorToLabSample[qi.Id])
                     .Select(m => (m.LabId, labDict.GetValueOrDefault(m.LabId, ""), m.SampleId, m.SampleName))));
+                versionFiles.Add(new GeneratedReportFile { FileName = combinedResult.FileName, TemplateName = templateName, IndicatorIds = combinedIndicators.Select(qi => qi.Id).ToList() });
                 continue;
             }
 
@@ -4635,6 +4663,7 @@ public partial class TestRequestAppService :
                     SampleName = sampleName,
                     TemplateName = templateName
                 });
+                versionFiles.Add(new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName, IndicatorIds = labSampleIndicators.Select(qi => qi.Id).ToList() });
             }
         }
 
@@ -4658,9 +4687,15 @@ public partial class TestRequestAppService :
             await Repository.UpdateAsync(testRequest);
         }
 
+        // Chỉ tiêu không map được lab/mẫu thì không có trong file nào → không tính vào phiên bản
+        var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,
+            versionFiles, versionFiles.SelectMany(f => f.IndicatorIds ?? Array.Empty<Guid>()).Distinct().ToList(),
+            input.Note, input.VicePresidentId);
+
         return new PrintMultiResultOutputDto
         {
-            Results = results
+            Results = results,
+            VersionCode = version.Code
         };
     }
 

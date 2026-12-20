@@ -12,6 +12,8 @@ import {
   Col,
   Alert,
   Tooltip,
+  Tabs,
+  Badge,
 } from "antd";
 
 import StatusTag from "../../components/common/StatusTag";
@@ -41,6 +43,8 @@ import { PATH_ROUTES } from "../../constants";
 import { authService } from "../../services/authService";
 import { ROLES } from "../../constants/roles";
 import { useActionPermission } from "../../hooks/useActionPermission";
+import { useReportVersions } from "./ReportVersions/useReportVersions";
+import ReportVersionView from "./ReportVersions/ReportVersionView";
 
 import "../../styles/ListCard.css";
 import "./QualityManagement.css";
@@ -84,6 +88,15 @@ const QualityManagementDetail: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Tab "Quản lý phiên bản báo cáo" — mỗi lần "In kết quả" tạo 1 phiên bản (chỉ task duyệt KQ)
+  const reportVersions = useReportVersions(id, task?.taskType === QualityTaskType.ResultApproval);
+  const reloadReportVersions = reportVersions.reload;
+  const handlePrintSuccess = useCallback(() => {
+    void loadData();
+    void reloadReportVersions();
+  }, [loadData, reloadReportVersions]);
+  const pendingDestructionCount = reportVersions.data?.pendingDestructionCount ?? 0;
 
   // Handlers
   const handleBack = () => {
@@ -347,8 +360,19 @@ const QualityManagementDetail: React.FC = () => {
             />
           )}
 
-        {/* Indicator Table (for ResultApproval tasks) */}
+        {/* Indicator Table + Phiên bản báo cáo (for ResultApproval tasks) */}
         {task.taskType === QualityTaskType.ResultApproval && (
+          <Tabs
+            defaultActiveKey="indicators"
+            onChange={(key) => {
+              // Phiên bản có thể vừa được in ở PYC / máy khác
+              if (key === "versions") void reloadReportVersions();
+            }}
+            items={[
+              {
+                key: "indicators",
+                label: "Danh sách chỉ tiêu",
+                children: (
           <Card
             size="small"
             className="quality-indicator-card"
@@ -374,6 +398,24 @@ const QualityManagementDetail: React.FC = () => {
           >
             <IndicatorTable indicators={displayIndicators} />
           </Card>
+                ),
+              },
+              {
+                key: "versions",
+                label: (
+                  <Space size={6}>
+                    <span>Quản lý phiên bản báo cáo</span>
+                    {pendingDestructionCount > 0 && (
+                      <Tooltip title={`${pendingDestructionCount} phiên bản chờ tiêu hủy`}>
+                        <Badge count={pendingDestructionCount} size="small" />
+                      </Tooltip>
+                    )}
+                  </Space>
+                ),
+                children: <ReportVersionView state={reportVersions} canManage={canPrintResult} />,
+              },
+            ]}
+          />
         )}
       </Card>
 
@@ -385,7 +427,7 @@ const QualityManagementDetail: React.FC = () => {
         indicators={printableIndicators}
         notPrintableSampleCodes={notPrintableSampleCodes}
         onCancel={() => setPrintModalVisible(false)}
-        onSuccess={loadData}
+        onSuccess={handlePrintSuccess}
       />
 
       {/* In KQ hỗn hợp */}
@@ -396,7 +438,7 @@ const QualityManagementDetail: React.FC = () => {
         indicators={printableIndicators}
         notPrintableSampleCodes={notPrintableSampleCodes}
         onCancel={() => setPrintMixedModalVisible(false)}
-        onSuccess={loadData}
+        onSuccess={handlePrintSuccess}
       />
     </div>
   );

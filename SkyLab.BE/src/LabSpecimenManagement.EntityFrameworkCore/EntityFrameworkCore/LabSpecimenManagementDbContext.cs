@@ -27,6 +27,7 @@ using LabSpecimenManagement.QualityManagement;
 using LabSpecimenManagement.Quotations;
 using LabSpecimenManagement.Receipts;
 using LabSpecimenManagement.PublishedReports;
+using LabSpecimenManagement.ReportVersions;
 using LabSpecimenManagement.TemporaryAccess;
 using LabSpecimenManagement.SupplementaryTasks;
 using LabSpecimenManagement.SamplingTickets;
@@ -133,6 +134,11 @@ public partial class LabSpecimenManagementDbContext :
 
     // Published Report Entities
     public DbSet<PublishedReport> PublishedReports { get; set; }
+
+    // Phiên bản báo cáo kết quả
+    public DbSet<ReportVersion> ReportVersions { get; set; }
+    public DbSet<ReportVersionFile> ReportVersionFiles { get; set; }
+    public DbSet<ReportVersionLog> ReportVersionLogs { get; set; }
 
     // Test Result Values (Master Data)
     public DbSet<TestResultValue> TestResultValues { get; set; }
@@ -1535,6 +1541,54 @@ public partial class LabSpecimenManagementDbContext :
                 .HasForeignKey(x => x.QualityManagementTaskId)
                 .IsRequired()
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ============ PHIÊN BẢN BÁO CÁO KẾT QUẢ ============
+
+        builder.Entity<ReportVersion>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "ReportVersions", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Code).IsRequired().HasMaxLength(ReportVersionConsts.MaxCodeLength);
+            b.Property(x => x.PrinterName).HasMaxLength(ReportVersionConsts.MaxNameLength);
+            b.Property(x => x.DestroyedByName).HasMaxLength(ReportVersionConsts.MaxNameLength);
+            b.Property(x => x.VicePresidentName).HasMaxLength(ReportVersionConsts.MaxNameLength);
+            b.Property(x => x.TemplateNames).HasMaxLength(ReportVersionConsts.MaxTemplateNamesLength);
+            b.Property(x => x.SnapshotJson).IsRequired();
+
+            // Số phiên bản unique theo phiếu → 2 lần in đồng thời không ra trùng V{n}
+            b.HasIndex(x => new { x.TestRequestId, x.VersionNumber }).IsUnique();
+            b.HasIndex(x => x.QualityManagementTaskId);
+
+            b.HasMany(x => x.Files)
+                .WithOne()
+                .HasForeignKey(x => x.ReportVersionId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<ReportVersionFile>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "ReportVersionFiles", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.StoredFileName).IsRequired().HasMaxLength(ReportVersionConsts.MaxFileNameLength);
+            b.Property(x => x.TemplateName).HasMaxLength(ReportVersionConsts.MaxNameLength);
+            b.Property(x => x.LaboratoryName).HasMaxLength(ReportVersionConsts.MaxNameLength);
+            b.Property(x => x.SampleCodes).HasMaxLength(ReportVersionConsts.MaxSampleCodesLength);
+            b.Property(x => x.SampleIds).IsRequired();
+            b.Property(x => x.IndicatorIds).IsRequired();
+        });
+
+        builder.Entity<ReportVersionLog>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "ReportVersionLogs", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.CreatorName).HasMaxLength(ReportVersionConsts.MaxNameLength);
+
+            b.HasIndex(x => new { x.ReportVersionId, x.CreationTime });
         });
 
         // ============ DỊCH VỤ KHÁC / TIÊU CHUẨN SO SÁNH CỦA PHIẾU ============

@@ -192,6 +192,9 @@ public class PrintResultOutputDto
     /// Generated PDF file name
     /// </summary>
     public string FileName { get; set; } = string.Empty;
+
+    /// <summary>Mã phiên bản báo cáo vừa tạo (vd PTN001-V2)</summary>
+    public string? VersionCode { get; set; }
 }
 
 /// <summary>
@@ -203,6 +206,9 @@ public class PrintMultiResultOutputDto
     /// List of generated PDF results
     /// </summary>
     public List<PrintResultItemDto> Results { get; set; } = new();
+
+    /// <summary>Mã phiên bản báo cáo vừa tạo (vd PTN001-V2); null khi in lại phiên bản cũ</summary>
+    public string? VersionCode { get; set; }
 }
 
 /// <summary>

@@ -37,6 +37,8 @@ const SamplingTicketFormPage: React.FC = () => {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [samplerList, setSamplerList] = useState<UserLookupDto[]>([]);
   const [samplersLoading, setSamplersLoading] = useState(false);
+  /** Đã tải xong danh sách người lấy mẫu (để phân biệt "rỗng thật" với lỗi tải / đang tải) */
+  const [samplersLoaded, setSamplersLoaded] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout>>();
   const lookupSeq = useRef(0);
   const previewSeq = useRef(0);
@@ -87,7 +89,7 @@ const SamplingTicketFormPage: React.FC = () => {
     [message]
   );
 
-  // Danh sách người lấy mẫu: toàn bộ nhân viên đang hoạt động của chi nhánh
+  // Danh sách người lấy mẫu: nhân viên đang hoạt động thuộc "Phòng nhận mẫu" của chi nhánh
   useEffect(() => {
     if (!allowed) return;
     let cancelled = false;
@@ -95,7 +97,9 @@ const SamplingTicketFormPage: React.FC = () => {
     samplingTicketService
       .getSamplers()
       .then((items) => {
-        if (!cancelled) setSamplerList(items);
+        if (cancelled) return;
+        setSamplerList(items);
+        setSamplersLoaded(true);
       })
       .catch((err) => {
         if (!cancelled) message.error(apiErrorMessage(err, "Không tải được danh sách người lấy mẫu"));
@@ -108,7 +112,7 @@ const SamplingTicketFormPage: React.FC = () => {
     };
   }, [allowed, message]);
 
-  // Người lấy mẫu hiện tại của phiếu có thể không còn trong danh sách (đã nghỉ / rời chi nhánh) → vẫn hiện tên
+  // Người lấy mẫu hiện tại của phiếu có thể không còn trong danh sách (chuyển khỏi Phòng nhận mẫu / nghỉ / rời chi nhánh) → vẫn hiện tên
   const samplers = useMemo(() => {
     if (!ticket?.samplerId || samplerList.some((u) => u.id === ticket.samplerId)) return samplerList;
     const current: UserLookupDto = {
@@ -220,6 +224,7 @@ const SamplingTicketFormPage: React.FC = () => {
       optionsLoading={optionsLoading}
       samplers={samplers}
       samplersLoading={samplersLoading}
+      noSamplerStaff={samplersLoaded && samplerList.length === 0}
       preview={preview}
       previewLoading={previewLoading}
       onSearchTestRequest={handleSearchTestRequest}

@@ -136,7 +136,7 @@ public class CreateUpdateSamplingTicketDto
     [Required]
     public Guid TestRequestId { get; set; }
 
-    /// <summary>Người lấy mẫu (nhân viên đang hoạt động của chi nhánh).</summary>
+    /// <summary>Người lấy mẫu (nhân viên đang hoạt động thuộc "Phòng nhận mẫu" của chi nhánh).</summary>
     [Required]
     public Guid? SamplerId { get; set; }
 

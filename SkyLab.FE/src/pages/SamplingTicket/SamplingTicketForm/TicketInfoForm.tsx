@@ -2,8 +2,9 @@ import React from "react";
 import { Col, DatePicker, Form, FormInstance, Row, Select, Spin, Typography } from "antd";
 import { SamplingTestRequestLookupDto } from "../../../types/samplingTicket";
 import { UserLookupDto } from "../../../services/userService";
+import { SAMPLER_DEPARTMENT_NAME } from "../shared/utils";
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 export interface TicketFormValues {
   testRequestId?: string;
@@ -17,6 +18,8 @@ export interface TicketInfoFormProps {
   optionsLoading: boolean;
   samplers: UserLookupDto[];
   samplersLoading: boolean;
+  /** Chi nhánh chưa có nhân viên nào thuộc "Phòng nhận mẫu" → dropdown rỗng, hiện cảnh báo */
+  noSamplerStaff: boolean;
   disabled?: boolean;
   onSearchTestRequest: (text: string) => void;
   onTestRequestChange: (id?: string) => void;
@@ -24,7 +27,7 @@ export interface TicketInfoFormProps {
 
 /**
  * "Thông tin phiếu": phiếu thử nghiệm (bắt buộc — số phiếu lấy mẫu chính là số phiếu thử nghiệm),
- * người lấy mẫu (bắt buộc, nhân viên của chi nhánh), ngày hẹn (không giới hạn)
+ * người lấy mẫu (bắt buộc, nhân viên thuộc "Phòng nhận mẫu" của chi nhánh), ngày hẹn (không giới hạn)
  */
 const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
   form,
@@ -32,6 +35,7 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
   optionsLoading,
   samplers,
   samplersLoading,
+  noSamplerStaff,
   disabled,
   onSearchTestRequest,
   onTestRequestChange,
@@ -67,6 +71,16 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
             name="samplerId"
             label="Người lấy mẫu"
             rules={[{ required: true, message: "Vui lòng chọn người lấy mẫu" }]}
+            extra={
+              noSamplerStaff ? (
+                <Text type="warning">
+                  Chi nhánh chưa có nhân viên thuộc “{SAMPLER_DEPARTMENT_NAME}”. Vào Quản lý nhân viên gán phòng ban
+                  “{SAMPLER_DEPARTMENT_NAME}” cho người lấy mẫu.
+                </Text>
+              ) : (
+                `Nhân viên thuộc “${SAMPLER_DEPARTMENT_NAME}” của chi nhánh.`
+              )
+            }
           >
             <Select
               showSearch
@@ -74,7 +88,15 @@ const TicketInfoForm: React.FC<TicketInfoFormProps> = ({
               placeholder="Chọn người lấy mẫu"
               optionFilterProp="search"
               loading={samplersLoading}
-              notFoundContent={samplersLoading ? <Spin size="small" /> : "Không có nhân viên phù hợp"}
+              notFoundContent={
+                samplersLoading ? (
+                  <Spin size="small" />
+                ) : noSamplerStaff ? (
+                  `Chưa có nhân viên thuộc “${SAMPLER_DEPARTMENT_NAME}”`
+                ) : (
+                  "Không có nhân viên phù hợp"
+                )
+              }
               options={samplers.map((u) => ({
                 value: u.id,
                 label: u.departmentName ? `${u.displayName} · ${u.departmentName}` : u.displayName,

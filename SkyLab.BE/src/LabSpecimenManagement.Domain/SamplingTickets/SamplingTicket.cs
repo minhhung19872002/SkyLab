@@ -36,7 +36,7 @@ public class SamplingTicket : FullAuditedAggregateRoot<Guid>, IMultiBranch
     public string? RejectedByName { get; set; }
     public string? RejectionReason { get; set; }
 
-    /// <summary>Người lấy mẫu: chọn khi tạo/sửa phiếu (nhân viên của chi nhánh). Người bấm xác nhận từng mẫu lưu ở item.TakenBy.</summary>
+    /// <summary>Người lấy mẫu: chọn khi tạo/sửa phiếu (nhân viên "Phòng nhận mẫu" của chi nhánh). Người bấm xác nhận từng mẫu lưu ở item.TakenBy.</summary>
     public Guid? SamplerId { get; set; }
     public string? SamplerName { get; set; }
 

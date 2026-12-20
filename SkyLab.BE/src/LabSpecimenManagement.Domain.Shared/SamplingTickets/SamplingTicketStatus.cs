@@ -51,4 +51,7 @@ public static class SamplingTicketConsts
     public const int MaxConditionLength = 1000;
     public const int MaxReasonLength = 2000;
     public const int MaxNoteLength = 2000;
+
+    /// <summary>"Người lấy mẫu" chỉ lấy nhân viên thuộc phòng ban có tên này (so không phân biệt hoa thường / khoảng trắng thừa).</summary>
+    public const string SamplerDepartmentName = "Phòng nhận mẫu";
 }

@@ -26,7 +26,7 @@ export interface StatusMeta {
 }
 
 /**
- * Trễ hạn đỏ, chưa lấy xanh dương, đã lấy xanh lá.
+ * Chưa lấy mẫu đỏ, trễ hạn cam, đã lấy xanh lá.
  * "Chờ duyệt" / "Từ chối" chỉ còn để hiển thị an toàn dữ liệu cũ (đã bỏ phê duyệt, migration chuyển hết sang Chưa lấy mẫu).
  */
 export const DISPLAY_STATUS_META: Record<SamplingTicketDisplayStatus, StatusMeta> = {
@@ -52,23 +52,23 @@ export const DISPLAY_STATUS_META: Record<SamplingTicketDisplayStatus, StatusMeta
   },
   [SamplingTicketDisplayStatus.NotSampled]: {
     label: "Chưa lấy mẫu",
-    background: "#e6f4ff",
-    border: "#91caff",
-    color: "#0958d9",
-    tagColor: "blue",
-    statColor: "#096DD9",
-    icon: "clipboard",
-    iconTone: "blue",
-  },
-  [SamplingTicketDisplayStatus.Overdue]: {
-    label: "Trễ hạn",
     background: "#fff1f0",
     border: "#ffa39e",
     color: "#cf1322",
     tagColor: "error",
     statColor: "#F5222D",
-    icon: "exclamation-triangle",
+    icon: "clipboard",
     iconTone: "red",
+  },
+  [SamplingTicketDisplayStatus.Overdue]: {
+    label: "Trễ hạn",
+    background: "#fff7e6",
+    border: "#ffd591",
+    color: "#d46b08",
+    tagColor: "orange",
+    statColor: "#FA8C16",
+    icon: "exclamation-triangle",
+    iconTone: "orange",
   },
   [SamplingTicketDisplayStatus.Sampled]: {
     label: "Đã lấy mẫu",
@@ -81,6 +81,9 @@ export const DISPLAY_STATUS_META: Record<SamplingTicketDisplayStatus, StatusMeta
     iconTone: "green",
   },
 };
+
+/** "Người lấy mẫu" chỉ lấy nhân viên thuộc phòng ban tên này (khớp BE: SamplingTicketConsts.SamplerDepartmentName) */
+export const SAMPLER_DEPARTMENT_NAME = "Phòng nhận mẫu";
 
 /** Thứ tự các thẻ thống kê / bộ lọc */
 export const STATUS_FILTERS: { key: string; label: string; status?: SamplingTicketDisplayStatus }[] = [

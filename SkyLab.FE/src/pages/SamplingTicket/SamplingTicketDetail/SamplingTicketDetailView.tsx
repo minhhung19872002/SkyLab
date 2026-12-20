@@ -82,7 +82,7 @@ const SamplingTicketDetailView: React.FC<SamplingTicketDetailViewProps> = ({
     <>
       {isOverdue && (
         <Alert
-          type="error"
+          type="warning"
           showIcon
           style={{ marginBottom: 16 }}
           message={`Phiếu đã quá ngày hẹn lấy mẫu ${ticket.overdueDays} ngày. Vẫn có thể xác nhận lấy mẫu, hệ thống ghi nhận thời gian thực tế.`}

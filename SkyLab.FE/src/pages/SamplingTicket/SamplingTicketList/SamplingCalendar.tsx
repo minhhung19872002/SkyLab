@@ -43,9 +43,9 @@ const MODE_OPTIONS = [
 
 const isLate = (s: SamplingTicketDisplayStatus) => s === SamplingTicketDisplayStatus.Overdue;
 
-/** Ô sự kiện: nền nhạt theo trạng thái, riêng trễ hạn nền đỏ đậm chữ trắng (theo mock) */
+/** Ô sự kiện: nền nhạt theo trạng thái, riêng trễ hạn nền cam đậm chữ trắng (theo mock) */
 const solidStyle = (s: SamplingTicketDisplayStatus): React.CSSProperties => {
-  if (isLate(s)) return { background: "#cf1322", borderColor: "#cf1322", color: "#fff" };
+  if (isLate(s)) return { background: "#d46b08", borderColor: "#d46b08", color: "#fff" };
   const m = DISPLAY_STATUS_META[s];
   return { background: m.background, borderColor: m.border, color: "rgba(0,0,0,.85)" };
 };
@@ -63,7 +63,7 @@ const badgeText = (e: SamplingTicketListItemDto) =>
 const StatusBadge: React.FC<{ e: SamplingTicketListItemDto }> = ({ e }) => {
   const m = DISPLAY_STATUS_META[e.displayStatus];
   const style: React.CSSProperties = isLate(e.displayStatus)
-    ? { background: "#cf1322", borderColor: "#cf1322", color: "#fff", fontWeight: 500 }
+    ? { background: "#d46b08", borderColor: "#d46b08", color: "#fff", fontWeight: 500 }
     : { background: m.background, borderColor: m.border, color: m.color };
   return (
     <span className="sampling-cal-badge" style={style}>

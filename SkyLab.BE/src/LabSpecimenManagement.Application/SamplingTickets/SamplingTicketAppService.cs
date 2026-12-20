@@ -602,7 +602,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             }
 
             if (x.DisplayStatus == SamplingTicketDisplayStatus.Overdue)
-                ws.Range(r, 1, r, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF1F0");
+                ws.Range(r, 1, r, headers.Length).Style.Fill.BackgroundColor = XLColor.FromHtml("#FFF7E6");
             r++;
         }
 
@@ -785,7 +785,8 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         => Truncate(DisplayCode(tr.ContractNumber, tr.RequestNumber), SamplingTicketConsts.MaxTicketNumberLength)!;
 
     /// <summary>
-    /// Toàn bộ nhân viên đang hoạt động của chi nhánh (không lọc theo khoa phòng).
+    /// Nhân viên đang hoạt động của chi nhánh có phòng ban (tại chi nhánh đó) tên "Phòng nhận mẫu".
+    /// Chi nhánh không có phòng này / phòng không có ai → danh sách rỗng (không fallback toàn bộ NV).
     /// </summary>
     private async Task<List<UserLookupDto>> LoadSamplersAsync(Guid? branchId)
     {
@@ -797,6 +798,14 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             departmentNames = (await AsyncExecuter.ToListAsync(deptQuery)).ToDictionary(d => d.Id, d => d.Name);
         }
 
+        var samplerDepartmentName = NormalizeDepartmentName(SamplingTicketConsts.SamplerDepartmentName);
+        var samplerDepartmentIds = departmentNames
+            .Where(d => NormalizeDepartmentName(d.Value) == samplerDepartmentName)
+            .Select(d => d.Key)
+            .ToHashSet();
+        if (samplerDepartmentIds.Count == 0)
+            return new List<UserLookupDto>();
+
         var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
         var profiles = await BranchProfiles.GetManyAsync(users, branchId);
 
@@ -805,6 +814,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
         {
             var profile = profiles[user.Id];
             if (!profile.IsMember) continue;
+            if (!profile.DepartmentId.HasValue || !samplerDepartmentIds.Contains(profile.DepartmentId.Value)) continue;
 
             result.Add(new UserLookupDto
             {
@@ -828,7 +838,7 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
 
     /// <summary>
     /// Kiểm tra người lấy mẫu được chọn. Khi sửa phiếu mà giữ nguyên người cũ thì cho qua
-    /// (kể cả khi người đó đã nghỉ / rời chi nhánh).
+    /// (kể cả khi người đó đã chuyển khỏi Phòng nhận mẫu / nghỉ / rời chi nhánh).
     /// </summary>
     private async Task<(Guid Id, string Name)> ResolveSamplerAsync(
         Guid? samplerId, Guid? branchId, Guid? currentSamplerId, string? currentSamplerName)
@@ -840,9 +850,16 @@ public class SamplingTicketAppService : LabSpecimenManagementAppService, ISampli
             return (samplerId.Value, currentSamplerName!);
 
         var sampler = (await LoadSamplersAsync(branchId)).FirstOrDefault(u => u.Id == samplerId.Value)
-            ?? throw new UserFriendlyException("Người lấy mẫu không thuộc chi nhánh (hoặc đã ngừng hoạt động).");
+            ?? throw new UserFriendlyException(
+                $"Người lấy mẫu phải là nhân viên đang hoạt động thuộc \"{SamplingTicketConsts.SamplerDepartmentName}\" của chi nhánh.");
         return (sampler.Id, Truncate(sampler.DisplayName, SamplingTicketConsts.MaxNameLength)!);
     }
+
+    /// <summary>Chuẩn hoá tên phòng để so: Unicode NFC (bộ gõ dựng sẵn / tổ hợp), gộp khoảng trắng, không phân biệt hoa thường.</summary>
+    private static string NormalizeDepartmentName(string? name)
+        => string.Join(' ', (name ?? string.Empty).Normalize(System.Text.NormalizationForm.FormC)
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            .ToLowerInvariant();
 
     private static string UserDisplayName(IdentityUser user)
         => !string.IsNullOrWhiteSpace(user.Name) ? $"{user.Surname} {user.Name}".Trim() : user.UserName;

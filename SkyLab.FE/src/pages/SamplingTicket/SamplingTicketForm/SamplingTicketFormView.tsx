@@ -27,6 +27,8 @@ export interface SamplingTicketFormViewProps {
   optionsLoading: boolean;
   samplers: UserLookupDto[];
   samplersLoading: boolean;
+  /** Chi nhánh chưa có nhân viên nào thuộc "Phòng nhận mẫu" */
+  noSamplerStaff: boolean;
   preview: SamplingTestRequestPreviewDto | null;
   previewLoading: boolean;
   onSearchTestRequest: (text: string) => void;
@@ -44,6 +46,7 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
   optionsLoading,
   samplers,
   samplersLoading,
+  noSamplerStaff,
   preview,
   previewLoading,
   onSearchTestRequest,
@@ -61,6 +64,7 @@ const SamplingTicketFormView: React.FC<SamplingTicketFormViewProps> = ({
         optionsLoading={optionsLoading}
         samplers={samplers}
         samplersLoading={samplersLoading}
+        noSamplerStaff={noSamplerStaff}
         onSearchTestRequest={onSearchTestRequest}
         onTestRequestChange={onTestRequestChange}
       />

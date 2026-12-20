@@ -27,7 +27,7 @@ const TicketInfoCard: React.FC<TicketInfoCardProps> = ({ ticket }) => {
         </div>
         <div className="detail-item">
           <Text type="secondary">Ngày hẹn lấy mẫu:</Text>
-          <Text strong type={overdue ? "danger" : undefined}>
+          <Text strong style={overdue ? { color: "#d46b08" } : undefined}>
             {fmtDate(ticket.appointmentDate)}
             {overdue && ticket.overdueDays > 0 && ` · quá hẹn ${ticket.overdueDays} ngày`}
           </Text>

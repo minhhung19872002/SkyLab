@@ -195,7 +195,7 @@ const SamplingTicketTable: React.FC<SamplingTicketTableProps> = ({
         <div>
           <div>{fmtDate(v)}</div>
           {isOverdue(row.displayStatus) && row.overdueDays > 0 && (
-            <Text style={{ color: "#cf1322", fontSize: 12, fontWeight: 500 }}>
+            <Text style={{ color: "#d46b08", fontSize: 12, fontWeight: 500 }}>
               Quá hẹn {row.overdueDays} ngày
             </Text>
           )}

@@ -21,7 +21,7 @@ const EntryBanners: React.FC<EntryBannersProps> = ({ ticket, canEdit }) => {
       )}
       {overdue && (
         <Alert
-          type="error"
+          type="warning"
           showIcon
           message="Phiếu đã quá ngày hẹn lấy mẫu. Vẫn nhập được, hệ thống ghi nhận thời gian lấy mẫu thực tế."
         />

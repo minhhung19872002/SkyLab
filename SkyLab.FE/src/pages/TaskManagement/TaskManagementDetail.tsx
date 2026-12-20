@@ -1621,6 +1621,13 @@ const TaskManagementDetail: React.FC = () => {
         subParentIndex.subsOf(root.id).forEach((s) => idsToUpdate.add(s.id));
       });
 
+      // Chỉ tiêu "Từ chối TN" bị khoá PP → không đổi (BE cũng bỏ qua)
+      allIndicators.forEach((i) => {
+        if (i.approvalStatus === IndicatorApprovalStatus.TestingRejected) {
+          idsToUpdate.delete(i.id);
+        }
+      });
+
       if (idsToUpdate.size === 0) return;
 
       setActionLoading(true);

@@ -1206,6 +1206,12 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             throw new Common.Exceptions.InvalidOperationException("Không thể cập nhật phương pháp cho chỉ tiêu đã bị hủy", "indicator");
         }
 
+        // Validate: Cannot update when indicator is TestingRejected
+        if (taskIndicator.ApprovalStatus == IndicatorApprovalStatus.TestingRejected)
+        {
+            throw new Common.Exceptions.InvalidOperationException("Không thể cập nhật phương pháp cho chỉ tiêu đã từ chối thử nghiệm", "indicator");
+        }
+
         // Validate method existence when provided
         if (methodId.HasValue)
         {
@@ -1265,6 +1271,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             var taskIndicator = await _laboratoryTaskIndicatorRepository.FindAsync(indicatorId);
             if (taskIndicator == null || taskIndicator.LaboratoryTaskId != task.Id) continue;
             if (taskIndicator.ApprovalStatus == IndicatorApprovalStatus.CustomerCancelled) continue;
+            if (taskIndicator.ApprovalStatus == IndicatorApprovalStatus.TestingRejected) continue;
 
             if (!keepSubContractMethod)
             {
@@ -1361,6 +1368,12 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         if (taskIndicator.ApprovalStatus == IndicatorApprovalStatus.CustomerCancelled)
         {
             throw new Common.Exceptions.InvalidOperationException("Không thể cập nhật đơn vị tính cho chỉ tiêu đã bị hủy", "indicator");
+        }
+
+        // Validate: Cannot update when indicator is TestingRejected
+        if (taskIndicator.ApprovalStatus == IndicatorApprovalStatus.TestingRejected)
+        {
+            throw new Common.Exceptions.InvalidOperationException("Không thể cập nhật đơn vị tính cho chỉ tiêu đã từ chối thử nghiệm", "indicator");
         }
 
         // Chỉ được chọn ĐVT trong danh mục ĐVT của chi nhánh; ĐVT đang có (snapshot) gửi lại thì giữ nguyên

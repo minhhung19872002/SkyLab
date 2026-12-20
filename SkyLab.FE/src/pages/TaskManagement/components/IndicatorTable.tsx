@@ -571,7 +571,8 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
           forceDisableAll ||
           record.approvalStatus === IndicatorApprovalStatus.Approved ||
           record.isSentToQuality ||
-          record.approvalStatus === IndicatorApprovalStatus.CustomerCancelled;
+          record.approvalStatus === IndicatorApprovalStatus.CustomerCancelled ||
+          record.approvalStatus === IndicatorApprovalStatus.TestingRejected;
 
         if (isMethodReadOnly) {
           return value || record.methodName || record.methodFormattedName ? (
@@ -632,12 +633,13 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
         // Hide for parent indicators that have sub-indicators
         if (record._isParentWithSubs) return null;
 
-        // Khóa sau khi duyệt/gửi QLCL, khi bị hủy hoặc forceDisable
+        // Khóa sau khi duyệt/gửi QLCL, khi bị hủy, từ chối TN hoặc forceDisable
         const canEditUnit =
           !forceDisableAll &&
           record.approvalStatus !== IndicatorApprovalStatus.Approved &&
           !record.isSentToQuality &&
           record.approvalStatus !== IndicatorApprovalStatus.CustomerCancelled &&
+          record.approvalStatus !== IndicatorApprovalStatus.TestingRejected &&
           onUnitChange;
 
         if (!canEditUnit) {

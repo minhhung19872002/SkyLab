@@ -272,7 +272,7 @@ const MasterDataModal: React.FC<MasterDataModalProps> = ({
                 </Form.Item>
               </Col>
             </Row>
-            <Form.Item name="technicalManagerIds" label="Quản lý kỹ thuật">
+            <Form.Item name="technicalManagerIds" label="Quản lý trực tiếp">
               {/* key theo open → mỗi lần mở modal xóa ô tìm kiếm cũ */}
               <TechnicalManagerPicker
                 key={open ? "open" : "closed"}

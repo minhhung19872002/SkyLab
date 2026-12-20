@@ -151,7 +151,7 @@ export const getColumns = (
     );
   } else if (activeCategory === "laboratories") {
     baseColumns.push({
-      title: "Quản lý kỹ thuật",
+      title: "Quản lý trực tiếp",
       dataIndex: "technicalManagerName",
       key: "technicalManagerName",
       width: 180,

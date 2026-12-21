@@ -37,6 +37,13 @@ import {
 } from "../../types/qualityManagement";
 import { TestRequestStatus } from "../../types/testRequest";
 import IndicatorTable from "./components/IndicatorTable";
+import {
+  countReportStatuses,
+  filterReportVisibleIndicators,
+  ReportStatus,
+  ReportStatusColors,
+  ReportStatusLabels,
+} from "./components/reportStatus";
 import PrintModal from "./components/PrintModal";
 import PrintMixedModal from "./components/PrintMixedModal";
 import { PATH_ROUTES } from "../../constants";
@@ -109,11 +116,14 @@ const QualityManagementDetail: React.FC = () => {
 
   // Computed
   const qualityIndicators = useMemo(() => task?.indicators || [], [task]);
+  // Chỉ hiện chỉ tiêu đã tới bước "Chờ duyệt KQ" (QLCV) trở đi — chưa có KQ / đang TN / huỷ → ẩn
   const displayIndicators = useMemo(
     () =>
-      task?.allIndicators && task.allIndicators.length > 0
-        ? task.allIndicators
-        : qualityIndicators,
+      filterReportVisibleIndicators(
+        task?.allIndicators && task.allIndicators.length > 0
+          ? task.allIndicators
+          : qualityIndicators,
+      ),
     [task, qualityIndicators],
   );
 
@@ -138,8 +148,13 @@ const QualityManagementDetail: React.FC = () => {
 
   // Đếm theo chỉ tiêu phụ: bỏ dòng cha có con (chỉ là dòng nhóm).
   // Ghép chỉ tiêu phụ ↔ dòng cha (cùng mẫu + chỉ tiêu + PP; nhiều dòng cha → ưu tiên cùng nền mẫu)
-  const { approvedCount, printedCount, notPrintedCount, rejectedCount } =
-    useMemo(() => {
+  const {
+    approvedCount,
+    printedCount,
+    notPrintedCount,
+    waitingApprovalCount,
+    rejectedCount,
+  } = useMemo(() => {
       const isCountable = (
         list: QualityManagementIndicatorDto[],
       ): QualityManagementIndicatorDto[] => {
@@ -149,14 +164,14 @@ const QualityManagementDetail: React.FC = () => {
         );
       };
       const activeQuality = isCountable(qualityIndicators);
-      const activeDisplay = isCountable(displayIndicators);
-      const printed = activeDisplay.filter((ind) => ind.isPrinted).length;
+      const reportCounts = countReportStatuses(displayIndicators);
       return {
         approvedCount: activeQuality.filter(
           (ind) => ind.approvalStatus === QualityIndicatorApprovalStatus.Approved,
         ).length,
-        printedCount: printed,
-        notPrintedCount: activeDisplay.length - printed,
+        printedCount: reportCounts.issuedCount,
+        notPrintedCount: reportCounts.notIssuedCount,
+        waitingApprovalCount: reportCounts.waitingApprovalCount,
         // Dữ liệu cũ: QLCL đã trả lại, QLKT chưa gửi lại
         rejectedCount: activeQuality.filter(
           (ind) => ind.approvalStatus === QualityIndicatorApprovalStatus.Rejected,
@@ -380,12 +395,20 @@ const QualityManagementDetail: React.FC = () => {
             title={
               <Space wrap size={[8, 4]}>
                 <span>Danh sách chỉ tiêu</span>
-                <StatusTag color="success">
-                  {printedCount} Đã phát hành
+                <StatusTag color={ReportStatusColors[ReportStatus.Issued]}>
+                  {printedCount} {ReportStatusLabels[ReportStatus.Issued]}
                 </StatusTag>
-                <StatusTag color="default">
-                  {notPrintedCount} Chưa phát hành
+                <StatusTag color={ReportStatusColors[ReportStatus.NotIssued]}>
+                  {notPrintedCount} {ReportStatusLabels[ReportStatus.NotIssued]}
                 </StatusTag>
+                {waitingApprovalCount > 0 && (
+                  <StatusTag
+                    color={ReportStatusColors[ReportStatus.WaitingApproval]}
+                  >
+                    {waitingApprovalCount}{" "}
+                    {ReportStatusLabels[ReportStatus.WaitingApproval]}
+                  </StatusTag>
+                )}
                 {rejectedCount > 0 && (
                   <Tooltip title="Dữ liệu cũ: chỉ tiêu đã bị trả lại, chờ QLKT duyệt và gửi lại kết quả">
                     <StatusTag color="error">

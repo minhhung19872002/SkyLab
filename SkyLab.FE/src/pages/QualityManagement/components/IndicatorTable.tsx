@@ -1,5 +1,5 @@
 ﻿import React from "react";
-import { Table, Tag, Space, Collapse, Typography, Card } from "antd";
+import { Table, Tag, Space, Collapse, Typography, Card, Empty } from "antd";
 import StatusTag from "../../../components/common/StatusTag";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -12,6 +12,12 @@ import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
 import { IndicatorName } from "../../../components/common";
 import { useColumnResize } from "../../../hooks";
 import { INDICATOR_TABLE_COLUMN_WIDTHS } from "./constants";
+import {
+  countReportStatuses,
+  getReportStatus,
+  ReportStatusColors,
+  ReportStatusLabels,
+} from "./reportStatus";
 import {
   buildSubParentIndex,
   orderOrphanSubsByGroup,
@@ -116,11 +122,15 @@ const processIndicatorsWithHierarchy = (
 };
 
 const IndicatorTable: React.FC<IndicatorTableProps> = ({ indicators }) => {
-  const getReportStatusTag = (isPrinted: boolean) => (
-    <StatusTag color={isPrinted ? "success" : "default"}>
-      {isPrinted ? "Đã phát hành" : "Chưa phát hành"}
-    </StatusTag>
-  );
+  const getReportStatusTag = (record: QualityManagementIndicatorDto) => {
+    const status = getReportStatus(record);
+    if (!status) return "-";
+    return (
+      <StatusTag color={ReportStatusColors[status]}>
+        {ReportStatusLabels[status]}
+      </StatusTag>
+    );
+  };
 
   const { tableComponents, withResize } = useColumnResize(
     INDICATOR_TABLE_COLUMN_WIDTHS,
@@ -336,12 +346,11 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({ indicators }) => {
       }),
       withResize("reportStatus", {
         title: "Trạng thái báo cáo",
-        dataIndex: "isPrinted",
         key: "reportStatus",
         width: 140,
-        render: (isPrinted: boolean, record) => {
+        render: (_, record) => {
           if (record._isParentWithChildren) return "-";
-          return getReportStatusTag(!!isPrinted);
+          return getReportStatusTag(record);
         },
       }),
     );
@@ -359,6 +368,15 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({ indicators }) => {
     }
     return classes.join(" ");
   };
+
+  if (indicators.length === 0) {
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="Chưa có chỉ tiêu nào chờ duyệt hoặc đã duyệt kết quả"
+      />
+    );
+  }
 
   return (
     <div className="quality-indicator-table-wrapper">
@@ -450,10 +468,8 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({ indicators }) => {
           const activeIndicators = processedIndicators.filter(
             (ind) => !ind._isParentWithChildren,
           );
-          const printedCount = activeIndicators.filter(
-            (ind) => ind.isPrinted,
-          ).length;
-          const notPrintedCount = activeIndicators.length - printedCount;
+          const { issuedCount, notIssuedCount, waitingApprovalCount } =
+            countReportStatuses(activeIndicators);
 
           // Build sample display name
           const sampleDisplayName = group.sampleName
@@ -471,11 +487,16 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({ indicators }) => {
                   )}
                   <Space size="small">
                     <Tag color="blue">{activeIndicators.length} chỉ tiêu</Tag>
-                    {printedCount > 0 && (
-                      <Tag color="success">{printedCount} đã phát hành</Tag>
+                    {issuedCount > 0 && (
+                      <Tag color="success">{issuedCount} đã phát hành</Tag>
                     )}
-                    {notPrintedCount > 0 && (
-                      <Tag>{notPrintedCount} chưa phát hành</Tag>
+                    {notIssuedCount > 0 && (
+                      <Tag>{notIssuedCount} chưa phát hành</Tag>
+                    )}
+                    {waitingApprovalCount > 0 && (
+                      <Tag color="warning">
+                        {waitingApprovalCount} chờ duyệt KQ
+                      </Tag>
                     )}
                   </Space>
                 </div>

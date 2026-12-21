@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +18,7 @@ namespace LabSpecimenManagement.SampleStorage;
 /// Service quản lý mẫu lưu kho.
 /// Trạng thái / vị trí / ngày lưu tính từ Lịch sử lưu mẫu khi đọc (bug #62), không ghi ngược vào mẫu.
 /// </summary>
+[Authorize]
 public class SampleStorageAppService : ApplicationService, ISampleStorageAppService
 {
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;

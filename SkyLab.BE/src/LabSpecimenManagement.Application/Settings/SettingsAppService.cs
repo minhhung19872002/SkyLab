@@ -9,6 +9,7 @@ using LabSpecimenManagement.Branches;
 using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.Notifications;
+using LabSpecimenManagement.Permissions;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Data;
@@ -180,6 +181,7 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
     }
 
     /// <summary>Chỉ sửa được cài đặt của chi nhánh đang chọn.</summary>
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task<SystemSettingsDto> UpdateSystemSettingsAsync(SystemSettingsDto input)
     {
         var branchId = GetCurrentSpecificBranchId()
@@ -229,6 +231,7 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
         };
     }
 
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task<EmailSettingsDto> UpdateEmailSettingsAsync(UpdateEmailSettingsDto input)
     {
         var smtpHost = RequireTrimmed(input.SmtpHost, "smtpHost", "Vui lòng nhập SMTP Server");
@@ -250,6 +253,7 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
         return await GetEmailSettingsAsync();
     }
 
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task TestEmailAsync(TestEmailDto input)
     {
         var smtpHost = await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Email.SmtpHost);
@@ -371,6 +375,7 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
         };
     }
 
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task<SecuritySettingsDto> UpdateSecuritySettingsAsync(SecuritySettingsDto input)
     {
         await _settingManager.SetGlobalAsync(LabSpecimenManagementSettings.Security.RequireStrongPassword, input.RequireStrongPassword.ToString().ToLower());

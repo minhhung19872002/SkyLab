@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,6 +12,7 @@ using Volo.Abp.Domain.Repositories;
 
 namespace LabSpecimenManagement.MasterData.Organizations;
 
+[Authorize]
 public class OrganizationAppService : CrudAppService<
     Organization,
     OrganizationDto,

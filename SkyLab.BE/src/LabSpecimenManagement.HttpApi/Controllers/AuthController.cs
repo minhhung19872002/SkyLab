@@ -69,36 +69,6 @@ public class AuthController : LabSpecimenManagementController
     }
 
     /// <summary>
-    /// Send password reset email
-    /// </summary>
-    [HttpPost("forgot-password")]
-    [AllowAnonymous]
-    public virtual async Task<bool> ForgotPasswordAsync([FromBody] ForgotPasswordDto input)
-    {
-        return await _authAppService.ForgotPasswordAsync(input);
-    }
-
-    /// <summary>
-    /// Reset password with token
-    /// </summary>
-    [HttpPost("reset-password")]
-    [AllowAnonymous]
-    public virtual async Task<bool> ResetPasswordAsync([FromBody] ResetPasswordDto input)
-    {
-        return await _authAppService.ResetPasswordAsync(input);
-    }
-
-    /// <summary>
-    /// Register new user
-    /// </summary>
-    [HttpPost("register")]
-    [AllowAnonymous]
-    public virtual async Task<RegisterResultDto> RegisterAsync([FromBody] RegisterDto input)
-    {
-        return await _authAppService.RegisterAsync(input);
-    }
-
-    /// <summary>
     /// Refresh access token
     /// </summary>
     [HttpPost("refresh-token")]

@@ -1,6 +1,8 @@
 using System;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.Settings;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LabSpecimenManagement.Controllers;
@@ -46,6 +48,7 @@ public class SettingsController : LabSpecimenManagementController
     }
 
     [HttpPut("system")]
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task<SystemSettingsDto> UpdateSystemSettingsAsync([FromBody] SystemSettingsDto input)
     {
         return await _settingsAppService.UpdateSystemSettingsAsync(input);
@@ -62,12 +65,14 @@ public class SettingsController : LabSpecimenManagementController
     }
 
     [HttpPut("email")]
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task<EmailSettingsDto> UpdateEmailSettingsAsync([FromBody] UpdateEmailSettingsDto input)
     {
         return await _settingsAppService.UpdateEmailSettingsAsync(input);
     }
 
     [HttpPost("email/test")]
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task TestEmailAsync([FromBody] TestEmailDto input)
     {
         await _settingsAppService.TestEmailAsync(input);
@@ -100,6 +105,7 @@ public class SettingsController : LabSpecimenManagementController
     }
 
     [HttpPut("security")]
+    [Authorize(LabSpecimenManagementPermissions.Settings.Edit)]
     public async Task<SecuritySettingsDto> UpdateSecuritySettingsAsync([FromBody] SecuritySettingsDto input)
     {
         return await _settingsAppService.UpdateSecuritySettingsAsync(input);

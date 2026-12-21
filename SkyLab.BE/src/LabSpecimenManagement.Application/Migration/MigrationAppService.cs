@@ -1,3 +1,5 @@
+using LabSpecimenManagement.Permissions;
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using LabSpecimenManagement.Common;
@@ -14,6 +16,7 @@ using Volo.Abp.Identity;
 
 namespace LabSpecimenManagement.DataMigration;
 
+[Authorize(LabSpecimenManagementPermissions.Migration.Default)]
 public partial class MigrationAppService : ApplicationService, IMigrationAppService
 {
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;

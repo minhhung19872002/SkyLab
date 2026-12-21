@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,6 +19,7 @@ namespace LabSpecimenManagement.Receipts;
 /// <summary>
 /// Application Service cho quản lý phiếu thu
 /// </summary>
+[Authorize]
 public class ReceiptAppService : LabSpecimenManagementAppService, IReceiptAppService
 {
     private readonly IRepository<Receipt, Guid> _receiptRepository;

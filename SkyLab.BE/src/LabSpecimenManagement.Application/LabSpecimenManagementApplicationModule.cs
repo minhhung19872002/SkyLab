@@ -1,6 +1,8 @@
 using LabSpecimenManagement.Sync;
 using LabSpecimenManagement.Sync.Handlers;
+using LabSpecimenManagement.Permissions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Volo.Abp.Account;
 using Volo.Abp.Authorization.Permissions;
 using System.Threading.Tasks;
@@ -45,8 +47,9 @@ public class LabSpecimenManagementApplicationModule : AbpModule
         context.Services.AddTransient<ISyncEntityHandler, EmployeeSyncHandler>();
         context.Services.AddTransient<ISyncEntityHandler, TestResultSyncHandler>();
 
-        // TODO: Remove this in production - Bypass all permission checks for development
-        context.Services.AddSingleton<IPermissionChecker, AlwaysAllowPermissionChecker>();
+        // Quyền nghiệp vụ vẫn cho qua ở BE (FE chặn theo quyền); nhóm quyền quản trị (phân quyền, tài khoản,
+        // chi nhánh, quyền tạm, cài đặt, audit log, ABP Identity...) kiểm tra thật — xem AdminPermissionChecker.
+        context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, AdminPermissionChecker>());
     }
 
     public override async Task OnApplicationInitializationAsync(ApplicationInitializationContext context)

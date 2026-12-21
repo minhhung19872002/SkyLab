@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using System.Net;
 using Microsoft.Extensions.Configuration;
@@ -360,6 +361,37 @@ public class LabSpecimenManagementHttpApiHostModule : AbpModule
         Configure<AbpAspNetCoreMvcOptions>(options =>
         {
             options.ConventionalControllers.Create(typeof(LabSpecimenManagementApplicationModule).Assembly);
+
+            // Gỡ API có sẵn của các module ABP mà FE không dùng — FE có API riêng (/api/v1/auth, /api/v1/employees,
+            // /api/v1/role-management, /api/v1/settings...). Để lại thì ai biết gọi API trực tiếp sẽ đi vòng qua
+            // kiểm tra nghiệp vụ của API riêng (tự sửa tài khoản / nhóm quyền / quyền, đặt lại mật khẩu...).
+            // Giữ: /api/abp/* (khung ABP), /connect/* (OpenIddict cấp token cho login), trang /Account/Login (Swagger đăng nhập).
+            options.ControllersToRemove.AddIfNotContains(new[]
+            {
+                // /api/account/register, send-password-reset-code, verify-password-reset-token, reset-password
+                typeof(Volo.Abp.Account.AccountController),
+                // /api/account/my-profile, my-profile/change-password
+                typeof(Volo.Abp.Account.ProfileController),
+                // /api/account/dynamic-claims/refresh (chỉ dùng cho mô hình tách auth server)
+                typeof(Volo.Abp.Account.DynamicClaimsController),
+                // /api/account/login, logout, check-password
+                typeof(Volo.Abp.Account.Web.Areas.Account.Controllers.AccountController),
+                // /api/identity/users, roles, users/lookup + integration
+                typeof(Volo.Abp.Identity.IdentityUserController),
+                typeof(Volo.Abp.Identity.IdentityRoleController),
+                typeof(Volo.Abp.Identity.IdentityUserLookupController),
+                typeof(Volo.Abp.Identity.Integration.IdentityUserIntegrationController),
+                // /api/permission-management/permissions + integration
+                typeof(Volo.Abp.PermissionManagement.PermissionsController),
+                typeof(Volo.Abp.PermissionManagement.Integration.PermissionIntegrationController),
+                // /api/multi-tenancy/tenants
+                typeof(Volo.Abp.TenantManagement.TenantController),
+                // /api/feature-management/features
+                typeof(Volo.Abp.FeatureManagement.FeaturesController),
+                // /api/setting-management/emailing, timezone
+                typeof(Volo.Abp.SettingManagement.EmailSettingsController),
+                typeof(Volo.Abp.SettingManagement.TimeZoneSettingsController),
+            });
         });
     }
 
@@ -456,6 +488,23 @@ public class LabSpecimenManagementHttpApiHostModule : AbpModule
         //     FileProvider = new PhysicalFileProvider(uploadsPath),
         //     RequestPath = "/uploads"
         // });
+
+        // Trang tài khoản có sẵn của ABP không dùng (FE có đăng nhập riêng; tài khoản do quản trị tạo,
+        // mật khẩu do quản trị đặt lại) → chặn. Giữ /Account/Login, /Account/Logout cho Swagger đăng nhập.
+        app.Use(async (ctx, next) =>
+        {
+            var path = ctx.Request.Path;
+            if (path.StartsWithSegments("/Account/Register", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWithSegments("/Account/ForgotPassword", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWithSegments("/Account/ResetPassword", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWithSegments("/Account/PasswordReset", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWithSegments("/Account/Manage", StringComparison.OrdinalIgnoreCase))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+            await next();
+        });
 
         // CORS must be before routing to handle preflight OPTIONS requests
         app.UseCors();

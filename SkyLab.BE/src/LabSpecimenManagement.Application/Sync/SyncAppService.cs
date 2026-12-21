@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,6 +14,7 @@ namespace LabSpecimenManagement.Sync;
 /// Service for handling offline data synchronization
 /// Implements "last write wins" conflict resolution strategy
 /// </summary>
+[Authorize]
 public partial class SyncAppService : LabSpecimenManagementAppService, ISyncAppService
 {
     private readonly ITestRequestAppService _testRequestAppService;

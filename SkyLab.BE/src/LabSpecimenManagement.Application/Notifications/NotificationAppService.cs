@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,6 +20,7 @@ using Volo.Abp.Users;
 
 namespace LabSpecimenManagement.Notifications;
 
+[Authorize]
 public class NotificationAppService : ApplicationService, INotificationAppService
 {
     private static readonly HashSet<NotificationType> KtvAssignmentTypes = new()

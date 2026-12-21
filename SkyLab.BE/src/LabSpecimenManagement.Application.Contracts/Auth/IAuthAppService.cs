@@ -34,21 +34,6 @@ public interface IAuthAppService : IApplicationService
     Task<bool> ChangePasswordAsync(ChangePasswordDto input);
 
     /// <summary>
-    /// Send password reset email
-    /// </summary>
-    Task<bool> ForgotPasswordAsync(ForgotPasswordDto input);
-
-    /// <summary>
-    /// Reset password with token
-    /// </summary>
-    Task<bool> ResetPasswordAsync(ResetPasswordDto input);
-
-    /// <summary>
-    /// Register new user (if allowed)
-    /// </summary>
-    Task<RegisterResultDto> RegisterAsync(RegisterDto input);
-
-    /// <summary>
     /// Refresh access token
     /// </summary>
     Task<LoginResultDto> RefreshTokenAsync(string refreshToken);

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -13,6 +14,7 @@ namespace LabSpecimenManagement.Files;
 /// Service xử lý upload/download files
 /// Lưu file vào thư mục wwwroot/uploads/samples/
 /// </summary>
+[Authorize]
 public class FileAppService : ApplicationService, IFileAppService
 {
     private readonly IWebHostEnvironment _webHostEnvironment;
@@ -93,6 +95,7 @@ public class FileAppService : ApplicationService, IFileAppService
     /// Lấy file theo FileId
     /// Tìm trong wwwroot/uploads/ (cả samples và testing-images)
     /// </summary>
+    [AllowAnonymous] // ảnh hiển thị qua <img src="/api/v1/files/{id}"> không kèm token
     public Task<(Stream? FileStream, string FileName, string ContentType)> GetFileAsync(string fileId)
     {
         if (string.IsNullOrWhiteSpace(fileId))

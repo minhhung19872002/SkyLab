@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,6 +26,7 @@ using Volo.Abp.Identity;
 
 namespace LabSpecimenManagement.Statistics;
 
+[Authorize]
 public class LabReportAppService : ApplicationService, ILabReportAppService
 {
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;

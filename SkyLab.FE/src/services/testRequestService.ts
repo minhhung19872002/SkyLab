@@ -99,6 +99,12 @@ export interface PreviewTestRequestSampleDto {
   sampleQuantity?: string;
   statusText?: string;
   notes?: string;
+  // Các mã truy xuất in ở cột "Thông tin mẫu" phiếu QT.06
+  orchardCode?: string | null;
+  packingHouseCode?: string | null;
+  truckPlateNumber?: string | null;
+  trailerNumber?: string | null;
+  containerNumber?: string | null;
   indicators: PreviewSampleIndicatorDto[];
 }
 

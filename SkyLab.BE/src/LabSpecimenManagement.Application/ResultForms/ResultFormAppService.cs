@@ -2751,6 +2751,11 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
                 SampleType = JoinDistinct(sample.Indicators.Select(i => i.SpecimenTypeId.HasValue
                     ? specimenTypeNameDict.GetValueOrDefault(i.SpecimenTypeId.Value)
                     : null)),
+                OrchardCode = sample.OrchardCode?.Trim() ?? "",
+                PackingHouseCode = sample.PackingHouseCode?.Trim() ?? "",
+                TruckPlateNumber = sample.TruckPlateNumber?.Trim() ?? "",
+                TrailerNumber = sample.TrailerNumber?.Trim() ?? "",
+                ContainerNumber = sample.ContainerNumber?.Trim() ?? "",
                 // Phiếu chưa lưu chưa có trạng thái huỷ / từ chối → cộng toàn bộ đơn giá
                 TotalPrice = sample.Indicators.Sum(i => i.UnitPrice),
                 IndicatorDetails = indicatorDetails
@@ -2950,6 +2955,11 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
                 SampleType = !string.IsNullOrWhiteSpace(specimenTypeNames[i])
                     ? specimenTypeNames[i]!
                     : JoinDistinct(sampleIndicatorList.Select(si => si.SpecimenTypeName)),
+                OrchardCode = sample.OrchardCode ?? "",
+                PackingHouseCode = sample.PackingHouseCode ?? "",
+                TruckPlateNumber = sample.TruckPlateNumber ?? "",
+                TrailerNumber = sample.TrailerNumber ?? "",
+                ContainerNumber = sample.ContainerNumber ?? "",
                 TotalPrice = sampleIndicatorList
                     .Where(si => !costExcludedIndicatorIds.Contains(si.Id))
                     .Sum(si => si.UnitPrice),
@@ -4130,6 +4140,12 @@ public partial class ResultFormAppService : ApplicationService, IResultFormAppSe
         public string SampleInfo { get; set; } = "";
         /// <summary>Loại mẫu (template QT.06-BM.02)</summary>
         public string SampleType { get; set; } = "";
+        // Các mã truy xuất in ở cột "Thông tin mẫu" (template QT.06-BM.02)
+        public string OrchardCode { get; set; } = "";
+        public string PackingHouseCode { get; set; } = "";
+        public string TruckPlateNumber { get; set; } = "";
+        public string TrailerNumber { get; set; } = "";
+        public string ContainerNumber { get; set; } = "";
         /// <summary>Tổng tiền chỉ tiêu của mẫu, đã loại chỉ tiêu KH huỷ / từ chối được KH xác nhận</summary>
         public decimal TotalPrice { get; set; }
         public List<IndicatorSubTableRow> IndicatorDetails { get; set; } = new();

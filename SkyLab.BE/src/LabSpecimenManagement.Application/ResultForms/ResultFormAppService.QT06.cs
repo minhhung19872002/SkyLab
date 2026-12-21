@@ -382,8 +382,14 @@ public partial class ResultFormAppService
             { "{{SampleCode}}", s.SampleCode },
             { "{{NameOfSample}}", s.SampleName },
             { "{{SampleType}}", s.SampleType },
-            // BA chốt: "Thông tin mẫu" = lượng mẫu
-            { "{{SampleInfo}}", s.Quantity }
+            // BA chốt 2026-12-21: "Thông tin mẫu" = 5 dòng chữ cố định trong template, điền mã sau dấu ":"
+            // (bỏ lượng mẫu). Template cũ còn {{SampleInfo}} thì xoá trắng.
+            { "{{OrchardCode}}", s.OrchardCode },
+            { "{{PackingHouseCode}}", s.PackingHouseCode },
+            { "{{TruckPlateNumber}}", s.TruckPlateNumber },
+            { "{{TrailerNumber}}", s.TrailerNumber },
+            { "{{ContainerNumber}}", s.ContainerNumber },
+            { "{{SampleInfo}}", "" }
         }));
     }
 

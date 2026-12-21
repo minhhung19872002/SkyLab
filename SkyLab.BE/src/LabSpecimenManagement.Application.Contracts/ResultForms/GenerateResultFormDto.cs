@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
+using LabSpecimenManagement.TestRequests;
 
 namespace LabSpecimenManagement.ResultForms;
 
@@ -458,6 +459,22 @@ public class PreviewTestRequestSampleDto
 
     [StringLength(1000)]
     public string? Notes { get; set; }
+
+    // Các mã truy xuất in ở cột "Thông tin mẫu" phiếu QT.06
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? OrchardCode { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? PackingHouseCode { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? TruckPlateNumber { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? TrailerNumber { get; set; }
+
+    [StringLength(TestRequestSampleConsts.ExtraCodeMaxLength)]
+    public string? ContainerNumber { get; set; }
 
     /// <summary>
     /// Indicator data for the sample (for preview only)

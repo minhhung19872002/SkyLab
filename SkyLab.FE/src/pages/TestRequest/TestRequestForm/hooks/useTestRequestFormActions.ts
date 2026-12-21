@@ -1482,6 +1482,8 @@ export const useTestRequestFormActions = ({
             sampleQuantity: sample.sampleQuantity || undefined,
             statusText: sample.statusText || undefined,
             notes: sample.notes || undefined,
+            // 5 mã in ở cột "Thông tin mẫu" (số mẫu lấy không in, BE bỏ qua)
+            ...pickSampleExtraInfo(sample),
             indicators: (sample.indicatorMethods || []).map((methodKey: IndicatorMethodKey) => {
               const { indicatorId, testMethodId, specimenTypeId } = parseIndicatorMethodKey(methodKey);
               const indicator = resolveIndicator(indicatorId);

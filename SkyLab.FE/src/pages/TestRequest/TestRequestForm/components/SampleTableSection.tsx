@@ -54,17 +54,20 @@ const { Text } = Typography;
 /** Số mẫu lấy: số nguyên ≥ 1, chặn trên = int.MaxValue phía BE */
 const MAX_TAKEN_SAMPLE_COUNT = 2147483647;
 
-/** Các mã của mẫu, thứ tự theo mock: 2 cột, Số container nằm nửa trái hàng cuối */
+/**
+ * Các mã của mẫu, lưới 2 cột ngay sau "Số mẫu lấy":
+ * [Số mẫu lấy | Mã vùng trồng] [Biển số xe | Mã đóng gói] [Số container | Số rơ-moóc]
+ */
 const SAMPLE_EXTRA_CODE_FIELDS: {
   field: "orchardCode" | "packingHouseCode" | "truckPlateNumber" | "trailerNumber" | "containerNumber";
   label: string;
   placeholder: string;
 }[] = [
   { field: "orchardCode", label: "Mã vùng trồng / Orchard Code", placeholder: "Nhập mã vùng trồng" },
-  { field: "packingHouseCode", label: "Mã đóng gói / Packing house Code", placeholder: "Nhập mã đóng gói" },
   { field: "truckPlateNumber", label: "Biển số xe / Truck plate number", placeholder: "VD: 63C-123.45" },
-  { field: "trailerNumber", label: "Số rơ-moóc / Trailer number", placeholder: "Nhập số rơ-moóc" },
+  { field: "packingHouseCode", label: "Mã đóng gói / Packing house Code", placeholder: "Nhập mã đóng gói" },
   { field: "containerNumber", label: "Số container / Container number", placeholder: "VD: MSKU1234567" },
+  { field: "trailerNumber", label: "Số rơ-moóc / Trailer number", placeholder: "Nhập số rơ-moóc" },
 ];
 
 /** Số dòng chỉ tiêu hiện sẵn trong vùng mở rộng, phần còn lại bấm "Xem thêm" */
@@ -510,13 +513,16 @@ const SampleRow = React.memo(function SampleRow({
                   style={{ width: "100%" }}
                 />
               </Form.Item>
-              <Form.Item label="Lượng mẫu">
-                <Input
-                  value={sample.sampleQuantity}
-                  onChange={(e) => updateSample(sample.key, "sampleQuantity", e.target.value)}
-                  placeholder="VD: 500 ml"
-                />
-              </Form.Item>
+              {SAMPLE_EXTRA_CODE_FIELDS.map(({ field, label, placeholder }) => (
+                <Form.Item key={field} label={label}>
+                  <Input
+                    value={sample[field] || ""}
+                    onChange={(e) => updateSample(sample.key, field, e.target.value)}
+                    placeholder={placeholder}
+                    maxLength={SAMPLE_EXTRA_CODE_MAX_LENGTH}
+                  />
+                </Form.Item>
+              ))}
               <Form.Item label="Tình trạng mẫu" className="s2">
                 <AutoComplete
                   value={sample.statusText || ""}
@@ -530,16 +536,6 @@ const SampleRow = React.memo(function SampleRow({
                   allowClear
                 />
               </Form.Item>
-              {SAMPLE_EXTRA_CODE_FIELDS.map(({ field, label, placeholder }) => (
-                <Form.Item key={field} label={label}>
-                  <Input
-                    value={sample[field] || ""}
-                    onChange={(e) => updateSample(sample.key, field, e.target.value)}
-                    placeholder={placeholder}
-                    maxLength={SAMPLE_EXTRA_CODE_MAX_LENGTH}
-                  />
-                </Form.Item>
-              ))}
               <Form.Item label="Ghi chú" className="s2">
                 <Input
                   value={sample.notes}

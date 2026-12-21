@@ -89,7 +89,15 @@ const actionItems = (actions: AuditLogActionDto[]) =>
   }));
 
 const AuditLogDetailModal: React.FC<AuditLogDetailModalProps> = ({ open, log, loading, onClose }) => (
-  <Modal title="Chi tiết lịch sử thay đổi" open={open} onCancel={onClose} footer={null} width={900}>
+  <Modal
+    title="Chi tiết lịch sử thay đổi"
+    open={open}
+    onCancel={onClose}
+    footer={null}
+    width={900}
+    // Nội dung dài (lỗi + thao tác + thay đổi dữ liệu) cuộn trong modal, không tràn màn hình
+    styles={{ body: { maxHeight: "calc(100vh - 160px)", overflowY: "auto" } }}
+  >
     {log && (
       <>
         <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }} style={{ marginBottom: 16 }}>

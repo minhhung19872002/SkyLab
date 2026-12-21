@@ -64,12 +64,7 @@ public class ApiExceptionFilter : IAsyncExceptionFilter
                 statusCode, request.Method, request.Path, errorsFlat);
         }
 
-        // Lưu exception vào ABP audit log để tra cứu sau
-        var auditLogScope = _auditingManager.Current;
-        if (auditLogScope?.Log != null)
-        {
-            auditLogScope.Log.Exceptions.Add(exception);
-        }
+        RecordInAuditLog(exception, statusCode, errors);
 
         context.Result = new ObjectResult(response)
         {
@@ -237,6 +232,54 @@ public class ApiExceptionFilter : IAsyncExceptionFilter
 
         return (statusCode, errors);
     }
+
+    /// <summary>
+    /// Ghi lỗi vào ABP audit log để tra cứu ở màn Audit log.
+    /// - Mã trạng thái: ghi đúng mã đã trả cho client. Nếu để trống, ABP tự đoán theo exception
+    ///   và mọi exception tự định nghĩa (ValidationException...) đều thành 500.
+    /// - Lỗi 4xx: lưu message nghiệp vụ dạng UserFriendlyException. Exception gốc không phải
+    ///   exception "user friendly" của ABP nên ABP giấu message thành "An internal error occurred...".
+    /// - Lỗi 5xx: giữ exception gốc để tra stack trace.
+    /// - Interceptor auditing của ABP đã thêm chính exception này → bỏ trước khi thêm để không ghi trùng.
+    /// </summary>
+    private void RecordInAuditLog(Exception exception, int statusCode, Dictionary<string, List<string>> errors)
+    {
+        var log = _auditingManager.Current?.Log;
+        if (log == null)
+        {
+            return;
+        }
+
+        log.HttpStatusCode = statusCode;
+        log.Exceptions.RemoveAll(e => ReferenceEquals(e, exception));
+
+        if (statusCode >= 500)
+        {
+            // Audit log chỉ admin xem → ghi loại + message + stack trace (cắt bớt) để tra nguyên nhân.
+            // Response trả về client vẫn giấu chi tiết như cũ.
+            var root = exception.GetBaseException();
+            var message = root == exception
+                ? $"{exception.GetType().Name}: {exception.Message}"
+                : $"{exception.GetType().Name}: {exception.Message} → {root.GetType().Name}: {root.Message}";
+            log.Exceptions.Add(new UserFriendlyException(
+                message,
+                code: exception.GetType().FullName,
+                details: Truncate(exception.ToString(), AuditExceptionDetailsMaxLength),
+                innerException: exception));
+            return;
+        }
+
+        var messages = errors.SelectMany(e => e.Value).Where(m => !string.IsNullOrWhiteSpace(m)).ToList();
+        log.Exceptions.Add(new UserFriendlyException(
+            messages.Count > 0 ? string.Join("; ", messages) : exception.Message,
+            code: errors.Count > 0 ? string.Join(",", errors.Keys) : null,
+            innerException: exception));
+    }
+
+    private const int AuditExceptionDetailsMaxLength = 4000;
+
+    private static string Truncate(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..maxLength] + "…";
 
     private static void AddError(Dictionary<string, List<string>> errors, string key, string message)
     {

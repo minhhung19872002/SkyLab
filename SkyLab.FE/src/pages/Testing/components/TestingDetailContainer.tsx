@@ -70,6 +70,9 @@ export interface TestingDetailContainerProps {
   onIndicatorFilterChange: (values: string[]) => void;
   onStatusFilterChange: (value: TrialStatusFilter) => void;
   onClearFilters: () => void;
+  /** Tất cả mẫu đang hiển thị đều đang mở */
+  allSamplesExpanded: boolean;
+  onToggleExpandAll: () => void;
 
   // Chọn + thao tác mẫu thử
   getSelectedTrialIds: (sampleId: string) => string[];
@@ -146,6 +149,8 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
   onIndicatorFilterChange,
   onStatusFilterChange,
   onClearFilters,
+  allSamplesExpanded,
+  onToggleExpandAll,
   getSelectedTrialIds,
   reopenedTrialIds,
   selectableTrialCount,
@@ -287,6 +292,9 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
             shownIndicatorCount={shownIndicatorCount}
             totalIndicatorCount={totalIndicatorCount}
             onClearFilters={onClearFilters}
+            allExpanded={allSamplesExpanded}
+            canToggleExpand={filteredSamples.length > 0}
+            onToggleExpandAll={onToggleExpandAll}
           />
           {canPerformActions && (
             <TrialBulkBar

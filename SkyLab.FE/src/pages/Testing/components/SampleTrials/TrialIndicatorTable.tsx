@@ -303,8 +303,11 @@ const TrialIndicatorTable: React.FC<TrialIndicatorTableProps> = ({
       dataIndex: "testingStatus",
       key: "testingStatus",
       width: 150,
-      render: (status: IndicatorTestingStatus) =>
-        isTestRequestCancelled ? (
+      // Chỉ tiêu cha (có chỉ tiêu phụ) không hiện trạng thái — trạng thái nằm ở từng con
+      render: (status: IndicatorTestingStatus, row) =>
+        row._isParentWithChildren ? (
+          dash
+        ) : isTestRequestCancelled ? (
           <StatusTag color="error">Hủy bỏ</StatusTag>
         ) : (
           <StatusTag color={IndicatorTestingStatusColors[status]} icon={STATUS_ICONS[status]}>

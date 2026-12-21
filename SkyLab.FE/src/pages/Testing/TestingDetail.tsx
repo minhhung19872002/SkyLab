@@ -464,6 +464,22 @@ const TestingDetail: React.FC = () => {
     }
   }, [id, methodSelectForm, methodTargets, reloadData, clearSelection]);
 
+  // Thu gọn / mở rộng tất cả mẫu đang hiển thị (theo bộ lọc)
+  const allSamplesExpanded = useMemo(() => {
+    const open = new Set(activeKeys);
+    return trials.filteredSamples.length > 0 && trials.filteredSamples.every((s) => open.has(s.sampleId));
+  }, [activeKeys, trials.filteredSamples]);
+  const handleToggleExpandAll = useCallback(() => {
+    const shownIds = trials.filteredSamples.map((s) => s.sampleId);
+    startTransition(() =>
+      setActiveKeys((prev) =>
+        allSamplesExpanded
+          ? prev.filter((k) => !shownIds.includes(k))
+          : Array.from(new Set([...prev, ...shownIds])),
+      ),
+    );
+  }, [trials.filteredSamples, allSamplesExpanded]);
+
   const handleBack = useCallback(() => navigate("/testing"), [navigate]);
   const handleCloseHistoryModal = useCallback(() =>
     setHistoryModal({ visible: false, indicatorId: "", indicatorName: "" }), []);
@@ -497,6 +513,8 @@ const TestingDetail: React.FC = () => {
       onIndicatorFilterChange={trials.handleIndicatorFilterChange}
       onStatusFilterChange={trials.handleStatusFilterChange}
       onClearFilters={trials.handleClearFilters}
+      allSamplesExpanded={allSamplesExpanded}
+      onToggleExpandAll={handleToggleExpandAll}
       // chọn + thao tác mẫu thử
       getSelectedTrialIds={trials.getSelectedTrialIds}
       reopenedTrialIds={trials.reopenedTrialIds}

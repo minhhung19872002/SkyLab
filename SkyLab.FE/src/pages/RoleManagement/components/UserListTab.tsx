@@ -38,7 +38,8 @@ const UserListTab: React.FC<UserListTabProps> = ({
   const [addUserModalOpen, setAddUserModalOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
 
-  const canEdit = !readOnly && authService.hasPermission(PERMISSIONS.RoleManagement.Edit);
+  // Khớp quyền BE kiểm tra khi thêm/bỏ người dùng khỏi nhóm.
+  const canEdit = !readOnly && authService.hasPermission(PERMISSIONS.RoleManagement.ManageUsers);
 
   const columns: ColumnsType<RoleUserDto> = [
     {

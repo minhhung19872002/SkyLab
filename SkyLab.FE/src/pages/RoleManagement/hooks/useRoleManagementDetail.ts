@@ -5,6 +5,7 @@ import roleManagementService, {
   RoleUserDto,
   PermissionGroupDto,
 } from '../../../services/roleManagementService';
+import { getApiErrorMessage } from '../../../utils/errorHandler';
 
 export interface UsersLocalParams {
   filter: string;
@@ -155,8 +156,7 @@ export const useRoleManagementDetail = (roleId: string): UseRoleManagementDetail
       return true;
     } catch (error: unknown) {
       console.error('Error adding user to role:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Không thể thêm người dùng';
-      message.error(errorMessage);
+      message.error(getApiErrorMessage(error, 'Không thể thêm người dùng'));
       return false;
     }
   }, [roleId, fetchUsers, fetchRoleDetail]);
@@ -171,8 +171,7 @@ export const useRoleManagementDetail = (roleId: string): UseRoleManagementDetail
       return true;
     } catch (error: unknown) {
       console.error('Error removing user from role:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Không thể xóa người dùng';
-      message.error(errorMessage);
+      message.error(getApiErrorMessage(error, 'Không thể xóa người dùng'));
       return false;
     }
   }, [roleId, fetchUsers, fetchRoleDetail]);

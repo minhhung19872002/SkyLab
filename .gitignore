@@ -16,6 +16,3 @@ Thumbs.db
 
 # BlueStar VM secrets (deploy/bluestar/.env lives only on the VM)
 deploy/bluestar/.env
-
-docs
-dev-dist

@@ -47,9 +47,10 @@ import { confirmClearCache } from "../../components/common/ClearCacheButton";
 import NonNegativeIntegerFormInput from "../../components/common/NonNegativeIntegerFormInput";
 import { nonNegativeIntegerRules } from "../../components/common/nonNegativeInteger";
 import {
-  MIN_REMINDER_INTERVAL_HOURS,
-  normalizeReminderIntervalHours,
-  setReminderIntervalHours,
+  DEFAULT_REMINDER_INTERVAL_MINUTES,
+  MIN_REMINDER_INTERVAL_MINUTES,
+  normalizeReminderIntervalMinutes,
+  setReminderIntervalMinutes,
 } from "../../hooks/reminderInterval";
 import "./SettingsPage.css";
 
@@ -240,7 +241,7 @@ const SettingsPage: React.FC = () => {
       ncrAlert: settings.ncrAlert,
       weeklyReport: settings.weeklyReport,
       monthlyReport: settings.monthlyReport,
-      reminderIntervalHours: normalizeReminderIntervalHours(settings.reminderIntervalHours),
+      reminderIntervalMinutes: normalizeReminderIntervalMinutes(settings.reminderIntervalMinutes),
     });
   };
 
@@ -388,7 +389,7 @@ const SettingsPage: React.FC = () => {
         values as NotificationSettingsDto
       );
       // Popup nhắc việc lên lịch lại ngay theo tần suất mới
-      setReminderIntervalHours(saved?.reminderIntervalHours ?? values.reminderIntervalHours);
+      setReminderIntervalMinutes(saved?.reminderIntervalMinutes ?? values.reminderIntervalMinutes);
       message.success("Đã cập nhật cài đặt thông báo");
     } catch (error: any) {
       if (error.errorFields) return;
@@ -758,12 +759,13 @@ const SettingsPage: React.FC = () => {
                   <div>
                     <div className="settings-item-label">Tần suất hiển thị thông báo</div>
                     <div className="settings-item-subtitle">
-                      Cứ sau số giờ này, popup công việc cần làm sẽ hiện giữa màn hình (tính từ lúc bạn đóng popup)
+                      Cứ sau số phút này, popup công việc cần làm sẽ hiện giữa màn hình (tính từ lúc bạn đóng popup).
+                      Mặc định {DEFAULT_REMINDER_INTERVAL_MINUTES} phút.
                     </div>
                   </div>
                 </div>
                 <Form.Item
-                  name="reminderIntervalHours"
+                  name="reminderIntervalMinutes"
                   validateFirst
                   style={{ marginBottom: 0, width: 160 }}
                   rules={[
@@ -771,15 +773,15 @@ const SettingsPage: React.FC = () => {
                     ...nonNegativeIntegerRules("Tần suất hiển thị thông báo"),
                     {
                       validator: (_, value) =>
-                        typeof value === "number" && value < MIN_REMINDER_INTERVAL_HOURS
+                        typeof value === "number" && value < MIN_REMINDER_INTERVAL_MINUTES
                           ? Promise.reject(
-                              new Error(`Tần suất hiển thị thông báo phải từ ${MIN_REMINDER_INTERVAL_HOURS} giờ trở lên`)
+                              new Error(`Tần suất hiển thị thông báo phải từ ${MIN_REMINDER_INTERVAL_MINUTES} phút trở lên`)
                             )
                           : Promise.resolve(),
                     },
                   ]}
                 >
-                  <NonNegativeIntegerFormInput suffix="giờ" placeholder="Nhập số giờ" />
+                  <NonNegativeIntegerFormInput suffix="phút" placeholder="Nhập số phút" />
                 </Form.Item>
               </div>
               <Divider style={{ margin: 0 }} />

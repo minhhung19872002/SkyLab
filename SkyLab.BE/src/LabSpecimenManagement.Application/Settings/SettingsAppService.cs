@@ -323,17 +323,17 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
             NCRAlert = await GetBoolAsync(LabSpecimenManagementSettings.Notification.NCRAlert),
             WeeklyReport = await GetBoolAsync(LabSpecimenManagementSettings.Notification.WeeklyReport),
             MonthlyReport = await GetBoolAsync(LabSpecimenManagementSettings.Notification.MonthlyReport),
-            ReminderIntervalHours = ParseReminderIntervalHours(
-                await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalHours))
+            ReminderIntervalMinutes = ParseReminderIntervalMinutes(
+                await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalMinutes))
         };
     }
 
     public async Task<NotificationSettingsDto> UpdateNotificationSettingsAsync(NotificationSettingsDto input)
     {
-        if (input.ReminderIntervalHours < NotificationSettingsConsts.MinReminderIntervalHours)
+        if (input.ReminderIntervalMinutes < NotificationSettingsConsts.MinReminderIntervalMinutes)
         {
-            throw new ValidationException("reminderIntervalHours",
-                $"Tần suất hiển thị thông báo phải là số nguyên từ {NotificationSettingsConsts.MinReminderIntervalHours} giờ trở lên");
+            throw new ValidationException("reminderIntervalMinutes",
+                $"Tần suất hiển thị thông báo phải là số nguyên từ {NotificationSettingsConsts.MinReminderIntervalMinutes} phút trở lên");
         }
 
         async Task SetAsync(string name, string value) =>
@@ -347,16 +347,16 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
         await SetBoolAsync(LabSpecimenManagementSettings.Notification.NCRAlert, input.NCRAlert);
         await SetBoolAsync(LabSpecimenManagementSettings.Notification.WeeklyReport, input.WeeklyReport);
         await SetBoolAsync(LabSpecimenManagementSettings.Notification.MonthlyReport, input.MonthlyReport);
-        await SetAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalHours, input.ReminderIntervalHours.ToString(CultureInfo.InvariantCulture));
+        await SetAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalMinutes, input.ReminderIntervalMinutes.ToString(CultureInfo.InvariantCulture));
 
         return await GetNotificationSettingsAsync();
     }
 
     // Giá trị lưu hỏng / nhỏ hơn mức tối thiểu → dùng mặc định thay vì để popup hiện liên tục.
-    private static int ParseReminderIntervalHours(string? value) =>
-        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours) && hours >= NotificationSettingsConsts.MinReminderIntervalHours
-            ? hours
-            : NotificationSettingsConsts.DefaultReminderIntervalHours;
+    private static int ParseReminderIntervalMinutes(string? value) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes) && minutes >= NotificationSettingsConsts.MinReminderIntervalMinutes
+            ? minutes
+            : NotificationSettingsConsts.DefaultReminderIntervalMinutes;
 
     #endregion
 

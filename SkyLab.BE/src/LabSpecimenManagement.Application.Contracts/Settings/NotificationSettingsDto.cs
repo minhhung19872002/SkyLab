@@ -13,6 +13,6 @@ public class NotificationSettingsDto
     public bool WeeklyReport { get; set; } = false;
     public bool MonthlyReport { get; set; } = true;
 
-    /// <summary>Tần suất hiện popup nhắc việc giữa màn hình (giờ, số nguyên ≥ 1).</summary>
-    public int ReminderIntervalHours { get; set; } = NotificationSettingsConsts.DefaultReminderIntervalHours;
+    /// <summary>Tần suất hiện popup nhắc việc giữa màn hình (phút, số nguyên ≥ 1).</summary>
+    public int ReminderIntervalMinutes { get; set; } = NotificationSettingsConsts.DefaultReminderIntervalMinutes;
 }

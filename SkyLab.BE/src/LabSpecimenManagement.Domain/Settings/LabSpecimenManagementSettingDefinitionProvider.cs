@@ -117,8 +117,8 @@ public class LabSpecimenManagementSettingDefinitionProvider : SettingDefinitionP
                 isVisibleToClients: true
             ),
             new SettingDefinition(
-                LabSpecimenManagementSettings.Notification.ReminderIntervalHours,
-                NotificationSettingsConsts.DefaultReminderIntervalHours.ToString(),
+                LabSpecimenManagementSettings.Notification.ReminderIntervalMinutes,
+                NotificationSettingsConsts.DefaultReminderIntervalMinutes.ToString(),
                 isVisibleToClients: true
             )
         );

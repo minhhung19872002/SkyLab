@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ROLES, STORAGE_KEYS } from "../constants";
 import {
-  getReminderIntervalHours,
+  getReminderIntervalMinutes,
   onReminderIntervalChange,
-  reminderHoursToMs,
+  reminderMinutesToMs,
 } from "./reminderInterval";
 
 /**
@@ -70,10 +70,10 @@ const checkUserRole = (requiredRole: string): boolean => {
  * Generic hook quản lý popup nhắc nhở công việc theo vai trò
  *
  * Logic:
- * - Vào app / đăng nhập: hiện popup ngay nếu có việc (lần đầu, hoặc đã quá N giờ)
- * - Sau đó cứ N giờ hiện lại, N = "Tần suất hiển thị thông báo" ở Cài đặt → Thông báo
+ * - Vào app / đăng nhập: hiện popup ngay nếu có việc (lần đầu, hoặc đã quá N phút)
+ * - Sau đó cứ N phút hiện lại, N = "Tần suất hiển thị thông báo" ở Cài đặt → Thông báo
  *   (cài đặt riêng từng tài khoản), tính từ lúc người dùng đóng popup
- * - Không có việc → không hiện, N giờ sau kiểm tra lại
+ * - Không có việc → không hiện, N phút sau kiểm tra lại
  * - Đổi tần suất ở Cài đặt → lên lịch lại ngay theo giá trị mới
  */
 export function useReminderPopup<T>(
@@ -133,7 +133,7 @@ export function useReminderPopup<T>(
       const myRun = ++runId;
       const isStale = () => disposed || isOpen || myRun !== runId;
 
-      const intervalMs = reminderHoursToMs(await getReminderIntervalHours(refreshInterval));
+      const intervalMs = reminderMinutesToMs(await getReminderIntervalMinutes(refreshInterval));
       if (isStale()) return;
 
       // Chưa tới lượt (vd. vừa F5, tab khác vừa hiện, hoặc hẹn giờ bị cắt ngắn) → hẹn tiếp
@@ -146,14 +146,14 @@ export function useReminderPopup<T>(
       const taskList = await doFetchTasks();
       if (isStale()) return;
 
-      // Không có việc (hoặc lỗi) vẫn đánh dấu để không gọi API liên tục, N giờ sau kiểm tra lại
+      // Không có việc (hoặc lỗi) vẫn đánh dấu để không gọi API liên tục, N phút sau kiểm tra lại
       markShown(storageKey);
       if (taskList.length === 0) {
         schedule(intervalMs, true);
         return;
       }
 
-      // Đang hiện thì không hẹn giờ; đóng popup mới bắt đầu đếm N giờ
+      // Đang hiện thì không hẹn giờ; đóng popup mới bắt đầu đếm N phút
       isOpen = true;
       setTasks(taskList);
       setOpen(true);

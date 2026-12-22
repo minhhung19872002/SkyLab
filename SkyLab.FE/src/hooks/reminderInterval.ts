@@ -6,19 +6,19 @@ import { settingsService } from "../services/settingsService";
  * Tần suất hiện popup nhắc việc (Cài đặt → Thông báo → "Tần suất hiển thị thông báo").
  *
  * Cài đặt cá nhân của tài khoản đang đăng nhập, lấy từ API một lần rồi giữ trong bộ nhớ
- * cho cả 4 popup nhắc việc dùng chung. Lưu cài đặt xong thì gọi {@link setReminderIntervalHours}
+ * cho cả 4 popup nhắc việc dùng chung. Lưu cài đặt xong thì gọi {@link setReminderIntervalMinutes}
  * để các popup lên lịch lại ngay, không cần tải lại trang.
  */
 
-export const DEFAULT_REMINDER_INTERVAL_HOURS = 1;
-export const MIN_REMINDER_INTERVAL_HOURS = 1;
+export const DEFAULT_REMINDER_INTERVAL_MINUTES = 60;
+export const MIN_REMINDER_INTERVAL_MINUTES = 1;
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 
 type Listener = () => void;
 
 const listeners = new Set<Listener>();
-let cached: { userId: string | null; hours: number } | null = null;
+let cached: { userId: string | null; minutes: number } | null = null;
 let pending: { userId: string | null; promise: Promise<number> } | null = null;
 // Tăng mỗi lần đặt giá trị mới, để kết quả API về muộn không ghi đè giá trị vừa lưu
 let revision = 0;
@@ -33,40 +33,40 @@ const getCurrentUserId = (): string | null => {
 };
 
 /** Giá trị không hợp lệ (thiếu, lẻ, < 1) → mặc định, tránh popup hiện liên tục */
-export const normalizeReminderIntervalHours = (value: unknown): number =>
-  typeof value === "number" && Number.isSafeInteger(value) && value >= MIN_REMINDER_INTERVAL_HOURS
+export const normalizeReminderIntervalMinutes = (value: unknown): number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= MIN_REMINDER_INTERVAL_MINUTES
     ? value
-    : DEFAULT_REMINDER_INTERVAL_HOURS;
+    : DEFAULT_REMINDER_INTERVAL_MINUTES;
 
-export const reminderHoursToMs = (hours: number): number => hours * HOUR_MS;
+export const reminderMinutesToMs = (minutes: number): number => minutes * MINUTE_MS;
 
 /**
- * Lấy tần suất (giờ) của tài khoản đang đăng nhập.
+ * Lấy tần suất (phút) của tài khoản đang đăng nhập.
  * @param refresh true = bỏ qua bộ nhớ, đọc lại từ API (bắt thay đổi từ tab/máy khác)
  *
  * Gọi API lỗi → dùng giá trị đang nhớ (hoặc mặc định) và không ghi nhớ lỗi, lần sau gọi lại.
  */
-export const getReminderIntervalHours = (refresh = false): Promise<number> => {
+export const getReminderIntervalMinutes = (refresh = false): Promise<number> => {
   const userId = getCurrentUserId();
-  const cachedHours = cached && cached.userId === userId ? cached.hours : null;
+  const cachedMinutes = cached && cached.userId === userId ? cached.minutes : null;
 
-  if (!refresh && cachedHours !== null) return Promise.resolve(cachedHours);
+  if (!refresh && cachedMinutes !== null) return Promise.resolve(cachedMinutes);
   if (pending && pending.userId === userId) return pending.promise;
 
   const startRevision = revision;
   const promise = settingsService
     .getNotificationSettings(BACKGROUND_REQUEST)
     .then((settings) => {
-      if (revision !== startRevision && cached?.userId === userId) return cached.hours;
-      const hours = normalizeReminderIntervalHours(settings?.reminderIntervalHours);
-      const changed = cached?.userId === userId && cached.hours !== hours;
-      cached = { userId, hours };
+      if (revision !== startRevision && cached?.userId === userId) return cached.minutes;
+      const minutes = normalizeReminderIntervalMinutes(settings?.reminderIntervalMinutes);
+      const changed = cached?.userId === userId && cached.minutes !== minutes;
+      cached = { userId, minutes };
       if (changed) notifyListeners();
-      return hours;
+      return minutes;
     })
     .catch((error) => {
       console.error("Error fetching reminder interval setting:", error);
-      return cachedHours ?? DEFAULT_REMINDER_INTERVAL_HOURS;
+      return cachedMinutes ?? DEFAULT_REMINDER_INTERVAL_MINUTES;
     })
     .finally(() => {
       if (pending?.promise === promise) pending = null;
@@ -77,12 +77,12 @@ export const getReminderIntervalHours = (refresh = false): Promise<number> => {
 };
 
 /** Ghi nhớ giá trị vừa lưu ở Cài đặt và báo các popup lên lịch lại */
-export const setReminderIntervalHours = (hours: number): void => {
-  const normalized = normalizeReminderIntervalHours(hours);
+export const setReminderIntervalMinutes = (minutes: number): void => {
+  const normalized = normalizeReminderIntervalMinutes(minutes);
   const userId = getCurrentUserId();
   revision++;
-  const changed = !(cached && cached.userId === userId && cached.hours === normalized);
-  cached = { userId, hours: normalized };
+  const changed = !(cached && cached.userId === userId && cached.minutes === normalized);
+  cached = { userId, minutes: normalized };
   if (changed) notifyListeners();
 };
 

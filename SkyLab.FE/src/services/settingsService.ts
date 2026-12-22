@@ -77,8 +77,8 @@ export interface NotificationSettingsDto {
   ncrAlert: boolean;
   weeklyReport: boolean;
   monthlyReport: boolean;
-  /** Số giờ giữa 2 lần hiện popup nhắc việc (số nguyên ≥ 1) */
-  reminderIntervalHours: number;
+  /** Số phút giữa 2 lần hiện popup nhắc việc (số nguyên ≥ 1) */
+  reminderIntervalMinutes: number;
 }
 
 // Security Settings

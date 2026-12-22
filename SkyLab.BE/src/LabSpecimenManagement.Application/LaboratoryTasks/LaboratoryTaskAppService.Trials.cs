@@ -6,7 +6,6 @@ using LabSpecimenManagement.Common.Exceptions;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.MasterData.Snapshots;
 using LabSpecimenManagement.Testing;
-using LabSpecimenManagement.Testing.BlindCodes;
 using Microsoft.AspNetCore.Authorization;
 
 namespace LabSpecimenManagement.LaboratoryTasks;
@@ -17,7 +16,6 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 public partial class LaboratoryTaskAppService
 {
     private SampleTrialManager TrialManager => LazyServiceProvider.LazyGetRequiredService<SampleTrialManager>();
-    private BlindCodeScopeProvider BlindCodes => LazyServiceProvider.LazyGetRequiredService<BlindCodeScopeProvider>();
     private SampleTrialAssigneeLookup TrialAssigneeLookup => LazyServiceProvider.LazyGetRequiredService<SampleTrialAssigneeLookup>();
     private Volo.Abp.Domain.Repositories.IRepository<LaboratoryTaskIndicatorTrial, Guid> TrialRepository =>
         LazyServiceProvider.LazyGetRequiredService<Volo.Abp.Domain.Repositories.IRepository<LaboratoryTaskIndicatorTrial, Guid>>();
@@ -549,7 +547,7 @@ public partial class LaboratoryTaskAppService
         var sample = ctx.SampleByTaskIndicatorId.GetValueOrDefault(indicatorId);
         var indicator = sampleIndicator != null ? await Snapshot.FindIncludingDeletedAsync<Indicator>(sampleIndicator.IndicatorId) : null;
 
-        var result = new SampleTrialHistoryDto
+        return new SampleTrialHistoryDto
         {
             LaboratoryTaskIndicatorId = indicatorId,
             IndicatorName = MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, indicator?.Name),
@@ -557,21 +555,6 @@ public partial class LaboratoryTaskAppService
             SampleName = sample?.SampleName,
             Trials = await TrialManager.BuildHistoryAsync(ctx, indicatorId)
         };
-
-        // Popup dùng chung với màn Quản lý thử nghiệm → TNV chỉ thấy mã che (thử nghiệm mù).
-        // Người vào được QLCV (admin / QLKT / hỗ trợ) vốn thấy mã thật nên không đổi gì.
-        var task = await _laboratoryTaskRepository.GetAsync(taskIndicator.LaboratoryTaskId);
-        var blindCodes = await BlindCodes.GetAsync();
-        if (!blindCodes.CanSeeRealCodes(task.Id, task.LaboratoryId))
-        {
-            result.SampleCode = blindCodes.Sample(task.Id, task.LaboratoryId, sample?.SampleCode);
-            foreach (var trial in result.Trials)
-            {
-                trial.Code = blindCodes.Trial(task.Id, task.LaboratoryId, sample?.SampleCode, trial.TrialNo);
-            }
-        }
-
-        return result;
     }
 
     #endregion

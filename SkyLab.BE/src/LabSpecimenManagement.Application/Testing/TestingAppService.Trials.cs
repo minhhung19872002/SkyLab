@@ -42,7 +42,6 @@ public partial class TestingAppService
         var canManage = await IsTrialManagerAsync(task);
         var competencyGate = await BuildCompetencyGateAsync(ctx, canManage);
         var trialById = ctx.Trials.ToDictionary(t => t.Id);
-        var codeOf = await BuildTrialDisplayCodeAsync(task, ctx);
 
         var changed = new List<LaboratoryTaskIndicatorTrial>();
         foreach (var item in input.Items)
@@ -52,7 +51,7 @@ public partial class TestingAppService
                 throw new ValidationException("items", "Không tìm thấy mẫu thử, vui lòng tải lại trang");
             }
 
-            EnsureCanEditTrial(ctx, trial, canManage, competencyGate, codeOf);
+            EnsureCanEditTrial(ctx, trial, canManage, competencyGate);
             ApplyTrialValues(trial, item.Result, item.TestDate, item.Note, keepNullDateAndNote: false);
             changed.Add(trial);
         }
@@ -86,12 +85,11 @@ public partial class TestingAppService
             throw new ValidationException("trialIds", "Không tìm thấy mẫu thử, vui lòng tải lại trang");
         }
 
-        var codeOf = await BuildTrialDisplayCodeAsync(task, ctx);
         var errors = new List<string>();
         foreach (var trial in selected)
         {
-            EnsureCanEditTrial(ctx, trial, canManage, competencyGate, codeOf);
-            errors.AddRange(GetSubmitErrors(trial, codeOf));
+            EnsureCanEditTrial(ctx, trial, canManage, competencyGate);
+            errors.AddRange(GetSubmitErrors(ctx, trial));
         }
 
         if (errors.Count > 0)
@@ -240,7 +238,6 @@ public partial class TestingAppService
         var ctx = await TrialManager.LoadAsync(task.Id);
         var canManage = await IsTrialManagerAsync(task);
         var competencyGate = await BuildCompetencyGateAsync(ctx, canManage);
-        var codeOf = await BuildTrialDisplayCodeAsync(task, ctx);
 
         var toSubmit = new List<LaboratoryTaskIndicatorTrial>();
         var errors = new List<string>();
@@ -261,7 +258,7 @@ public partial class TestingAppService
                     trial.TestDate = Clock.Now;
                 }
 
-                var trialErrors = GetSubmitErrors(trial, codeOf);
+                var trialErrors = GetSubmitErrors(ctx, trial);
                 if (trialErrors.Count > 0)
                 {
                     errors.AddRange(trialErrors);
@@ -331,15 +328,13 @@ public partial class TestingAppService
     private bool IsTrialAssignee(SampleTrialContext ctx, LaboratoryTaskIndicatorTrial trial) =>
         CurrentUser.Id.HasValue && ctx.Assignees.Any(a => a.TrialId == trial.Id && a.UserId == CurrentUser.Id.Value);
 
-    /// <param name="codeOf">Mã mẫu thử hiển thị trong message (mã che với TNV), xem BuildTrialDisplayCodeAsync</param>
     private void EnsureCanEditTrial(
         SampleTrialContext ctx,
         LaboratoryTaskIndicatorTrial trial,
         bool canManage,
-        Func<Guid, bool>? competencyGate,
-        Func<LaboratoryTaskIndicatorTrial, string> codeOf)
+        Func<Guid, bool>? competencyGate)
     {
-        var code = codeOf(trial);
+        var code = ctx.BuildCode(trial);
         if (!canManage && !IsTrialAssignee(ctx, trial))
         {
             throw new ForbiddenAccessException($"Bạn không được giao mẫu thử {code}");
@@ -359,10 +354,10 @@ public partial class TestingAppService
         }
     }
 
-    private static List<string> GetSubmitErrors(LaboratoryTaskIndicatorTrial trial, Func<LaboratoryTaskIndicatorTrial, string> codeOf)
+    private static List<string> GetSubmitErrors(SampleTrialContext ctx, LaboratoryTaskIndicatorTrial trial)
     {
         var errors = new List<string>();
-        var code = codeOf(trial);
+        var code = ctx.BuildCode(trial);
         if (string.IsNullOrWhiteSpace(trial.Result))
         {
             errors.Add($"Mẫu thử {code} chưa có kết quả");
@@ -535,7 +530,6 @@ public partial class TestingAppService
         var ids = indicatorIds.Distinct().ToList();
         var indicators = ids.Where(ctx.IndicatorById.ContainsKey).Select(id => ctx.IndicatorById[id]).ToList();
         var trialDtos = await TrialManager.BuildDtosAsync(ctx, canManage, await BuildCompetencyGateAsync(ctx, canManage));
-        MaskTrialCodes(trialDtos, ctx, task, await BlindCodes.GetAsync());
         var userNames = await _userNameProvider.GetUserNamesAsync(indicators.Select(i => i.TechnicianId));
 
         var result = new List<TestingIndicatorDto>();

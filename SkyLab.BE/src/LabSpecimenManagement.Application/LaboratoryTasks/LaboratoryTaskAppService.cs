@@ -2785,8 +2785,6 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             .ToDictionary(x => x.Id);
 
         var result = new List<LabTechnicianPendingTaskDto>();
-        // Thử nghiệm mù: TNV chỉ thấy mã che của Số HĐ (QLKT / hỗ trợ vẫn thấy mã thật)
-        var blindCodes = await BlindCodes.GetAsync();
 
         foreach (var group in groupedByTask)
         {
@@ -2821,7 +2819,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             result.Add(new LabTechnicianPendingTaskDto
             {
                 Id = task.Id,
-                ContractNumber = blindCodes.Contract(task.Id, task.LaboratoryId, task.ContractNumber) ?? "",
+                ContractNumber = task.ContractNumber ?? "",
                 TaskName = taskName,
                 TransferDate = techTestRequest?.UnderReviewDate,
                 RequestCompletionDate = task.RequestCompletionDate,

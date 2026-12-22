@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.Testing.BlindCodes;
 
@@ -12,6 +13,20 @@ namespace LabSpecimenManagement.Testing;
 public partial class TestingAppService
 {
     private BlindCodeScopeProvider BlindCodes => LazyServiceProvider.LazyGetRequiredService<BlindCodeScopeProvider>();
+
+    /// <summary>
+    /// Mã mẫu thử đúng như người dùng đang thấy (TNV → mã che), dùng cho thông báo lỗi khi lưu / gửi KQ mẫu thử
+    /// để không lộ mã thật qua message.
+    /// </summary>
+    private async Task<Func<LaboratoryTaskIndicatorTrial, string>> BuildTrialDisplayCodeAsync(LaboratoryTask task, SampleTrialContext ctx)
+    {
+        var blindCodes = await BlindCodes.GetAsync();
+        return trial => blindCodes.Trial(
+            task.Id,
+            task.LaboratoryId,
+            ctx.SampleByTaskIndicatorId.GetValueOrDefault(trial.LaboratoryTaskIndicatorId)?.SampleCode,
+            trial.TrialNo);
+    }
 
     /// <summary>Mã mẫu thử dựng từ mã mẫu → che theo mã mẫu đã che</summary>
     private static void MaskTrialCodes(

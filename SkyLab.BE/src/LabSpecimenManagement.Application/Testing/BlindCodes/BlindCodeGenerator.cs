@@ -10,7 +10,7 @@ namespace LabSpecimenManagement.Testing.BlindCodes;
 /// <summary>
 /// Sinh mã che (thử nghiệm mù) cho Số HĐ / Mã mẫu, để Thử nghiệm viên không biết mẫu của khách nào.
 /// Cố định: cùng 1 giá trị luôn ra cùng 1 mã (HMAC-SHA256 theo khoá server), không suy ngược được.
-/// Dạng "XXXX-XXXX" (Crockford base32: không có I, L, O, U).
+/// Dạng "XXXX-XXXX" (Crockford base32: không có I, L, O, U); Mã mẫu chỉ che phần Số HĐ phía trước "/".
 /// </summary>
 public class BlindCodeGenerator : ISingletonDependency
 {
@@ -33,10 +33,29 @@ public class BlindCodeGenerator : ISingletonDependency
     /// <summary>Mã che của Số HĐ; null / rỗng giữ nguyên.</summary>
     public string? Contract(string? contractNumber) => Mask(ContractPrefix, contractNumber);
 
-    /// <summary>Mã che của Mã mẫu; null / rỗng giữ nguyên.</summary>
-    public string? Sample(string? sampleCode) => Mask(SamplePrefix, sampleCode);
+    /// <summary>
+    /// Mã che của Mã mẫu "&lt;Số HĐ&gt;/01": chỉ che phần trước dấu "/" cuối (bằng đúng mã che Số HĐ),
+    /// giữ số thứ tự mẫu để TNV biết mẫu số mấy → "XXXX-XXXX/01".
+    /// Không có "/" (mã cũ / gõ tay) → che cả chuỗi. null / rỗng giữ nguyên.
+    /// </summary>
+    public string? Sample(string? sampleCode)
+    {
+        if (string.IsNullOrWhiteSpace(sampleCode))
+        {
+            return sampleCode;
+        }
 
-    /// <summary>Mã mẫu thử dựng trên mã mẫu đã che ("XXXX-XXXX-01").</summary>
+        var code = sampleCode.Trim();
+        var slash = code.LastIndexOf('/');
+        if (slash <= 0)
+        {
+            return Mask(SamplePrefix, code);
+        }
+
+        return $"{Contract(code[..slash])}/{code[(slash + 1)..]}";
+    }
+
+    /// <summary>Mã mẫu thử dựng trên mã mẫu đã che ("XXXX-XXXX/01-01").</summary>
     public string Trial(string? sampleCode, int trialNo) =>
         LaboratoryTaskIndicatorTrial.BuildCode(Sample(sampleCode), trialNo);
 

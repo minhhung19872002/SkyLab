@@ -1548,7 +1548,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
             await _notificationCreator.NotifyIndicatorSubmittedToTechnicalManagerAsync(
                 managerId,
                 testRequest.ContractNumber ?? task.ContractNumber ?? "",
-                task.TestRequestId,
+                task.Id,
                 senderName,
                 indicatorCount,
                 task.RequestCompletionDate,
@@ -2195,7 +2195,7 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
                 await _notificationCreator.NotifyIndicatorSubmittedToTechnicalManagerAsync(
                     managerId,
                     task.ContractNumber ?? "",
-                    task.TestRequestId,
+                    task.Id,
                     senderName,
                     1,
                     task.RequestCompletionDate,

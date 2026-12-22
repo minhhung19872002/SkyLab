@@ -399,7 +399,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 await _notificationCreator.NotifyResultApprovedByQualityManagerAsync(
                     managerId,
                     testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                    labTask.TestRequestId,
+                    labTask.Id,
                     qualityManagerName,
                     sample?.SampleName,
                     MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
@@ -501,7 +501,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 await _notificationCreator.NotifyResultRejectedByQualityManagerAsync(
                     managerId,
                     testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                    labTask.TestRequestId,
+                    labTask.Id,
                     qualityManagerName,
                     1, // Single rejection
                     sample?.SampleName,
@@ -573,7 +573,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                         await _notificationCreator.NotifyResultApprovedByQualityManagerAsync(
                             managerId,
                             testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                            labTask.TestRequestId,
+                            labTask.Id,
                             qualityManagerName,
                             sample?.SampleName,
                             MasterDataSnapshotService.Pick(sampleIndicator?.IndicatorName, masterIndicator?.Name),
@@ -698,7 +698,7 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                         await _notificationCreator.NotifyResultRejectedByQualityManagerAsync(
                             managerId,
                             testRequest.ContractNumber ?? labTask.ContractNumber ?? "",
-                            labTask.TestRequestId,
+                            labTask.Id,
                             qualityManagerName,
                             1,
                             sample?.SampleName,

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { message } from "antd";
+import { useSearchParams } from "react-router-dom";
 import { sampleStorageService } from "../../../services/sampleStorageService";
 import type { SampleStorageDto } from "../../../types/sampleStorage";
 import { SampleStorageStatus, canConfirmDisposal } from "../../../types/sampleStorage";
@@ -20,6 +21,24 @@ export const useSpecimenList = () => {
   // Modal state
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+
+  // Mở thẳng chi tiết xử lý mẫu khi đi từ thông báo (?openId={testRequestId}).
+  // Xoá param sau khi mở để F5/đóng modal không mở lại; vẫn chạy khi đang đứng sẵn ở /specimens.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openId = searchParams.get("openId");
+  useEffect(() => {
+    if (!openId) return;
+    setSelectedId(openId);
+    setModalOpen(true);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("openId");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [openId, setSearchParams]);
 
   const loadData = useCallback(async () => {
     setLoading(true);

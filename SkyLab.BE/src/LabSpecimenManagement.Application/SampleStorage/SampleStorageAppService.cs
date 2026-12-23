@@ -27,9 +27,6 @@ public class SampleStorageAppService : ApplicationService, ISampleStorageAppServ
     private readonly IRepository<SpecimenHistory, Guid> _specimenHistoryRepository;
     private readonly IUserNameProvider _userNameProvider;
 
-    // Số ngày sau khi hoàn thành để chuyển sang trạng thái "Cần hủy mẫu"
-    private const int DaysAfterCompletionForDisposal = 5;
-
     public SampleStorageAppService(
         IRepository<TestRequest, Guid> testRequestRepository,
         IRepository<TestRequestSample, Guid> sampleRepository,
@@ -214,17 +211,24 @@ public class SampleStorageAppService : ApplicationService, ISampleStorageAppServ
 
     /// <summary>
     /// Trạng thái quản lý mẫu: xem <see cref="SampleStorageHistoryEvaluator.ResolveRequestStatus"/>.
-    /// Cờ NeedDisposal do cronjob set; chưa chạy thì tính động theo ngày hoàn thành + 5 ngày.
+    /// Cờ NeedDisposal do cronjob set; chưa chạy thì tính động: mẫu quá hạn lưu kho (bug #18),
+    /// hoặc phiếu không nhập thời gian lưu đã hoàn thành + 5 ngày.
     /// </summary>
     private SampleStorageStatus CalculateStatus(TestRequest testRequest, IReadOnlyDictionary<Guid, SampleHistoryState> states)
     {
-        var completedOverdue = testRequest.Status == TestRequestStatus.Completed
-            && testRequest.CompletedDate.HasValue
-            && testRequest.CompletedDate.Value.AddDays(DaysAfterCompletionForDisposal) <= Clock.Now;
+        var now = Clock.Now;
+        var completedOverdue = SampleStorageHistoryEvaluator.IsCompletedOverdue(
+            testRequest.Status, testRequest.CompletedDate, testRequest.SampleStorageDays, now);
 
         return SampleStorageHistoryEvaluator.ResolveRequestStatus(
             testRequest.Samples
-                .Select(s => (s.IsCancelled, s.NeedDisposal, StateOf(states, s.Id).HistoryStatus))
+                .Select(s =>
+                {
+                    var state = StateOf(states, s.Id);
+                    var due = s.NeedDisposal
+                        || SampleStorageHistoryEvaluator.IsStorageExpired(state, testRequest.SampleStorageDays, now);
+                    return (s.IsCancelled, due, state.HistoryStatus);
+                })
                 .ToList(),
             completedOverdue);
     }
@@ -239,7 +243,7 @@ public class SampleStorageAppService : ApplicationService, ISampleStorageAppServ
         return new SampleStorageDto
         {
             Id = testRequest.Id,
-            ContractNumber = testRequest.ContractNumber ?? testRequest.RequestNumber,
+            ContractNumber = SampleStorageHistoryEvaluator.DisplayContractNumber(testRequest.ContractNumber, testRequest.RequestNumber),
             CustomerName = testRequest.CustomerName,
             TotalSampleCount = testRequest.Samples.Count,
             StorageDate = RequestStorageDate(testRequest, states),
@@ -272,7 +276,7 @@ public class SampleStorageAppService : ApplicationService, ISampleStorageAppServ
         return new SampleStorageDetailDto
         {
             Id = testRequest.Id,
-            ContractNumber = testRequest.ContractNumber ?? testRequest.RequestNumber,
+            ContractNumber = SampleStorageHistoryEvaluator.DisplayContractNumber(testRequest.ContractNumber, testRequest.RequestNumber),
             CustomerName = testRequest.CustomerName,
             TotalSampleCount = testRequest.Samples.Count,
             StorageDate = RequestStorageDate(testRequest, states),

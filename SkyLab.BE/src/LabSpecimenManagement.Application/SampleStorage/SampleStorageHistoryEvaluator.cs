@@ -141,6 +141,48 @@ public static class SampleStorageHistoryEvaluator
         return considered.Where(s => s.StorageDate.HasValue).Select(s => s.StorageDate).Min();
     }
 
+    /// <summary>Số HĐ hiển thị ở Quản lý mẫu / thông báo: chưa có số HĐ (null hoặc rỗng) thì dùng số phiếu yêu cầu.</summary>
+    public static string DisplayContractNumber(string? contractNumber, string requestNumber) =>
+        string.IsNullOrWhiteSpace(contractNumber) ? requestNumber : contractNumber;
+
+    /// <summary>Phiếu không nhập Thời gian lưu mẫu: tới hạn hủy sau khi hoàn thành bấy nhiêu ngày.</summary>
+    public const int DaysAfterCompletionForDisposal = 5;
+
+    private static bool HasStorageDays(int? storageDays) => storageDays is > 0;
+
+    /// <summary>
+    /// Phiếu không nhập Thời gian lưu mẫu: tới hạn hủy khi đã hoàn thành đủ <see cref="DaysAfterCompletionForDisposal"/> ngày
+    /// (áp cho mọi mẫu chưa hủy). Phiếu có Thời gian lưu mẫu thì xét theo hạn lưu của từng mẫu (<see cref="IsStorageExpired"/>).
+    /// </summary>
+    public static bool IsCompletedOverdue(TestRequestStatus status, DateTime? completedDate, int? storageDays, DateTime now) =>
+        !HasStorageDays(storageDays)
+        && status == TestRequestStatus.Completed
+        && completedDate.HasValue
+        && completedDate.Value.AddDays(DaysAfterCompletionForDisposal) <= now;
+
+    /// <summary>
+    /// Hạn lưu kho của 1 mẫu (bug #18) = lần đầu vào "Lưu kho" + Thời gian lưu mẫu (ngày) của phiếu.
+    /// null khi phiếu không nhập thời gian lưu, hoặc mẫu không còn nằm trong kho (chưa lưu / đã chờ hủy, hủy, trả khách, lấy ra thử nghiệm).
+    /// </summary>
+    public static DateTime? StorageExpiryDate(SampleHistoryState state, int? storageDays) =>
+        HasStorageDays(storageDays) && state.IsStored && state.FirstStorageDate.HasValue
+            ? state.FirstStorageDate.Value.AddDays(storageDays!.Value)
+            : null;
+
+    /// <summary>Mẫu đang lưu kho đã quá hạn lưu → cần hủy.</summary>
+    public static bool IsStorageExpired(SampleHistoryState state, int? storageDays, DateTime now) =>
+        StorageExpiryDate(state, storageDays) is { } expiry && expiry <= now;
+
+    /// <summary>Mẫu tới hạn hủy: quá hạn lưu kho, hoặc phiếu (không nhập thời gian lưu) đã hoàn thành quá hạn.</summary>
+    public static bool IsSampleDueForDisposal(SampleHistoryState state, int? storageDays, bool completedOverdue, DateTime now) =>
+        completedOverdue || IsStorageExpired(state, storageDays, now);
+
+    /// <summary>
+    /// Mẫu còn chờ người dùng xử lý hủy: chưa tới bước Chờ hủy / Đã hủy / Trả khách (chưa có lịch sử = Đã nhận).
+    /// </summary>
+    public static bool IsAwaitingDisposalAction(SampleHistoryState state) =>
+        ProgressRank(state.HistoryStatus ?? SpecimenStatus.Received) < ProgressRank(SpecimenStatus.Disposal);
+
     /// <summary>
     /// Trạng thái cho phép "Xác nhận hủy mẫu" / "Hủy tất cả mẫu" trên popup.
     /// </summary>

@@ -37,6 +37,9 @@ export enum NotificationType {
   SingleResultRejectedByTechnicalManager = 33, // QLKT từ chối 1 kết quả
   MultipleResultsRejectedByTechnicalManager = 34, // QLKT từ chối nhiều kết quả
   CannotTest = 35,                  // Báo không thử nghiệm được
+
+  // Quản lý mẫu (QLKT + TNV phòng thử nghiệm) - type 40+
+  SampleDisposalDue = 40,           // Mẫu lưu quá hạn lưu, cần hủy mẫu
 }
 
 // Labels for NotificationType
@@ -74,6 +77,7 @@ export const NotificationTypeLabels: Record<NotificationType, string> = {
   [NotificationType.SingleResultRejectedByTechnicalManager]: 'Kết quả bị từ chối',
   [NotificationType.MultipleResultsRejectedByTechnicalManager]: 'Kết quả bị từ chối',
   [NotificationType.CannotTest]: 'Báo không TN được',
+  [NotificationType.SampleDisposalDue]: 'Cần hủy mẫu lưu',
 };
 
 // Icon mapping for NotificationType (Bootstrap Icons)
@@ -95,6 +99,7 @@ export const NotificationTypeIcons: Record<NotificationType, string> = {
   [NotificationType.PendingWorkAssignment]: 'bi-clock',
   [NotificationType.PendingIndicatorReminder]: 'bi-clock',
   [NotificationType.CannotTest]: 'bi-exclamation-lg',
+  [NotificationType.SampleDisposalDue]: 'bi-trash',
 
   // New Task/Document - file-text icon
   [NotificationType.SampleSentToLab]: 'bi-file-text',
@@ -136,6 +141,7 @@ export const NotificationTypeIconColors: Record<NotificationType, string> = {
   [NotificationType.PendingWorkAssignment]: '#faad14',
   [NotificationType.PendingIndicatorReminder]: '#faad14',
   [NotificationType.CannotTest]: '#faad14',
+  [NotificationType.SampleDisposalDue]: '#faad14',
 
   // New Task - blue
   [NotificationType.SampleSentToLab]: '#1890ff',
@@ -177,6 +183,7 @@ export const NotificationTypeIconBgColors: Record<NotificationType, string> = {
   [NotificationType.PendingWorkAssignment]: '#FFF7E6',
   [NotificationType.PendingIndicatorReminder]: '#FFF7E6',
   [NotificationType.CannotTest]: '#FFF7E6',
+  [NotificationType.SampleDisposalDue]: '#FFF7E6',
 
   // New Task - light blue
   [NotificationType.SampleSentToLab]: '#E6F7FF',

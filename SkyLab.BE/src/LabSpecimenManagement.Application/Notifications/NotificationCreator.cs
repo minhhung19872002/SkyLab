@@ -1009,4 +1009,46 @@ public class NotificationCreator : INotificationCreator, ITransientDependency
     }
 
     #endregion
+
+    #region Notifications for Quản lý mẫu
+
+    /// <summary>
+    /// Bug #18: "Hợp đồng {Số HĐ} có lưu {N} mẫu cần thực hiện hủy mẫu" (nội dung BA chốt).
+    /// Không đưa contractNumber vào AdditionalData: FE sẽ ghép thêm "- HĐ: …" vào tiêu đề, trùng với nội dung.
+    /// </summary>
+    public async Task NotifySampleDisposalDueAsync(
+        Guid userId,
+        Guid testRequestId,
+        Guid? branchId,
+        string contractNumber,
+        int sampleCount)
+    {
+        var title = "Cần hủy mẫu lưu";
+        var message = $"Hợp đồng <b>{contractNumber}</b> có lưu <b>{sampleCount}</b> mẫu cần thực hiện hủy mẫu";
+        var additionalData = new Dictionary<string, object?>
+        {
+            ["sampleCount"] = sampleCount
+        };
+
+        var notification = new Notification(
+            _guidGenerator.Create(),
+            userId,
+            title,
+            message,
+            NotificationType.SampleDisposalDue,
+            testRequestId.ToString(),
+            NotificationBranchResolver.SampleStorageReference,
+            null,
+            null,
+            sampleCount,
+            SerializeAdditionalData(additionalData)
+        )
+        {
+            BranchId = branchId
+        };
+
+        await InsertNotificationAndPushAsync(notification);
+    }
+
+    #endregion
 }

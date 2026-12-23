@@ -22,6 +22,8 @@ public class NotificationBranchResolver : DomainService
     public const string LaboratoryTaskReference = "LaboratoryTask";
     public const string TestingReference = "Testing";
     public const string QualityManagementReference = "QualityManagement";
+    /// <summary>Quản lý mẫu: ReferenceId = Id phiếu yêu cầu (HĐ)</summary>
+    public const string SampleStorageReference = "SampleStorage";
 
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;
     private readonly IRepository<LaboratoryTask, Guid> _laboratoryTaskRepository;
@@ -64,7 +66,7 @@ public class NotificationBranchResolver : DomainService
         {
             return referenceType switch
             {
-                TestRequestReference => await FirstBranchIdAsync(
+                TestRequestReference or SampleStorageReference => await FirstBranchIdAsync(
                     (await _testRequestRepository.GetQueryableAsync()).Where(x => x.Id == id).Select(x => x.BranchId)),
                 LaboratoryTaskReference or TestingReference => await FirstBranchIdAsync(
                     (await _laboratoryTaskRepository.GetQueryableAsync()).Where(x => x.Id == id).Select(x => x.BranchId)),

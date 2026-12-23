@@ -262,4 +262,18 @@ public interface INotificationCreator
         string indicatorName);
 
     #endregion
+
+    #region Notifications for Quản lý mẫu
+
+    /// <summary>
+    /// Bug #18: HĐ có mẫu lưu kho cần hủy (gửi QLKT + TNV phòng thử nghiệm). Bấm vào mở chi tiết xử lý mẫu của HĐ.
+    /// </summary>
+    Task NotifySampleDisposalDueAsync(
+        Guid userId,
+        Guid testRequestId,
+        Guid? branchId,
+        string contractNumber,
+        int sampleCount);
+
+    #endregion
 }

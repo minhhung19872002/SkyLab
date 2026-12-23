@@ -151,7 +151,16 @@ public enum NotificationType
     /// <summary>
     /// KTV báo không thể thử nghiệm chỉ tiêu (gửi cho QLKT)
     /// </summary>
-    CannotTest = 35
+    CannotTest = 35,
+
+    #endregion
+
+    #region Quản lý mẫu (QLKT + TNV phòng thử nghiệm) - type 40+
+
+    /// <summary>
+    /// Bug #18: HĐ có mẫu lưu kho tới hạn hủy (quá hạn lưu / hoàn thành quá hạn) → cần thực hiện hủy mẫu
+    /// </summary>
+    SampleDisposalDue = 40
 
     #endregion
 }

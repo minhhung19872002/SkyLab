@@ -612,13 +612,13 @@ public class LabSpecimenManagementHttpApiHostModule : AbpModule
                 TimeZone = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time")
             });
 
-        // Specimen Disposal Reminder: Đánh dấu mẫu cần hủy - chạy lúc 1h sáng hàng ngày
-        // Khi HĐ hoàn thành (Status = Completed) + 5 ngày -> update NeedDisposal = true cho các mẫu
-        // CRON: "0 1 * * *" = At 01:00 every day
+        // Specimen Disposal Reminder: Đánh dấu mẫu cần hủy + báo chuông QLKT/TNV (bug #18) - chạy mỗi giờ
+        // Mẫu lưu kho quá hạn lưu (ngày lưu + Thời gian lưu mẫu); phiếu không nhập thời gian lưu: HĐ hoàn thành + 5 ngày
+        // CRON: "0 * * * *" = At minute 0 of every hour
         RecurringJob.AddOrUpdate<SpecimenDisposalReminderJob>(
             "specimen-disposal-reminder-job",
             job => job.MarkSpecimensForDisposalAsync(),
-            "0 1 * * *",
+            "0 * * * *",
             new RecurringJobOptions
             {
                 TimeZone = TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time")

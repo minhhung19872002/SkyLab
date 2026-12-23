@@ -86,6 +86,9 @@ const getNotificationRoute = (notification: NotificationDto): string | null => {
     case 'Testing':
       // KTV notifications (30-35) - navigate to testing detail
       return `/testing/${referenceId}`;
+    case 'SampleStorage':
+      // Quản lý mẫu (40) - mở modal chi tiết xử lý mẫu của HĐ
+      return `/specimens?openId=${referenceId}`;
     default:
       return null;
   }

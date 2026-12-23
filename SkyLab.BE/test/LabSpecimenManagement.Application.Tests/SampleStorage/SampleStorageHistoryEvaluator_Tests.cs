@@ -170,6 +170,62 @@ public class SampleStorageHistoryEvaluator_Tests
         }).ShouldBe(D1);
     }
 
+    /// <summary>
+    /// Bug #18: lưu kho 20/12 15:00, Thời gian lưu mẫu = 1 ngày → hết hạn 21/12 15:00, ngày 22/12 phải "Cần hủy mẫu".
+    /// </summary>
+    [Fact]
+    public void Bug18_Stored_Sample_Expires_After_Storage_Days()
+    {
+        var storedAt = new DateTime(2026, 12, 20, 15, 0, 0);
+        var state = Evaluate(History(SpecimenStatus.Storage, "TEST_Kho lưu mẫu 1", storedAt));
+
+        SampleStorageHistoryEvaluator.StorageExpiryDate(state, 1).ShouldBe(new DateTime(2026, 12, 21, 15, 0, 0));
+        SampleStorageHistoryEvaluator.IsStorageExpired(state, 1, new DateTime(2026, 12, 21, 14, 59, 0)).ShouldBeFalse();
+        SampleStorageHistoryEvaluator.IsStorageExpired(state, 1, new DateTime(2026, 12, 21, 15, 0, 0)).ShouldBeTrue();
+
+        var now = new DateTime(2026, 12, 22, 8, 0, 0);
+        var due = SampleStorageHistoryEvaluator.IsSampleDueForDisposal(state, 1, completedOverdue: false, now);
+        due.ShouldBeTrue();
+        SampleStorageHistoryEvaluator.IsAwaitingDisposalAction(state).ShouldBeTrue();
+        Resolve(false, (false, due, state.HistoryStatus)).ShouldBe(SampleStorageStatus.PendingDisposal);
+    }
+
+    [Fact]
+    public void Storage_Expiry_Only_For_Samples_Still_In_Storage()
+    {
+        var now = new DateTime(2027, 1, 30);
+
+        // Không nhập thời gian lưu → không có hạn lưu
+        SampleStorageHistoryEvaluator.StorageExpiryDate(Evaluate(History(SpecimenStatus.Storage, "Kho", D1)), null).ShouldBeNull();
+        SampleStorageHistoryEvaluator.StorageExpiryDate(Evaluate(History(SpecimenStatus.Storage, "Kho", D1)), 0).ShouldBeNull();
+
+        // Chưa vào kho / đã chuẩn bị hủy / đã trả khách → không báo quá hạn lưu
+        SampleStorageHistoryEvaluator.IsStorageExpired(Evaluate(), 1, now).ShouldBeFalse();
+        SampleStorageHistoryEvaluator.IsStorageExpired(Evaluate(History(SpecimenStatus.Testing, "Lab", D1)), 1, now).ShouldBeFalse();
+        var preparing = Evaluate(History(SpecimenStatus.Storage, "Kho", D1), History(SpecimenStatus.Disposal, "Kho", D2));
+        SampleStorageHistoryEvaluator.IsStorageExpired(preparing, 1, now).ShouldBeFalse();
+        SampleStorageHistoryEvaluator.IsAwaitingDisposalAction(preparing).ShouldBeFalse();
+        var returned = Evaluate(History(SpecimenStatus.Storage, "Kho", D1), History(SpecimenStatus.ReturnedToCustomer, "KH", D2));
+        SampleStorageHistoryEvaluator.IsAwaitingDisposalAction(returned).ShouldBeFalse();
+
+        // Hạn lưu tính từ lần đầu vào kho, chuyển vị trí kho sau đó không làm dời hạn
+        var moved = Evaluate(History(SpecimenStatus.Storage, "Kho 1", D1), History(SpecimenStatus.Storage, "Kho 2", D3));
+        SampleStorageHistoryEvaluator.StorageExpiryDate(moved, 3).ShouldBe(D1.AddDays(3));
+    }
+
+    [Fact]
+    public void Completed_Overdue_Only_When_No_Storage_Days()
+    {
+        var completed = new DateTime(2026, 12, 10, 9, 0, 0);
+        var now = completed.AddDays(SampleStorageHistoryEvaluator.DaysAfterCompletionForDisposal);
+
+        SampleStorageHistoryEvaluator.IsCompletedOverdue(TestRequestStatus.Completed, completed, null, now).ShouldBeTrue();
+        SampleStorageHistoryEvaluator.IsCompletedOverdue(TestRequestStatus.Completed, completed, null, now.AddMinutes(-1)).ShouldBeFalse();
+        SampleStorageHistoryEvaluator.IsCompletedOverdue(TestRequestStatus.ReportPublished, completed, null, now).ShouldBeFalse();
+        // KH yêu cầu lưu N ngày → không hủy sớm theo "hoàn thành + 5 ngày"
+        SampleStorageHistoryEvaluator.IsCompletedOverdue(TestRequestStatus.Completed, completed, 30, now).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(SampleStorageStatus.PendingDisposal, true)]
     [InlineData(SampleStorageStatus.AwaitingDisposal, true)]

@@ -158,6 +158,7 @@ public partial class TestRequestAppService :
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
     private SampleResultPrintGuard PrintGuard => LazyServiceProvider.LazyGetRequiredService<SampleResultPrintGuard>();
     private ReportVersionManager ReportVersions => LazyServiceProvider.LazyGetRequiredService<ReportVersionManager>();
+    private QualityTaskStatusUpdater TaskStatusUpdater => LazyServiceProvider.LazyGetRequiredService<QualityTaskStatusUpdater>();
 
     /// <summary>Admin sửa tên chỉ tiêu trên phiếu (lazy, không đổi constructor)</summary>
     private IndicatorNameEditor IndicatorNames => LazyServiceProvider.LazyGetRequiredService<IndicatorNameEditor>();
@@ -4308,12 +4309,8 @@ public partial class TestRequestAppService :
         indicator.LastPrintedDate = DateTime.Now;
         await _qualityIndicatorRepository.UpdateAsync(indicator);
 
-        // Update TestRequest status to PendingApproval if not already past that
-        if (testRequest.Status == TestRequestStatus.InProgress)
-        {
-            testRequest.Status = TestRequestStatus.PendingApproval;
-            await Repository.UpdateAsync(testRequest);
-        }
+        // #19: giống in ở QLCL — tính lại trạng thái HĐ (1 phần / Đã phát hành) + phiếu → Đã phát hành BC
+        await TaskStatusUpdater.UpdateTaskStatusAfterPrintAsync(qualityTask);
 
         var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,
             new[] { new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName } },
@@ -4380,12 +4377,8 @@ public partial class TestRequestAppService :
             await _qualityIndicatorRepository.UpdateAsync(indicator);
         }
 
-        // Update TestRequest status to PendingApproval if not already past that
-        if (testRequest.Status == TestRequestStatus.InProgress)
-        {
-            testRequest.Status = TestRequestStatus.PendingApproval;
-            await Repository.UpdateAsync(testRequest);
-        }
+        // #19: giống in ở QLCL — tính lại trạng thái HĐ (1 phần / Đã phát hành) + phiếu → Đã phát hành BC
+        await TaskStatusUpdater.UpdateTaskStatusAfterPrintAsync(qualityTask);
 
         var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,
             new[] { new GeneratedReportFile { FileName = result.FileName, TemplateName = templateName } },
@@ -4446,11 +4439,8 @@ public partial class TestRequestAppService :
             await _qualityIndicatorRepository.UpdateAsync(indicator);
         }
 
-        if (testRequest.Status == TestRequestStatus.InProgress)
-        {
-            testRequest.Status = TestRequestStatus.PendingApproval;
-            await Repository.UpdateAsync(testRequest);
-        }
+        // #19: giống in ở QLCL — tính lại trạng thái HĐ (1 phần / Đã phát hành) + phiếu → Đã phát hành BC
+        await TaskStatusUpdater.UpdateTaskStatusAfterPrintAsync(qualityTask);
 
         var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,
             results.Select(r => new GeneratedReportFile
@@ -4680,12 +4670,8 @@ public partial class TestRequestAppService :
             await _qualityIndicatorRepository.UpdateAsync(indicator);
         }
 
-        // Update TestRequest status to PendingApproval if not already past that
-        if (testRequest.Status == TestRequestStatus.InProgress)
-        {
-            testRequest.Status = TestRequestStatus.PendingApproval;
-            await Repository.UpdateAsync(testRequest);
-        }
+        // #19: giống in ở QLCL — tính lại trạng thái HĐ (1 phần / Đã phát hành) + phiếu → Đã phát hành BC
+        await TaskStatusUpdater.UpdateTaskStatusAfterPrintAsync(qualityTask);
 
         // Chỉ tiêu không map được lab/mẫu thì không có trong file nào → không tính vào phiên bản
         var version = await ReportVersions.CreateVersionAsync(qualityTask, ReportVersionSource.TestRequest,

@@ -247,7 +247,11 @@ public class QualityTaskStatusUpdater : ITransientDependency
     private async Task MarkTestRequestReportPublishedAsync(Guid testRequestId)
     {
         var testRequest = await _testRequestRepository.GetAsync(testRequestId);
-        if (testRequest.Status == TestRequestStatus.ReportPublished)
+        // Không kéo lùi phiếu đã hoàn thành / đã hủy, không đè "Chờ phê duyệt thay đổi" (duyệt thay đổi cần giữ trạng thái này)
+        if (testRequest.Status is TestRequestStatus.ReportPublished
+            or TestRequestStatus.Completed
+            or TestRequestStatus.Cancelled
+            or TestRequestStatus.PendingChangeApproval)
         {
             return;
         }

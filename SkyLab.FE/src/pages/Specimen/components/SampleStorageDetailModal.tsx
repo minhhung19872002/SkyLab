@@ -66,7 +66,15 @@ const SampleStorageDetailModal: React.FC<SampleStorageDetailModalProps> = ({
       setDetail(data);
     } catch (error) {
       console.error("Error loading sample storage detail:", error);
-      message.error("Không thể tải thông tin chi tiết");
+      // Không để modal rỗng: đóng lại và báo lý do (404 = HĐ đã xóa hoặc thuộc chi nhánh khác, vd mở từ link/thông báo cũ)
+      if (error?.response?.status === 404) {
+        message.warning(
+          "Không tìm thấy hợp đồng ở chi nhánh đang chọn (có thể đã bị xóa hoặc thuộc chi nhánh khác)"
+        );
+      } else {
+        message.error("Không thể tải thông tin chi tiết");
+      }
+      onClose();
     } finally {
       setLoading(false);
     }

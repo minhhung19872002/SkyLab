@@ -2312,6 +2312,8 @@ public partial class TestRequestAppService :
 
         // Update SampleSentDate for all existing LaboratoryTasks of this TestRequest
         var existingTasks = await _laboratoryTaskRepository.GetListAsync(t => t.TestRequestId == entity.Id);
+        // #14: phòng đã nhận mẫu từ lần gửi trước → không báo "Mẫu mới cần thử nghiệm" lại
+        var alreadySentTaskIds = existingTasks.Where(t => t.SampleSentDate.HasValue).Select(t => t.Id).ToHashSet();
         foreach (var t in existingTasks)
         {
             t.SampleSentDate = entity.SampleSentDate;
@@ -2321,38 +2323,8 @@ public partial class TestRequestAppService :
         // Create LaboratoryTasks grouped by Laboratory when sample is sent
         await CreateLaboratoryTasksAsync(entity);
 
-        // Notify QLKT about sample sent (Case 2)
-        await NotifyTechnicalManagersOnSampleSentAsync(entity);
-    }
-
-    /// <summary>
-    /// Notify technical managers when sample is sent to their labs
-    /// </summary>
-    private async Task NotifyTechnicalManagersOnSampleSentAsync(TestRequest testRequest)
-    {
-        // Get all laboratory tasks for this test request
-        var labTasks = await _laboratoryTaskRepository.GetListAsync(lt => lt.TestRequestId == testRequest.Id);
-
-        foreach (var labTask in labTasks)
-        {
-            if (labTask.TechnicalManagerIds.Count > 0)
-            {
-                // Count indicators for this lab task
-                var taskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
-                    ti => ti.LaboratoryTaskId == labTask.Id);
-                var indicatorCount = taskIndicators.Count;
-
-                foreach (var managerId in labTask.TechnicalManagerIds)
-                {
-                    await _notificationCreator.NotifySampleSentToLabAsync(
-                        managerId,
-                        testRequest.ContractNumber ?? "",
-                        labTask.Id,
-                        indicatorCount,
-                        labTask.RequestCompletionDate);
-                }
-            }
-        }
+        // Notify QLKT about sample sent (Case 2) — chỉ phòng chưa nhận mẫu lần nào
+        await NotifyTechnicalManagersOnSampleSentAsync(entity, alreadySentTaskIds);
     }
 
     /// <summary>
@@ -4780,6 +4752,9 @@ public partial class TestRequestAppService :
             throw new Common.Exceptions.InvalidOperationException("Chưa có chỉ tiêu nào được chọn phòng", "laboratoryId");
         }
 
+        // Chỉ tiêu đã ở phòng nào trước lần gửi này → để đếm chỉ tiêu/mẫu mới theo phòng (#15)
+        var labIdBySentIndicatorBefore = await GetSentIndicatorLabIdsAsync(entity.Id);
+
         // Tạo LaboratoryTasks grouped by Laboratory để QLKT đánh giá
         // Method này sẽ tự skip các indicators đã được gửi trước đó
         await CreateLaboratoryTasksAsync(entity);
@@ -4807,8 +4782,12 @@ public partial class TestRequestAppService :
             await Repository.UpdateAsync(entity);
         }
 
-        // Thông báo cho QLKT về yêu cầu mới cần đánh giá
-        await NotifyTechnicalManagersOnSampleSentAsync(entity);
+        // #14: phiếu chưa gửi mẫu → không thông báo (QLKT nhận "Mẫu mới cần thử nghiệm" khi Gửi mẫu).
+        // #15: phiếu đã gửi mẫu → "Mẫu/chỉ tiêu mới" cho phòng có chỉ tiêu mới, đếm theo phòng.
+        if (entity.SampleSentDate.HasValue)
+        {
+            await NotifyTechnicalManagersOnIndicatorsAddedAsync(entity, labIdBySentIndicatorBefore);
+        }
     }
 
     /// <summary>

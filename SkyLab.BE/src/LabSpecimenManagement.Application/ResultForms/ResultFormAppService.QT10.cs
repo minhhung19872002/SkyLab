@@ -470,7 +470,9 @@ public partial class ResultFormAppService
             { "{{DateOfSampling}}", JoinDistinct(await ResolveSamplingDatesAsync(printedSamples)) },
             { "{{DateOfReceiving}}", testRequest.ContractDate?.ToString("dd/MM/yyyy") ?? "" },
             { "{{TimeOfTesting}}", CalculateTimeOfTesting(labTaskIndicators) },
-            { "{{DateOfIssue}}", testRequest.ResultDeliveryDate?.ToString("dd/MM/yyyy") ?? "" },
+            // Ngày trả kết quả = ngày bấm In KQ (= ngày tạo phiên bản báo cáo). In lại cùng phiên bản trả file đã lưu
+            // nên ngày giữ nguyên; in phiên bản mới thì lấy ngày mới. Ngày ký ({{Date}}/{{Month}}/{{Year}}) giữ logic cũ.
+            { "{{DateOfIssue}}", VietnamTime.FromServerTime(Clock.Now).ToString("dd/MM/yyyy") },
             { "{{Date}}", printDate.Day.ToString("D2") },
             { "{{Month}}", printDate.Month.ToString("D2") },
             { "{{Year}}", printDate.Year.ToString() },

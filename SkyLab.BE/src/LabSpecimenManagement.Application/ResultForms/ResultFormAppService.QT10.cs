@@ -43,6 +43,132 @@ public partial class ResultFormAppService
 
     private static bool IsQT10Html(string? value) => !string.IsNullOrEmpty(value) && QT10HtmlTagRegex.IsMatch(value);
 
+    // Xuống dòng cho đúng template: ô Chỉ tiêu (cha/con/đơn) ngắt sau "/ " (tên Việt/ tên Anh),
+    // ô Phương pháp ngắt trước "(" đầu tiên (TGlab.02 ↵ (Ref...)). Cột ĐVT, Kết quả giữ nguyên.
+    private static readonly HashSet<string> QT10SlashBreakKeys = new() { "{{Parameters}}", "{{ParentParameters}}", "{{SubParameters}}" };
+    private const string QT10ParenBreakKey = "{{TestMethod}}";
+    private const string QT10Br = "<br>";
+    // Bỏ khoảng trắng dính quanh điểm ngắt (kể cả cách bởi thẻ inline) để dòng mới không thụt/thừa space
+    private static readonly Regex QT10SpaceBeforeBrRegex = new(@"(?:\s|&nbsp;|&#160;)+((?:<[^>]+>)*)<br>", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex QT10SpaceAfterBrRegex = new(@"<br>((?:<[^>]+>)*)(?:\s|&nbsp;|&#160;)+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex QT10SingleParagraphRegex = new(@"^<p\b[^>]*>(.*)</p>$", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    // Ký hiệu chú thích ngắn như (a), (b), (*) — không coi là điểm ngắt
+    private const int QT10MaxMarkerLength = 2;
+
+    /// <summary>
+    /// Chèn 1 điểm xuống dòng vào ô Chỉ tiêu / Phương pháp. Có điểm ngắt → trả về HTML có &lt;br&gt;
+    /// (đi đường định dạng, giữ căn lề của ô); không có → trả nguyên giá trị.
+    /// </summary>
+    private static string ApplyQT10LineBreak(string key, string value)
+    {
+        var isSlash = QT10SlashBreakKeys.Contains(key);
+        if (!isSlash && key != QT10ParenBreakKey) return value;
+        if (string.IsNullOrWhiteSpace(value)) return value;
+
+        // Tên từ RichTextEditor/import có thể bọc 1 lớp <p>…</p> → gỡ ra (converter cũng bỏ break cuối nên hiển thị như nhau)
+        var html = value.Trim();
+        var wrapped = QT10SingleParagraphRegex.Match(html);
+        if (wrapped.Success && !wrapped.Groups[1].Value.Contains("<p", StringComparison.OrdinalIgnoreCase))
+        {
+            html = wrapped.Groups[1].Value.Trim();
+        }
+
+        // Đã có xuống dòng do người dùng nhập (nhiều đoạn, <br>, \n) → tôn trọng, không ngắt thêm
+        if (html.Contains('\n')
+            || html.Contains("<br", StringComparison.OrdinalIgnoreCase)
+            || html.Contains("<p", StringComparison.OrdinalIgnoreCase)
+            || html.Contains("<li", StringComparison.OrdinalIgnoreCase)) return value;
+
+        if (!IsQT10Html(html)) html = EscapeQT10Html(WebUtility.HtmlDecode(html));
+        var breakAt = isSlash ? FindQT10SlashBreak(html) : FindQT10ParenBreak(html);
+        if (breakAt < 0) return value;
+
+        var result = html[..breakAt] + QT10Br + html[breakAt..];
+        result = QT10SpaceBeforeBrRegex.Replace(result, "$1" + QT10Br);
+        result = QT10SpaceAfterBrRegex.Replace(result, QT10Br + "$1");
+        return result;
+    }
+
+    private static string EscapeQT10Html(string text) =>
+        text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    private static bool HasQT10VisibleText(string html) =>
+        !string.IsNullOrWhiteSpace(HtmlToOpenXmlConverter.ConvertHtmlToPlainText(html));
+
+    /// <summary>Vị trí ngay sau dấu "/" đầu tiên có khoảng trắng theo sau ("quả/ Cadmium", "Việt / Anh"); "mg/kg", "N/P" bỏ qua.</summary>
+    private static int FindQT10SlashBreak(string html)
+    {
+        for (var i = 0; i < html.Length; i++)
+        {
+            if (html[i] == '<')
+            {
+                var end = html.IndexOf('>', i);
+                if (end < 0) return -1;
+                i = end;
+                continue;
+            }
+            if (html[i] != '/') continue;
+
+            // Ký tự hiển thị kế tiếp (bỏ qua thẻ) phải là khoảng trắng
+            var j = i + 1;
+            while (j < html.Length && html[j] == '<')
+            {
+                var end = html.IndexOf('>', j);
+                if (end < 0) return -1;
+                j = end + 1;
+            }
+            var followedBySpace = j < html.Length && (char.IsWhiteSpace(html[j])
+                || string.Compare(html, j, "&nbsp;", 0, 6, StringComparison.OrdinalIgnoreCase) == 0
+                || string.Compare(html, j, "&#160;", 0, 6, StringComparison.Ordinal) == 0);
+            if (followedBySpace && HasQT10VisibleText(html[..i]) && HasQT10VisibleText(html[(i + 1)..]))
+            {
+                return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Vị trí dấu "(" đầu tiên có chữ đứng trước; "(" trong chỉ số trên/dưới (vd ⁽ᵃ⁾)
+    /// và ký hiệu ngắn kiểu "(a)", "(*)" không tính. Chỉ ngắt khi trong ngoặc là "Ref..."
+    /// hoặc phần trước ngoặc là mã liền (TGlab.02); không thì -1.
+    /// </summary>
+    private static int FindQT10ParenBreak(string html)
+    {
+        var scriptDepth = 0;
+        for (var i = 0; i < html.Length; i++)
+        {
+            if (html[i] == '<')
+            {
+                var end = html.IndexOf('>', i);
+                if (end < 0) return -1;
+                var tag = html.Substring(i + 1, end - i - 1).Trim().ToLowerInvariant();
+                var closing = tag.StartsWith('/');
+                var name = new string(tag.TrimStart('/').TakeWhile(char.IsLetter).ToArray());
+                if (name is "sup" or "sub")
+                {
+                    scriptDepth = Math.Max(0, scriptDepth + (closing ? -1 : 1));
+                }
+                i = end;
+                continue;
+            }
+            if (html[i] == '(' && scriptDepth == 0 && HasQT10VisibleText(html[..i]))
+            {
+                var close = html.IndexOf(')', i + 1);
+                var inner = close > 0 ? HtmlToOpenXmlConverter.ConvertHtmlToPlainText(html[(i + 1)..close]).Trim() : null;
+                if (inner != null && inner.Length <= QT10MaxMarkerLength) continue;
+
+                // Chỉ ngắt kiểu "Mã (Ref. ...)": tên PP dạng câu mô tả "Định lượng ... (Mẫu rắn) - ..." để Word tự ngắt
+                var before = HtmlToOpenXmlConverter.ConvertHtmlToPlainText(html[..i]).Trim();
+                var isCode = !before.Any(char.IsWhiteSpace);
+                var isRef = (inner ?? HtmlToOpenXmlConverter.ConvertHtmlToPlainText(html[(i + 1)..]).Trim())
+                    .StartsWith("Ref", StringComparison.OrdinalIgnoreCase);
+                return isCode || isRef ? i : -1;
+            }
+        }
+        return -1;
+    }
+
     private sealed class QT10ResultLine
     {
         public string? ParentName { get; set; }
@@ -738,6 +864,8 @@ public partial class ResultFormAppService
         {
             MergeSplitPlaceholders(para);
         }
+
+        values = values.ToDictionary(kv => kv.Key, kv => ApplyQT10LineBreak(kv.Key, kv.Value?.Trim() ?? ""));
 
         var richValues = new Dictionary<string, string>();
         foreach (var (key, raw) in values)

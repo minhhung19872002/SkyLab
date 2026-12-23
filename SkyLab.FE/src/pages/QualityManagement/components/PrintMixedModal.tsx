@@ -953,7 +953,7 @@ const PrintMixedModal: React.FC<PrintMixedModalProps> = ({
 
             <div style={{ marginBottom: 24 }}>
               <Text strong style={{ display: "block", marginBottom: 8 }}>
-                Phó Giám đốc ký (không bắt buộc)
+                Giám đốc ký (không bắt buộc)
               </Text>
               <Select
                 style={{ width: "100%" }}

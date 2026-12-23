@@ -88,6 +88,13 @@ services:
         --o:mount_jail_tree=false
     cap_add:
       - MKNOD
+    # Templates are Times New Roman; the stock image only has Liberation Serif. Mounted per file so the
+    # image's own fonts in that folder stay (no shell in the image to run fc-cache; LibreOffice reads it).
+    volumes:
+      - ../../SkyLab.BE/fonts/times.ttf:/opt/collaboraoffice/share/fonts/truetype/times.ttf:ro
+      - ../../SkyLab.BE/fonts/timesbd.ttf:/opt/collaboraoffice/share/fonts/truetype/timesbd.ttf:ro
+      - ../../SkyLab.BE/fonts/timesi.ttf:/opt/collaboraoffice/share/fonts/truetype/timesi.ttf:ro
+      - ../../SkyLab.BE/fonts/timesbi.ttf:/opt/collaboraoffice/share/fonts/truetype/timesbi.ttf:ro
     # 512m was too small: cgroup hit memory.max constantly, kits OOM-killed and
     # docs timed out loading (limit_load_secs 100s) on 2026-12-15.
     mem_limit: 1g

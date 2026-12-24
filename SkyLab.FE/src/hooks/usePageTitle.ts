@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { matchPath, useLocation } from "react-router-dom";
 
-export const APP_NAME = "LMS";
+export const APP_NAME = "SkyLab";
 
 type PageTitleRoute = {
   path: string;

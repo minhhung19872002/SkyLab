@@ -1,5 +1,6 @@
-import { api } from "./api";
+import { api, BACKGROUND_REQUEST } from "./api";
 import {
+  PendingDestructionSummaryDto,
   ReportVersionDto,
   ReportVersionHistoryDto,
   ReportVersionListDto,
@@ -16,6 +17,15 @@ export const reportVersionService = {
 
   getHistory: async (id: string): Promise<ReportVersionHistoryDto> => {
     const response = await api.get<ReportVersionHistoryDto>(`${BASE_URL}/${id}/history`);
+    return response.data;
+  },
+
+  /** Khung "Việc cần làm": phiếu còn phiên bản Chờ tiêu hủy (cần quyền In báo cáo) */
+  getPendingDestructionSummary: async (): Promise<PendingDestructionSummaryDto[]> => {
+    const response = await api.get<PendingDestructionSummaryDto[]>(
+      `${BASE_URL}/pending-destruction`,
+      BACKGROUND_REQUEST
+    );
     return response.data;
   },
 

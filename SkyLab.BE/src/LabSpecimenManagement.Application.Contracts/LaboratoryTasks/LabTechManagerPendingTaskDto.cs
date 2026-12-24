@@ -54,4 +54,10 @@ public class LabTechManagerPendingTaskDto
     /// Thời gian tạo (để sort mới nhất lên đầu)
     /// </summary>
     public DateTime CreationTime { get; set; }
+
+    /// <summary>Tên phòng thử nghiệm (khung "Việc cần làm" — QLKT không xem tên khách hàng)</summary>
+    public string? LaboratoryName { get; set; }
+
+    /// <summary>Số mẫu của task (khung "Việc cần làm")</summary>
+    public int SampleCount { get; set; }
 }

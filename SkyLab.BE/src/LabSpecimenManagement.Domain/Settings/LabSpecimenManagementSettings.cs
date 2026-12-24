@@ -45,6 +45,7 @@ public static class LabSpecimenManagementSettings
         public const string WeeklyReport = NotificationPrefix + ".WeeklyReport";
         public const string MonthlyReport = NotificationPrefix + ".MonthlyReport";
         public const string ReminderIntervalMinutes = NotificationPrefix + ".ReminderIntervalMinutes";
+        public const string WorkPanelEnabled = NotificationPrefix + ".WorkPanelEnabled";
     }
 
     // Security Settings

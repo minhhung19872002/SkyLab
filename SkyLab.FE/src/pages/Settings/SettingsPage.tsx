@@ -30,6 +30,7 @@ import Icon, {
   ExclamationCircleOutlined,
   ClockCircleOutlined,
   CalendarOutlined,
+  UnorderedListOutlined,
   LockOutlined,
   KeyOutlined,
 } from "../../components/common/Icon";
@@ -52,6 +53,7 @@ import {
   normalizeReminderIntervalMinutes,
   setReminderIntervalMinutes,
 } from "../../hooks/reminderInterval";
+import { normalizeWorkPanelEnabled, setWorkPanelEnabled } from "../../hooks/workPanelSetting";
 import "./SettingsPage.css";
 
 /**
@@ -242,6 +244,7 @@ const SettingsPage: React.FC = () => {
       weeklyReport: settings.weeklyReport,
       monthlyReport: settings.monthlyReport,
       reminderIntervalMinutes: normalizeReminderIntervalMinutes(settings.reminderIntervalMinutes),
+      workPanelEnabled: normalizeWorkPanelEnabled(settings.workPanelEnabled),
     });
   };
 
@@ -390,6 +393,8 @@ const SettingsPage: React.FC = () => {
       );
       // Popup nhắc việc lên lịch lại ngay theo tần suất mới
       setReminderIntervalMinutes(saved?.reminderIntervalMinutes ?? values.reminderIntervalMinutes);
+      // Khung "Việc cần làm" ẩn/hiện ngay
+      setWorkPanelEnabled(normalizeWorkPanelEnabled(saved?.workPanelEnabled ?? values.workPanelEnabled));
       message.success("Đã cập nhật cài đặt thông báo");
     } catch (error: any) {
       if (error.errorFields) return;
@@ -782,6 +787,22 @@ const SettingsPage: React.FC = () => {
                   ]}
                 >
                   <NonNegativeIntegerFormInput suffix="phút" placeholder="Nhập số phút" />
+                </Form.Item>
+              </div>
+              <Divider style={{ margin: 0 }} />
+              <div className="settings-item">
+                <div className="settings-item-left">
+                  <div className="settings-item-icon"><UnorderedListOutlined /></div>
+                  <div>
+                    <div className="settings-item-label">Hiển thị khung Việc cần làm</div>
+                    <div className="settings-item-subtitle">
+                      Khung nổi ở góc phải dưới màn hình, liệt kê việc cần làm theo mức ưu tiên và hạn trả kết quả.
+                      Không ảnh hưởng popup nhắc việc ở trên.
+                    </div>
+                  </div>
+                </div>
+                <Form.Item name="workPanelEnabled" valuePropName="checked" noStyle>
+                  <Switch />
                 </Form.Item>
               </div>
               <Divider style={{ margin: 0 }} />

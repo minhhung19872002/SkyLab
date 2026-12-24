@@ -2655,6 +2655,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 Status = task.Status,
                 DaysUntilDeadline = daysUntilDeadline,
                 CreationTime = task.CreationTime,
+                LaboratoryName = task.LaboratoryName,
+                SampleCount = task.TotalSampleCount,
             });
         }
 
@@ -2825,7 +2827,8 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 RequestCompletionDate = task.RequestCompletionDate,
                 PendingCount = pendingCount,
                 EnteredCount = enteredCount,
-                RejectedCount = rejectedCount
+                RejectedCount = rejectedCount,
+                LaboratoryName = task.LaboratoryName
             });
         }
 

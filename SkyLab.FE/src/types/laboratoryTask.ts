@@ -602,6 +602,9 @@ export interface LabTechManagerPendingTaskDto {
   daysUntilDeadline: number | null;
   taskType?: string;
   creationTime?: string;
+  // Khung "Việc cần làm" — QLKT không xem tên khách hàng nên hiện tên phòng
+  laboratoryName?: string | null;
+  sampleCount?: number;
 }
 
 // ============= Lab Technician (KTV) Pending Task DTO (Work Reminder) =============
@@ -615,6 +618,8 @@ export interface LabTechnicianPendingTaskDto {
   pendingCount: number;
   enteredCount: number;
   rejectedCount: number;
+  // Khung "Việc cần làm"
+  laboratoryName?: string | null;
 }
 
 // ============= Workflow Redesign - QLKT Evaluation DTOs =============

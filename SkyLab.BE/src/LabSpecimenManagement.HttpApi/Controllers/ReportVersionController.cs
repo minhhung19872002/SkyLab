@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.QualityManagement;
@@ -25,6 +26,12 @@ public class ReportVersionController : LabSpecimenManagementController
     [HttpGet("by-task/{qualityTaskId}")]
     public virtual Task<ReportVersionListDto> GetListByTaskAsync(Guid qualityTaskId)
         => _reportVersionAppService.GetListByTaskAsync(qualityTaskId);
+
+    /// <summary>Khung "Việc cần làm": phiếu còn phiên bản Chờ tiêu hủy.</summary>
+    [HttpGet("pending-destruction")]
+    [Authorize(LabSpecimenManagementPermissions.TestResults.Print)]
+    public virtual Task<List<PendingDestructionSummaryDto>> GetPendingDestructionSummaryAsync()
+        => _reportVersionAppService.GetPendingDestructionSummaryAsync();
 
     [HttpGet("{id}/history")]
     public virtual Task<ReportVersionHistoryDto> GetHistoryAsync(Guid id)

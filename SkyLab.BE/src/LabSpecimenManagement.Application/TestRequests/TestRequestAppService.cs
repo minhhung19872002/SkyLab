@@ -4015,7 +4015,9 @@ public partial class TestRequestAppService :
                 : "Cần trả kết quả cho khách hàng",
             PendingDate = tr.PendingDate,
             ExpectedCompletionDate = tr.ExpectedCompletionDate,
-            Status = tr.Status
+            Status = tr.Status,
+            CustomerName = tr.CustomerName,
+            SampleCount = tr.TotalSampleCount
         }).OrderBy(x => x.PendingDate).ToList();
     }
 

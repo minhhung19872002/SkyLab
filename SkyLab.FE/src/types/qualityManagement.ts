@@ -377,6 +377,9 @@ export interface QualityManagerPendingTaskDto {
   requestCompletionDate?: string;
   status: QualityManagementStatus;
   daysUntilDeadline?: number;
+  // Khung "Việc cần làm"
+  customerName?: string | null;
+  sampleCount?: number;
 }
 
 // Bulk Approve Indicators Result DTO

@@ -79,6 +79,8 @@ export interface NotificationSettingsDto {
   monthlyReport: boolean;
   /** Số phút giữa 2 lần hiện popup nhắc việc (số nguyên ≥ 1) */
   reminderIntervalMinutes: number;
+  /** Hiện khung nổi "Việc cần làm" ở góc phải dưới (mặc định bật, độc lập với popup nhắc việc) */
+  workPanelEnabled: boolean;
 }
 
 // Security Settings

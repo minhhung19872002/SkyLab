@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Card,
   Button,
@@ -60,6 +60,9 @@ const { Title, Text } = Typography;
 
 // QLCL không còn duyệt kết quả: QLKT duyệt + gửi là chỉ tiêu tự động "đã duyệt" (BE).
 // Trang chi tiết chỉ còn xem + In kết quả, danh sách chỉ tiêu là lịch sử báo cáo đã xuất.
+const INDICATORS_TAB = "indicators";
+const VERSIONS_TAB = "versions";
+
 const QualityManagementDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   // Quyền "In báo cáo" (TestResults.Print) — không có thì ẩn nút "In kết quả" ở header
@@ -104,6 +107,22 @@ const QualityManagementDetail: React.FC = () => {
     void reloadReportVersions();
   }, [loadData, reloadReportVersions]);
   const pendingDestructionCount = reportVersions.data?.pendingDestructionCount ?? 0;
+
+  // ?tab=versions (vd. từ việc "Tiêu hủy N phiên bản cũ" ở khung Việc cần làm) → mở thẳng tab phiên bản
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    tabParam === VERSIONS_TAB ? VERSIONS_TAB : INDICATORS_TAB
+  );
+  // Ref: chỉ chạy khi ?tab= đổi; lần tải đầu do useReportVersions tự lo (tránh gọi API 2 lần)
+  const reloadReportVersionsRef = useRef(reloadReportVersions);
+  reloadReportVersionsRef.current = reloadReportVersions;
+  useEffect(() => {
+    if (tabParam !== VERSIONS_TAB) return;
+    setActiveTab(VERSIONS_TAB);
+    // Đang ở trang này mà bấm việc tiêu hủy → phiên bản có thể vừa đổi
+    void reloadReportVersionsRef.current();
+  }, [tabParam]);
 
   // Handlers
   const handleBack = () => {
@@ -378,10 +397,21 @@ const QualityManagementDetail: React.FC = () => {
         {/* Indicator Table + Phiên bản báo cáo (for ResultApproval tasks) */}
         {task.taskType === QualityTaskType.ResultApproval && (
           <Tabs
-            defaultActiveKey="indicators"
+            activeKey={activeTab}
             onChange={(key) => {
+              setActiveTab(key);
+              // Giữ ?tab= khớp tab đang mở → bấm lại việc "Tiêu hủy phiên bản cũ" ở khung Việc cần làm vẫn chuyển tab
+              setSearchParams(
+                (prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (key === VERSIONS_TAB) next.set("tab", VERSIONS_TAB);
+                  else next.delete("tab");
+                  return next;
+                },
+                { replace: true }
+              );
               // Phiên bản có thể vừa được in ở PYC / máy khác
-              if (key === "versions") void reloadReportVersions();
+              if (key === VERSIONS_TAB) void reloadReportVersions();
             }}
             items={[
               {

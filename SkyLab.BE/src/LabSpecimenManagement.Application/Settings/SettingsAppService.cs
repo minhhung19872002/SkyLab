@@ -324,7 +324,11 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
             WeeklyReport = await GetBoolAsync(LabSpecimenManagementSettings.Notification.WeeklyReport),
             MonthlyReport = await GetBoolAsync(LabSpecimenManagementSettings.Notification.MonthlyReport),
             ReminderIntervalMinutes = ParseReminderIntervalMinutes(
-                await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalMinutes))
+                await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalMinutes)),
+            // Chưa đặt / giá trị hỏng → bật (mặc định)
+            WorkPanelEnabled = !bool.TryParse(
+                await _settingProvider.GetOrNullAsync(LabSpecimenManagementSettings.Notification.WorkPanelEnabled),
+                out var workPanelEnabled) || workPanelEnabled
         };
     }
 
@@ -348,6 +352,7 @@ public class SettingsAppService : ApplicationService, ISettingsAppService
         await SetBoolAsync(LabSpecimenManagementSettings.Notification.WeeklyReport, input.WeeklyReport);
         await SetBoolAsync(LabSpecimenManagementSettings.Notification.MonthlyReport, input.MonthlyReport);
         await SetAsync(LabSpecimenManagementSettings.Notification.ReminderIntervalMinutes, input.ReminderIntervalMinutes.ToString(CultureInfo.InvariantCulture));
+        await SetBoolAsync(LabSpecimenManagementSettings.Notification.WorkPanelEnabled, input.WorkPanelEnabled);
 
         return await GetNotificationSettingsAsync();
     }

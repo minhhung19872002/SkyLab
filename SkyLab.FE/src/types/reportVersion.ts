@@ -111,3 +111,15 @@ export interface ReportVersionPrintResultItem {
 export interface ReportVersionReprintResult {
   results: ReportVersionPrintResultItem[];
 }
+
+/** Khung "Việc cần làm": 1 phiếu còn phiên bản Chờ tiêu hủy */
+export interface PendingDestructionSummaryDto {
+  testRequestId: string;
+  /** Task QLCL để mở tab "Quản lý phiên bản báo cáo" */
+  qualityManagementTaskId: string;
+  contractNumber: string;
+  customerName?: string | null;
+  /** Số phiên bản Chờ tiêu hủy */
+  pendingCount: number;
+  oldestPendingAt?: string | null;
+}

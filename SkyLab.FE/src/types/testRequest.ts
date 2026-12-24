@@ -797,6 +797,9 @@ export interface SampleReceiverPendingTaskDto {
   pendingDate: string | null;
   expectedCompletionDate: string | null;
   status: TestRequestStatus;
+  // Khung "Việc cần làm"
+  customerName?: string | null;
+  sampleCount?: number;
 }
 
 // ============= Workflow Redesign - BPGN Confirmation DTOs =============

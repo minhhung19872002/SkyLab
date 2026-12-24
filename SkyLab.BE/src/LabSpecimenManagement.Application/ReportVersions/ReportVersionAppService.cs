@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using LabSpecimenManagement.Common;
 using LabSpecimenManagement.Permissions;
 using LabSpecimenManagement.QualityManagement;
+using LabSpecimenManagement.TestRequests;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Domain.Repositories;
@@ -22,6 +23,7 @@ public class ReportVersionAppService : ApplicationService, IReportVersionAppServ
     private readonly IRepository<ReportVersion, Guid> _versionRepository;
     private readonly IRepository<ReportVersionLog, Guid> _logRepository;
     private readonly IRepository<QualityManagementTask, Guid> _qualityTaskRepository;
+    private readonly IRepository<TestRequest, Guid> _testRequestRepository;
     private readonly ReportVersionManager _versionManager;
     private readonly IUserNameProvider _userNameProvider;
 
@@ -29,12 +31,14 @@ public class ReportVersionAppService : ApplicationService, IReportVersionAppServ
         IRepository<ReportVersion, Guid> versionRepository,
         IRepository<ReportVersionLog, Guid> logRepository,
         IRepository<QualityManagementTask, Guid> qualityTaskRepository,
+        IRepository<TestRequest, Guid> testRequestRepository,
         ReportVersionManager versionManager,
         IUserNameProvider userNameProvider)
     {
         _versionRepository = versionRepository;
         _logRepository = logRepository;
         _qualityTaskRepository = qualityTaskRepository;
+        _testRequestRepository = testRequestRepository;
         _versionManager = versionManager;
         _userNameProvider = userNameProvider;
     }
@@ -114,6 +118,59 @@ public class ReportVersionAppService : ApplicationService, IReportVersionAppServ
             "Xác nhận đã tiêu hủy phiên bản.", userName));
 
         return MapToDto(version);
+    }
+
+    /// <summary>
+    /// Khung "Việc cần làm": phiếu còn phiên bản Chờ tiêu hủy (lọc chi nhánh tự động qua IMultiBranch).
+    /// Bỏ phiếu đã xóa / task QLCL đã xóa (không mở được màn tiêu hủy). Cũ nhất lên trước.
+    /// </summary>
+    [Authorize(LabSpecimenManagementPermissions.TestResults.Print)]
+    public async Task<List<PendingDestructionSummaryDto>> GetPendingDestructionSummaryAsync()
+    {
+        var pending = await AsyncExecuter.ToListAsync(
+            (await _versionRepository.GetQueryableAsync())
+                .Where(v => v.Status == ReportVersionStatus.PendingDestruction)
+                .Select(v => new { v.TestRequestId, v.QualityManagementTaskId, v.PendingDestructionAt, v.PrintedAt }));
+        if (pending.Count == 0) return new List<PendingDestructionSummaryDto>();
+
+        var testRequestIds = pending.Select(v => v.TestRequestId).Distinct().ToList();
+        var taskIds = pending.Select(v => v.QualityManagementTaskId).Distinct().ToList();
+
+        var testRequests = (await AsyncExecuter.ToListAsync(
+                (await _testRequestRepository.GetQueryableAsync())
+                    .Where(t => testRequestIds.Contains(t.Id))
+                    .Select(t => new { t.Id, t.ContractNumber, t.RequestNumber, t.CustomerName })))
+            .ToDictionary(t => t.Id);
+        var existingTaskIds = (await AsyncExecuter.ToListAsync(
+                (await _qualityTaskRepository.GetQueryableAsync())
+                    .Where(t => taskIds.Contains(t.Id))
+                    .Select(t => t.Id)))
+            .ToHashSet();
+
+        var result = new List<PendingDestructionSummaryDto>();
+        foreach (var group in pending.GroupBy(v => v.TestRequestId))
+        {
+            if (!testRequests.TryGetValue(group.Key, out var testRequest)) continue;
+
+            // Task của phiên bản Chờ tiêu hủy mới nhất mà còn tồn tại
+            var taskId = group
+                .OrderByDescending(v => v.PrintedAt)
+                .Select(v => v.QualityManagementTaskId)
+                .FirstOrDefault(existingTaskIds.Contains);
+            if (taskId == Guid.Empty) continue;
+
+            result.Add(new PendingDestructionSummaryDto
+            {
+                TestRequestId = group.Key,
+                QualityManagementTaskId = taskId,
+                ContractNumber = testRequest.ContractNumber ?? testRequest.RequestNumber ?? string.Empty,
+                CustomerName = testRequest.CustomerName,
+                PendingCount = group.Count(),
+                OldestPendingAt = group.Min(v => v.PendingDestructionAt ?? v.PrintedAt),
+            });
+        }
+
+        return result.OrderBy(r => r.OldestPendingAt).ToList();
     }
 
     [Authorize(LabSpecimenManagementPermissions.TestResults.Print)]

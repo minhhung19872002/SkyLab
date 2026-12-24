@@ -1719,7 +1719,9 @@ public partial class QualityManagementAppService : ApplicationService, IQualityM
                 TransferDate = testRequest?.UnderReviewDate,
                 RequestCompletionDate = task.RequestCompletionDate,
                 Status = task.Status,
-                DaysUntilDeadline = daysUntilDeadline
+                DaysUntilDeadline = daysUntilDeadline,
+                CustomerName = testRequest?.CustomerName,
+                SampleCount = task.TotalSampleCount
             });
         }
 

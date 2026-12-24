@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using LabSpecimenManagement.QualityManagement;
 using Volo.Abp.Application.Services;
@@ -19,4 +20,7 @@ public interface IReportVersionAppService : IApplicationService
 
     /// <summary>In lại file đã lưu của phiên bản Đang hiệu lực (gồm cả chỉnh sửa đã Save trong trình soạn thảo) — không tạo phiên bản mới.</summary>
     Task<PrintMultiResultOutputDto> ReprintAsync(Guid id, ReprintReportVersionInput input);
+
+    /// <summary>Khung "Việc cần làm": các phiếu (chi nhánh hiện tại) còn phiên bản Chờ tiêu hủy, gộp theo phiếu.</summary>
+    Task<List<PendingDestructionSummaryDto>> GetPendingDestructionSummaryAsync();
 }

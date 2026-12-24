@@ -49,4 +49,7 @@ public class LabTechnicianPendingTaskDto
     /// Số indicator đang Rejected (bị từ chối)
     /// </summary>
     public int RejectedCount { get; set; }
+
+    /// <summary>Tên phòng thử nghiệm (khung "Việc cần làm")</summary>
+    public string? LaboratoryName { get; set; }
 }

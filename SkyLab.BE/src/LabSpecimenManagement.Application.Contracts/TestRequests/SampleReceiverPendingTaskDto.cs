@@ -13,4 +13,10 @@ public class SampleReceiverPendingTaskDto
     public DateTime? PendingDate { get; set; }
     public DateTime? ExpectedCompletionDate { get; set; }
     public TestRequestStatus Status { get; set; }
+
+    /// <summary>Tên khách hàng (khung "Việc cần làm")</summary>
+    public string? CustomerName { get; set; }
+
+    /// <summary>Số mẫu (khung "Việc cần làm")</summary>
+    public int SampleCount { get; set; }
 }

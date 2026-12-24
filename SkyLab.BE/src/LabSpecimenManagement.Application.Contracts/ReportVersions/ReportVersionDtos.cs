@@ -93,3 +93,23 @@ public class ReprintReportVersionInput
     /// <summary>Các mẫu muốn in lại — chỉ trong phạm vi mẫu của phiên bản. Rỗng = in lại toàn bộ.</summary>
     public List<Guid> SampleIds { get; set; } = new();
 }
+
+/// <summary>
+/// Khung "Việc cần làm": 1 phiếu còn phiên bản báo cáo Chờ tiêu hủy (bản giấy cũ cần tiêu hủy).
+/// </summary>
+public class PendingDestructionSummaryDto
+{
+    public Guid TestRequestId { get; set; }
+
+    /// <summary>Task QLCL để mở tab "Quản lý phiên bản báo cáo".</summary>
+    public Guid QualityManagementTaskId { get; set; }
+
+    public string ContractNumber { get; set; } = string.Empty;
+    public string? CustomerName { get; set; }
+
+    /// <summary>Số phiên bản Chờ tiêu hủy của phiếu.</summary>
+    public int PendingCount { get; set; }
+
+    /// <summary>Lúc phiên bản cũ nhất chuyển Chờ tiêu hủy.</summary>
+    public DateTime? OldestPendingAt { get; set; }
+}

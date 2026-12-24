@@ -120,6 +120,12 @@ public class LabSpecimenManagementSettingDefinitionProvider : SettingDefinitionP
                 LabSpecimenManagementSettings.Notification.ReminderIntervalMinutes,
                 NotificationSettingsConsts.DefaultReminderIntervalMinutes.ToString(),
                 isVisibleToClients: true
+            ),
+            // Khung nổi "Việc cần làm" (góc phải dưới) — mặc định bật
+            new SettingDefinition(
+                LabSpecimenManagementSettings.Notification.WorkPanelEnabled,
+                "true",
+                isVisibleToClients: true
             )
         );
 

@@ -49,4 +49,10 @@ public class QualityManagerPendingTaskDto
     /// Số ngày còn lại đến deadline (null nếu không có deadline)
     /// </summary>
     public int? DaysUntilDeadline { get; set; }
+
+    /// <summary>Tên khách hàng (khung "Việc cần làm")</summary>
+    public string? CustomerName { get; set; }
+
+    /// <summary>Số mẫu (khung "Việc cần làm")</summary>
+    public int SampleCount { get; set; }
 }

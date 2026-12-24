@@ -39,6 +39,7 @@ import { useWorkReminderPopup } from "../../hooks/useWorkReminderPopup";
 import { useLabTechManagerReminderPopup } from "../../hooks/useLabTechManagerReminderPopup";
 import { useLabTechnicianReminderPopup } from "../../hooks/useLabTechnicianReminderPopup";
 import { useQualityManagerReminderPopup } from "../../hooks/useQualityManagerReminderPopup";
+import WorkPanel from "../WorkPanel";
 import {
   useSupporterStatus,
   clearSupporterCache,
@@ -1019,6 +1020,9 @@ const MainLayout: React.FC = () => {
           tasks={qualityManagerReminderTasks}
           onClose={closeQualityManagerReminder}
         />
+
+        {/* Khung nổi "Việc cần làm" — độc lập với 4 popup trên, bật/tắt ở Cài đặt → Thông báo */}
+        <WorkPanel />
       </div>
     </div>
   );

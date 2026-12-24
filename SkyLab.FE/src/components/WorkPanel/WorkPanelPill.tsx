@@ -11,6 +11,8 @@ const WorkPanelPill: React.FC<WorkPanelPillProps> = ({ total, urgentCount, onOpe
   <button
     type="button"
     className="work-panel-pill"
+    data-work-panel-drag
+    title="Bấm để mở · kéo để di chuyển"
     onClick={onOpen}
     aria-label={`Mở khung việc cần làm: ${total} việc, ${urgentCount} việc khẩn`}
   >

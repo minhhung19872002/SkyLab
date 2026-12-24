@@ -188,3 +188,88 @@ export const hasCount = (count: number | null | undefined): count is number =>
 /** "Duyệt kết quả 3 mẫu" / "Duyệt kết quả" khi không biết số mẫu */
 export const withCount = (prefix: string, count: number | null | undefined, unit: string): string =>
   hasCount(count) ? `${prefix} ${count} ${unit}` : prefix;
+
+// ===== Vị trí khung nổi (kéo thả) =====
+
+/**
+ * Vị trí khung = khoảng cách tới 2 mép gần nhất của màn hình (lúc thả).
+ * Neo theo mép gần → khung mở rộng về phía giữa màn hình, đổi cỡ cửa sổ vẫn bám đúng góc.
+ */
+export interface WorkPanelPosition {
+  horizontal: "left" | "right";
+  vertical: "top" | "bottom";
+  /** px tới mép trái/phải */
+  x: number;
+  /** px tới mép trên/dưới */
+  y: number;
+}
+
+export interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface ViewportSize {
+  width: number;
+  height: number;
+}
+
+/** Khoảng chừa tối thiểu tới mép màn hình */
+export const WORK_PANEL_EDGE_MARGIN = 8;
+
+const clampNumber = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
+
+/** Lúc thả: chọn mép neo theo nửa màn hình chứa tâm khung */
+export const toAnchoredPosition = (rect: Rect, viewport: ViewportSize): WorkPanelPosition => {
+  const right = viewport.width - (rect.left + rect.width);
+  const bottom = viewport.height - (rect.top + rect.height);
+  const horizontal = rect.left + rect.width / 2 < viewport.width / 2 ? "left" : "right";
+  const vertical = rect.top + rect.height / 2 < viewport.height / 2 ? "top" : "bottom";
+  return {
+    horizontal,
+    vertical,
+    x: Math.round(Math.max(WORK_PANEL_EDGE_MARGIN, horizontal === "left" ? rect.left : right)),
+    y: Math.round(Math.max(WORK_PANEL_EDGE_MARGIN, vertical === "top" ? rect.top : bottom)),
+  };
+};
+
+/** Kẹp vị trí để khung (cỡ hiện tại) luôn nằm trọn trong màn hình — không sửa vị trí đã lưu */
+export const clampPosition = (
+  position: WorkPanelPosition,
+  size: ViewportSize,
+  viewport: ViewportSize
+): WorkPanelPosition => ({
+  ...position,
+  x: clampNumber(position.x, WORK_PANEL_EDGE_MARGIN, viewport.width - size.width - WORK_PANEL_EDGE_MARGIN),
+  y: clampNumber(position.y, WORK_PANEL_EDGE_MARGIN, viewport.height - size.height - WORK_PANEL_EDGE_MARGIN),
+});
+
+/** Đọc vị trí đã lưu, sai định dạng → null (về góc mặc định) */
+export const parseStoredPosition = (raw: string | null): WorkPanelPosition | null => {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (
+      (value?.horizontal === "left" || value?.horizontal === "right") &&
+      (value?.vertical === "top" || value?.vertical === "bottom") &&
+      Number.isFinite(value?.x) &&
+      Number.isFinite(value?.y)
+    ) {
+      return { horizontal: value.horizontal, vertical: value.vertical, x: value.x, y: value.y };
+    }
+  } catch {
+    // dữ liệu hỏng → bỏ qua
+  }
+  return null;
+};
+
+/**
+ * Thiết bị có rê chuột được không (máy tính). Màn cảm ứng (điện thoại, tablet) không có hover →
+ * chạm nút là tooltip antd bật lên rồi kẹt lại, che nút bên cạnh → chỉ dùng tooltip khi rê được.
+ */
+export const CAN_HOVER =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(hover: hover)").matches
+    : true;

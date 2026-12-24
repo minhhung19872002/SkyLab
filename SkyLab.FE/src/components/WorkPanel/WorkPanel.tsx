@@ -13,6 +13,7 @@ import {
   toWorkItemView,
 } from "./utils";
 import { useWorkPanelItems } from "../../hooks/useWorkPanelItems";
+import { useWorkPanelDrag } from "../../hooks/useWorkPanelDrag";
 import {
   DEFAULT_WORK_PANEL_ENABLED,
   getWorkPanelEnabled,
@@ -66,6 +67,8 @@ const WorkPanel: React.FC = () => {
     ui.open,
     location.pathname
   );
+
+  const dragHandlers = useWorkPanelDrag(panelRef, enabled && hasSources);
 
   // Công tắc ở Cài đặt: đọc khi vào app, nghe khi lưu Cài đặt, đọc lại khi quay lại tab
   useEffect(() => {
@@ -174,6 +177,7 @@ const WorkPanel: React.FC = () => {
       largeText={ui.largeText}
       panelRef={panelRef}
       onOpen={handleOpen}
+      dragHandlers={dragHandlers}
       header={{
         total: views.length,
         lastUpdated,

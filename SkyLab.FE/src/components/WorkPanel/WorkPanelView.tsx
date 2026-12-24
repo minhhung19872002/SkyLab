@@ -3,6 +3,7 @@ import WorkPanelHeader, { WorkPanelHeaderProps } from "./WorkPanelHeader";
 import WorkPanelToolbar, { WorkPanelToolbarProps } from "./WorkPanelToolbar";
 import WorkPanelList, { WorkPanelListProps } from "./WorkPanelList";
 import WorkPanelPill from "./WorkPanelPill";
+import type { WorkPanelDragHandlers } from "../../hooks/useWorkPanelDrag";
 import "./WorkPanel.css";
 
 export interface WorkPanelViewProps {
@@ -12,6 +13,8 @@ export interface WorkPanelViewProps {
   largeText: boolean;
   panelRef: React.Ref<HTMLDivElement>;
   onOpen: () => void;
+  /** Kéo thả: nắm header (khi mở) hoặc nút tròn (khi thu gọn) */
+  dragHandlers: WorkPanelDragHandlers;
   header: WorkPanelHeaderProps;
   toolbar: WorkPanelToolbarProps;
   list: WorkPanelListProps;
@@ -25,11 +28,17 @@ const WorkPanelView: React.FC<WorkPanelViewProps> = ({
   largeText,
   panelRef,
   onOpen,
+  dragHandlers,
   header,
   toolbar,
   list,
 }) => (
-  <div className="work-panel-root" ref={panelRef}>
+  <div
+    className="work-panel-root"
+    ref={panelRef}
+    onPointerDown={dragHandlers.onPointerDown}
+    onDoubleClick={dragHandlers.onDoubleClick}
+  >
     {open ? (
       <section className={`work-panel${largeText ? " work-panel--large" : ""}`} aria-label="Việc cần làm">
         <WorkPanelHeader {...header} />

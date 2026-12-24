@@ -85,11 +85,13 @@
   display: flex;
   flex-direction: column;
   width: min(380px, calc(100vw - 32px));
-  max-height: min(640px, calc(100vh - 96px));
-  border: 1px solid var(--border);
+  /* BA: cao cố định 50% màn hình (ít việc vẫn giữ cỡ, nhiều việc cuộn trong danh sách);
+     màn thấp thì tối thiểu 360px nhưng không vượt quá màn hình */
+  height: min(max(50vh, 360px), calc(100vh - 32px));
+  border: none;
   border-radius: var(--radius-lg, 12px);
   background: var(--bg-card);
-  box-shadow: var(--shadow-float, 0 12px 32px rgba(0, 0, 0, 0.18));
+  box-shadow: 0 12px 32px rgba(11, 34, 51, 0.22), 0 2px 8px rgba(11, 34, 51, 0.12);
   overflow: hidden;
   font-size: 13px;
   color: var(--text);
@@ -421,6 +423,46 @@
   flex-shrink: 0;
   color: var(--text-muted);
   font-size: 11px;
+}
+
+/* ===== Kéo thả ===== */
+/* Vùng nắm: header khung + nút tròn. touch-action: none để kéo bằng tay trên tablet không cuộn trang */
+.work-panel__header[data-work-panel-drag] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.work-panel-pill[data-work-panel-drag] {
+  touch-action: none;
+  user-select: none;
+}
+
+/* Đang kéo: tách layer riêng (chỉ lúc kéo, để không tốn bộ nhớ GPU khi đứng yên) */
+.work-panel-root--dragging {
+  will-change: transform;
+  user-select: none;
+}
+
+.work-panel-root--dragging,
+.work-panel-root--dragging * {
+  cursor: grabbing !important;
+}
+
+/* Tắt hiệu ứng hover nhấc nút / mờ dần khi đang kéo để không lệch tay */
+.work-panel-root--dragging .work-panel-pill {
+  transform: none;
+  transition: none;
+}
+
+.work-panel-root--settling,
+.work-panel-root--settling * {
+  transition: none !important;
+}
+
+.work-panel-root--dragging .work-panel,
+.work-panel-root--dragging .work-panel-pill {
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
 }
 
 @media print {

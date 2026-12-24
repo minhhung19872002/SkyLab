@@ -36,6 +36,9 @@ public class AdminPermissionChecker : IPermissionChecker
         P.Migration.Default,
         P.Migration.Preview,
         P.Migration.Import,
+        // Xem lịch sử thay đổi "Tài liệu thử nghiệm": không quyền → ẩn nút + chặn API.
+        P.LaboratoryTasks.ViewFileHistory,
+        P.Tests.ViewFileHistory,
     };
 
     // Quyền của các module ABP (/api/identity, /api/permission-management, /api/multi-tenancy, ...): FE không dùng,

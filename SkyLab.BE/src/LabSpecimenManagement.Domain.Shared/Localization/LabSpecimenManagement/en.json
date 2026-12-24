@@ -27,6 +27,8 @@
     "Permission:Tests.Execute": "Execute",
     "Permission:Tests.Review": "Review",
     "Permission:Tests.Approve": "Approve",
+    "Permission:Tests.ViewFileHistory": "View testing file history",
+    "Permission:LaboratoryTasks.ViewFileHistory": "View testing file history (task)",
 
     "Permission:TestResults": "Test Results",
     "Permission:TestResults.Create": "Create",

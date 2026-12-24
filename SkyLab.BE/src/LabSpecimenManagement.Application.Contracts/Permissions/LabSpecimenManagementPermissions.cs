@@ -34,6 +34,7 @@ public static class LabSpecimenManagementPermissions
         public const string Execute = Default + ".Execute";
         public const string Review = Default + ".Review";
         public const string Approve = Default + ".Approve";
+        public const string ViewFileHistory = Default + ".ViewFileHistory"; // Xem lịch sử thay đổi Tài liệu thử nghiệm (màn TNV)
     }
 
     // TestResult Permissions - Key for workflow
@@ -94,6 +95,7 @@ public static class LabSpecimenManagementPermissions
         public const string Edit = Default + ".Edit";
         public const string UpdateStatus = Default + ".UpdateStatus";
         public const string ViewAll = Default + ".ViewAll";
+        public const string ViewFileHistory = Default + ".ViewFileHistory"; // Xem lịch sử thay đổi Tài liệu thử nghiệm (màn QLCV)
     }
 
     // Subcontractor Permissions

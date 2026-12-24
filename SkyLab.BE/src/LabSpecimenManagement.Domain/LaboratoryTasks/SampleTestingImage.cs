@@ -19,9 +19,9 @@ public class SampleTestingImage : CreationAuditedEntity<Guid>, IMultiBranch
     public Guid LaboratoryTaskId { get; set; }
 
     /// <summary>
-    /// TestRequestSample ID - Mẫu liên quan
+    /// TestRequestSample ID - Mẫu liên quan. null = "Hình ảnh chung" của công việc.
     /// </summary>
-    public Guid SampleId { get; set; }
+    public Guid? SampleId { get; set; }
 
     /// <summary>
     /// File ID từ hệ thống lưu trữ
@@ -49,9 +49,14 @@ public class SampleTestingImage : CreationAuditedEntity<Guid>, IMultiBranch
     public SampleTestingImageType ImageType { get; set; }
 
     /// <summary>
-    /// Số thứ tự mẫu thử trong mẫu (1..Số mẫu lấy). Hình cũ trước khi tách mẫu thử = 1.
+    /// Số thứ tự mẫu thử trong mẫu (1..Số mẫu lấy). Không còn dùng: hình lưu theo mẫu, không chia mẫu thử.
     /// </summary>
     public int TrialNo { get; set; } = 1;
+
+    /// <summary>
+    /// Số "Hình n" hiển thị, cố định trong nhóm (công việc × mẫu/chung × loại) để lịch sử khớp với màn hình.
+    /// </summary>
+    public int DisplayNo { get; set; }
 
     /// <summary>
     /// Navigation property to LaboratoryTask
@@ -65,7 +70,7 @@ public class SampleTestingImage : CreationAuditedEntity<Guid>, IMultiBranch
     public SampleTestingImage(
         Guid id,
         Guid laboratoryTaskId,
-        Guid sampleId,
+        Guid? sampleId,
         string fileId,
         string fileName,
         string filePath,

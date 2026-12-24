@@ -33,7 +33,6 @@ import {
   SampleTrialProgress,
   UpdateSubContractMethodInput,
 } from "../../../types/laboratoryTask";
-import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
 import { IndicatorName } from "../../../components/common";
 import MeasureUnitSelect, { MeasureUnitLabel } from "../../../components/common/MeasureUnitSelect";
 import {
@@ -746,23 +745,6 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({
               />
             </div>
           </Tooltip>
-        );
-      },
-    },
-    {
-      title: "Hình ảnh",
-      key: "images",
-      width: 80,
-      render: (_: unknown, record: IndicatorWithPosition) => {
-        // Hide for parent indicators that have sub-indicators
-        if (record._isParentWithSubs) return null;
-
-        return (
-          <IndicatorImageCell
-            images={record.images || []}
-            canUpload={false}
-            maxImages={5}
-          />
         );
       },
     },

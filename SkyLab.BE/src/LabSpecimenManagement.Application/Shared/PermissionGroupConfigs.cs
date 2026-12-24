@@ -34,6 +34,7 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.LaboratoryTasks.Edit, "Thêm người hỗ trợ"),
             (LabSpecimenManagementPermissions.Tests.Edit, "Sửa phương pháp"),
             (LabSpecimenManagementPermissions.Tests.Review, "Duyệt kết quả"),
+            (LabSpecimenManagementPermissions.LaboratoryTasks.ViewFileHistory, "Xem lịch sử thay đổi"),
         }),
         new PermissionGroupConfig("QuanLyThuNghiem", "Quản lý thử nghiệm", new[]
         {
@@ -42,6 +43,7 @@ public static class PermissionGroupConfigs
             (LabSpecimenManagementPermissions.TestResults.Create, "Nhập kết quả"),
             (LabSpecimenManagementPermissions.TestResults.Edit, "Sửa kết quả"),
             (LabSpecimenManagementPermissions.TestResults.Submit, "Gửi kết quả"),
+            (LabSpecimenManagementPermissions.Tests.ViewFileHistory, "Xem lịch sử thay đổi"),
         }),
         new PermissionGroupConfig("QuanLyChatLuong", "Quản lý báo cáo kết quả", new[]
         {

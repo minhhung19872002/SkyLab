@@ -32,6 +32,7 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         testPermission.AddChild(LabSpecimenManagementPermissions.Tests.Execute, L("Permission:Tests.Execute"));
         testPermission.AddChild(LabSpecimenManagementPermissions.Tests.Review, L("Permission:Tests.Review"));
         testPermission.AddChild(LabSpecimenManagementPermissions.Tests.Approve, L("Permission:Tests.Approve"));
+        testPermission.AddChild(LabSpecimenManagementPermissions.Tests.ViewFileHistory, L("Permission:Tests.ViewFileHistory"));
 
         // TestResult Permissions - Key for workflow
         var testResultPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.TestResults.Default, L("Permission:TestResults"));
@@ -75,6 +76,7 @@ public class LabSpecimenManagementPermissionDefinitionProvider : PermissionDefin
         laboratoryTaskPermission.AddChild(LabSpecimenManagementPermissions.LaboratoryTasks.Edit, L("Permission:LaboratoryTasks.Edit"));
         laboratoryTaskPermission.AddChild(LabSpecimenManagementPermissions.LaboratoryTasks.UpdateStatus, L("Permission:LaboratoryTasks.UpdateStatus"));
         laboratoryTaskPermission.AddChild(LabSpecimenManagementPermissions.LaboratoryTasks.ViewAll, L("Permission:LaboratoryTasks.ViewAll"));
+        laboratoryTaskPermission.AddChild(LabSpecimenManagementPermissions.LaboratoryTasks.ViewFileHistory, L("Permission:LaboratoryTasks.ViewFileHistory"));
 
         // Subcontractor Permissions
         var subcontractorPermission = myGroup.AddPermission(LabSpecimenManagementPermissions.Subcontractors.Default, L("Permission:Subcontractors"));

@@ -9,10 +9,11 @@ import { getApiErrorMessage } from "../../utils/errorHandler";
 import {
   TestingDetailDto,
   TestingIndicatorDto,
-  SampleTestingImageType,
-  SampleTestingImageDto,
   IndicatorTestingStatus,
 } from "../../types/testing";
+import { useTestingFiles } from "../../components/TestingFiles";
+import { authService } from "../../services/authService";
+import { PERMISSIONS } from "../../constants/permissionMapping";
 import TestingDetailContainer, { TrialHistoryTarget } from "./components/TestingDetailContainer";
 import { useMultipleActionPermissions } from "../../hooks/useActionPermission";
 import { usePageTitleOverride } from "../../hooks/usePageTitle";
@@ -164,7 +165,10 @@ const TestingDetail: React.FC = () => {
 
   // Lịch sử thử nghiệm theo mẫu thử + popup hình trước / sau TN theo mẫu thử
   const [trialHistory, setTrialHistory] = useState<TrialHistoryTarget>();
-  const [imagesSampleId, setImagesSampleId] = useState<string | null>(null);
+  // Drawer "Tài liệu thử nghiệm": dữ liệu chung cả công việc, mở từ nút của bất kỳ mẫu nào
+  const testingFiles = useTestingFiles(id);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [filesFocusSampleId, setFilesFocusSampleId] = useState<string | null>(null);
 
   const loadDetail = useCallback(async () => {
     if (!id) return;
@@ -366,45 +370,36 @@ const TestingDetail: React.FC = () => {
   }, []);
   const handleCloseTrialHistory = useCallback(() => setTrialHistory(undefined), []);
 
-  // ===== Hình trước / sau TN theo mẫu thử =====
-  const handleOpenImages = useCallback((sampleId: string) => setImagesSampleId(sampleId), []);
-  const handleCloseImages = useCallback(() => setImagesSampleId(null), []);
-  const handleImagesChanged = useCallback((sampleId: string, images: SampleTestingImageDto[]) => {
-    setDetail((prev) => {
-      if (!prev) return prev;
-      return {
-        ...prev,
-        samples: prev.samples.map((sample) =>
-          sample.sampleId === sampleId
-            ? {
-                ...sample,
-                beforeTestingImages: images.filter((i) => i.imageType === SampleTestingImageType.BeforeTesting),
-                afterTestingImages: images.filter((i) => i.imageType === SampleTestingImageType.AfterTesting),
-              }
-            : sample
-        ),
-      };
-    });
+  // ===== Tài liệu thử nghiệm =====
+  const handleOpenFiles = useCallback((sampleId: string) => {
+    setFilesFocusSampleId(sampleId);
+    setFilesOpen(true);
   }, []);
-
-  const imagesSample = useMemo(
-    () => (imagesSampleId ? detail?.samples.find((s) => s.sampleId === imagesSampleId) : undefined),
-    [detail, imagesSampleId]
+  const handleCloseFiles = useCallback(() => setFilesOpen(false), []);
+  // Mẫu còn thêm / xoá hình được: như popup hình cũ — có quyền thao tác, BE cho upload, chưa xong hết chỉ tiêu
+  const filesEditableSampleIds = useMemo(
+    () =>
+      new Set(
+        (detail?.samples ?? [])
+          .filter(
+            (s) =>
+              s.canUploadImages !== false &&
+              !s.indicators.every((ind) => ind.testingStatus === IndicatorTestingStatus.Done),
+          )
+          .map((s) => s.sampleId),
+      ),
+    [detail],
   );
-  const imagesModal = useMemo(() => {
-    if (!imagesSample) return undefined;
-    const leafIndicators = imagesSample.indicators.filter((ind) => (ind.trials?.length ?? 0) > 0);
-    return {
-      sampleId: imagesSample.sampleId,
-      sampleTitle: sampleTitleOf(imagesSample),
-      indicatorCount: leafIndicators.length,
-      trialCount: Math.max(1, ...leafIndicators.map((ind) => ind.trials?.length ?? 0)),
-      canUpload:
-        canPerformActions &&
-        imagesSample.canUploadImages !== false &&
-        !imagesSample.indicators.every((ind) => ind.testingStatus === IndicatorTestingStatus.Done),
-    };
-  }, [imagesSample, canPerformActions]);
+  const filesDrawer = useMemo(
+    () => ({
+      open: filesOpen,
+      focusSampleId: filesFocusSampleId,
+      canEdit: canPerformActions,
+      editableSampleIds: filesEditableSampleIds,
+      canViewHistory: authService.hasPermission(PERMISSIONS.Tests.ViewFileHistory),
+    }),
+    [filesOpen, filesFocusSampleId, canPerformActions, filesEditableSampleIds],
+  );
 
   // ===== Đổi phương pháp hàng loạt =====
   const handleOpenMethodModal = useCallback(() => setMethodSelectModalOpen(true), []);
@@ -548,7 +543,8 @@ const TestingDetail: React.FC = () => {
       historyModal={historyModal}
       cannotTestModal={cannotTestModal}
       trialHistory={trialHistory}
-      imagesModal={imagesModal}
+      testingFiles={testingFiles}
+      filesDrawer={filesDrawer}
       onShowRejectionHistory={showRejectionHistory}
       onCloseHistoryModal={handleCloseHistoryModal}
       onShowCannotTestModal={showCannotTestModal}
@@ -556,9 +552,8 @@ const TestingDetail: React.FC = () => {
       onCannotTestSuccess={handleCannotTestSuccess}
       onOpenTrialHistory={handleOpenTrialHistory}
       onCloseTrialHistory={handleCloseTrialHistory}
-      onOpenImages={handleOpenImages}
-      onCloseImages={handleCloseImages}
-      onImagesChanged={handleImagesChanged}
+      onOpenFiles={handleOpenFiles}
+      onCloseFiles={handleCloseFiles}
     />
   );
 };

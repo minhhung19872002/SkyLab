@@ -9,7 +9,7 @@ import {
   TestingDetailDto,
   TestingIndicatorDto,
   TestingSampleDto,
-  SampleTestingImageDto,
+  TestingFilesDto,
 } from "../../../types/testing";
 import { TestRequestStatus } from "../../../types/testRequest";
 import { MethodLookupDto } from "../../../types/laboratoryTask";
@@ -17,7 +17,7 @@ import RejectionHistoryModal from "./RejectionHistoryModal";
 import CannotTestModal from "./CannotTestModal";
 import { TestingDetailHeader, TestingOverviewSection } from "./sections";
 import TrialHistoryModal from "../../TaskManagement/components/SampleTrials/TrialHistoryModal";
-import TrialImagesModal from "../../TaskManagement/components/SampleTrials/TrialImagesModal";
+import { TestingFilesDrawer } from "../../../components/TestingFiles";
 import TrialFilterBar, { TrialStatusFilter } from "./SampleTrials/TrialFilterBar";
 import TrialBulkBar from "./SampleTrials/TrialBulkBar";
 import { TrialSamplePanelContent, TrialSamplePanelHeader } from "./SampleTrials/TrialSamplePanel";
@@ -29,12 +29,18 @@ export interface TrialHistoryTarget {
   sampleTitle: string;
 }
 
-export interface TrialImagesModalTarget {
-  sampleId: string;
-  sampleTitle: string;
-  indicatorCount: number;
-  trialCount: number;
-  canUpload: boolean;
+export interface TestingFilesDrawerTarget {
+  open: boolean;
+  focusSampleId: string | null;
+  canEdit: boolean;
+  editableSampleIds: ReadonlySet<string>;
+  canViewHistory: boolean;
+}
+
+export interface TestingFilesState {
+  files: TestingFilesDto | null;
+  loading: boolean;
+  reload: () => Promise<void>;
 }
 
 export interface TestingDetailContainerProps {
@@ -109,7 +115,8 @@ export interface TestingDetailContainerProps {
   historyModal: { visible: boolean; indicatorId: string; indicatorName: string };
   cannotTestModal: { visible: boolean; indicatorId: string; indicatorName: string };
   trialHistory?: TrialHistoryTarget;
-  imagesModal?: TrialImagesModalTarget;
+  testingFiles: TestingFilesState;
+  filesDrawer: TestingFilesDrawerTarget;
   onShowRejectionHistory: (indicatorId: string, indicatorName: string) => void;
   onCloseHistoryModal: () => void;
   onShowCannotTestModal: (indicatorId: string, indicatorName: string) => void;
@@ -117,9 +124,8 @@ export interface TestingDetailContainerProps {
   onCannotTestSuccess: () => void;
   onOpenTrialHistory: (indicator: TestingIndicatorDto) => void;
   onCloseTrialHistory: () => void;
-  onOpenImages: (sampleId: string) => void;
-  onCloseImages: () => void;
-  onImagesChanged: (sampleId: string, images: SampleTestingImageDto[]) => void;
+  onOpenFiles: (sampleId: string) => void;
+  onCloseFiles: () => void;
 }
 
 const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
@@ -181,7 +187,8 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
   historyModal,
   cannotTestModal,
   trialHistory,
-  imagesModal,
+  testingFiles,
+  filesDrawer,
   onShowRejectionHistory,
   onCloseHistoryModal,
   onShowCannotTestModal,
@@ -189,9 +196,8 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
   onCannotTestSuccess,
   onOpenTrialHistory,
   onCloseTrialHistory,
-  onOpenImages,
-  onCloseImages,
-  onImagesChanged,
+  onOpenFiles,
+  onCloseFiles,
 }) => {
   if (loading) {
     return (
@@ -343,7 +349,8 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
                     selectedTrialIds={selectedTrialIds}
                     reopenedTrialIds={reopenedTrialIds}
                     canPerformActions={canPerformActions}
-                    onOpenImages={onOpenImages}
+                    testingFiles={testingFiles.files}
+                    onOpenFiles={onOpenFiles}
                     onSubmitTrials={onSubmitTrials}
                   />
                 ),
@@ -401,17 +408,19 @@ const TestingDetailContainer: React.FC<TestingDetailContainerProps> = ({
         onClose={onCloseTrialHistory}
       />
 
-      {/* Hình trước / sau TN theo mẫu thử */}
-      <TrialImagesModal
-        open={!!imagesModal}
+      {/* Tài liệu thử nghiệm: tài liệu + hình trước / sau TN (chung + theo mẫu) */}
+      <TestingFilesDrawer
+        open={filesDrawer.open}
         taskId={taskId}
-        sampleId={imagesModal?.sampleId}
-        sampleTitle={imagesModal?.sampleTitle}
-        indicatorCount={imagesModal?.indicatorCount ?? 0}
-        trialCount={imagesModal?.trialCount ?? 0}
-        canUpload={imagesModal?.canUpload ?? false}
-        onClose={onCloseImages}
-        onChanged={onImagesChanged}
+        focusSampleId={filesDrawer.focusSampleId}
+        files={testingFiles.files}
+        loading={testingFiles.loading}
+        onReload={testingFiles.reload}
+        canEdit={filesDrawer.canEdit}
+        editableSampleIds={filesDrawer.editableSampleIds}
+        canViewHistory={filesDrawer.canViewHistory}
+        historyScope="Testing"
+        onClose={onCloseFiles}
       />
     </div>
   );

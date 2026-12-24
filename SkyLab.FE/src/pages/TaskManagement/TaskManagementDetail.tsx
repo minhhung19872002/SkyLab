@@ -26,7 +26,6 @@ import {
   CheckOutlined,
   CloseOutlined,
   EditOutlined,
-  PictureOutlined,
   SendOutlined,
   SwapOutlined,
   TeamOutlined,
@@ -58,11 +57,7 @@ import {
   SampleTrialAssignMode,
 } from "../../types/laboratoryTask";
 import { TestRequestStatus } from "../../types/testRequest";
-import {
-  SampleTestingImageDto,
-  SampleTestingImageType,
-  SampleAttachmentDto,
-} from "../../types/testing";
+import { SampleAttachmentDto } from "../../types/testing";
 import IndicatorTable, { IndicatorTrialModeProps } from "./components/IndicatorTable";
 import EvaluationIndicatorTable from "./components/EvaluationIndicatorTable";
 import SupporterModal from "./components/SupporterModal";
@@ -73,7 +68,14 @@ import BulkAssignModal, {
 } from "./components/SampleTrials/BulkAssignModal";
 import TrialRejectModal from "./components/SampleTrials/TrialRejectModal";
 import TrialHistoryModal from "./components/SampleTrials/TrialHistoryModal";
-import TrialImagesModal from "./components/SampleTrials/TrialImagesModal";
+import {
+  TestingFilesButton,
+  TestingFilesDrawer,
+  getSampleFileCounts,
+  useTestingFiles,
+} from "../../components/TestingFiles";
+import { authService } from "../../services/authService";
+import { PERMISSIONS } from "../../constants/permissionMapping";
 import {
   isTrialApprovable,
   isTrialAssignable,
@@ -113,10 +115,6 @@ const sampleTitleOf = (s: {
   sampleName?: string | null;
   specimenTypeName?: string | null;
 }) => [s.sampleCode, s.sampleName, s.specimenTypeName].filter(Boolean).join(" - ");
-
-// Số mẫu thử của mẫu = số mẫu thử nhiều nhất trong các chỉ tiêu
-const getSampleTrialCount = (indicators: LaboratoryTaskIndicatorDto[]) =>
-  indicators.reduce((max, ind) => Math.max(max, ind.trials?.length ?? 0), 0);
 
 const TaskManagementDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -161,7 +159,10 @@ const TaskManagementDetail: React.FC = () => {
   const [bulkAssignTrialIds, setBulkAssignTrialIds] = useState<string[] | null>(null);
   const [rejectTrialIds, setRejectTrialIds] = useState<string[] | null>(null);
   const [historyIndicator, setHistoryIndicator] = useState<LaboratoryTaskIndicatorDto>();
-  const [imagesSampleId, setImagesSampleId] = useState<string | null>(null);
+  // Drawer "Tài liệu thử nghiệm": dữ liệu chung cả công việc, mở từ nút của bất kỳ mẫu nào
+  const testingFiles = useTestingFiles(id);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [filesFocusSampleId, setFilesFocusSampleId] = useState<string | null>(null);
 
   // trialId → mẫu thử + chỉ tiêu chứa nó
   const trialEntryById = useMemo(() => {
@@ -227,17 +228,8 @@ const TaskManagementDetail: React.FC = () => {
   // Tab state for switching between Evaluation and Sample List
   const [activeTab, setActiveTab] = useState<string>("samples");
 
-  // Sample images state (includes sample attachments from TestRequest)
-  const [sampleImages, setSampleImages] = useState<
-    Record<
-      string,
-      {
-        sampleAttachments: SampleAttachmentDto[];
-        beforeTesting: SampleTestingImageDto[];
-        afterTesting: SampleTestingImageDto[];
-      }
-    >
-  >({});
+  // Hình đính kèm mẫu từ Phiếu yêu cầu (hình trước / sau TN nằm ở drawer "Tài liệu thử nghiệm")
+  const [sampleAttachments, setSampleAttachments] = useState<Record<string, SampleAttachmentDto[]>>({});
 
   // Sử dụng hook để check permissions cho tất cả actions theo Permission Matrix
   const actionPermissions = useMultipleActionPermissions("tasks", [
@@ -1130,83 +1122,23 @@ const TaskManagementDetail: React.FC = () => {
     return true;
   }, [task]);
 
-  // Load sample images (testing images + sample attachments from TestRequest)
+  // Load hình đính kèm mẫu từ Phiếu yêu cầu
   useEffect(() => {
-    const loadSampleImages = async () => {
-      if (!task || !id) return;
-
-      try {
-        // Load testing detail to get all sample images at once
-        const testingDetail = await testingService.get(id);
-
-        const newSampleImages: Record<
-          string,
-          {
-            sampleAttachments: SampleAttachmentDto[];
-            beforeTesting: SampleTestingImageDto[];
-            afterTesting: SampleTestingImageDto[];
-          }
-        > = {};
-
-        for (const sample of testingDetail.samples) {
-          newSampleImages[sample.sampleId] = {
-            sampleAttachments: sample.sampleImages || [],
-            beforeTesting: sample.beforeTestingImages || [],
-            afterTesting: sample.afterTestingImages || [],
-          };
-        }
-
-        setSampleImages(newSampleImages);
-      } catch (error) {
-        console.error("Failed to load sample images:", error);
-        // Fallback: load images per sample
-        const sampleIds = Object.keys(indicatorsBySample);
-        for (const sampleId of sampleIds) {
-          try {
-            const images = await testingService.getSampleTestingImages(
-              id,
-              sampleId,
-            );
-            setSampleImages((prev) => ({
-              ...prev,
-              [sampleId]: {
-                sampleAttachments: [],
-                beforeTesting: images.filter(
-                  (i) => i.imageType === SampleTestingImageType.BeforeTesting,
-                ),
-                afterTesting: images.filter(
-                  (i) => i.imageType === SampleTestingImageType.AfterTesting,
-                ),
-              },
-            }));
-          } catch (err) {
-            console.error(`Failed to load images for sample ${sampleId}:`, err);
-          }
-        }
-      }
+    if (!task || !id) return;
+    let cancelled = false;
+    testingService
+      .get(id)
+      .then((detail) => {
+        if (cancelled) return;
+        const next: Record<string, SampleAttachmentDto[]> = {};
+        for (const sample of detail.samples) next[sample.sampleId] = sample.sampleImages || [];
+        setSampleAttachments(next);
+      })
+      .catch((error) => console.error("Failed to load sample attachments:", error));
+    return () => {
+      cancelled = true;
     };
-
-    loadSampleImages();
-  }, [task, id, indicatorsBySample]);
-
-  // Popup "Hình ảnh": cập nhật lại hình trước / sau TN của mẫu sau khi upload / xoá
-  const handleTrialImagesChanged = useCallback(
-    (sampleId: string, images: SampleTestingImageDto[]) => {
-      setSampleImages((prev) => ({
-        ...prev,
-        [sampleId]: {
-          sampleAttachments: prev[sampleId]?.sampleAttachments ?? [],
-          beforeTesting: images.filter(
-            (i) => i.imageType === SampleTestingImageType.BeforeTesting,
-          ),
-          afterTesting: images.filter(
-            (i) => i.imageType === SampleTestingImageType.AfterTesting,
-          ),
-        },
-      }));
-    },
-    [],
-  );
+  }, [task, id]);
 
   // Check if task is in evaluation phase (UnderEvaluation or WaitingCustomerResponse)
   // During this phase, cannot assign/edit in Sample List tab
@@ -1557,10 +1489,6 @@ const TaskManagementDetail: React.FC = () => {
     ],
   );
 
-  const imagesSample = imagesSampleId
-    ? sampleList.find((s) => s.sampleId === imagesSampleId)
-    : undefined;
-
   const handleGlobalBulkNoteModal = () => {
     const allSelectedIds = Object.values(selectedIndicators).flat();
     if (allSelectedIds.length === 0) {
@@ -1755,10 +1683,6 @@ const TaskManagementDetail: React.FC = () => {
     const approveIds = pickTrialIds(sampleTrialIds, "approve");
     const resendIds = pickTrialIds(sampleTrialIds, "resend");
     const rejectIds = pickTrialIds(sampleTrialIds, "reject");
-    const sampleImagesData = sampleImages[sample.sampleId];
-    const imageCount =
-      (sampleImagesData?.beforeTesting.length ?? 0) +
-      (sampleImagesData?.afterTesting.length ?? 0);
 
     return {
       key: sample.sampleId,
@@ -1795,13 +1719,14 @@ const TaskManagementDetail: React.FC = () => {
             {/* Chặn click lan lên header Collapse (không đóng/mở panel khi bấm nút) */}
             <div onClick={(e) => e.stopPropagation()}>
               <Space wrap>
-                <Button
-                  size="small"
-                  icon={<PictureOutlined />}
-                  onClick={() => setImagesSampleId(sample.sampleId)}
-                >
-                  Hình ảnh{imageCount > 0 ? ` (${imageCount})` : ""}
-                </Button>
+                <TestingFilesButton
+                  counts={getSampleFileCounts(testingFiles.files, sample.sampleId)}
+                  sampleCode={sample.sampleCode}
+                  onClick={() => {
+                    setFilesFocusSampleId(sample.sampleId);
+                    setFilesOpen(true);
+                  }}
+                />
                 {trialPerms.canAssign && !sample.isApproved && (
                   <Button
                     size="small"
@@ -1856,7 +1781,7 @@ const TaskManagementDetail: React.FC = () => {
       children: (
         <>
           {/* Hình mẫu từ phiếu yêu cầu (chỉ xem). Hình trước / sau TN quản lý theo mẫu thử ở popup "Hình ảnh". */}
-          <SampleImagesDisplay sampleImages={sampleImagesData?.sampleAttachments} />
+          <SampleImagesDisplay sampleImages={sampleAttachments[sample.sampleId]} />
           <IndicatorTable
             indicators={sample.indicators}
             methods={methods}
@@ -2440,20 +2365,17 @@ const TaskManagementDetail: React.FC = () => {
         sampleTitle={historyIndicator ? sampleTitleOf(historyIndicator) : undefined}
         onClose={() => setHistoryIndicator(undefined)}
       />
-      <TrialImagesModal
-        open={!!imagesSample}
+      <TestingFilesDrawer
+        open={filesOpen}
         taskId={task.id}
-        sampleId={imagesSample?.sampleId}
-        sampleTitle={imagesSample ? sampleTitleOf(imagesSample) : undefined}
-        indicatorCount={
-          imagesSample
-            ? imagesSample.indicators.filter((ind) => !isParentWithChildren(ind)).length
-            : 0
-        }
-        trialCount={imagesSample ? getSampleTrialCount(imagesSample.indicators) : 0}
-        canUpload={canUploadImages}
-        onClose={() => setImagesSampleId(null)}
-        onChanged={handleTrialImagesChanged}
+        focusSampleId={filesFocusSampleId}
+        files={testingFiles.files}
+        loading={testingFiles.loading}
+        onReload={testingFiles.reload}
+        canEdit={canUploadImages}
+        canViewHistory={authService.hasPermission(PERMISSIONS.LaboratoryTasks.ViewFileHistory)}
+        historyScope="Task"
+        onClose={() => setFilesOpen(false)}
       />
     </div>
   );

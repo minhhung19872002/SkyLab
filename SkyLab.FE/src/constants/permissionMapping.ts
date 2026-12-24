@@ -61,6 +61,7 @@ export const PERMISSIONS = {
     Execute: `${P}.Tests.Execute`,
     Review: `${P}.Tests.Review`,
     Approve: `${P}.Tests.Approve`,
+    ViewFileHistory: `${P}.Tests.ViewFileHistory`, // Xem lịch sử thay đổi Tài liệu thử nghiệm (màn TNV)
   },
 
   // Test Results
@@ -103,6 +104,7 @@ export const PERMISSIONS = {
     Edit: `${P}.LaboratoryTasks.Edit`,
     UpdateStatus: `${P}.LaboratoryTasks.UpdateStatus`,
     ViewAll: `${P}.LaboratoryTasks.ViewAll`,
+    ViewFileHistory: `${P}.LaboratoryTasks.ViewFileHistory`, // Xem lịch sử thay đổi Tài liệu thử nghiệm (màn QLCV)
   },
 
   // Task Assignments

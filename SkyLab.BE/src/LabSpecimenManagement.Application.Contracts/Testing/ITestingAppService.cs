@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.QualityManagement;
@@ -77,11 +78,6 @@ public interface ITestingAppService : IApplicationService
     Task<List<TestingIndicatorDto>> SubmitTrialResultsAsync(Guid laboratoryTaskId, SubmitSampleTrialsDto input);
 
     /// <summary>
-    /// Upload sample testing image (before/after testing)
-    /// </summary>
-    Task<SampleTestingImageDto> UploadSampleTestingImageAsync(Guid laboratoryTaskId, UploadSampleTestingImageInput input, string fileId, string fileName, string filePath, long fileSize);
-
-    /// <summary>
     /// Delete sample testing image
     /// </summary>
     Task DeleteSampleTestingImageAsync(Guid imageId);
@@ -89,7 +85,24 @@ public interface ITestingAppService : IApplicationService
     /// <summary>
     /// Get sample testing images
     /// </summary>
-    Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(Guid laboratoryTaskId, Guid sampleId, SampleTestingImageType? imageType = null, int? trialNo = null);
+    Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(Guid laboratoryTaskId, Guid sampleId, SampleTestingImageType? imageType = null);
+
+    // ── Tài liệu thử nghiệm (drawer): tài liệu dùng chung + hình chung / theo mẫu + lịch sử ──
+
+    Task<TestingFilesDto> GetTestingFilesAsync(Guid laboratoryTaskId);
+
+    Task<List<TestingDocumentDto>> UploadTestingDocumentsAsync(Guid laboratoryTaskId, List<TestingFileContentInput> files);
+
+    Task DeleteTestingDocumentAsync(Guid documentId);
+
+    Task<(Stream? Stream, string FileName, string ContentType)> GetTestingDocumentAsync(Guid documentId);
+
+    /// <param name="sampleId">null = Hình ảnh chung.</param>
+    Task<List<TestingFileImageDto>> UploadTestingImagesAsync(Guid laboratoryTaskId, Guid? sampleId, SampleTestingImageType imageType, List<TestingFileContentInput> files);
+
+    Task DeleteTestingImagesAsync(Guid laboratoryTaskId, DeleteTestingImagesInput input);
+
+    Task<List<TestingFileLogDto>> GetTestingFileHistoryAsync(Guid laboratoryTaskId, TestingFileHistoryScope scope);
 
     /// <summary>
     /// Upload indicator image

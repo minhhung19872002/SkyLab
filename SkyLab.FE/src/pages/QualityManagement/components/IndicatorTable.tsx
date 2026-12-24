@@ -8,7 +8,6 @@ import {
   evaluatePassFail,
 } from "../../../utils/formatters";
 import { QualityManagementIndicatorDto } from "../../../types/qualityManagement";
-import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
 import { IndicatorName } from "../../../components/common";
 import { useColumnResize } from "../../../hooks";
 import { INDICATOR_TABLE_COLUMN_WIDTHS } from "./constants";
@@ -232,21 +231,6 @@ const IndicatorTable: React.FC<IndicatorTableProps> = ({ indicators }) => {
         render: (text: string, record) => {
           if (record._isParentWithChildren) return "-";
           return <Text strong>{text || "-"}</Text>;
-        },
-      }),
-      withResize("images", {
-        title: "Hình ảnh",
-        key: "images",
-        width: 150,
-        render: (_, record) => {
-          if (record._isParentWithChildren) return null;
-          return (
-            <IndicatorImageCell
-              images={record.images || []}
-              canUpload={false}
-              maxImages={5}
-            />
-          );
         },
       }),
       withResize("lastPrintedDate", {

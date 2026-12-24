@@ -305,8 +305,8 @@ public partial class TestRequestAppService :
 
         var attachmentsBySample = (await _attachmentRepository.GetListAsync(a => detailSampleIds.Contains(a.TestRequestSampleId)))
             .ToLookup(a => a.TestRequestSampleId);
-        var testingImagesBySample = (await _sampleTestingImageRepository.GetListAsync(img => detailSampleIds.Contains(img.SampleId)))
-            .ToLookup(img => img.SampleId);
+        var testingImagesBySample = (await _sampleTestingImageRepository.GetListAsync(img => img.SampleId.HasValue && detailSampleIds.Contains(img.SampleId.Value)))
+            .ToLookup(img => img.SampleId!.Value);
 
         foreach (var sample in samples.OrderBy(s => s.SortOrder))
         {

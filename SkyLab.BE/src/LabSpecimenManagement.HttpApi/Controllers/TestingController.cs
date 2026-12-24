@@ -196,146 +196,17 @@ public class TestingController : LabSpecimenManagementController
     }
 
     /// <summary>
-    /// Upload sample testing image (before/after testing) - single file
-    /// </summary>
-    [HttpPost("{id}/samples/{sampleId}/images")]
-    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
-    public virtual async Task<SampleTestingImageDto> UploadSampleTestingImageAsync(
-        Guid id,
-        Guid sampleId,
-        [FromQuery] SampleTestingImageType imageType,
-        IFormFile file,
-        [FromQuery] int trialNo = 1)
-    {
-        if (file == null || file.Length == 0)
-        {
-            throw new ValidationException("file", "Vui lòng chọn file để upload");
-        }
-
-        // Validate file type (only images)
-        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp" };
-        var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!allowedExtensions.Contains(fileExtension))
-        {
-            throw new ValidationException("file", "Chỉ chấp nhận file hình ảnh (jpg, jpeg, png, gif, bmp, webp)");
-        }
-
-        // Generate unique file path - save to wwwroot/uploads/testing-images/
-        var fileId = Guid.NewGuid().ToString("N");
-        var fileName = file.FileName;
-        var webRootPath = _webHostEnvironment.WebRootPath ?? _webHostEnvironment.ContentRootPath;
-        var uploadsFolder = Path.Combine(webRootPath, "uploads", "testing-images", id.ToString());
-        var filePath = Path.Combine(uploadsFolder, $"{fileId}{fileExtension}");
-
-        // Ensure directory exists
-        Directory.CreateDirectory(uploadsFolder);
-
-        // Save file
-        using (var stream = new FileStream(filePath, FileMode.Create))
-        {
-            await file.CopyToAsync(stream);
-        }
-
-        // Store relative path for database
-        var relativePath = Path.Combine("uploads", "testing-images", id.ToString(), $"{fileId}{fileExtension}");
-
-        var input = new UploadSampleTestingImageInput
-        {
-            SampleId = sampleId,
-            ImageType = imageType,
-            TrialNo = trialNo
-        };
-
-        return await _testingAppService.UploadSampleTestingImageAsync(
-            id,
-            input,
-            fileId,
-            fileName,
-            relativePath,
-            file.Length
-        );
-    }
-
-    /// <summary>
-    /// Upload multiple sample testing images (before/after testing) - batch upload
+    /// Upload hình trước / sau thử nghiệm của 1 mẫu (API cũ — chuyển sang luật drawer "Tài liệu thử nghiệm": theo mẫu, không chia mẫu thử)
     /// </summary>
     [HttpPost("{id}/samples/{sampleId}/images/batch")]
     [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
-    public virtual async Task<List<SampleTestingImageDto>> UploadSampleTestingImagesAsync(
+    public virtual async Task<List<TestingFileImageDto>> UploadSampleTestingImagesAsync(
         Guid id,
         Guid sampleId,
         [FromQuery] SampleTestingImageType imageType,
-        List<IFormFile> files,
-        [FromQuery] int trialNo = 1)
+        List<IFormFile> files)
     {
-        if (files == null || !files.Any())
-        {
-            throw new ValidationException("files", "Vui lòng chọn ít nhất 1 file để upload");
-        }
-
-        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp" };
-        var results = new List<SampleTestingImageDto>();
-        var webRootPath = _webHostEnvironment.WebRootPath ?? _webHostEnvironment.ContentRootPath;
-        var uploadsFolder = Path.Combine(webRootPath, "uploads", "testing-images", id.ToString());
-
-        // Ensure directory exists
-        Directory.CreateDirectory(uploadsFolder);
-
-        foreach (var file in files)
-        {
-            if (file == null || file.Length == 0)
-            {
-                continue;
-            }
-
-            // Validate file type (only images)
-            var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (!allowedExtensions.Contains(fileExtension))
-            {
-                continue; // Skip non-image files
-            }
-
-            // Generate unique file path
-            var fileId = Guid.NewGuid().ToString("N");
-            var fileName = file.FileName;
-            var filePath = Path.Combine(uploadsFolder, $"{fileId}{fileExtension}");
-
-            // Save file
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await file.CopyToAsync(stream);
-            }
-
-            // Store relative path for database
-            var relativePath = Path.Combine("uploads", "testing-images", id.ToString(), $"{fileId}{fileExtension}");
-
-            var input = new UploadSampleTestingImageInput
-            {
-                SampleId = sampleId,
-                ImageType = imageType,
-                TrialNo = trialNo
-            };
-
-            try
-            {
-                var result = await _testingAppService.UploadSampleTestingImageAsync(
-                    id,
-                    input,
-                    fileId,
-                    fileName,
-                    relativePath,
-                    file.Length
-                );
-                results.Add(result);
-            }
-            catch (Common.Exceptions.InvalidOperationException)
-            {
-                // Max images reached, stop uploading
-                break;
-            }
-        }
-
-        return results;
+        return await _testingAppService.UploadTestingImagesAsync(id, sampleId, imageType, await ReadFormFilesAsync(files));
     }
 
     /// <summary>
@@ -355,11 +226,89 @@ public class TestingController : LabSpecimenManagementController
     public virtual async Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(
         Guid id,
         Guid sampleId,
-        [FromQuery] SampleTestingImageType? imageType = null,
-        [FromQuery] int? trialNo = null)
+        [FromQuery] SampleTestingImageType? imageType = null)
     {
-        return await _testingAppService.GetSampleTestingImagesAsync(id, sampleId, imageType, trialNo);
+        return await _testingAppService.GetSampleTestingImagesAsync(id, sampleId, imageType);
     }
+
+    #region Tài liệu thử nghiệm (drawer)
+
+    /// <summary>Tài liệu dùng chung + hình chung / theo mẫu của công việc.</summary>
+    [HttpGet("{id}/files")]
+    public virtual Task<TestingFilesDto> GetTestingFilesAsync(Guid id)
+        => _testingAppService.GetTestingFilesAsync(id);
+
+    /// <summary>Tải lên tài liệu (PDF / Word / Excel, tối đa 20 MB / file).</summary>
+    [HttpPost("{id}/files/documents")]
+    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
+    [RequestSizeLimit(10 * TestingFileConsts.MaxDocumentFileSize)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 10 * TestingFileConsts.MaxDocumentFileSize)]
+    public virtual async Task<List<TestingDocumentDto>> UploadTestingDocumentsAsync(Guid id, List<IFormFile> files)
+    {
+        if (files != null && files.Any(f => f.Length > TestingFileConsts.MaxDocumentFileSize))
+        {
+            throw new ValidationException("files", $"Mỗi tài liệu tối đa {TestingFileConsts.MaxDocumentFileSize / 1024 / 1024} MB");
+        }
+        return await _testingAppService.UploadTestingDocumentsAsync(id, await ReadFormFilesAsync(files));
+    }
+
+    [HttpDelete("files/documents/{documentId}")]
+    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
+    public virtual Task DeleteTestingDocumentAsync(Guid documentId)
+        => _testingAppService.DeleteTestingDocumentAsync(documentId);
+
+    [HttpGet("files/documents/{documentId}/download")]
+    public virtual async Task<IActionResult> DownloadTestingDocumentAsync(Guid documentId)
+    {
+        var (stream, fileName, contentType) = await _testingAppService.GetTestingDocumentAsync(documentId);
+        if (stream == null)
+        {
+            return NotFound();
+        }
+
+        return File(stream, contentType, fileName);
+    }
+
+    /// <summary>Tải lên hình trước / sau thử nghiệm. sampleId bỏ trống = Hình ảnh chung.</summary>
+    [HttpPost("{id}/files/images")]
+    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
+    public virtual async Task<List<TestingFileImageDto>> UploadTestingImagesAsync(
+        Guid id,
+        [FromQuery] SampleTestingImageType imageType,
+        List<IFormFile> files,
+        [FromQuery] Guid? sampleId = null)
+    {
+        return await _testingAppService.UploadTestingImagesAsync(id, sampleId, imageType, await ReadFormFilesAsync(files));
+    }
+
+    /// <summary>Xóa nhiều hình cùng lúc.</summary>
+    [HttpPost("{id}/files/images/delete")]
+    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
+    public virtual Task DeleteTestingImagesAsync(Guid id, [FromBody] DeleteTestingImagesInput input)
+        => _testingAppService.DeleteTestingImagesAsync(id, input);
+
+    /// <summary>Lịch sử thay đổi. scope = Task (màn QLCV) / Testing (màn TNV) quyết định quyền cần có.</summary>
+    [HttpGet("{id}/files/history")]
+    public virtual Task<List<TestingFileLogDto>> GetTestingFileHistoryAsync(
+        Guid id,
+        [FromQuery] TestingFileHistoryScope scope = TestingFileHistoryScope.Task)
+        => _testingAppService.GetTestingFileHistoryAsync(id, scope);
+
+    private static async Task<List<TestingFileContentInput>> ReadFormFilesAsync(List<IFormFile>? files)
+    {
+        var result = new List<TestingFileContentInput>();
+        foreach (var file in files ?? new List<IFormFile>())
+        {
+            if (file == null || file.Length == 0) continue;
+            await using var stream = file.OpenReadStream();
+            using var memoryStream = new MemoryStream();
+            await stream.CopyToAsync(memoryStream);
+            result.Add(new TestingFileContentInput { FileName = file.FileName, Content = memoryStream.ToArray() });
+        }
+        return result;
+    }
+
+    #endregion
 
     #region Indicator Image Endpoints
 

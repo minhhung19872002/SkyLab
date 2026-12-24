@@ -137,9 +137,78 @@ export interface SampleTestingImageDto {
   filePath: string;
   fileSize: number;
   imageType: SampleTestingImageType;
-  trialNo?: number;  // Mẫu thử (1..Số mẫu lấy), mặc định 1
+  displayNo?: number;  // Số "Hình n" cố định (không dùng lại sau khi xoá)
   creationTime: string;
   creatorId?: string;
+}
+
+// ============= Drawer "Tài liệu thử nghiệm" (dùng chung QLCV + TNV, phạm vi = công việc) =============
+
+export enum TestingFileKind {
+  Document = 1,
+  Image = 2,
+}
+
+export enum TestingFileAction {
+  Upload = 1,
+  Delete = 2,
+}
+
+/** Màn gọi xem lịch sử → BE kiểm quyền tương ứng (QLCV: LaboratoryTasks.ViewFileHistory, TNV: Tests.ViewFileHistory). */
+export type TestingFileHistoryScope = "Task" | "Testing";
+
+export interface TestingFileSampleDto {
+  sampleId: string;
+  sampleCode?: string;
+  sampleName?: string;
+  /** Người dùng được thêm / xoá hình của mẫu này */
+  canManage: boolean;
+}
+
+export interface TestingDocumentDto {
+  id: string;
+  fileId: string;
+  fileName: string;
+  fileSize: number;
+  creationTime: string;
+  creatorId?: string;
+  creatorName?: string;
+}
+
+export interface TestingFileImageDto {
+  id: string;
+  /** null = Hình ảnh chung */
+  sampleId?: string | null;
+  fileId: string;
+  fileName: string;
+  fileSize: number;
+  imageType: SampleTestingImageType;
+  displayNo: number;
+  creationTime: string;
+  creatorId?: string;
+  creatorName?: string;
+}
+
+export interface TestingFilesDto {
+  laboratoryTaskId: string;
+  contractNumber?: string;
+  maxImagesPerType: number;
+  /** Được tải / xoá tài liệu + Hình ảnh chung */
+  canManageCommon: boolean;
+  samples: TestingFileSampleDto[];
+  documents: TestingDocumentDto[];
+  images: TestingFileImageDto[];
+}
+
+export interface TestingFileLogDto {
+  id: string;
+  kind: TestingFileKind;
+  action: TestingFileAction;
+  title: string;
+  detail?: string;
+  sampleId?: string | null;
+  userName?: string;
+  creationTime: string;
 }
 
 // Testing Detail DTO

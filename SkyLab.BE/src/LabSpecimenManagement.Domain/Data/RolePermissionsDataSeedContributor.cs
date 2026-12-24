@@ -185,6 +185,7 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             LabSpecimenManagementPermissions.Tests.Execute,
             LabSpecimenManagementPermissions.Tests.Review,
             LabSpecimenManagementPermissions.Tests.Approve,
+            LabSpecimenManagementPermissions.Tests.ViewFileHistory,
 
             // Test Results
             LabSpecimenManagementPermissions.TestResults.Default,
@@ -219,6 +220,7 @@ public class RolePermissionsDataSeedContributor : IDataSeedContributor, ITransie
             LabSpecimenManagementPermissions.LaboratoryTasks.Edit,
             LabSpecimenManagementPermissions.LaboratoryTasks.UpdateStatus,
             LabSpecimenManagementPermissions.LaboratoryTasks.ViewAll,
+            LabSpecimenManagementPermissions.LaboratoryTasks.ViewFileHistory,
 
             // Task Assignments
             LabSpecimenManagementPermissions.TaskAssignments.Default,

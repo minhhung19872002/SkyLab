@@ -1181,11 +1181,11 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
                 sampleDto.BeforeTestingImages = testingImages
                     .Where(i => i.ImageType == SampleTestingImageType.BeforeTesting)
-                    .OrderBy(i => i.CreationTime)
+                    .OrderBy(i => i.DisplayNo).ThenBy(i => i.CreationTime)
                     .Select(i => new SampleTestingImageDto
                     {
                         Id = i.Id,
-                        SampleId = i.SampleId,
+                        SampleId = sampleId,
                         FileId = i.FileId,
                         FileName = i.FileName,
                         FilePath = i.FilePath,
@@ -1198,11 +1198,11 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
                 sampleDto.AfterTestingImages = testingImages
                     .Where(i => i.ImageType == SampleTestingImageType.AfterTesting)
-                    .OrderBy(i => i.CreationTime)
+                    .OrderBy(i => i.DisplayNo).ThenBy(i => i.CreationTime)
                     .Select(i => new SampleTestingImageDto
                     {
                         Id = i.Id,
-                        SampleId = i.SampleId,
+                        SampleId = sampleId,
                         FileId = i.FileId,
                         FileName = i.FileName,
                         FilePath = i.FilePath,
@@ -1725,133 +1725,20 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
 
     /// <summary>
     /// Tải / xoá hình trước – sau thử nghiệm của 1 mẫu: QLKT / người hỗ trợ, hoặc TNV được giao ≥1 chỉ tiêu
-    /// của mẫu (chỉ tiêu / mẫu thử) có ủy quyền năng lực còn hiệu lực.
+    /// của mẫu (chỉ tiêu / mẫu thử) có ủy quyền năng lực còn hiệu lực. Chi tiết ở TestingAppService.Files.cs.
     /// </summary>
-    private async Task<bool> CanManageSampleImagesAsync(LaboratoryTask task, Guid sampleId)
-    {
-        var userId = CurrentUser.Id;
-        if (!userId.HasValue) return false;
-        if (await IsTrialManagerAsync(task)) return true;
-
-        var assignedTrialRowIds = (await TrialAssigneeRepository.GetListAsync(a =>
-                a.LaboratoryTaskId == task.Id && a.UserId == userId.Value))
-            .Select(a => a.LaboratoryTaskIndicatorId)
-            .ToHashSet();
-        var myRows = (await _laboratoryTaskIndicatorRepository.GetListAsync(x => x.LaboratoryTaskId == task.Id))
-            .Where(i => (i.TechnicianId == userId.Value || assignedTrialRowIds.Contains(i.Id)) &&
-                        i.ApprovalStatus != IndicatorApprovalStatus.CustomerCancelled)
-            .ToList();
-        if (myRows.Count == 0) return false;
-
-        var sampleIndicatorIds = myRows.Select(i => i.TestRequestSampleIndicatorId).ToList();
-        var sampleIndicatorById = (await _sampleIndicatorRepository.GetListAsync(si =>
-                sampleIndicatorIds.Contains(si.Id) && si.TestRequestSampleId == sampleId))
-            .ToDictionary(si => si.Id);
-
-        foreach (var row in myRows)
-        {
-            if (!sampleIndicatorById.TryGetValue(row.TestRequestSampleIndicatorId, out var sampleIndicator)) continue;
-            if (await IsCompetentForAsync(row, row.MethodId, sampleIndicator))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private async Task<bool> CanManageSampleImagesAsync(LaboratoryTask task, Guid? sampleId) =>
+        (await GetTestingFileManageScopeAsync(task)).Covers(sampleId);
 
     /// <summary>
-    /// Upload sample testing image (before/after testing)
-    /// </summary>
-    [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
-    public async Task<SampleTestingImageDto> UploadSampleTestingImageAsync(
-        Guid laboratoryTaskId,
-        UploadSampleTestingImageInput input,
-        string fileId,
-        string fileName,
-        string filePath,
-        long fileSize)
-    {
-        var task = await _laboratoryTaskRepository.GetAsync(laboratoryTaskId);
-        var currentUserId = CurrentUser.Id;
-
-        // Validate: QLKT / người hỗ trợ, hoặc TNV được giao ≥1 chỉ tiêu của mẫu có ủy quyền năng lực
-        if (!currentUserId.HasValue || !await CanManageSampleImagesAsync(task, input.SampleId))
-        {
-            throw new ForbiddenAccessException("Bạn không có quyền upload hình ảnh cho mẫu này");
-        }
-
-        // Validate: số thứ tự mẫu thử nằm trong Số mẫu lấy của mẫu
-        var sample = await _sampleRepository.FindAsync(input.SampleId);
-        var trialCount = SampleTrialManager.GetTargetTrialCount(sample);
-        if (input.TrialNo < 1 || input.TrialNo > trialCount)
-        {
-            throw new ValidationException("trialNo", $"Mẫu thử không hợp lệ (mẫu có {trialCount} mẫu thử)");
-        }
-
-        // Validate: Max 5 images per type (theo từng mẫu thử)
-        var existingImages = await _sampleTestingImageRepository.GetListAsync(x =>
-            x.LaboratoryTaskId == laboratoryTaskId &&
-            x.SampleId == input.SampleId &&
-            x.ImageType == input.ImageType &&
-            x.TrialNo == input.TrialNo);
-
-        if (existingImages.Count >= 5)
-        {
-            var imageTypeName = input.ImageType == SampleTestingImageType.BeforeTesting ? "trước thử nghiệm" : "sau thử nghiệm";
-            throw new ValidationException("images", $"Đã đạt tối đa 5 hình ảnh {imageTypeName} cho mẫu thử này");
-        }
-
-        var image = new SampleTestingImage(
-            _guidGenerator.Create(),
-            laboratoryTaskId,
-            input.SampleId,
-            fileId,
-            fileName,
-            filePath,
-            fileSize,
-            input.ImageType
-        )
-        {
-            TrialNo = input.TrialNo
-        };
-
-        await _sampleTestingImageRepository.InsertAsync(image);
-
-        return new SampleTestingImageDto
-        {
-            Id = image.Id,
-            SampleId = image.SampleId,
-            FileId = image.FileId,
-            FileName = image.FileName,
-            FilePath = image.FilePath,
-            FileSize = image.FileSize,
-            ImageType = image.ImageType,
-            TrialNo = image.TrialNo,
-            CreationTime = image.CreationTime,
-            CreatorId = image.CreatorId
-        };
-    }
-
-    /// <summary>
-    /// Delete sample testing image
+    /// Delete sample testing image (API cũ — cùng luật + ghi lịch sử như drawer "Tài liệu thử nghiệm")
     /// </summary>
     [Authorize(LabSpecimenManagementPermissions.LaboratoryTasks.Edit)]
     public async Task DeleteSampleTestingImageAsync(Guid imageId)
     {
         var image = await _sampleTestingImageRepository.GetAsync(imageId);
         var task = await _laboratoryTaskRepository.GetAsync(image.LaboratoryTaskId);
-        var currentUserId = CurrentUser.Id;
-
-        // Validate: QLKT / người hỗ trợ, hoặc người tạo còn quyền tải hình của mẫu (được giao + có ủy quyền năng lực)
-        var canDelete = await IsTrialManagerAsync(task) ||
-                        (image.CreatorId == currentUserId && await CanManageSampleImagesAsync(task, image.SampleId));
-        if (!canDelete)
-        {
-            throw new ForbiddenAccessException("Bạn không có quyền xóa hình ảnh này");
-        }
-
-        await _sampleTestingImageRepository.DeleteAsync(image);
+        await DeleteImagesCoreAsync(task, new List<SampleTestingImage> { image });
     }
 
     /// <summary>
@@ -1860,19 +1747,17 @@ public partial class TestingAppService : ApplicationService, ITestingAppService
     public async Task<List<SampleTestingImageDto>> GetSampleTestingImagesAsync(
         Guid laboratoryTaskId,
         Guid sampleId,
-        SampleTestingImageType? imageType = null,
-        int? trialNo = null)
+        SampleTestingImageType? imageType = null)
     {
         var images = await _sampleTestingImageRepository.GetListAsync(x =>
             x.LaboratoryTaskId == laboratoryTaskId &&
             x.SampleId == sampleId &&
-            (!imageType.HasValue || x.ImageType == imageType.Value) &&
-            (!trialNo.HasValue || x.TrialNo == trialNo.Value));
+            (!imageType.HasValue || x.ImageType == imageType.Value));
 
-        return images.OrderBy(x => x.TrialNo).ThenBy(x => x.CreationTime).Select(x => new SampleTestingImageDto
+        return images.OrderBy(x => x.DisplayNo).ThenBy(x => x.CreationTime).Select(x => new SampleTestingImageDto
         {
             Id = x.Id,
-            SampleId = x.SampleId,
+            SampleId = sampleId,
             FileId = x.FileId,
             FileName = x.FileName,
             FilePath = x.FilePath,

@@ -1,14 +1,12 @@
 import React, { useState } from "react";
 import { Tag, Typography } from "antd";
 import { UpOutlined, DownOutlined } from "@ant-design/icons";
-import { IndicatorImageDto } from "../../../types/testRequest";
 import {
   IndicatorApprovalStatus,
   IndicatorApprovalStatusLabels,
   IndicatorApprovalStatusColors,
 } from "../../../types/laboratoryTask";
 import { formatDate } from "../../../utils/formatters";
-import IndicatorImageCell from "../../../components/common/IndicatorImageCell";
 import StatusTag from "../../../components/common/StatusTag";
 import { IndicatorName } from "../../../components/common";
 
@@ -171,7 +169,6 @@ const IndicatorCollapsibleCell: React.FC<IndicatorCollapsibleCellProps> = ({
         ]
       : null;
 
-    const indicatorImages: IndicatorImageDto[] = ind.images || [];
 
     return (
       <div
@@ -281,15 +278,6 @@ const IndicatorCollapsibleCell: React.FC<IndicatorCollapsibleCellProps> = ({
           )}
           {ind.testDate && <span>Ngày TN: {formatDate(ind.testDate)}</span>}
         </div>
-        {indicatorImages.length > 0 && (
-          <div style={{ marginTop: 4 }}>
-            <IndicatorImageCell
-              images={indicatorImages}
-              canUpload={false}
-              maxImages={5}
-            />
-          </div>
-        )}
       </div>
     );
   };

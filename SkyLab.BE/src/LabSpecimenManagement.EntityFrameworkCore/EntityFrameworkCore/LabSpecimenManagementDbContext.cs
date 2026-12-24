@@ -109,6 +109,8 @@ public partial class LabSpecimenManagementDbContext :
     public DbSet<LaboratoryTaskIndicatorTrialAssignee> LaboratoryTaskIndicatorTrialAssignees { get; set; }
     public DbSet<LaboratoryTaskIndicatorTrialEvent> LaboratoryTaskIndicatorTrialEvents { get; set; }
     public DbSet<SampleTestingImage> SampleTestingImages { get; set; }
+    public DbSet<LaboratoryTaskDocument> LaboratoryTaskDocuments { get; set; }
+    public DbSet<LaboratoryTaskFileLog> LaboratoryTaskFileLogs { get; set; }
     public DbSet<IndicatorImage> IndicatorImages { get; set; }
 
     // Change History and Notifications
@@ -1255,6 +1257,44 @@ public partial class LabSpecimenManagementDbContext :
             b.HasIndex(x => new { x.LaboratoryTaskId, x.SampleId, x.ImageType });
 
             b.HasOne(x => x.LaboratoryTask)
+                .WithMany()
+                .HasForeignKey(x => x.LaboratoryTaskId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ============ TÀI LIỆU THỬ NGHIỆM (tài liệu dùng chung + lịch sử thay đổi) ============
+
+        builder.Entity<LaboratoryTaskDocument>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "LaboratoryTaskDocuments", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.FileId).IsRequired().HasMaxLength(100);
+            b.Property(x => x.FileName).IsRequired().HasMaxLength(255);
+            b.Property(x => x.FilePath).IsRequired().HasMaxLength(500);
+
+            b.HasIndex(x => x.LaboratoryTaskId);
+
+            b.HasOne(x => x.LaboratoryTask)
+                .WithMany()
+                .HasForeignKey(x => x.LaboratoryTaskId)
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<LaboratoryTaskFileLog>(b =>
+        {
+            b.ToTable(LabSpecimenManagementConsts.DbTablePrefix + "LaboratoryTaskFileLogs", LabSpecimenManagementConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.Title).IsRequired().HasMaxLength(300);
+            b.Property(x => x.Detail).HasMaxLength(500);
+            b.Property(x => x.UserName).HasMaxLength(256);
+
+            b.HasIndex(x => new { x.LaboratoryTaskId, x.CreationTime });
+
+            b.HasOne<LaboratoryTask>()
                 .WithMany()
                 .HasForeignKey(x => x.LaboratoryTaskId)
                 .IsRequired()

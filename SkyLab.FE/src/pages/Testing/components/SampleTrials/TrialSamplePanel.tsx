@@ -1,8 +1,9 @@
 import React from "react";
-import { Button, Space, Tag, Typography } from "antd";
-import { PictureOutlined, SendOutlined } from "../../../../components/common/Icon";
+import { Space, Tag, Typography } from "antd";
+import { SendOutlined } from "../../../../components/common/Icon";
 import AsyncSubmitButton from "../../../../components/common/AsyncSubmitButton";
-import { TestingSampleDto } from "../../../../types/testing";
+import { TestingFilesDto, TestingSampleDto } from "../../../../types/testing";
+import { TestingFilesButton, getSampleFileCounts } from "../../../../components/TestingFiles";
 import SampleImagesDisplay from "../SampleImagesDisplay";
 import TrialIndicatorTable, { TrialIndicatorTableProps } from "./TrialIndicatorTable";
 import { getTrialTnvState, isTrialSendable, sampleTrials } from "./utils";
@@ -25,7 +26,9 @@ export interface TrialSamplePanelHeaderProps {
   selectedTrialIds: string[];
   reopenedTrialIds: Set<string>;
   canPerformActions: boolean;
-  onOpenImages: (sampleId: string) => void;
+  /** Dữ liệu "Tài liệu thử nghiệm" của công việc (đếm trên nút) */
+  testingFiles: TestingFilesDto | null;
+  onOpenFiles: (sampleId: string) => void;
   /** Handler tự try/catch, không ném lỗi */
   onSubmitTrials: (trialIds: string[]) => Promise<void>;
 }
@@ -35,7 +38,8 @@ export const TrialSamplePanelHeader = React.memo<TrialSamplePanelHeaderProps>(fu
   selectedTrialIds,
   reopenedTrialIds,
   canPerformActions,
-  onOpenImages,
+  testingFiles,
+  onOpenFiles,
   onSubmitTrials,
 }) {
   const trials = sampleTrials(sample);
@@ -43,7 +47,6 @@ export const TrialSamplePanelHeader = React.memo<TrialSamplePanelHeaderProps>(fu
   const sendableSelected = trials
     .filter((t) => selectedSet.has(t.id) && isTrialSendable(t, canPerformActions, reopenedTrialIds.has(t.id)))
     .map((t) => t.id);
-  const imageCount = (sample.beforeTestingImages?.length ?? 0) + (sample.afterTestingImages?.length ?? 0);
 
   return (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, width: "100%" }}>
@@ -67,9 +70,11 @@ export const TrialSamplePanelHeader = React.memo<TrialSamplePanelHeaderProps>(fu
         {sampleStateTag(sample)}
       </Space>
       <Space size={8} onClick={(e) => e.stopPropagation()}>
-        <Button size="small" icon={<PictureOutlined />} onClick={() => onOpenImages(sample.sampleId)}>
-          Hình trước / sau TN{imageCount > 0 ? ` (${imageCount})` : ""}
-        </Button>
+        <TestingFilesButton
+          counts={getSampleFileCounts(testingFiles, sample.sampleId)}
+          sampleCode={sample.sampleCode}
+          onClick={() => onOpenFiles(sample.sampleId)}
+        />
         {canPerformActions && sendableSelected.length > 0 && (
           <AsyncSubmitButton
             size="small"

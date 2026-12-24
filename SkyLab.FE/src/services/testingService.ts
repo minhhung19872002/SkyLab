@@ -13,6 +13,11 @@ import {
   RejectionHistoryImageDto,
   SampleTestingImageDto,
   SampleTestingImageType,
+  TestingFilesDto,
+  TestingDocumentDto,
+  TestingFileImageDto,
+  TestingFileLogDto,
+  TestingFileHistoryScope,
   IndicatorImageDto,
   CannotTestDto,
 } from '../types/testing';
@@ -280,37 +285,13 @@ export const testingService = {
   },
 
   /**
-   * Upload sample testing image (before/after testing) - single file
-   */
-  uploadSampleTestingImage: async (
-    taskId: string,
-    sampleId: string,
-    imageType: SampleTestingImageType,
-    file: File,
-    trialNo: number = 1
-  ): Promise<SampleTestingImageDto> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    const response = await api.post<SampleTestingImageDto>(
-      `${BASE_URL}/${taskId}/samples/${sampleId}/images`,
-      formData,
-      {
-        params: { imageType, trialNo },
-        headers: { 'Content-Type': 'multipart/form-data' }
-      }
-    );
-    return response.data;
-  },
-
-  /**
-   * Upload multiple sample testing images (before/after testing) - batch upload
+   * Upload nhiều hình trước / sau thử nghiệm của 1 mẫu (API cũ, đi chung logic + log với drawer).
    */
   uploadSampleTestingImages: async (
     taskId: string,
     sampleId: string,
     imageType: SampleTestingImageType,
     files: File[],
-    trialNo: number = 1
   ): Promise<SampleTestingImageDto[]> => {
     const formData = new FormData();
     files.forEach(file => formData.append('files', file));
@@ -318,7 +299,7 @@ export const testingService = {
       `${BASE_URL}/${taskId}/samples/${sampleId}/images/batch`,
       formData,
       {
-        params: { imageType, trialNo },
+        params: { imageType },
         headers: { 'Content-Type': 'multipart/form-data' }
       }
     );
@@ -339,15 +320,79 @@ export const testingService = {
     taskId: string,
     sampleId: string,
     imageType?: SampleTestingImageType,
-    trialNo?: number
   ): Promise<SampleTestingImageDto[]> => {
     const params: Record<string, any> = {};
     if (imageType !== undefined) params.imageType = imageType;
-    if (trialNo !== undefined) params.trialNo = trialNo;
     const response = await api.get<SampleTestingImageDto[]>(
       `${BASE_URL}/${taskId}/samples/${sampleId}/images`,
       { params }
     );
+    return response.data;
+  },
+
+  // ============= Tài liệu thử nghiệm (tài liệu + hình trước/sau TN của công việc) =============
+
+  /** Toàn bộ tài liệu + hình của công việc (dùng chung cho mọi mẫu). */
+  getTestingFiles: async (taskId: string): Promise<TestingFilesDto> => {
+    const response = await api.get<TestingFilesDto>(`${BASE_URL}/${taskId}/files`);
+    return response.data;
+  },
+
+  /** Tải lên tài liệu PDF / Word / Excel. */
+  uploadTestingDocuments: async (taskId: string, files: File[]): Promise<TestingDocumentDto[]> => {
+    const formData = new FormData();
+    files.forEach(file => formData.append('files', file));
+    const response = await api.post<TestingDocumentDto[]>(
+      `${BASE_URL}/${taskId}/files/documents`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    );
+    return response.data;
+  },
+
+  deleteTestingDocument: async (documentId: string): Promise<void> => {
+    await api.delete(`${BASE_URL}/files/documents/${documentId}`);
+  },
+
+  downloadTestingDocument: async (documentId: string): Promise<Blob> => {
+    const response = await api.get<Blob>(`${BASE_URL}/files/documents/${documentId}/download`, {
+      responseType: 'blob',
+    });
+    return response.data;
+  },
+
+  /** Tải lên hình trước / sau TN. sampleId = null → Hình ảnh chung. */
+  uploadTestingImages: async (
+    taskId: string,
+    sampleId: string | null,
+    imageType: SampleTestingImageType,
+    files: File[],
+  ): Promise<TestingFileImageDto[]> => {
+    const formData = new FormData();
+    files.forEach(file => formData.append('files', file));
+    const params: Record<string, any> = { imageType };
+    if (sampleId) params.sampleId = sampleId;
+    const response = await api.post<TestingFileImageDto[]>(
+      `${BASE_URL}/${taskId}/files/images`,
+      formData,
+      { params, headers: { 'Content-Type': 'multipart/form-data' } }
+    );
+    return response.data;
+  },
+
+  /** Xoá 1 hoặc nhiều hình cùng lúc. */
+  deleteTestingImages: async (taskId: string, imageIds: string[]): Promise<void> => {
+    await api.post(`${BASE_URL}/${taskId}/files/images/delete`, { imageIds });
+  },
+
+  /** Lịch sử thay đổi (mới nhất trước). scope quyết định quyền BE kiểm. */
+  getTestingFileHistory: async (
+    taskId: string,
+    scope: TestingFileHistoryScope,
+  ): Promise<TestingFileLogDto[]> => {
+    const response = await api.get<TestingFileLogDto[]>(`${BASE_URL}/${taskId}/files/history`, {
+      params: { scope },
+    });
     return response.data;
   },
 

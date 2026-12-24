@@ -67,20 +67,29 @@ public class ReportVersionAppService : ApplicationService, IReportVersionAppServ
     public async Task<ReportVersionHistoryDto> GetHistoryAsync(Guid id)
     {
         var version = await GetVersionWithFilesAsync(id);
-        var previous = (await _versionRepository.GetListAsync(v =>
-                v.TestRequestId == version.TestRequestId && v.VersionNumber < version.VersionNumber))
+        var siblings = await _versionRepository.GetListAsync(v => v.TestRequestId == version.TestRequestId);
+        var previous = siblings
+            .Where(v => v.VersionNumber < version.VersionNumber)
             .OrderByDescending(v => v.VersionNumber)
             .FirstOrDefault();
 
-        var logs = (await _logRepository.GetListAsync(l => l.ReportVersionId == id))
-            .OrderBy(l => l.CreationTime)
-            .Select(l => new ReportVersionLogDto
+        // Nhật ký xuyên suốt cả báo cáo (mọi phiên bản của phiếu), mới nhất ở trên.
+        var versionById = siblings.ToDictionary(v => v.Id);
+        var versionIds = versionById.Keys.ToList();
+        var logs = (await _logRepository.GetListAsync(l => versionIds.Contains(l.ReportVersionId)))
+            .Select(l => new { Log = l, Version = versionById[l.ReportVersionId] })
+            .OrderByDescending(x => x.Log.CreationTime)
+            .ThenByDescending(x => x.Version.VersionNumber)
+            .Select(x => new ReportVersionLogDto
             {
-                Id = l.Id,
-                Action = l.Action,
-                Detail = l.Detail,
-                CreatorName = l.CreatorName,
-                CreationTime = l.CreationTime,
+                Id = x.Log.Id,
+                ReportVersionId = x.Version.Id,
+                VersionNumber = x.Version.VersionNumber,
+                VersionCode = x.Version.Code,
+                Action = x.Log.Action,
+                Detail = x.Log.Detail,
+                CreatorName = x.Log.CreatorName,
+                CreationTime = x.Log.CreationTime,
             })
             .ToList();
 

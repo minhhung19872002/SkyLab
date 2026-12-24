@@ -68,6 +68,12 @@ public class ReportVersionChangeDto
 public class ReportVersionLogDto
 {
     public Guid Id { get; set; }
+
+    /// <summary>Phiên bản mà thao tác thuộc về (nhật ký gộp mọi phiên bản của phiếu).</summary>
+    public Guid ReportVersionId { get; set; }
+    public int VersionNumber { get; set; }
+    public string VersionCode { get; set; } = string.Empty;
+
     public ReportVersionLogAction Action { get; set; }
     public string? Detail { get; set; }
     public string? CreatorName { get; set; }

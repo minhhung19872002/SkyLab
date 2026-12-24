@@ -57,6 +57,15 @@ export const REPORT_VERSION_CHANGE_COLORS: Record<ReportVersionChangeType, strin
   SettingChanged: "warning",
 };
 
+/** Màu tag phiên bản trong nhật ký — xoay vòng theo số phiên bản, các phiên bản liền nhau luôn khác màu. */
+const VERSION_TAG_COLORS = ["blue", "green", "purple", "gold", "cyan", "magenta", "geekblue", "volcano", "lime", "orange"];
+
+export const getVersionTagColor = (versionNumber: number): string =>
+  VERSION_TAG_COLORS[(Math.max(versionNumber, 1) - 1) % VERSION_TAG_COLORS.length];
+
+/** Mã báo cáo (số phiếu) = mã phiên bản bỏ hậu tố "-Vn". */
+export const getReportCode = (versionCode?: string): string => (versionCode ?? "").replace(/-V\d+$/, "");
+
 export const filterReportVersions = (
   items: ReportVersionDto[],
   filter: ReportVersionFilter,

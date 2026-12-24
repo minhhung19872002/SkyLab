@@ -84,6 +84,10 @@ export interface ReportVersionChangeDto {
 
 export interface ReportVersionLogDto {
   id: string;
+  /** Phiên bản mà thao tác thuộc về (nhật ký gộp mọi phiên bản của phiếu) */
+  reportVersionId: string;
+  versionNumber: number;
+  versionCode: string;
   action: ReportVersionLogAction;
   detail?: string;
   creatorName?: string;

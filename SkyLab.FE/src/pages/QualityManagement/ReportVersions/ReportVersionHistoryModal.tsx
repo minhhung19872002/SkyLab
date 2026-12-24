@@ -14,6 +14,8 @@ import {
   REPORT_VERSION_STATUS_COLORS,
   REPORT_VERSION_STATUS_LABELS,
   formatVersionSamples,
+  getReportCode,
+  getVersionTagColor,
 } from "./utils";
 
 const { Text, Title } = Typography;
@@ -94,13 +96,27 @@ const ReportVersionHistoryModal: React.FC<ReportVersionHistoryModalProps> = ({ h
       title={
         <span>
           <HistoryOutlined style={{ marginRight: 8 }} />
-          Lịch sử phiên bản {version?.code}
+          Lịch sử báo cáo {getReportCode(version?.code)}
         </span>
       }
       styles={{ body: { maxHeight: "calc(100vh - 200px)", overflowY: "auto" } }}
     >
       {version && (
-        <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} style={{ marginBottom: 16 }}>
+        <Descriptions
+          size="small"
+          bordered
+          column={{ xs: 1, md: 2 }}
+          style={{ marginBottom: 16 }}
+          styles={{ label: { whiteSpace: "nowrap" } }}
+        >
+          <Descriptions.Item label="Phiên bản">
+            <Tag
+              color={getVersionTagColor(version.versionNumber)}
+              style={{ marginInlineEnd: 0, fontWeight: 600 }}
+            >
+              {version.code}
+            </Tag>
+          </Descriptions.Item>
           <Descriptions.Item label="Trạng thái">
             <StatusTag color={REPORT_VERSION_STATUS_COLORS[version.status]}>
               {REPORT_VERSION_STATUS_LABELS[version.status]}
@@ -169,7 +185,7 @@ const ReportVersionHistoryModal: React.FC<ReportVersionHistoryModalProps> = ({ h
             </>
           )}
 
-          <Title level={5}>Nhật ký</Title>
+          <Title level={5}>Nhật ký (tất cả phiên bản)</Title>
           {data.logs.length === 0 ? (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có nhật ký" />
           ) : (
@@ -178,13 +194,22 @@ const ReportVersionHistoryModal: React.FC<ReportVersionHistoryModalProps> = ({ h
                 key: log.id,
                 color: REPORT_VERSION_LOG_COLORS[log.action],
                 children: (
-                  <div>
-                    <div>
-                      <Text strong>{formatDateTime(log.creationTime)}</Text>
-                      <Tag style={{ marginLeft: 8 }}>{REPORT_VERSION_LOG_LABELS[log.action]}</Tag>
-                      <Text type="secondary">{log.creatorName || "-"}</Text>
+                  <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                    <Tag
+                      color={getVersionTagColor(log.versionNumber)}
+                      title={log.versionCode}
+                      style={{ marginInlineEnd: 0, minWidth: 40, textAlign: "center", fontWeight: 600 }}
+                    >
+                      V{log.versionNumber}
+                    </Tag>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div>
+                        <Text strong>{formatDateTime(log.creationTime)}</Text>
+                        <Tag style={{ marginLeft: 8 }}>{REPORT_VERSION_LOG_LABELS[log.action]}</Tag>
+                        <Text type="secondary">{log.creatorName || "-"}</Text>
+                      </div>
+                      {log.detail && <div style={valueStyle}>{log.detail}</div>}
                     </div>
-                    {log.detail && <div style={valueStyle}>{log.detail}</div>}
                   </div>
                 ),
               }))}

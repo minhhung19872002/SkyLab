@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using LabSpecimenManagement.Common;
 using LabSpecimenManagement.PublishedReports;
@@ -40,7 +39,6 @@ public class GeneratedReportFile
 /// </summary>
 public class ReportVersionManager : ITransientDependency
 {
-    private static readonly Regex GeneratedPrefixRegex = new("^[0-9a-fA-F]{32}_", RegexOptions.Compiled);
     private static readonly string[] SiblingExtensions = { ".docx", ".pdf" };
 
     private readonly IRepository<ReportVersion, Guid> _versionRepository;
@@ -285,8 +283,9 @@ public class ReportVersionManager : ITransientDependency
         => File.Exists(Path.Combine(GetVersionDirectory(version.TestRequestId, version.Id), file.StoredFileName));
 
     /// <summary>
-    /// Chép file đã lưu của phiên bản sang temp với tên mới (giống lúc in) để FE mở xem / in như file vừa sinh.
-    /// Trả tên file mới trong temp.
+    /// Chép file đã lưu của phiên bản sang temp để FE mở trong trình soạn thảo như file vừa sinh.
+    /// Giữ nguyên tên file lưu (tên đã có prefix guid riêng của lần in) → Save trong trình soạn thảo tra ngược được về
+    /// file của phiên bản (xem <see cref="ReportFileEditService"/>). Ghi đè bản temp cũ: file lưu luôn là bản mới nhất.
     /// </summary>
     public string CopyStoredFileToTemp(ReportVersion version, ReportVersionFile file)
     {
@@ -294,16 +293,13 @@ public class ReportVersionManager : ITransientDependency
         var tempDir = GetTempDirectory();
         Directory.CreateDirectory(tempDir);
 
-        var newPrefix = Guid.NewGuid().ToString("N") + "_";
-        var primaryNewName = newPrefix + GeneratedPrefixRegex.Replace(file.StoredFileName, "");
         foreach (var name in GetSiblingNames(file.StoredFileName))
         {
             var source = Path.Combine(versionDir, name);
             if (!File.Exists(source)) continue;
-            var target = Path.Combine(tempDir, newPrefix + GeneratedPrefixRegex.Replace(name, ""));
-            File.Copy(source, target, overwrite: false);
+            File.Copy(source, Path.Combine(tempDir, name), overwrite: true);
         }
-        return primaryNewName;
+        return file.StoredFileName;
     }
 
     private string StoreGeneratedFile(string generatedFileName, string versionDir)

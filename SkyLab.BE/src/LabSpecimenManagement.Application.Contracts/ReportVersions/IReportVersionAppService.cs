@@ -17,6 +17,6 @@ public interface IReportVersionAppService : IApplicationService
     /// <summary>Xác nhận đã tiêu hủy (chỉ phiên bản Chờ tiêu hủy).</summary>
     Task<ReportVersionDto> DestroyAsync(Guid id);
 
-    /// <summary>In lại y chang file đã lưu của phiên bản Đang hiệu lực — không tạo phiên bản mới.</summary>
+    /// <summary>In lại file đã lưu của phiên bản Đang hiệu lực (gồm cả chỉnh sửa đã Save trong trình soạn thảo) — không tạo phiên bản mới.</summary>
     Task<PrintMultiResultOutputDto> ReprintAsync(Guid id, ReprintReportVersionInput input);
 }

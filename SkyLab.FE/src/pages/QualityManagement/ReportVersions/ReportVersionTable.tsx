@@ -109,7 +109,7 @@ const ReportVersionTable: React.FC<ReportVersionTableProps> = ({
               Lịch sử
             </Button>
             {canManage && record.status === ReportVersionStatus.Active && (
-              <Tooltip title={reprintDisabledReason ?? "In lại y chang file đã in của phiên bản này"}>
+              <Tooltip title={reprintDisabledReason ?? "In lại file đã lưu của phiên bản này (gồm cả chỉnh sửa đã Save)"}>
                 <Button
                   size="small"
                   type="primary"

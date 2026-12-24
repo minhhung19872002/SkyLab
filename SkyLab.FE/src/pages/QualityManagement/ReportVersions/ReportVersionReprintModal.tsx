@@ -100,7 +100,7 @@ const ReportVersionReprintModal: React.FC<ReportVersionReprintModalProps> = ({
             type="info"
             showIcon
             style={{ marginBottom: 12 }}
-            message="In lại trả về đúng file đã lưu của phiên bản này (không tạo phiên bản mới, không lấy lại dữ liệu hiện tại)."
+            message="In lại trả về file đã lưu của phiên bản này, gồm cả chỉnh sửa đã Save trong trình soạn thảo (không tạo phiên bản mới, không lấy lại dữ liệu hiện tại)."
           />
           <div style={{ marginBottom: 8 }}>
             <Checkbox

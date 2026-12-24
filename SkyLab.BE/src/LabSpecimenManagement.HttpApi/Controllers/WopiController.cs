@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using LabSpecimenManagement.ReportVersions;
 
 namespace LabSpecimenManagement.Controllers;
 
@@ -26,6 +27,10 @@ public class WopiController : ControllerBase
     private readonly IConfiguration _configuration;
     private readonly ILogger<WopiController> _logger;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IReportFileEditService _reportFileEditService;
+
+    // Collabora gửi kèm access_token (cấp ở GetEditorUrl) trên mọi request WOPI
+    private string? AccessToken => Request.Query["access_token"].ToString() is { Length: > 0 } t ? t : null;
 
     // Hash phiên bản Collabora (/browser/{hash}/cool.html) đọc từ /hosting/discovery.
     // Image collabora/code:latest đổi hash mỗi lần cập nhật → không được ghim cứng trong config.
@@ -38,8 +43,10 @@ public class WopiController : ControllerBase
         IWebHostEnvironment environment,
         IConfiguration configuration,
         ILogger<WopiController> logger,
-        IHttpClientFactory httpClientFactory)
+        IHttpClientFactory httpClientFactory,
+        IReportFileEditService reportFileEditService)
     {
+        _reportFileEditService = reportFileEditService;
         _environment = environment;
         _configuration = configuration;
         _logger = logger;
@@ -76,6 +83,8 @@ public class WopiController : ControllerBase
 
         var fileInfo = new FileInfo(filePath);
 
+        var editUser = _reportFileEditService.GetUser(AccessToken, fileName);
+
         // WOPI CheckFileInfo response
         // https://learn.microsoft.com/en-us/microsoft-365/cloud-storage-partner-program/rest/files/checkfileinfo
         var response = new
@@ -84,7 +93,7 @@ public class WopiController : ControllerBase
             BaseFileName = fileName,
             OwnerId = "system",
             Size = fileInfo.Length,
-            UserId = "anonymous",
+            UserId = editUser?.UserId.ToString() ?? "anonymous",
             Version = fileInfo.LastWriteTimeUtc.Ticks.ToString(),
 
             // User permissions
@@ -93,7 +102,7 @@ public class WopiController : ControllerBase
 
             // File properties
             ReadOnly = false,
-            UserFriendlyName = "User",
+            UserFriendlyName = editUser?.UserName ?? "User",
 
             // Optional useful properties
             LastModifiedTime = fileInfo.LastWriteTimeUtc.ToString("O"),
@@ -195,6 +204,22 @@ public class WopiController : ControllerBase
         // Save the file
         await System.IO.File.WriteAllBytesAsync(filePath, fileBytes);
 
+        // File thuộc phiên bản báo cáo Đang hiệu lực → ghi đè file đã lưu + nhật ký "Chỉnh sửa file"
+        if (!string.Equals(Request.Headers["X-COOL-WOPI-IsModifiedByUser"], "false", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var isAutosave = string.Equals(Request.Headers["X-COOL-WOPI-IsAutosave"], "true", StringComparison.OrdinalIgnoreCase);
+                await _reportFileEditService.SaveToReportVersionAsync(AccessToken, fileName, filePath, isAutosave);
+            }
+            catch (Exception ex)
+            {
+                // Trả lỗi để Collabora báo lưu thất bại thay vì người dùng tưởng đã lưu vào phiên bản
+                _logger.LogError(ex, "[WOPI PutFile] Không ghi được về phiên bản báo cáo: {FileName}", fileName);
+                return StatusCode(500);
+            }
+        }
+
         var fileInfo = new FileInfo(filePath);
 
         // Return updated file info
@@ -255,6 +280,10 @@ public class WopiController : ControllerBase
         var editorUrl = $"{collaboraServerUrl}/browser/{browserVersion}/cool.html?WOPISrc={Uri.EscapeDataString(wopiSrc)}";
 
         _logger.LogInformation("[WOPI GetEditorUrl] EditorUrl: {EditorUrl}", editorUrl);
+
+        // access_token: Collabora gửi lại trên mọi request WOPI → biết ai mở/sửa, Save ghi ngược được về phiên bản báo cáo
+        var accessToken = await _reportFileEditService.CreateAccessTokenAsync(fileName);
+        editorUrl += $"&access_token={Uri.EscapeDataString(accessToken.Token)}&access_token_ttl={accessToken.ExpiresAtUnixMs}";
 
         var response = new CollaboraEditorConfigDto
         {

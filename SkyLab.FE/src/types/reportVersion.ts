@@ -18,6 +18,7 @@ export enum ReportVersionLogAction {
   Reprinted = 3,
   MarkedPendingDestruction = 4,
   Destroyed = 5,
+  Edited = 6,
 }
 
 export interface ReportVersionSampleDto {

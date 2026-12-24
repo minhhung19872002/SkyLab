@@ -50,4 +50,7 @@ public enum ReportVersionLogAction
     Reprinted = 3,
     MarkedPendingDestruction = 4,
     Destroyed = 5,
+
+    /// <summary>Sửa file trong trình soạn thảo rồi Save → ghi đè file đã lưu của phiên bản.</summary>
+    Edited = 6,
 }

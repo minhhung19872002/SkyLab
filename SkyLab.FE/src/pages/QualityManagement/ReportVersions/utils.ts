@@ -27,6 +27,7 @@ export const REPORT_VERSION_LOG_LABELS: Record<ReportVersionLogAction, string> =
   [ReportVersionLogAction.Reprinted]: "In lại",
   [ReportVersionLogAction.MarkedPendingDestruction]: "Chuyển Chờ tiêu hủy",
   [ReportVersionLogAction.Destroyed]: "Tiêu hủy",
+  [ReportVersionLogAction.Edited]: "Chỉnh sửa file",
 };
 
 export const REPORT_VERSION_LOG_COLORS: Record<ReportVersionLogAction, string> = {
@@ -35,6 +36,7 @@ export const REPORT_VERSION_LOG_COLORS: Record<ReportVersionLogAction, string> =
   [ReportVersionLogAction.Reprinted]: "green",
   [ReportVersionLogAction.MarkedPendingDestruction]: "orange",
   [ReportVersionLogAction.Destroyed]: "red",
+  [ReportVersionLogAction.Edited]: "purple",
 };
 
 export const REPORT_VERSION_CHANGE_LABELS: Record<ReportVersionChangeType, string> = {

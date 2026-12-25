@@ -20,7 +20,7 @@ export interface MonthlyRevenueCardProps<T extends object> {
   onSelect: (value: string | null) => void;
 }
 
-/** Bảng top 10 (trái) + biểu đồ doanh thu theo tháng của dòng đang chọn (phải) */
+/** Bảng top 10 + biểu đồ doanh thu theo tháng của dòng đang chọn; ô chọn nằm trên header của thẻ */
 function MonthlyRevenueCard<T extends object>({
   title,
   subtitle,
@@ -48,6 +48,19 @@ function MonthlyRevenueCard<T extends object>({
           <span className="dashboard-revenue-subtitle">{subtitle}</span>
         </div>
       }
+      extra={
+        <Select
+          className="dashboard-revenue-select"
+          placeholder={selectPlaceholder}
+          value={selected}
+          onChange={onSelect}
+          options={names.map((name) => ({ label: name, value: name }))}
+          showSearch
+          filterOption={(input, option) =>
+            (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
+          }
+        />
+      }
     >
       <div className="dashboard-revenue-content">
         <div className="dashboard-revenue-table">
@@ -69,19 +82,6 @@ function MonthlyRevenueCard<T extends object>({
         </div>
 
         <div className="dashboard-revenue-chart">
-          <div className="dashboard-revenue-chart-header">
-            <Select
-              placeholder={selectPlaceholder}
-              style={{ width: 280 }}
-              value={selected}
-              onChange={onSelect}
-              options={names.map((name) => ({ label: name, value: name }))}
-              showSearch
-              filterOption={(input, option) =>
-                (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-              }
-            />
-          </div>
           <Spin spinning={loadingChart}>
             {hasChartData ? (
               <Column {...chartConfig} height={300} />

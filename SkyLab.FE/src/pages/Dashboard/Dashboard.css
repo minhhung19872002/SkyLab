@@ -632,22 +632,30 @@
   min-width: 300px;
 }
 
-.dashboard-revenue-chart-header {
-  margin-bottom: 20px;
+/* Ô chọn Cơ sở/DN, Người liên hệ: nằm bên phải header gradient của thẻ */
+.dashboard-revenue-card .ant-card-head-wrapper {
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
-.dashboard-revenue-chart-header .ant-select {
-  min-width: 280px;
+/* Thẻ hẹp: tiêu đề xuống dòng thay vì bị cắt "...", ô chọn rớt xuống dưới */
+.dashboard-revenue-card .ant-card-head-title {
+  white-space: normal;
 }
 
-.dashboard-revenue-chart-header .ant-select-selector {
+.dashboard-revenue-card .ant-card-extra {
+  margin-left: auto;
+  min-width: 0;
+}
+
+.dashboard-revenue-select {
+  width: 260px;
+  max-width: 100%;
+}
+
+.dashboard-revenue-select .ant-select-selector {
   border-radius: 8px !important;
-  height: 40px !important;
-  padding: 4px 12px !important;
-}
-
-.dashboard-revenue-chart-header .ant-select-selection-item {
-  line-height: 30px !important;
+  border-color: transparent !important;
 }
 
 /* Revenue table */

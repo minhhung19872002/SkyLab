@@ -1,16 +1,11 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
 import dashboardService, {
   DashboardOverviewDto,
-  DashboardRecentRequestDto,
   RevenueByCustomerDto,
   RevenueByContactDto,
   MonthlyRevenueDto,
 } from "../../services/dashboardService";
-import { qualityManagementService } from "../../services/qualityManagementService";
-import { QualityManagementTaskDto, QualityManagementStatus } from "../../types/qualityManagement";
 import dayjs, { Dayjs } from "dayjs";
-import { PATH_ROUTES } from "../../constants";
 import { formatCurrency } from "./columns";
 import DashboardContainer from "./components/DashboardContainer";
 import type { FilterPeriod } from "./components/DashboardToolbar";
@@ -50,8 +45,6 @@ const getDateRangeForPeriod = (period: FilterPeriod): [Dayjs, Dayjs] => {
 };
 
 const Dashboard: React.FC = () => {
-  const navigate = useNavigate();
-
   // Filter state
   const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>("month");
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>(
@@ -63,9 +56,6 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<DashboardOverviewDto | null>(null);
-  const [pendingTasks, setPendingTasks] = useState<QualityManagementTaskDto[]>([]);
-  const [recentRequests, setRecentRequests] = useState<DashboardRecentRequestDto[]>([]);
-  const [recentRequestsFilter, setRecentRequestsFilter] = useState<string | undefined>();
 
   // Revenue section state
   const [revenueByCustomer, setRevenueByCustomer] = useState<RevenueByCustomerDto[]>([]);
@@ -79,8 +69,6 @@ const Dashboard: React.FC = () => {
   const [monthlyRevenueByContact, setMonthlyRevenueByContact] = useState<MonthlyRevenueDto[]>([]);
   const [contactPersonNames, setContactPersonNames] = useState<string[]>([]);
 
-  const [loadingPendingTasks, setLoadingPendingTasks] = useState(false);
-  const [loadingRecentRequests, setLoadingRecentRequests] = useState(false);
   const [loadingRevenue, setLoadingRevenue] = useState(false);
   const [loadingMonthlyRevenue, setLoadingMonthlyRevenue] = useState(false);
   const [loadingRevenueByContact, setLoadingRevenueByContact] = useState(false);
@@ -105,40 +93,6 @@ const Dashboard: React.FC = () => {
       setError(err?.response?.data?.error?.message || "Không thể tải dữ liệu tổng quan");
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Load pending tasks from Quality Management (only status = PendingApproval)
-  const loadPendingTasks = async () => {
-    setLoadingPendingTasks(true);
-    try {
-      const result = await qualityManagementService.getList({
-        skipCount: 0,
-        maxResultCount: 10,
-        status: QualityManagementStatus.PendingApproval,
-      });
-      setPendingTasks(result.items || []);
-    } catch (err) {
-      console.error("Failed to load pending tasks:", err);
-    } finally {
-      setLoadingPendingTasks(false);
-    }
-  };
-
-  // Load recent requests (max 5 items)
-  const loadRecentRequests = async (customerName?: string) => {
-    setLoadingRecentRequests(true);
-    try {
-      const result = await dashboardService.getDashboardRecentRequests(
-        customerName,
-        0,
-        5
-      );
-      setRecentRequests(result.items || []);
-    } catch (err) {
-      console.error("Failed to load recent requests:", err);
-    } finally {
-      setLoadingRecentRequests(false);
     }
   };
 
@@ -243,8 +197,6 @@ const Dashboard: React.FC = () => {
   // Tải lại toàn bộ theo bộ lọc hiện tại
   const handleRefresh = () => {
     loadOverview();
-    loadPendingTasks();
-    loadRecentRequests(recentRequestsFilter);
     statistics.refetch();
   };
 
@@ -258,7 +210,6 @@ const Dashboard: React.FC = () => {
   // Initial load
   useEffect(() => {
     loadCustomerNames();
-    loadPendingTasks();
     loadRevenueByCustomer();
     loadContactPersonNames();
     loadRevenueByContact();
@@ -268,11 +219,6 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     loadOverview();
   }, [dateRange]);
-
-  // Load recent requests when filter changes
-  useEffect(() => {
-    loadRecentRequests(recentRequestsFilter);
-  }, [recentRequestsFilter]);
 
   // Load monthly revenue when selected customer changes
   useEffect(() => {
@@ -387,18 +333,13 @@ const Dashboard: React.FC = () => {
       filterPeriod={filterPeriod}
       dateRange={dateRange}
       isCustomDateRange={isCustomDateRange}
-      recentRequestsFilter={recentRequestsFilter}
       selectedCustomer={selectedCustomer}
       customerNames={customerNames}
       loading={loading}
       error={error}
       overview={overview}
-      pendingTasks={pendingTasks}
-      recentRequests={recentRequests}
       revenueByCustomer={revenueByCustomer}
       monthlyRevenue={monthlyRevenue}
-      loadingPendingTasks={loadingPendingTasks}
-      loadingRecentRequests={loadingRecentRequests}
       loadingRevenue={loadingRevenue}
       loadingMonthlyRevenue={loadingMonthlyRevenue}
       revenueByContact={revenueByContact}
@@ -415,12 +356,8 @@ const Dashboard: React.FC = () => {
       onPeriodChange={handlePeriodChange}
       onDateRangeChange={handleDateRangeChange}
       onRefresh={handleRefresh}
-      onRecentRequestsFilterChange={setRecentRequestsFilter}
       onSelectedCustomerChange={setSelectedCustomer}
       onSelectedContactChange={setSelectedContact}
-      onNavigateToQualityManagement={() => navigate(PATH_ROUTES.qualityManagement.index)}
-      onNavigateToQualityManagementDetail={(id: string) => navigate(PATH_ROUTES.qualityManagement.detail(id))}
-      onNavigateToTestRequests={() => navigate(PATH_ROUTES.testRequests.index)}
     />
   );
 };

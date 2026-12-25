@@ -1,39 +1,8 @@
-import { Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { QualityManagementTaskDto } from "../../../types/qualityManagement";
 import {
-  DashboardRecentRequestDto,
   RevenueByCustomerDto,
   RevenueByContactDto,
 } from "../../../services/dashboardService";
-import { formatDate } from "../../../utils/formatters";
-import {
-  TestRequestStatus,
-  TestRequestStatusLabels,
-} from "../../../types/testRequest";
-
-const { Text } = Typography;
-
-// Solid background colors for Dashboard status tags
-const DashboardStatusColors: Record<TestRequestStatus, string> = {
-  [TestRequestStatus.New]: "#8C8C8C",
-  [TestRequestStatus.PendingPayment]: "#FAAD14",
-  [TestRequestStatus.Paid]: "#13C2C2",
-  [TestRequestStatus.SampleSent]: "#2F54EB",
-  [TestRequestStatus.InProgress]: "#1890FF",
-  [TestRequestStatus.PendingChangeApproval]: "#FA8C16",
-  [TestRequestStatus.PendingApproval]: "#FA8C16",
-  [TestRequestStatus.Approved]: "#52C41A",
-  [TestRequestStatus.ResultSent]: "#722ED1",
-  [TestRequestStatus.Completed]: "#52C41A",
-  [TestRequestStatus.Cancelled]: "#F5222D",
-  [TestRequestStatus.UnderReview]: "#1890FF",
-  [TestRequestStatus.WaitingCustomerConfirm]: "#FAAD14",
-  [TestRequestStatus.RequestApproved]: "#52C41A",
-  [TestRequestStatus.PartialResultSent]: "#FA541C",
-  [TestRequestStatus.ReportPublished]: "#EB2F96",
-  [TestRequestStatus.NoPaymentRequired]: "#52C41A",
-};
 
 export const formatCurrency = (value: number): string => {
   return new Intl.NumberFormat("vi-VN", {
@@ -59,105 +28,6 @@ export const formatCurrencyShort = (value: number): string => {
   }
   return value.toString();
 };
-
-export const getPendingTasksColumns = (): ColumnsType<QualityManagementTaskDto> => [
-  {
-    title: "Số HĐ",
-    dataIndex: "contractNumber",
-    key: "contractNumber",
-    width: 120,
-    render: (text: string) => <Text strong>{text}</Text>,
-  },
-  {
-    title: "Khách hàng",
-    dataIndex: "customerName",
-    key: "customerName",
-    ellipsis: true,
-  },
-  {
-    title: "Loại",
-    dataIndex: "taskType",
-    key: "taskType",
-    width: 100,
-    render: (type: number) => (
-      <Tag
-        style={{
-          backgroundColor: type === 0 ? "#1890FF" : "#FA8C16",
-          color: "#FFFFFF",
-          border: "none",
-          borderRadius: 18,
-          padding: "2px 8px",
-        }}
-      >
-        {type === 0 ? "Kết quả" : "Thay đổi"}
-      </Tag>
-    ),
-  },
-];
-
-export const getRecentRequestsColumns = (): ColumnsType<DashboardRecentRequestDto> => [
-  {
-    title: "Số HĐ",
-    dataIndex: "contractNumber",
-    key: "contractNumber",
-    width: 120,
-    render: (text: string) => <Text strong>{text}</Text>,
-  },
-  {
-    title: "Tên khách hàng",
-    dataIndex: "customerName",
-    key: "customerName",
-    ellipsis: true,
-  },
-  {
-    title: "Ngày gửi YC",
-    dataIndex: "pendingDate",
-    key: "pendingDate",
-    width: 110,
-    render: (date: string) => formatDate(date),
-  },
-  {
-    title: "Mẫu",
-    dataIndex: "sampleCount",
-    key: "sampleCount",
-    width: 60,
-    align: "center" as const,
-  },
-  // {
-  //   title: "Chỉ tiêu",
-  //   dataIndex: "indicatorCount",
-  //   key: "indicatorCount",
-  //   width: 80,
-  //   align: "center" as const,
-  // },
-  {
-    title: "Tổng tiền",
-    dataIndex: "totalCost",
-    key: "totalCost",
-    width: 120,
-    align: "right" as const,
-    render: (value: number) => formatCurrency(value),
-  },
-  {
-    title: "Trạng thái",
-    dataIndex: "status",
-    key: "status",
-    width: 140,
-    render: (status: TestRequestStatus) => (
-      <Tag
-        style={{
-          backgroundColor: DashboardStatusColors[status],
-          color: "#FFFFFF",
-          border: "none",
-          borderRadius: "18px",
-          padding: "2px 8px",
-        }}
-      >
-        {TestRequestStatusLabels[status]}
-      </Tag>
-    ),
-  },
-];
 
 export const getRevenueColumns = (): ColumnsType<RevenueByCustomerDto> => [
   {

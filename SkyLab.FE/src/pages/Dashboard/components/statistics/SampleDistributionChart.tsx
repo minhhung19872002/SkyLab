@@ -22,6 +22,7 @@ const SampleDistributionChart: React.FC<SampleDistributionChartProps> = ({
 
   return (
     <Card
+      style={{ height: "100%" }}
       className="list-card"
       title={
         <>

@@ -17,6 +17,7 @@ const RegionalBubbleChart: React.FC<RegionalBubbleChartProps> = ({ regionalBubbl
 
   return (
     <Card
+      style={{ height: "100%" }}
       className="list-card"
       title={
         <>

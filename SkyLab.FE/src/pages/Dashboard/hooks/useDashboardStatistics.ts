@@ -17,8 +17,6 @@ export const useDashboardStatistics = (dateRange: [Dayjs, Dayjs], enabled: boole
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<StatisticsDataDto | null>(null);
   const [activeTab, setActiveTab] = useState<StatisticsDetailTab>("monthly");
-  const [showFullscreen, setShowFullscreen] = useState(false);
-  const [chartReady, setChartReady] = useState(false);
   const [deptWorkView, setDeptWorkView] = useState<DeptWorkView>("table");
   const [hiddenPieItems, setHiddenPieItems] = useState<Set<string>>(new Set());
 
@@ -42,16 +40,6 @@ export const useDashboardStatistics = (dateRange: [Dayjs, Dayjs], enabled: boole
   useEffect(() => {
     fetchStatistics();
   }, [fetchStatistics]);
-
-  // Đợi modal mở xong mới render chart (chart đo kích thước container lúc mount)
-  useEffect(() => {
-    if (showFullscreen) {
-      setChartReady(false);
-      const timer = setTimeout(() => setChartReady(true), 100);
-      return () => clearTimeout(timer);
-    }
-    setChartReady(false);
-  }, [showFullscreen]);
 
   const exportExcel = useCallback(async () => {
     try {
@@ -104,17 +92,13 @@ export const useDashboardStatistics = (dateRange: [Dayjs, Dayjs], enabled: boole
         sampleMatrix: data?.sampleMatrix || [],
         workloadByDepartment: data?.workloadByDepartment || [],
         tatCompliance: data?.tatCompliance || [],
-        tatStatus: data?.tatStatus ?? null,
         labStatistics,
         regionalBubbles: data?.regionalBubbles || [],
         departmentWorkAssignments,
         activeTab,
-        showFullscreen,
-        chartReady,
         deptWorkView,
         hiddenPieItems,
         onActiveTabChange: setActiveTab,
-        onShowFullscreenChange: setShowFullscreen,
         onDeptWorkViewChange: setDeptWorkView,
         onTogglePieItem: togglePieItem,
       }

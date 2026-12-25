@@ -1,32 +1,22 @@
 import React from "react";
 import {
   Card,
-  Row,
-  Col,
   Table,
   Spin,
-  Button,
   Select,
   Typography,
-  Space,
   Alert,
-  Badge,
 } from "antd";
-import Icon, {
-  RightOutlined,
-} from "../../../components/common/Icon";
+import Icon from "../../../components/common/Icon";
 import { Column } from "@ant-design/charts";
 import { Dayjs } from "dayjs";
 import {
   DashboardOverviewDto,
-  DashboardRecentRequestDto,
   RevenueByCustomerDto,
   RevenueByContactDto,
   MonthlyRevenueDto,
 } from "../../../services/dashboardService";
-import { QualityManagementTaskDto } from "../../../types/qualityManagement";
 import {
-  getRecentRequestsColumns,
   getRevenueColumns,
   getRevenueByContactColumns,
   formatCurrency,
@@ -42,7 +32,6 @@ export interface DashboardContainerProps {
   filterPeriod: FilterPeriod;
   dateRange: [Dayjs, Dayjs];
   isCustomDateRange: boolean;
-  recentRequestsFilter: string | undefined;
   selectedCustomer: string | null;
   customerNames: string[];
 
@@ -50,8 +39,6 @@ export interface DashboardContainerProps {
   loading: boolean;
   error: string | null;
   overview: DashboardOverviewDto | null;
-  pendingTasks: QualityManagementTaskDto[];
-  recentRequests: DashboardRecentRequestDto[];
   revenueByCustomer: RevenueByCustomerDto[];
   monthlyRevenue: MonthlyRevenueDto[];
 
@@ -62,8 +49,6 @@ export interface DashboardContainerProps {
   contactPersonNames: string[];
 
   // Loading states
-  loadingPendingTasks: boolean;
-  loadingRecentRequests: boolean;
   loadingRevenue: boolean;
   loadingMonthlyRevenue: boolean;
   loadingRevenueByContact: boolean;
@@ -83,12 +68,8 @@ export interface DashboardContainerProps {
   onPeriodChange: (period: FilterPeriod) => void;
   onDateRangeChange: (dates: [Dayjs | null, Dayjs | null] | null) => void;
   onRefresh: () => void;
-  onRecentRequestsFilterChange: (value: string | undefined) => void;
   onSelectedCustomerChange: (value: string | null) => void;
   onSelectedContactChange: (value: string | null) => void;
-  onNavigateToQualityManagement: () => void;
-  onNavigateToQualityManagementDetail: (id: string) => void;
-  onNavigateToTestRequests: () => void;
 }
 
 // Stats data configuration - all stats in one grid
@@ -162,16 +143,12 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
   loading,
   error,
   overview,
-  pendingTasks,
-  recentRequests,
   revenueByCustomer,
   monthlyRevenue,
   revenueByContact,
   selectedContact,
   monthlyRevenueByContact,
   contactPersonNames,
-  loadingPendingTasks,
-  loadingRecentRequests,
   loadingRevenue,
   loadingMonthlyRevenue,
   loadingRevenueByContact,
@@ -186,11 +163,7 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
   onRefresh,
   onSelectedCustomerChange,
   onSelectedContactChange,
-  onNavigateToQualityManagement,
-  onNavigateToQualityManagementDetail,
-  onNavigateToTestRequests,
 }) => {
-  const recentRequestsColumns = getRecentRequestsColumns();
   const revenueColumns = getRevenueColumns();
   const revenueByContactColumns = getRevenueByContactColumns();
 
@@ -245,91 +218,6 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
           ))}
         </div>
       </Spin>
-
-      {/* Two Column Section: Pending Approval & Recent Requests */}
-      <Row
-        gutter={32}
-        className="dashboard-two-col-row"
-      >
-        {/* Pending Approval - 1/3 width */}
-        <Col xs={24} lg={8}>
-          <Card
-            className="dashboard-pending-card"
-            bordered={false}
-            title={
-              <Space>
-                <span>Chờ phê duyệt</span>
-                <Badge
-                  count={pendingTasks.length}
-                  style={{ backgroundColor: "#CF1322" }}
-                />
-              </Space>
-            }
-            extra={
-              <Button type="link" onClick={onNavigateToQualityManagement}>
-                Xem tất cả <RightOutlined />
-              </Button>
-            }
-          >
-            <Spin spinning={loadingPendingTasks}>
-              {pendingTasks.slice(0, 3).map((task, index) => (
-                <div key={task.id || index} className="dashboard-pending-item">
-                  <div className="dashboard-pending-item-info">
-                    <span className="dashboard-pending-item-code">
-                      {task.contractNumber || `HD${task.id?.slice(0, 7)}`}
-                    </span>
-                    <span className="dashboard-pending-item-org">
-                      {task.customerName || "Không có thông tin"}
-                    </span>
-                  </div>
-                  <Button
-                    size="small"
-                    onClick={() => onNavigateToQualityManagementDetail(task.id)}
-                  >
-                    Kết quả
-                  </Button>
-                </div>
-              ))}
-              {pendingTasks.length === 0 && (
-                <div
-                  style={{
-                    padding: "20px",
-                    textAlign: "center",
-                    color: "#8C8C8C",
-                  }}
-                >
-                  Không có yêu cầu chờ phê duyệt
-                </div>
-              )}
-            </Spin>
-          </Card>
-        </Col>
-
-        {/* Recent Requests - 2/3 width */}
-        <Col xs={24} lg={16}>
-          <Card
-            className="dashboard-recent-card"
-            bordered={false}
-            title={<span>Yêu cầu gần đây</span>}
-            extra={
-              <Button type="link" onClick={onNavigateToTestRequests}>
-                Xem tất cả <RightOutlined />
-              </Button>
-            }
-          >
-            <Spin spinning={loadingRecentRequests}>
-              <Table
-                dataSource={recentRequests.slice(0, 5)}
-                columns={recentRequestsColumns}
-                rowKey="id"
-                size="small"
-                scroll={{ x: 600 }}
-                pagination={false}
-              />
-            </Spin>
-          </Card>
-        </Col>
-      </Row>
 
       {/* Revenue Report Section */}
       <Card

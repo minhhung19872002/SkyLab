@@ -8,13 +8,10 @@ import type {
   SampleMatrixDto,
   StatisticsOverviewDto,
   TATComplianceDto,
-  TATStatusDto,
   WorkloadByDepartmentDto,
 } from "../../../../services/statisticsService";
 import StatisticsSummaryCards from "./StatisticsSummaryCards";
-import MonthlyTrendChart from "./MonthlyTrendChart";
 import SampleDistributionChart from "./SampleDistributionChart";
-import TatStatusChart from "./TatStatusChart";
 import RegionalBubbleChart from "./RegionalBubbleChart";
 import DepartmentWorkloadChart from "./DepartmentWorkloadChart";
 import DepartmentWorkAssignmentPanel from "./DepartmentWorkAssignmentPanel";
@@ -29,17 +26,13 @@ export interface StatisticsSectionProps {
   sampleMatrix: SampleMatrixDto[];
   workloadByDepartment: WorkloadByDepartmentDto[];
   tatCompliance: TATComplianceDto[];
-  tatStatus: TATStatusDto | null;
   labStatistics: LabStatisticsDto[];
   regionalBubbles: RegionalBubbleDto[];
   departmentWorkAssignments: DepartmentWorkAssignmentDto[];
   activeTab: StatisticsDetailTab;
-  showFullscreen: boolean;
-  chartReady: boolean;
   deptWorkView: DeptWorkView;
   hiddenPieItems: Set<string>;
   onActiveTabChange: (tab: StatisticsDetailTab) => void;
-  onShowFullscreenChange: (open: boolean) => void;
   onDeptWorkViewChange: (view: DeptWorkView) => void;
   onTogglePieItem: (type: string) => void;
 }
@@ -55,28 +48,14 @@ const StatisticsSection: React.FC<StatisticsSectionProps> = (props) => {
         <StatisticsSummaryCards totalTests={totalTests} labStatistics={props.labStatistics} />
 
         <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-          <Col xs={24} lg={12}>
-            <MonthlyTrendChart
-              monthlyTrends={props.monthlyTrends}
-              showFullscreen={props.showFullscreen}
-              chartReady={props.chartReady}
-              onShowFullscreenChange={props.onShowFullscreenChange}
-            />
-          </Col>
-          <Col xs={24} lg={6}>
+          <Col xs={24} lg={8}>
             <SampleDistributionChart
               sampleMatrix={props.sampleMatrix}
               hiddenPieItems={props.hiddenPieItems}
               onTogglePieItem={props.onTogglePieItem}
             />
           </Col>
-          <Col xs={24} lg={6}>
-            <TatStatusChart tatStatus={props.tatStatus} />
-          </Col>
-        </Row>
-
-        <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-          <Col xs={24}>
+          <Col xs={24} lg={16}>
             <RegionalBubbleChart regionalBubbles={props.regionalBubbles} />
           </Col>
         </Row>

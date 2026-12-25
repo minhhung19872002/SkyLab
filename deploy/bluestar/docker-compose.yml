@@ -15,6 +15,10 @@ x-backend-env: &backend-env
   ConnectionStrings__Default: Host=skylab-postgres;Port=5432;Database=SkyLab;Username=postgres;Password=${POSTGRES_PASSWORD}
   Redis__Configuration: skylab-redis:6379
   StringEncryption__DefaultPassPhrase: ${ENCRYPTION_KEY}
+  # UAT is set up by hand (BA): never re-create the demo users/roles/departments/customers/labs
+  # (LabUsersDataSeedContributor, LabSampleDataSeedContributor) when those tables are empty.
+  SkipLabUsersSeed: "true"
+  SkipLabSampleSeed: "true"
 
 services:
   skylab-postgres:

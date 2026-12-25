@@ -794,33 +794,10 @@
   }
 }
 
-/* ==================== Toolbar: kỳ xem + nút bên phải ==================== */
+/* ==================== Toolbar: cả khối căn phải ==================== */
 .dashboard-filter-bar {
+  justify-content: flex-end;
   margin-bottom: 16px;
-}
-
-.dashboard-filter-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.dashboard-period-nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.dashboard-period-label {
-  min-width: 150px;
-  text-align: center;
-  font-family: 'Roboto', sans-serif;
-  font-weight: 500;
-  font-size: 14px;
-  line-height: 22px;
-  color: #262626;
-  white-space: nowrap;
 }
 
 .dashboard-error {
@@ -1098,9 +1075,5 @@
 @media (max-width: 767px) {
   .money-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dashboard-filter-actions {
-    margin-left: 0;
   }
 }

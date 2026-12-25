@@ -6,7 +6,7 @@ import dashboardService, {
   SampleCategorySummaryDto,
 } from "../../services/dashboardService";
 import DashboardContainer from "./components/DashboardContainer";
-import type { FilterPeriod, PeriodOption } from "./components/DashboardToolbar";
+import type { FilterPeriod } from "./components/DashboardToolbar";
 import { useDashboardStatistics } from "./hooks/useDashboardStatistics";
 import { useDashboardFinance } from "./hooks/useDashboardFinance";
 import { useRevenueReports } from "./hooks/useRevenueReports";
@@ -37,7 +37,6 @@ const Dashboard: React.FC = () => {
 
   // Bộ lọc kỳ
   const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>("month");
-  const [periodOffset, setPeriodOffset] = useState(0);
   const [isCustomDateRange, setIsCustomDateRange] = useState(false);
   const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>(() => getDateRangeForPeriod("month"));
 
@@ -107,22 +106,10 @@ const Dashboard: React.FC = () => {
     [setSearchParams]
   );
 
-  const handlePeriodChange = (period: PeriodOption) => {
-    if (period === "custom") {
-      // Giữ khoảng ngày đang xem, mở bộ chọn ngày
-      setIsCustomDateRange(true);
-      return;
-    }
+  const handlePeriodChange = (period: FilterPeriod) => {
     setFilterPeriod(period);
-    setPeriodOffset(0);
     setIsCustomDateRange(false);
-    setDateRange(getDateRangeForPeriod(period, 0));
-  };
-
-  const handlePeriodShift = (step: -1 | 1) => {
-    const next = Math.min(0, periodOffset + step);
-    setPeriodOffset(next);
-    setDateRange(getDateRangeForPeriod(filterPeriod, next));
+    setDateRange(getDateRangeForPeriod(period));
   };
 
   const handleDateRangeChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
@@ -166,12 +153,9 @@ const Dashboard: React.FC = () => {
         filterPeriod,
         dateRange,
         isCustomDateRange,
-        periodLabel,
-        canGoNext: periodOffset < 0,
         refreshing,
         onExport: canExportStatistics ? statistics.exportExcel : undefined,
         onPeriodChange: handlePeriodChange,
-        onPeriodShift: handlePeriodShift,
         onDateRangeChange: handleDateRangeChange,
         onRefresh: handleRefresh,
       }}

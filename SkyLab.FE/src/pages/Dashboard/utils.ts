@@ -17,13 +17,10 @@ const periodStart = (period: FilterPeriod, d: Dayjs) => {
   return d.startOf("month").month(Math.floor(d.month() / size) * size);
 };
 
-/**
- * Khoảng ngày của kỳ: offset 0 = kỳ hiện tại, -1 = kỳ trước...
- * (Tháng / Quý / Nửa năm / Năm, theo lịch)
- */
-export const getDateRangeForPeriod = (period: FilterPeriod, offset = 0): [Dayjs, Dayjs] => {
+/** Khoảng ngày của kỳ hiện tại (Tháng / Quý / Nửa năm / Năm, theo lịch) */
+export const getDateRangeForPeriod = (period: FilterPeriod): [Dayjs, Dayjs] => {
   const size = MONTHS_PER_PERIOD[period];
-  const start = periodStart(period, dayjs()).add(offset * size, "month");
+  const start = periodStart(period, dayjs());
   return [start, start.add(size - 1, "month").endOf("month")];
 };
 

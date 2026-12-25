@@ -8,7 +8,7 @@ const { Text } = Typography;
 
 export interface OverviewKpiCardsProps {
   overview: DashboardOverviewDto | null;
-  /** Mở tab Tài chính (thẻ tiền / hợp đồng có link "Xem … ›") */
+  /** Cuộn tới phần Tài chính bên dưới (thẻ tiền / hợp đồng có link "Xem … ›") */
   onOpenFinance: () => void;
 }
 

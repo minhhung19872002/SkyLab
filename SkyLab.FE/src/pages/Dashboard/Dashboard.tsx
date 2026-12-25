@@ -17,6 +17,7 @@ import { useHeaderHeight } from "../../hooks";
 import {
   DASHBOARD_TABS,
   DashboardTab,
+  FINANCE_SECTION_ID,
   getDateRangeForPeriod,
   getPeriodLabel,
   lowerFirst,
@@ -55,8 +56,9 @@ const Dashboard: React.FC = () => {
   const rangeKey = `${fromDate}|${toDate}`;
 
   const statistics = useDashboardStatistics(dateRange, canViewStatistics, activeTab === "xuhuong");
-  const finance = useDashboardFinance(dateRange, activeTab === "taichinh");
-  const revenueReports = useRevenueReports(activeTab === "taichinh");
+  // Phần Tài chính nằm dưới tab Tổng quan
+  const finance = useDashboardFinance(dateRange, activeTab === "tongquan");
+  const revenueReports = useRevenueReports(activeTab === "tongquan");
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -123,28 +125,29 @@ const Dashboard: React.FC = () => {
 
   const handleRefresh = () => {
     loadOverview();
-    if (activeTab === "tongquan") loadSampleCategories();
-    if (activeTab === "xuhuong") statistics.refetch();
-    if (activeTab === "taichinh") {
+    if (activeTab === "tongquan") {
+      loadSampleCategories();
       finance.refetch();
       revenueReports.refetch();
     }
+    if (activeTab === "xuhuong") statistics.refetch();
   };
 
   const openContract = useCallback(
     (id: string) => navigate(PATH_ROUTES.testRequests.detail(id)),
     [navigate]
   );
-  const openFinance = useCallback(() => handleTabChange("taichinh"), [handleTabChange]);
+  const openFinance = useCallback(() => {
+    document.getElementById(FINANCE_SECTION_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   const periodLabel = getPeriodLabel(filterPeriod, dateRange, isCustomDateRange);
   const periodText = lowerFirst(periodLabel);
 
   const refreshing =
     loading ||
-    (activeTab === "tongquan" && loadingCategories) ||
-    (activeTab === "xuhuong" && statistics.loading) ||
-    (activeTab === "taichinh" && finance.loading);
+    (activeTab === "tongquan" && (loadingCategories || finance.loading)) ||
+    (activeTab === "xuhuong" && statistics.loading);
 
   return (
     <DashboardContainer
@@ -171,7 +174,7 @@ const Dashboard: React.FC = () => {
         onOpenFinance: openFinance,
       }}
       statistics={statistics.sectionProps}
-      financeTab={{
+      finance={{
         periodLabel: periodText,
         breakdown: finance.breakdownProps,
         contractTable: finance.contractTableProps,

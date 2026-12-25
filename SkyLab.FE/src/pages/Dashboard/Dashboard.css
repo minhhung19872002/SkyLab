@@ -917,9 +917,41 @@
   padding: 16px;
 }
 
-/* Thẻ doanh thu nằm ngay dưới thẻ section */
-.dashboard-section-card + .dashboard-revenue-card {
+/* Phần Tài chính dưới tab Tổng quan: cuộn tới thì chừa chỗ cho header + thanh tab dính */
+.dashboard-finance-section {
+  scroll-margin-top: calc(var(--dashboard-tabs-top, 88px) + 12px + 44px + 16px);
+}
+
+/* 2 báo cáo doanh thu theo tháng: chung 1 hàng, chia đôi (màn rộng) */
+.dashboard-revenue-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+.dashboard-revenue-row > .dashboard-revenue-card + .dashboard-revenue-card {
   margin-top: 0;
+}
+
+@media (min-width: 1200px) {
+  .dashboard-revenue-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Thẻ chỉ còn nửa bề ngang → bảng ở trên, biểu đồ ở dưới */
+  .dashboard-revenue-row .dashboard-revenue-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .dashboard-revenue-row .dashboard-revenue-table,
+  .dashboard-revenue-row .dashboard-revenue-chart {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
 }
 
 /* Dòng tổng của bảng */

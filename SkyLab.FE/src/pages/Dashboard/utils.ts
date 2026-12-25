@@ -1,8 +1,11 @@
 import dayjs, { Dayjs } from "dayjs";
 import type { FilterPeriod } from "./components/DashboardToolbar";
 
-export type DashboardTab = "tongquan" | "xuhuong" | "taichinh";
-export const DASHBOARD_TABS: DashboardTab[] = ["tongquan", "xuhuong", "taichinh"];
+export type DashboardTab = "tongquan" | "xuhuong";
+export const DASHBOARD_TABS: DashboardTab[] = ["tongquan", "xuhuong"];
+
+/** id phần Tài chính (nằm dưới tab Tổng quan) → link "Xem …" ở thẻ KPI cuộn tới */
+export const FINANCE_SECTION_ID = "dashboard-finance";
 
 const MONTHS_PER_PERIOD: Record<FilterPeriod, number> = {
   month: 1,

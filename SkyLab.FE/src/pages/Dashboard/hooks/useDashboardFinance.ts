@@ -10,7 +10,7 @@ import { buildMoneyBreakdownView } from "../components/finance/utils";
 const PAGE_SIZE = 10;
 
 /**
- * Tab Tài chính: tiền liên kết nền mẫu → chỉ tiêu → hợp đồng + bảng doanh thu theo hợp đồng.
+ * Phần Tài chính (dưới tab Tổng quan): tiền liên kết nền mẫu → chỉ tiêu → hợp đồng + bảng doanh thu theo hợp đồng.
  * Chỉ gọi API khi tab đang mở; đổi kỳ lọc thì tải lại ở lần mở kế tiếp.
  */
 export const useDashboardFinance = (dateRange: [Dayjs, Dayjs], enabled: boolean) => {

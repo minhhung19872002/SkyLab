@@ -2,14 +2,14 @@ import React from "react";
 import { Alert, Tabs } from "antd";
 import DashboardToolbar, { DashboardToolbarProps } from "./DashboardToolbar";
 import OverviewTab, { OverviewTabProps } from "./overview/OverviewTab";
-import FinanceTab, { FinanceTabProps } from "./finance/FinanceTab";
+import FinanceSection, { FinanceSectionProps } from "./finance/FinanceSection";
 import StatisticsSection, { StatisticsSectionProps } from "./statistics/StatisticsSection";
 import type { DashboardTab } from "../utils";
 import "../Dashboard.css";
 
 /**
  * Presentational root của "Báo cáo tổng quan": thanh lọc + 3 tab
- * Tổng quan · Xu hướng (phần Thống kê cũ, cần quyền Thống kê) · Tài chính.
+ * Tổng quan (kèm phần Tài chính bên dưới) · Xu hướng (phần Thống kê cũ, cần quyền Thống kê).
  */
 export interface DashboardContainerProps {
   error: string | null;
@@ -20,7 +20,8 @@ export interface DashboardContainerProps {
   overviewTab: OverviewTabProps;
   /** null = không có quyền Thống kê → ẩn tab Xu hướng */
   statistics: StatisticsSectionProps | null;
-  financeTab: FinanceTabProps;
+  /** Phần Tài chính, hiện dưới tab Tổng quan */
+  finance: FinanceSectionProps;
   onTabChange: (tab: DashboardTab) => void;
 }
 
@@ -31,15 +32,23 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
   tabsStickyTop,
   overviewTab,
   statistics,
-  financeTab,
+  finance,
   onTabChange,
 }) => {
   const items = [
-    { key: "tongquan", label: "Tổng quan", children: <OverviewTab {...overviewTab} /> },
+    {
+      key: "tongquan",
+      label: "Tổng quan",
+      children: (
+        <>
+          <OverviewTab {...overviewTab} />
+          <FinanceSection {...finance} />
+        </>
+      ),
+    },
     ...(statistics
       ? [{ key: "xuhuong", label: "Xu hướng", children: <StatisticsSection {...statistics} /> }]
       : []),
-    { key: "taichinh", label: "Tài chính", children: <FinanceTab {...financeTab} /> },
   ];
 
   return (

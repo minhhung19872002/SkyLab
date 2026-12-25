@@ -10,13 +10,15 @@ import { formatCurrencyShort } from "../columns/dashboardColumns";
 
 /** Cấu hình cột doanh thu theo tháng (dùng chung cho 2 báo cáo) */
 const buildMonthlyChartConfig = (data: MonthlyRevenueDto[], color: string) => ({
-  data: data.map((item) => ({ month: item.monthName, revenue: item.revenue })),
+  // BE trả nhãn rút gọn "Th1" → hiện đầy đủ "Tháng 1"
+  data: data.map((item) => ({ month: `Tháng ${item.month}`, revenue: item.revenue })),
   xField: "month",
   yField: "revenue",
   color,
   columnStyle: { radius: [4, 4, 0, 0] },
   axis: {
-    x: { label: { style: { fill: "#8C8C8C", fontSize: 12 } } },
+    // Nhãn "Tháng 1…12" dài → tự xoay khi thẻ hẹp (2 thẻ chung 1 hàng)
+    x: { labelAutoRotate: true, label: { style: { fill: "#8C8C8C", fontSize: 12 } } },
     y: {
       labelFormatter: (v: number) => formatCurrencyShort(v),
       label: { style: { fill: "#8C8C8C", fontSize: 12 } },
@@ -29,7 +31,7 @@ const buildMonthlyChartConfig = (data: MonthlyRevenueDto[], color: string) => ({
 });
 
 /**
- * "Báo cáo chi tiết doanh thu" + "Báo cáo doanh thu theo Người liên hệ" (tab Tài chính).
+ * "Báo cáo chi tiết doanh thu" + "Báo cáo doanh thu theo Người liên hệ" (phần Tài chính dưới tab Tổng quan).
  * Không phụ thuộc kỳ lọc (theo năm hiện tại, như trước) → chỉ tải 1 lần khi tab mở lần đầu.
  */
 export const useRevenueReports = (enabled: boolean) => {

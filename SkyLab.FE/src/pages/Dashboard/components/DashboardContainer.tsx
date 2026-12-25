@@ -15,6 +15,8 @@ export interface DashboardContainerProps {
   error: string | null;
   toolbar: DashboardToolbarProps;
   activeTab: DashboardTab;
+  /** Mép dưới header của layout (px) → thanh tab dính ngay dưới header khi cuộn */
+  tabsStickyTop: number;
   overviewTab: OverviewTabProps;
   /** null = không có quyền Thống kê → ẩn tab Xu hướng */
   statistics: StatisticsSectionProps | null;
@@ -26,6 +28,7 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
   error,
   toolbar,
   activeTab,
+  tabsStickyTop,
   overviewTab,
   statistics,
   financeTab,
@@ -45,6 +48,7 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
       {error && <Alert className="dashboard-error" message="Lỗi" description={error} type="error" showIcon />}
       <Tabs
         className="dashboard-tabs"
+        style={{ "--dashboard-tabs-top": `${tabsStickyTop}px` } as React.CSSProperties}
         activeKey={activeTab}
         onChange={(key) => onTabChange(key as DashboardTab)}
         items={items}

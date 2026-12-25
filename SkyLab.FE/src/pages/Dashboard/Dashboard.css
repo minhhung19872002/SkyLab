@@ -807,6 +807,13 @@
 /* Theo design BA: chữ 16px đậm, xám; tab chọn xanh + gạch chân 3px; kẻ xám dưới cả thanh */
 .dashboard-tabs > .ant-tabs-nav {
   margin-bottom: 16px;
+  /* Dính ngay dưới header khi cuộn (cách header 12px); bóng nền phủ khe 12px
+   * để nội dung cuộn qua không lộ giữa header và thanh tab. Dưới header (z-index 100). */
+  position: sticky;
+  top: calc(var(--dashboard-tabs-top, 88px) + 12px);
+  z-index: 90;
+  background: var(--bg-app);
+  box-shadow: 0 -12px 0 0 var(--bg-app);
 }
 
 .dashboard-tabs > .ant-tabs-nav::before {

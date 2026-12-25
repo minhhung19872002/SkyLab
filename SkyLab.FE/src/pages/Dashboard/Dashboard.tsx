@@ -13,6 +13,7 @@ import { useRevenueReports } from "./hooks/useRevenueReports";
 import { authService } from "../../services/authService";
 import { PERMISSIONS } from "../../constants/permissionMapping";
 import { PATH_ROUTES } from "../../constants/routes";
+import { useHeaderHeight } from "../../hooks";
 import {
   DASHBOARD_TABS,
   DashboardTab,
@@ -23,6 +24,7 @@ import {
 
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
+  const headerHeight = useHeaderHeight();
   const [searchParams, setSearchParams] = useSearchParams();
 
   // Tab Xu hướng (phần Thống kê cũ) chỉ hiện khi có quyền Thống kê
@@ -148,6 +150,7 @@ const Dashboard: React.FC = () => {
     <DashboardContainer
       error={error}
       activeTab={activeTab}
+      tabsStickyTop={headerHeight}
       onTabChange={handleTabChange}
       toolbar={{
         filterPeriod,

@@ -797,7 +797,6 @@
 /* ==================== Toolbar: cả khối căn phải ==================== */
 .dashboard-filter-bar {
   justify-content: flex-end;
-  margin-bottom: 16px;
 }
 
 .dashboard-error {

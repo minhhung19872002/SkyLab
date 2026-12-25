@@ -1,192 +1,130 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Dayjs } from "dayjs";
 import dashboardService, {
   DashboardOverviewDto,
-  RevenueByCustomerDto,
-  RevenueByContactDto,
-  MonthlyRevenueDto,
+  SampleCategorySummaryDto,
 } from "../../services/dashboardService";
-import dayjs, { Dayjs } from "dayjs";
-import { formatCurrency } from "./columns";
 import DashboardContainer from "./components/DashboardContainer";
-import type { FilterPeriod } from "./components/DashboardToolbar";
+import type { FilterPeriod, PeriodOption } from "./components/DashboardToolbar";
 import { useDashboardStatistics } from "./hooks/useDashboardStatistics";
+import { useDashboardFinance } from "./hooks/useDashboardFinance";
+import { useRevenueReports } from "./hooks/useRevenueReports";
 import { authService } from "../../services/authService";
 import { PERMISSIONS } from "../../constants/permissionMapping";
-
-// Helper function to calculate date range based on period
-const getDateRangeForPeriod = (period: FilterPeriod): [Dayjs, Dayjs] => {
-  const now = dayjs();
-  const year = now.year();
-  const month = now.month() + 1; // dayjs month is 0-indexed
-
-  switch (period) {
-    case "month":
-      return [now.startOf("month"), now.endOf("month")];
-    case "quarter": {
-      const quarter = Math.ceil(month / 3);
-      const quarterStart = (quarter - 1) * 3 + 1;
-      return [
-        dayjs().month(quarterStart - 1).startOf("month"),
-        dayjs().month(quarterStart + 1).endOf("month"),
-      ];
-    }
-    case "half_year": {
-      if (month <= 6) {
-        return [dayjs(`${year}-01-01`), dayjs(`${year}-06-30`)];
-      } else {
-        return [dayjs(`${year}-07-01`), dayjs(`${year}-12-31`)];
-      }
-    }
-    case "year":
-      return [now.startOf("year"), now.endOf("year")];
-    default:
-      return [now.startOf("month"), now.endOf("month")];
-  }
-};
+import { PATH_ROUTES } from "../../constants/routes";
+import {
+  DASHBOARD_TABS,
+  DashboardTab,
+  getDateRangeForPeriod,
+  getPeriodLabel,
+  lowerFirst,
+} from "./utils";
 
 const Dashboard: React.FC = () => {
-  // Filter state
-  const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>("month");
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>(
-    getDateRangeForPeriod("month")
-  );
-  const [isCustomDateRange, setIsCustomDateRange] = useState(false);
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Data state
+  // Tab Xu hướng (phần Thống kê cũ) chỉ hiện khi có quyền Thống kê
+  const canViewStatistics = authService.hasPermission(PERMISSIONS.Statistics.Default);
+  const canExportStatistics = authService.hasPermission(PERMISSIONS.Statistics.Export);
+
+  const tabParam = searchParams.get("tab") as DashboardTab | null;
+  const activeTab: DashboardTab =
+    tabParam && DASHBOARD_TABS.includes(tabParam) && (tabParam !== "xuhuong" || canViewStatistics)
+      ? tabParam
+      : "tongquan";
+
+  // Bộ lọc kỳ
+  const [filterPeriod, setFilterPeriod] = useState<FilterPeriod>("month");
+  const [periodOffset, setPeriodOffset] = useState(0);
+  const [isCustomDateRange, setIsCustomDateRange] = useState(false);
+  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs]>(() => getDateRangeForPeriod("month"));
+
+  // Tab Tổng quan
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [overview, setOverview] = useState<DashboardOverviewDto | null>(null);
+  const [sampleCategories, setSampleCategories] = useState<SampleCategorySummaryDto[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
+  const categoriesRangeRef = useRef<string | null>(null);
 
-  // Revenue section state
-  const [revenueByCustomer, setRevenueByCustomer] = useState<RevenueByCustomerDto[]>([]);
-  const [selectedCustomer, setSelectedCustomer] = useState<string | null>(null);
-  const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenueDto[]>([]);
-  const [customerNames, setCustomerNames] = useState<string[]>([]);
+  const fromDate = dateRange[0].format("YYYY-MM-DD");
+  const toDate = dateRange[1].format("YYYY-MM-DD");
+  const rangeKey = `${fromDate}|${toDate}`;
 
-  // Revenue by contact section state
-  const [revenueByContact, setRevenueByContact] = useState<RevenueByContactDto[]>([]);
-  const [selectedContact, setSelectedContact] = useState<string | null>(null);
-  const [monthlyRevenueByContact, setMonthlyRevenueByContact] = useState<MonthlyRevenueDto[]>([]);
-  const [contactPersonNames, setContactPersonNames] = useState<string[]>([]);
+  const statistics = useDashboardStatistics(dateRange, canViewStatistics, activeTab === "xuhuong");
+  const finance = useDashboardFinance(dateRange, activeTab === "taichinh");
+  const revenueReports = useRevenueReports(activeTab === "taichinh");
 
-  const [loadingRevenue, setLoadingRevenue] = useState(false);
-  const [loadingMonthlyRevenue, setLoadingMonthlyRevenue] = useState(false);
-  const [loadingRevenueByContact, setLoadingRevenueByContact] = useState(false);
-  const [loadingMonthlyRevenueByContact, setLoadingMonthlyRevenueByContact] = useState(false);
-
-  // Phần Thống kê (gộp từ trang /statistics) — chỉ hiện khi có quyền Thống kê
-  const canViewStatistics = authService.hasPermission(PERMISSIONS.Statistics.Default);
-  const canExportStatistics = authService.hasPermission(PERMISSIONS.Statistics.Export);
-  const statistics = useDashboardStatistics(dateRange, canViewStatistics);
-
-  // Load overview data
-  const loadOverview = async () => {
+  const loadOverview = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const fromDate = dateRange[0].format("YYYY-MM-DD");
-      const toDate = dateRange[1].format("YYYY-MM-DD");
-      const data = await dashboardService.getDashboardOverview(fromDate, toDate);
-      setOverview(data);
+      setOverview(await dashboardService.getDashboardOverview(fromDate, toDate));
     } catch (err: any) {
       console.error("Failed to load overview:", err);
       setError(err?.response?.data?.error?.message || "Không thể tải dữ liệu tổng quan");
     } finally {
       setLoading(false);
     }
-  };
+  }, [fromDate, toDate]);
 
-  // Load revenue by customer
-  const loadRevenueByCustomer = async () => {
-    setLoadingRevenue(true);
+  const loadSampleCategories = useCallback(async () => {
+    categoriesRangeRef.current = `${fromDate}|${toDate}`;
+    setLoadingCategories(true);
     try {
-      const result = await dashboardService.getRevenueByCustomer(0, 10);
-      setRevenueByCustomer(result.items || []);
-
-      // Select first customer by default if not selected
-      if (!selectedCustomer && result.items.length > 0) {
-        setSelectedCustomer(result.items[0].customerName);
-      }
+      setSampleCategories(await dashboardService.getSampleCategorySummary(fromDate, toDate));
     } catch (err) {
-      console.error("Failed to load revenue by customer:", err);
+      console.error("Failed to load sample categories:", err);
     } finally {
-      setLoadingRevenue(false);
+      setLoadingCategories(false);
     }
-  };
+  }, [fromDate, toDate]);
 
-  // Load monthly revenue for chart
-  const loadMonthlyRevenue = async (customerName: string) => {
-    setLoadingMonthlyRevenue(true);
-    try {
-      const year = dayjs().year();
-      const data = await dashboardService.getMonthlyRevenue(customerName, year);
-      setMonthlyRevenue(data);
-    } catch (err) {
-      console.error("Failed to load monthly revenue:", err);
-    } finally {
-      setLoadingMonthlyRevenue(false);
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  useEffect(() => {
+    if (activeTab === "tongquan" && categoriesRangeRef.current !== rangeKey) {
+      loadSampleCategories();
     }
-  };
+  }, [activeTab, rangeKey, loadSampleCategories]);
 
-  // Load customer names for filter
-  const loadCustomerNames = async () => {
-    try {
-      const names = await dashboardService.getCustomerNames();
-      setCustomerNames(names);
-    } catch (err) {
-      console.error("Failed to load customer names:", err);
+  const handleTabChange = useCallback(
+    (tab: DashboardTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (tab === "tongquan") next.delete("tab");
+          else next.set("tab", tab);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
+  const handlePeriodChange = (period: PeriodOption) => {
+    if (period === "custom") {
+      // Giữ khoảng ngày đang xem, mở bộ chọn ngày
+      setIsCustomDateRange(true);
+      return;
     }
-  };
-
-  // Load revenue by contact person
-  const loadRevenueByContact = async () => {
-    setLoadingRevenueByContact(true);
-    try {
-      const result = await dashboardService.getRevenueByContact(0, 10);
-      setRevenueByContact(result.items || []);
-
-      if (!selectedContact && result.items.length > 0) {
-        setSelectedContact(result.items[0].contactPerson);
-      }
-    } catch (err) {
-      console.error("Failed to load revenue by contact:", err);
-    } finally {
-      setLoadingRevenueByContact(false);
-    }
-  };
-
-  // Load monthly revenue for contact person chart
-  const loadMonthlyRevenueByContact = async (contactPerson: string) => {
-    setLoadingMonthlyRevenueByContact(true);
-    try {
-      const year = dayjs().year();
-      const data = await dashboardService.getMonthlyRevenueByContact(contactPerson, year);
-      setMonthlyRevenueByContact(data);
-    } catch (err) {
-      console.error("Failed to load monthly revenue by contact:", err);
-    } finally {
-      setLoadingMonthlyRevenueByContact(false);
-    }
-  };
-
-  // Load contact person names for filter
-  const loadContactPersonNames = async () => {
-    try {
-      const names = await dashboardService.getContactPersonNames();
-      setContactPersonNames(names);
-    } catch (err) {
-      console.error("Failed to load contact person names:", err);
-    }
-  };
-
-  // Handle period change
-  const handlePeriodChange = (period: FilterPeriod) => {
     setFilterPeriod(period);
-    setDateRange(getDateRangeForPeriod(period));
+    setPeriodOffset(0);
     setIsCustomDateRange(false);
+    setDateRange(getDateRangeForPeriod(period, 0));
   };
 
-  // Handle date range change
+  const handlePeriodShift = (step: -1 | 1) => {
+    const next = Math.min(0, periodOffset + step);
+    setPeriodOffset(next);
+    setDateRange(getDateRangeForPeriod(filterPeriod, next));
+  };
+
   const handleDateRangeChange = (dates: [Dayjs | null, Dayjs | null] | null) => {
     if (dates && dates[0] && dates[1]) {
       setDateRange([dates[0], dates[1]]);
@@ -194,170 +132,65 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  // Tải lại toàn bộ theo bộ lọc hiện tại
   const handleRefresh = () => {
     loadOverview();
-    statistics.refetch();
+    if (activeTab === "tongquan") loadSampleCategories();
+    if (activeTab === "xuhuong") statistics.refetch();
+    if (activeTab === "taichinh") {
+      finance.refetch();
+      revenueReports.refetch();
+    }
   };
 
-  // Load monthly revenue by contact when selected contact changes
-  useEffect(() => {
-    if (selectedContact) {
-      loadMonthlyRevenueByContact(selectedContact);
-    }
-  }, [selectedContact]);
+  const openContract = useCallback(
+    (id: string) => navigate(PATH_ROUTES.testRequests.detail(id)),
+    [navigate]
+  );
+  const openFinance = useCallback(() => handleTabChange("taichinh"), [handleTabChange]);
 
-  // Initial load
-  useEffect(() => {
-    loadCustomerNames();
-    loadRevenueByCustomer();
-    loadContactPersonNames();
-    loadRevenueByContact();
-  }, []);
+  const periodLabel = getPeriodLabel(filterPeriod, dateRange, isCustomDateRange);
+  const periodText = lowerFirst(periodLabel);
 
-  // Load overview when date range changes
-  useEffect(() => {
-    loadOverview();
-  }, [dateRange]);
-
-  // Load monthly revenue when selected customer changes
-  useEffect(() => {
-    if (selectedCustomer) {
-      loadMonthlyRevenue(selectedCustomer);
-    }
-  }, [selectedCustomer]);
-
-  // Chart config - Simple bar chart showing revenue by month
-  const formatYAxisValue = (v: number) => {
-    if (v >= 1000000000) {
-      const val = v / 1000000000;
-      return `${val % 1 === 0 ? val.toFixed(0) : val.toFixed(1)}tỷ`;
-    }
-    if (v >= 1000000) {
-      const val = v / 1000000;
-      return `${val % 1 === 0 ? val.toFixed(0) : val.toFixed(1)}tr`;
-    }
-    if (v >= 1000) {
-      const val = v / 1000;
-      return `${val % 1 === 0 ? val.toFixed(0) : val.toFixed(1)}k`;
-    }
-    return String(v);
-  };
-
-  const chartConfig = useMemo(() => ({
-    data: monthlyRevenue.map((item) => ({
-      month: item.monthName,
-      revenue: item.revenue,
-    })),
-    xField: "month",
-    yField: "revenue",
-    color: "#597EF7",
-    columnStyle: {
-      radius: [4, 4, 0, 0],
-    },
-    axis: {
-      x: {
-        label: {
-          style: {
-            fill: "#8C8C8C",
-            fontSize: 12,
-          },
-        },
-      },
-      y: {
-        labelFormatter: (v: number) => formatYAxisValue(v),
-        label: {
-          style: {
-            fill: "#8C8C8C",
-            fontSize: 12,
-          },
-        },
-      },
-    },
-    label: false,
-    tooltip: {
-      items: [
-        {
-          channel: "y",
-          name: "Doanh thu",
-          valueFormatter: (v: number) => formatCurrency(v),
-        },
-      ],
-    },
-  }), [monthlyRevenue]);
-
-  const contactChartConfig = useMemo(() => ({
-    data: monthlyRevenueByContact.map((item) => ({
-      month: item.monthName,
-      revenue: item.revenue,
-    })),
-    xField: "month",
-    yField: "revenue",
-    color: "#36CFC9",
-    columnStyle: {
-      radius: [4, 4, 0, 0],
-    },
-    axis: {
-      x: {
-        label: {
-          style: {
-            fill: "#8C8C8C",
-            fontSize: 12,
-          },
-        },
-      },
-      y: {
-        labelFormatter: (v: number) => formatYAxisValue(v),
-        label: {
-          style: {
-            fill: "#8C8C8C",
-            fontSize: 12,
-          },
-        },
-      },
-    },
-    label: false,
-    tooltip: {
-      items: [
-        {
-          channel: "y",
-          name: "Doanh thu",
-          valueFormatter: (v: number) => formatCurrency(v),
-        },
-      ],
-    },
-  }), [monthlyRevenueByContact]);
+  const refreshing =
+    loading ||
+    (activeTab === "tongquan" && loadingCategories) ||
+    (activeTab === "xuhuong" && statistics.loading) ||
+    (activeTab === "taichinh" && finance.loading);
 
   return (
     <DashboardContainer
-      filterPeriod={filterPeriod}
-      dateRange={dateRange}
-      isCustomDateRange={isCustomDateRange}
-      selectedCustomer={selectedCustomer}
-      customerNames={customerNames}
-      loading={loading}
       error={error}
-      overview={overview}
-      revenueByCustomer={revenueByCustomer}
-      monthlyRevenue={monthlyRevenue}
-      loadingRevenue={loadingRevenue}
-      loadingMonthlyRevenue={loadingMonthlyRevenue}
-      revenueByContact={revenueByContact}
-      selectedContact={selectedContact}
-      monthlyRevenueByContact={monthlyRevenueByContact}
-      contactPersonNames={contactPersonNames}
-      loadingRevenueByContact={loadingRevenueByContact}
-      loadingMonthlyRevenueByContact={loadingMonthlyRevenueByContact}
-      chartConfig={chartConfig}
-      contactChartConfig={contactChartConfig}
+      activeTab={activeTab}
+      onTabChange={handleTabChange}
+      toolbar={{
+        filterPeriod,
+        dateRange,
+        isCustomDateRange,
+        periodLabel,
+        canGoNext: periodOffset < 0,
+        refreshing,
+        onExport: canExportStatistics ? statistics.exportExcel : undefined,
+        onPeriodChange: handlePeriodChange,
+        onPeriodShift: handlePeriodShift,
+        onDateRangeChange: handleDateRangeChange,
+        onRefresh: handleRefresh,
+      }}
+      overviewTab={{
+        loading,
+        overview,
+        loadingCategories,
+        sampleCategories,
+        periodLabel: periodText,
+        onOpenFinance: openFinance,
+      }}
       statistics={statistics.sectionProps}
-      refreshing={loading || statistics.loading}
-      onExportStatistics={canExportStatistics ? statistics.exportExcel : undefined}
-      onPeriodChange={handlePeriodChange}
-      onDateRangeChange={handleDateRangeChange}
-      onRefresh={handleRefresh}
-      onSelectedCustomerChange={setSelectedCustomer}
-      onSelectedContactChange={setSelectedContact}
+      financeTab={{
+        periodLabel: periodText,
+        breakdown: finance.breakdownProps,
+        contractTable: finance.contractTableProps,
+        revenueReports: revenueReports.props,
+        onOpenContract: openContract,
+      }}
     />
   );
 };

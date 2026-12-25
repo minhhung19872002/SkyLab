@@ -145,4 +145,35 @@ public class DashboardController : LabSpecimenManagementController
     }
 
     #endregion
+
+    #region Finance
+
+    [HttpGet("sample-category-summary")]
+    public virtual Task<List<SampleCategorySummaryDto>> GetSampleCategorySummaryAsync(
+        [FromQuery] DateTime fromDate,
+        [FromQuery] DateTime toDate)
+    {
+        return _dashboardAppService.GetSampleCategorySummaryAsync(fromDate, toDate);
+    }
+
+    [HttpGet("money-breakdown")]
+    public virtual Task<MoneyBreakdownDto> GetMoneyBreakdownAsync(
+        [FromQuery] DateTime fromDate,
+        [FromQuery] DateTime toDate)
+    {
+        return _dashboardAppService.GetMoneyBreakdownAsync(fromDate, toDate);
+    }
+
+    [HttpGet("contract-revenue")]
+    public virtual Task<ContractRevenuePagedResultDto> GetContractRevenueAsync(
+        [FromQuery] DateTime fromDate,
+        [FromQuery] DateTime toDate,
+        [FromQuery] string? filter = null,
+        [FromQuery] int skipCount = 0,
+        [FromQuery] int maxResultCount = 10)
+    {
+        return _dashboardAppService.GetContractRevenueAsync(fromDate, toDate, filter, skipCount, maxResultCount);
+    }
+
+    #endregion
 }

@@ -236,3 +236,78 @@ public class RevenueByContactPagedResultDto
 }
 
 #endregion
+
+#region Dashboard Finance (tab Tổng quan + Tài chính)
+
+/// <summary>
+/// Một dòng bảng "Loại mẫu của phòng" — group theo Danh mục nền mẫu (SampleTypeCategory)
+/// </summary>
+public class SampleCategorySummaryDto
+{
+    /// <summary>null = nền mẫu chưa gắn danh mục</summary>
+    public Guid? CategoryId { get; set; }
+    public string CategoryName { get; set; } = string.Empty;
+    public int SampleCount { get; set; }
+    public int ContractCount { get; set; }
+    public int IndicatorCount { get; set; }
+    /// <summary>Tổng đơn giá chỉ tiêu (không tính chỉ tiêu KH hủy / từ chối TN)</summary>
+    public decimal TotalAmount { get; set; }
+}
+
+public class MoneyBreakdownRequestDto
+{
+    public Guid Id { get; set; }
+    public string ContractNumber { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public decimal TotalCost { get; set; }
+}
+
+public class MoneyBreakdownNameDto
+{
+    /// <summary>null = không phân loại (chỉ với nền mẫu)</summary>
+    public Guid? Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+}
+
+/// <summary>Tiền của 1 chỉ tiêu trong 1 hợp đồng, theo 1 nền mẫu</summary>
+public class MoneyBreakdownLineDto
+{
+    public Guid RequestId { get; set; }
+    public Guid? SpecimenTypeId { get; set; }
+    public Guid IndicatorId { get; set; }
+    public int SampleCount { get; set; }
+    public decimal Amount { get; set; }
+}
+
+/// <summary>
+/// Dữ liệu cho khối "Tổng tiền theo nền mẫu, chỉ tiêu và hợp đồng".
+/// Tổng tiền hợp đồng − tổng Lines = phần "Khác" (dịch vụ khác...).
+/// </summary>
+public class MoneyBreakdownDto
+{
+    public decimal TotalCost { get; set; }
+    public List<MoneyBreakdownRequestDto> Requests { get; set; } = new();
+    public List<MoneyBreakdownNameDto> SpecimenTypes { get; set; } = new();
+    public List<MoneyBreakdownNameDto> Indicators { get; set; } = new();
+    public List<MoneyBreakdownLineDto> Lines { get; set; } = new();
+}
+
+public class ContractRevenueDto
+{
+    public Guid Id { get; set; }
+    public string ContractNumber { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public decimal TotalCost { get; set; }
+    /// <summary>Doanh thu thực tế = tổng số tiền đã thu</summary>
+    public decimal PaidAmount { get; set; }
+}
+
+public class ContractRevenuePagedResultDto
+{
+    public List<ContractRevenueDto> Items { get; set; } = new();
+    public int TotalCount { get; set; }
+    public decimal SumTotalCost { get; set; }
+    public decimal SumPaidAmount { get; set; }
+}
+
+#endregion

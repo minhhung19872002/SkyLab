@@ -16,7 +16,7 @@ using System.Linq.Dynamic.Core;
 namespace LabSpecimenManagement.Dashboard;
 
 [RemoteService(IsEnabled = false)]
-public class DashboardAppService : ApplicationService, IDashboardAppService
+public partial class DashboardAppService : ApplicationService, IDashboardAppService
 {
     private readonly IRepository<TestRequest, Guid> _testRequestRepository;
     private readonly IRepository<Specimen, Guid> _specimenRepository;

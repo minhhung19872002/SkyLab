@@ -66,4 +66,17 @@ public interface IDashboardAppService : IApplicationService
     Task<List<string>> GetContactPersonNamesAsync();
 
     #endregion
+
+    #region Dashboard Finance
+
+    /// <summary>Bảng "Loại mẫu của phòng" — group theo Danh mục nền mẫu</summary>
+    Task<List<SampleCategorySummaryDto>> GetSampleCategorySummaryAsync(DateTime fromDate, DateTime toDate);
+
+    /// <summary>Tiền theo nền mẫu / chỉ tiêu / hợp đồng</summary>
+    Task<MoneyBreakdownDto> GetMoneyBreakdownAsync(DateTime fromDate, DateTime toDate);
+
+    /// <summary>Doanh thu theo hợp đồng (phân trang, tìm theo số HĐ / khách hàng)</summary>
+    Task<ContractRevenuePagedResultDto> GetContractRevenueAsync(DateTime fromDate, DateTime toDate, string? filter, int skipCount, int maxResultCount);
+
+    #endregion
 }

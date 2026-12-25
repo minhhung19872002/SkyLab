@@ -793,3 +793,314 @@
     min-height: 120px;
   }
 }
+
+/* ==================== Toolbar: kỳ xem + nút bên phải ==================== */
+.dashboard-filter-bar {
+  margin-bottom: 16px;
+}
+
+.dashboard-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.dashboard-period-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dashboard-period-label {
+  min-width: 150px;
+  text-align: center;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 22px;
+  color: #262626;
+  white-space: nowrap;
+}
+
+.dashboard-error {
+  margin-bottom: 16px;
+}
+
+/* ==================== Tabs Tổng quan / Xu hướng / Tài chính ==================== */
+.dashboard-tabs > .ant-tabs-nav {
+  margin-bottom: 20px;
+}
+
+.dashboard-tabs > .ant-tabs-nav .ant-tabs-tab {
+  font-family: 'Roboto', sans-serif;
+  font-size: 15px;
+  padding: 10px 4px;
+}
+
+.dashboard-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
+  font-weight: 500;
+}
+
+/* Phần Thống kê giờ nằm trong tab Xu hướng → không cần cách trên */
+.dashboard-tabs .dashboard-statistics-section {
+  margin-top: 0;
+}
+
+/* ==================== KPI: link "Xem …" ==================== */
+.dashboard-stat-card {
+  height: auto;
+  min-height: 140px;
+}
+
+.dashboard-stat-link {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-family: 'Roboto', sans-serif;
+  font-size: 13px;
+  line-height: 20px;
+  color: #0958d9;
+}
+
+.dashboard-stat-link:hover {
+  color: #4096ff;
+  text-decoration: underline;
+}
+
+/* ==================== Thẻ section (header gradient như thẻ doanh thu) ==================== */
+.dashboard-section-card {
+  background: #FFFFFF;
+  box-shadow: 0px 2px 8px rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  margin-bottom: 24px;
+}
+
+.dashboard-section-card .ant-card-head {
+  background: var(--gradient-primary);
+  border-bottom: none;
+  padding: 12px 16px;
+  min-height: auto;
+  display: flex;
+  align-items: center;
+  border-radius: 14px 14px 0 0;
+}
+
+.dashboard-section-card .ant-card-head-wrapper {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dashboard-section-card .ant-card-head-title {
+  padding: 0;
+  white-space: normal;
+}
+
+.dashboard-section-card .ant-card-extra .ant-btn-link {
+  color: #FFFFFF;
+}
+
+.dashboard-section-card .ant-card-extra .ant-btn-link:hover {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.dashboard-section-card .ant-card-body {
+  padding: 16px;
+}
+
+/* Thẻ doanh thu nằm ngay dưới thẻ section */
+.dashboard-section-card + .dashboard-revenue-card {
+  margin-top: 0;
+}
+
+/* Dòng tổng của bảng */
+.money-summary-row > td {
+  background: #FAFAFA;
+  font-weight: 600;
+}
+
+/* ==================== Tài chính: nền mẫu → chỉ tiêu → hợp đồng ==================== */
+.money-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.money-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #E8E8E8;
+  border-radius: 10px;
+}
+
+.money-col h3 {
+  margin: 0;
+  font-family: 'Roboto', sans-serif;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 22px;
+  color: #262626;
+}
+
+.money-sub {
+  margin: 2px 0 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #8C8C8C;
+}
+
+.money-pie {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  margin: 0 auto 12px;
+}
+
+.money-pie path {
+  transition: opacity 0.15s;
+}
+
+.money-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.money-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.money-row:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px #91CAFF;
+}
+
+.money-row.active {
+  background: #E6F4FF;
+}
+
+.money-row:disabled {
+  cursor: default;
+}
+
+.money-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.money-row-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: #262626;
+  overflow-wrap: anywhere;
+}
+
+.money-row-label small {
+  display: block;
+  font-size: 12px;
+  color: #595959;
+}
+
+.money-row-bar {
+  display: block;
+  height: 5px;
+  margin: 3px 0 2px;
+  border-radius: 3px;
+  background: #91CAFF;
+}
+
+.money-row-value {
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.money-row-value b {
+  color: #0958D9;
+  font-weight: 600;
+}
+
+.money-row-value small {
+  display: block;
+  font-size: 11px;
+  color: #8C8C8C;
+}
+
+.money-row-link {
+  color: #0958D9;
+  cursor: pointer;
+}
+
+.money-row-link:hover {
+  text-decoration: underline;
+}
+
+.money-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #E8E8E8;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.money-empty {
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: #8C8C8C;
+}
+
+.dashboard-chart-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  color: #999999;
+}
+
+@media (max-width: 1199px) {
+  .money-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .money-grid > .money-col:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .money-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-filter-actions {
+    margin-left: 0;
+  }
+}

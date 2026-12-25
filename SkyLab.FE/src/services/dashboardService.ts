@@ -38,6 +38,59 @@ export interface RecentActivityDto {
   performedAt: string;
 }
 
+// ===== Báo cáo tổng quan: Loại mẫu + Tài chính =====
+export interface SampleCategorySummaryDto {
+  categoryId?: string | null;
+  categoryName: string;
+  sampleCount: number;
+  contractCount: number;
+  indicatorCount: number;
+  totalAmount: number;
+}
+
+export interface MoneyBreakdownRequestDto {
+  id: string;
+  contractNumber: string;
+  customerName: string;
+  totalCost: number;
+}
+
+export interface MoneyBreakdownNameDto {
+  id?: string | null;
+  name: string;
+}
+
+export interface MoneyBreakdownLineDto {
+  requestId: string;
+  specimenTypeId?: string | null;
+  indicatorId: string;
+  sampleCount: number;
+  amount: number;
+}
+
+export interface MoneyBreakdownDto {
+  totalCost: number;
+  requests: MoneyBreakdownRequestDto[];
+  specimenTypes: MoneyBreakdownNameDto[];
+  indicators: MoneyBreakdownNameDto[];
+  lines: MoneyBreakdownLineDto[];
+}
+
+export interface ContractRevenueDto {
+  id: string;
+  contractNumber: string;
+  customerName: string;
+  totalCost: number;
+  paidAmount: number;
+}
+
+export interface ContractRevenuePagedResult {
+  items: ContractRevenueDto[];
+  totalCount: number;
+  sumTotalCost: number;
+  sumPaidAmount: number;
+}
+
 // New Dashboard Overview DTOs
 export interface DashboardOverviewDto {
   totalContracts: number;
@@ -254,6 +307,32 @@ export const dashboardService = {
 
   getContactPersonNames: async (): Promise<string[]> => {
     const response = await api.get<string[]>(`${BASE_URL}/contact-person-names`);
+    return response.data;
+  },
+  getSampleCategorySummary: async (fromDate: string, toDate: string): Promise<SampleCategorySummaryDto[]> => {
+    const response = await api.get<SampleCategorySummaryDto[]>(`${BASE_URL}/sample-category-summary`, {
+      params: { fromDate, toDate }
+    });
+    return response.data;
+  },
+
+  getMoneyBreakdown: async (fromDate: string, toDate: string): Promise<MoneyBreakdownDto> => {
+    const response = await api.get<MoneyBreakdownDto>(`${BASE_URL}/money-breakdown`, {
+      params: { fromDate, toDate }
+    });
+    return response.data;
+  },
+
+  getContractRevenue: async (
+    fromDate: string,
+    toDate: string,
+    filter: string | undefined,
+    skipCount: number = 0,
+    maxResultCount: number = 10
+  ): Promise<ContractRevenuePagedResult> => {
+    const response = await api.get<ContractRevenuePagedResult>(`${BASE_URL}/contract-revenue`, {
+      params: { fromDate, toDate, filter: filter || undefined, skipCount, maxResultCount }
+    });
     return response.data;
   },
 };

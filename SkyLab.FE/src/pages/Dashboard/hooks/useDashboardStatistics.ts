@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { message } from "antd";
 import { Dayjs } from "dayjs";
 import {
@@ -12,16 +12,20 @@ import type { DeptWorkView, StatisticsDetailTab } from "../components/statistics
 /**
  * State + API của phần "Thống kê" (trước là trang /statistics) đã gộp vào Báo cáo tổng quan.
  * `enabled = false` (không có quyền Thống kê) → không gọi API, trả về null.
+ * `active` = tab Xu hướng đang mở → mới gọi API; đổi kỳ thì tải lại ở lần mở kế tiếp.
  */
-export const useDashboardStatistics = (dateRange: [Dayjs, Dayjs], enabled: boolean) => {
+export const useDashboardStatistics = (dateRange: [Dayjs, Dayjs], enabled: boolean, active: boolean) => {
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<StatisticsDataDto | null>(null);
   const [activeTab, setActiveTab] = useState<StatisticsDetailTab>("monthly");
   const [deptWorkView, setDeptWorkView] = useState<DeptWorkView>("table");
   const [hiddenPieItems, setHiddenPieItems] = useState<Set<string>>(new Set());
+  const loadedRangeRef = useRef<string | null>(null);
+  const rangeKey = `${dateRange[0].format("YYYY-MM-DD")}|${dateRange[1].format("YYYY-MM-DD")}`;
 
   const fetchStatistics = useCallback(async () => {
     if (!enabled) return;
+    loadedRangeRef.current = rangeKey;
     setLoading(true);
     try {
       const result = await statisticsService.getStatisticsData({
@@ -35,11 +39,11 @@ export const useDashboardStatistics = (dateRange: [Dayjs, Dayjs], enabled: boole
     } finally {
       setLoading(false);
     }
-  }, [dateRange, enabled]);
+  }, [dateRange, enabled, rangeKey]);
 
   useEffect(() => {
-    fetchStatistics();
-  }, [fetchStatistics]);
+    if (active && loadedRangeRef.current !== rangeKey) fetchStatistics();
+  }, [active, rangeKey, fetchStatistics]);
 
   const exportExcel = useCallback(async () => {
     try {

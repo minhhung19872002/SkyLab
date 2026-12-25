@@ -1,5 +1,5 @@
 import React from "react";
-import { Space, Table } from "antd";
+import { Space, Table, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { MailOutlined, PhoneOutlined } from "../../../components/common/Icon";
 import SyncStatusTag from "../../../components/common/SyncStatusTag";
@@ -57,12 +57,14 @@ const buildColumns = (props: EmployeeTableProps): ColumnsType<EmployeeRow> => [
     title: "Email",
     dataIndex: "email",
     key: "email",
-    width: 220,
+    width: 260,
     render: (email: string) => (
-      <Space>
-        <MailOutlined style={{ color: "#1890ff" }} />
-        <span style={{ fontSize: 13 }}>{email}</span>
-      </Space>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <MailOutlined style={{ color: "#1890ff", flexShrink: 0 }} />
+        <Typography.Text style={{ fontSize: 13, minWidth: 0 }} ellipsis={{ tooltip: email }}>
+          {email || "-"}
+        </Typography.Text>
+      </div>
     ),
   },
   {
@@ -71,7 +73,7 @@ const buildColumns = (props: EmployeeTableProps): ColumnsType<EmployeeRow> => [
     key: "phone",
     width: 130,
     render: (phone: string) => (
-      <Space>
+      <Space style={{ whiteSpace: "nowrap" }}>
         <PhoneOutlined style={{ color: "#52c41a" }} />
         {phone || "-"}
       </Space>
@@ -158,7 +160,7 @@ const EmployeeTable: React.FC<EmployeeTableProps> = (props) => (
       ),
       onChange: props.onPageChange,
     }}
-    scroll={{ x: 1500 }}
+    scroll={{ x: 1540 }}
     onRow={(record) => ({
       onDoubleClick: () => {
         if (!record._isUnsyncedCreate) props.onOpenDetail(record.id);

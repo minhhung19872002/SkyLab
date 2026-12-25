@@ -804,18 +804,41 @@
 }
 
 /* ==================== Tabs Tổng quan / Xu hướng / Tài chính ==================== */
+/* Theo design BA: chữ 16px đậm, xám; tab chọn xanh + gạch chân 3px; kẻ xám dưới cả thanh */
 .dashboard-tabs > .ant-tabs-nav {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+}
+
+.dashboard-tabs > .ant-tabs-nav::before {
+  border-bottom: 1px solid #D9D9D9;
 }
 
 .dashboard-tabs > .ant-tabs-nav .ant-tabs-tab {
+  height: 44px;
+  padding: 0 18px;
   font-family: 'Roboto', sans-serif;
-  font-size: 15px;
-  padding: 10px 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
 }
 
+.dashboard-tabs > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab {
+  margin-left: 4px;
+}
+
+.dashboard-tabs > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn {
+  color: #595959;
+  font-weight: 600;
+}
+
+.dashboard-tabs > .ant-tabs-nav .ant-tabs-tab:hover .ant-tabs-tab-btn,
 .dashboard-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
-  font-weight: 500;
+  color: #0958D9;
+}
+
+.dashboard-tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+  height: 3px;
+  background: #096DD9;
 }
 
 /* Phần Thống kê giờ nằm trong tab Xu hướng → không cần cách trên */

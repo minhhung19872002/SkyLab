@@ -55,7 +55,6 @@ const ROUTE_TITLES: PageTitleRoute[] = [
   { path: "/quality-management/:id", title: "Chi tiết quản lý báo cáo kết quả" },
   { path: "/quality-management", title: "Quản lý báo cáo kết quả", end: false },
   { path: "/reports", title: "Báo cáo", end: false },
-  { path: "/statistics", title: "Thống kê", end: false },
   { path: "/lab-report", title: "Báo cáo phòng Lab", end: false },
   { path: "/supplementary-tasks", title: "Công việc bổ sung", end: false },
   { path: "/ncr", title: "Báo cáo NCR", end: false },

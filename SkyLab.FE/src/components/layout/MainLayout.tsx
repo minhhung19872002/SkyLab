@@ -100,7 +100,7 @@ const routeToKeyMap: Record<string, string> = {
   "/ncr": "ncr",
   "/receipts": "receipts",
   "/sampling-tickets": "samplingTickets",
-  "/statistics": "statistics",
+  "/statistics": "dashboard",
   "/lab-report": "lab-report",
   "/supplementary-tasks": "supplementary-tasks",
   "/subcontractors": "subcontractors",
@@ -393,13 +393,6 @@ const MainLayout: React.FC = () => {
             ROLES.QUALITY_MANAGER,
             ROLES.LAB_TECHNICAL_MANAGER,
           ],
-        },
-        {
-          key: "statistics",
-          icon: <Icon name="bar-chart-line" />,
-          label: menuLabel(t("menu.statistics")),
-          onClick: () => navigate(PATH_ROUTES.statistics),
-          roles: [ROLES.ADMIN, ROLES.QUALITY_MANAGER],
         },
         {
           key: "lab-report",

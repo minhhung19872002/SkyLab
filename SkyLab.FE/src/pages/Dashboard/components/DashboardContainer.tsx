@@ -5,7 +5,6 @@ import {
   Col,
   Table,
   Spin,
-  Radio,
   Button,
   Select,
   Typography,
@@ -13,9 +12,6 @@ import {
   Alert,
   Badge,
 } from "antd";
-import { DatePicker } from "antd";
-
-const { RangePicker } = DatePicker;
 import Icon, {
   RightOutlined,
 } from "../../../components/common/Icon";
@@ -35,13 +31,13 @@ import {
   getRevenueByContactColumns,
   formatCurrency,
 } from "../columns";
+import DashboardToolbar, { FilterPeriod } from "./DashboardToolbar";
+import StatisticsSection, { StatisticsSectionProps } from "./statistics/StatisticsSection";
 import "../Dashboard.css";
 
 const { Text } = Typography;
 
-type FilterPeriod = "month" | "quarter" | "half_year" | "year";
-
-interface DashboardContainerProps {
+export interface DashboardContainerProps {
   // Filter state
   filterPeriod: FilterPeriod;
   dateRange: [Dayjs, Dayjs];
@@ -76,6 +72,12 @@ interface DashboardContainerProps {
   // Chart config
   chartConfig: any;
   contactChartConfig: any;
+
+  // Phần Thống kê (gộp từ /statistics) — null = không có quyền Thống kê → ẩn
+  statistics: StatisticsSectionProps | null;
+  refreshing: boolean;
+  /** undefined = không có quyền xuất Excel thống kê */
+  onExportStatistics?: () => Promise<void>;
 
   // Handlers
   onPeriodChange: (period: FilterPeriod) => void;
@@ -176,8 +178,12 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
   loadingMonthlyRevenueByContact,
   chartConfig,
   contactChartConfig,
+  statistics,
+  refreshing,
+  onExportStatistics,
   onPeriodChange,
   onDateRangeChange,
+  onRefresh,
   onSelectedCustomerChange,
   onSelectedContactChange,
   onNavigateToQualityManagement,
@@ -200,35 +206,16 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
 
   return (
     <div>
-      {/* Filter Bar */}
-      <div className="dashboard-filter-bar">
-        <div className="dashboard-filter-controls">
-          <div className="dashboard-period-tabs">
-            <Radio.Group
-              value={isCustomDateRange ? undefined : filterPeriod}
-              onChange={(e) => onPeriodChange(e.target.value)}
-              optionType="button"
-              buttonStyle="solid"
-            >
-              <Radio.Button value="month">Tháng</Radio.Button>
-              <Radio.Button value="quarter">Quý</Radio.Button>
-              <Radio.Button value="half_year">Nửa năm</Radio.Button>
-              <Radio.Button value="year">Năm</Radio.Button>
-            </Radio.Group>
-          </div>
-          <RangePicker
-            value={dateRange}
-            onChange={(dates) => {
-              if (dates && dates[0] && dates[1]) {
-                onDateRangeChange(dates as [Dayjs | null, Dayjs | null]);
-              }
-            }}
-            format="DD/MM/YYYY"
-            allowClear={false}
-            style={{ width: 240 }}
-          />
-        </div>
-      </div>
+      <DashboardToolbar
+        filterPeriod={filterPeriod}
+        dateRange={dateRange}
+        isCustomDateRange={isCustomDateRange}
+        refreshing={refreshing}
+        onExport={onExportStatistics}
+        onPeriodChange={onPeriodChange}
+        onDateRangeChange={onDateRangeChange}
+        onRefresh={onRefresh}
+      />
 
       <Spin spinning={loading}>
         {/* Stats Cards Grid */}
@@ -507,6 +494,8 @@ const DashboardContainer: React.FC<DashboardContainerProps> = ({
           </div>
         </div>
       </Card>
+
+      {statistics && <StatisticsSection {...statistics} />}
     </div>
   );
 };

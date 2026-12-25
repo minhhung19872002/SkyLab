@@ -13,8 +13,10 @@ import dayjs, { Dayjs } from "dayjs";
 import { PATH_ROUTES } from "../../constants";
 import { formatCurrency } from "./columns";
 import DashboardContainer from "./components/DashboardContainer";
-
-type FilterPeriod = "month" | "quarter" | "half_year" | "year";
+import type { FilterPeriod } from "./components/DashboardToolbar";
+import { useDashboardStatistics } from "./hooks/useDashboardStatistics";
+import { authService } from "../../services/authService";
+import { PERMISSIONS } from "../../constants/permissionMapping";
 
 // Helper function to calculate date range based on period
 const getDateRangeForPeriod = (period: FilterPeriod): [Dayjs, Dayjs] => {
@@ -83,6 +85,11 @@ const Dashboard: React.FC = () => {
   const [loadingMonthlyRevenue, setLoadingMonthlyRevenue] = useState(false);
   const [loadingRevenueByContact, setLoadingRevenueByContact] = useState(false);
   const [loadingMonthlyRevenueByContact, setLoadingMonthlyRevenueByContact] = useState(false);
+
+  // Phần Thống kê (gộp từ trang /statistics) — chỉ hiện khi có quyền Thống kê
+  const canViewStatistics = authService.hasPermission(PERMISSIONS.Statistics.Default);
+  const canExportStatistics = authService.hasPermission(PERMISSIONS.Statistics.Export);
+  const statistics = useDashboardStatistics(dateRange, canViewStatistics);
 
   // Load overview data
   const loadOverview = async () => {
@@ -233,11 +240,12 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  // Handle refresh
+  // Tải lại toàn bộ theo bộ lọc hiện tại
   const handleRefresh = () => {
-    setFilterPeriod("month");
-    setDateRange(getDateRangeForPeriod("month"));
-    setIsCustomDateRange(false);
+    loadOverview();
+    loadPendingTasks();
+    loadRecentRequests(recentRequestsFilter);
+    statistics.refetch();
   };
 
   // Load monthly revenue by contact when selected contact changes
@@ -401,6 +409,9 @@ const Dashboard: React.FC = () => {
       loadingMonthlyRevenueByContact={loadingMonthlyRevenueByContact}
       chartConfig={chartConfig}
       contactChartConfig={contactChartConfig}
+      statistics={statistics.sectionProps}
+      refreshing={loading || statistics.loading}
+      onExportStatistics={canExportStatistics ? statistics.exportExcel : undefined}
       onPeriodChange={handlePeriodChange}
       onDateRangeChange={handleDateRangeChange}
       onRefresh={handleRefresh}

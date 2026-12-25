@@ -837,6 +837,11 @@
   margin-top: 32px;
 }
 
+/* Phần Thống kê (gộp từ trang /statistics) nằm dưới các khối doanh thu */
+.dashboard-statistics-section {
+  margin-top: 32px;
+}
+
 .dashboard-revenue-card .ant-card-head {
   background: var(--gradient-primary);
   border-bottom: none;

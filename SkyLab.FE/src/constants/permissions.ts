@@ -302,7 +302,6 @@ const DEFAULT_ROUTE_PRIORITY = [
   PATH_ROUTES.reports,
   PATH_ROUTES.ncr,
   PATH_ROUTES.specimenHistories.index,
-  PATH_ROUTES.statistics,
   PATH_ROUTES.labReport,
   PATH_ROUTES.subcontractors,
   PATH_ROUTES.masterData,

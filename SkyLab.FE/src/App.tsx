@@ -96,9 +96,6 @@ const SpecimenHistoryDetail = Loadable(
 
 // Reports & Analytics
 const ReportList = Loadable(lazy(() => import("./pages/Reports/ReportList")));
-const StatisticsPage = Loadable(
-  lazy(() => import("./pages/Statistics/StatisticsPage"))
-);
 const LabReportPage = Loadable(
   lazy(() => import("./pages/Statistics/LabReportPage"))
 );
@@ -292,7 +289,8 @@ function App() {
 
           {/* Reports & Analytics */}
           <Route path="reports" element={<ReportList />} />
-          <Route path="statistics" element={<StatisticsPage />} />
+          {/* Thống kê đã gộp vào Báo cáo tổng quan */}
+          <Route path="statistics" element={<Navigate to="/dashboard" replace />} />
           <Route path="lab-report" element={<LabReportPage />} />
 
           {/* NCR - Non-Conformance Reports */}

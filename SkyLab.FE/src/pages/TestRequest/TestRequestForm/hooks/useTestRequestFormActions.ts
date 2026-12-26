@@ -742,7 +742,8 @@ export const useTestRequestFormActions = ({
     testMethodId: string,
     specimenTypeId?: string | null
   ): IndicatorMethodKey[] => {
-    const subKeys: IndicatorMethodKey[] = [];
+    // Set: 1 con có thể có 2 entry cùng PP + nền mẫu (dòng giá riêng + dòng BE sinh dưới cha) → không đẩy trùng key
+    const subKeys = new Set<IndicatorMethodKey>();
     // Normalize specimenTypeId: treat null, undefined, and empty string as equivalent
     const normalizedSpecimenTypeId = specimenTypeId || null;
     Object.entries(indicatorMethodsMap).forEach(([indId, methods]) => {
@@ -755,11 +756,11 @@ export const useTestRequestFormActions = ({
           method.isActive &&
           methodSpecimenTypeId === normalizedSpecimenTypeId
         ) {
-          subKeys.push(createIndicatorMethodKey(indId, testMethodId, method.specimenTypeId));
+          subKeys.add(createIndicatorMethodKey(indId, testMethodId, method.specimenTypeId));
         }
       });
     });
-    return subKeys;
+    return [...subKeys];
   };
 
   // Helper: Check if an indicator is a sub-indicator for a given method + specimenType
@@ -831,8 +832,8 @@ export const useTestRequestFormActions = ({
           return updated;
         });
 
-        // Filter out keys that are already in prev to avoid duplicates
-        const newKeys = keysToAdd.filter((k) => !prev.includes(k));
+        // Bỏ key đã có trong prev và key lặp ngay trong keysToAdd
+        const newKeys = [...new Set(keysToAdd)].filter((k) => !prev.includes(k));
         return [...prev, ...newKeys];
       }
     });

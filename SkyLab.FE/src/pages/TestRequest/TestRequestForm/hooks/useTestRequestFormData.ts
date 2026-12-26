@@ -401,8 +401,14 @@ export const useTestRequestFormData = () => {
       // Cùng 1 chỉ tiêu + phương pháp có thể có nhiều nền mẫu khác nhau
       // Include inactive TestMethodIndicators so old records still display name/price
       const methodMap: Record<string, IndicatorMethodInfo[]> = {};
+      // Mỗi chỉ tiêu × PP × nền mẫu chỉ giữ 1 entry (giữ cái đầu): chỉ tiêu phụ vừa có dòng giá riêng
+      // (Khai báo dịch vụ) vừa được BE sinh dưới dòng cha → trùng thì modal Chọn chỉ tiêu hiện con 2 lần
+      const seenMethodEntries = new Set<string>();
       (methodsData || []).forEach((method) => {
         method.indicators?.forEach((ind) => {
+          const entryKey = createIndicatorMethodKey(ind.indicatorId, method.id, ind.specimenTypeId);
+          if (seenMethodEntries.has(entryKey)) return;
+          seenMethodEntries.add(entryKey);
           if (!methodMap[ind.indicatorId]) {
             methodMap[ind.indicatorId] = [];
           }

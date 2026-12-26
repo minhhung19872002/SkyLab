@@ -227,6 +227,25 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
         return tmiQuery.Where(tmi => indicatorQuery.Any(i => i.Id == tmi.IndicatorId));
     }
 
+    /// <summary>
+    /// Bỏ dòng giá riêng của chỉ tiêu phụ khi cha có dòng cùng phương pháp + nền mẫu.
+    /// Khai báo dịch vụ tạo cả dòng cho con (theo PP + nền mẫu của cha), còn các danh sách PP–chỉ tiêu
+    /// tự sinh con ngay dưới dòng cha → giữ cả 2 thì con bị lặp (modal Chọn chỉ tiêu nhân đôi chỉ tiêu phụ).
+    /// Con có dòng mà cha không có dòng tương ứng thì vẫn giữ.
+    /// </summary>
+    /// <param name="methodRows">Dòng của 1 phương pháp, đã bỏ dòng trỏ tới chỉ tiêu xóa mềm</param>
+    private static List<TestMethodIndicator> ExcludeSubRowsFollowingParent(
+        List<TestMethodIndicator> methodRows,
+        IReadOnlyDictionary<Guid, Indicator> indicatorById)
+    {
+        var rowKeys = methodRows.Select(r => (r.IndicatorId, r.SpecimenTypeId)).ToHashSet();
+        return methodRows
+            .Where(r => !(indicatorById.TryGetValue(r.IndicatorId, out var indicator)
+                          && indicator.ParentIndicatorId is Guid parentId
+                          && rowKeys.Contains((parentId, r.SpecimenTypeId))))
+            .ToList();
+    }
+
     public async Task<List<TestMethodWithIndicatorsDto>> GetAllWithIndicatorsAsync()
     {
         var testMethods = await _testMethodRepository.GetListAsync();
@@ -258,10 +277,12 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
                 var tmIndicatorList = new List<TestMethodIndicatorDto>();
 
                 // Bỏ liên kết tới chỉ tiêu đã xóa mềm (tránh dòng trống tên)
-                var parentIndicators = tmIndicatorsByMethod[tm.Id]
-                    .Where(tmi => indicatorById.ContainsKey(tmi.IndicatorId))
-                    .OrderBy(tmi => tmi.SortOrder)
-                    .ToList();
+                var parentIndicators = ExcludeSubRowsFollowingParent(
+                    tmIndicatorsByMethod[tm.Id]
+                        .Where(tmi => indicatorById.ContainsKey(tmi.IndicatorId))
+                        .OrderBy(tmi => tmi.SortOrder)
+                        .ToList(),
+                    indicatorById);
 
                 foreach (var tmi in parentIndicators)
                 {
@@ -369,7 +390,9 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
         // Get all indicators including potential sub-indicators
         var allIndicators = await AsyncExecuter.ToListAsync(indicatorQuery);
         var liveIndicatorIds = allIndicators.Select(i => i.Id).ToHashSet();
-        tmIndicators = tmIndicators.Where(tmi => liveIndicatorIds.Contains(tmi.IndicatorId)).ToList();
+        tmIndicators = ExcludeSubRowsFollowingParent(
+            tmIndicators.Where(tmi => liveIndicatorIds.Contains(tmi.IndicatorId)).ToList(),
+            allIndicators.ToDictionary(i => i.Id));
 
         // Get specimen types for enrichment
         var specimenTypes = await _specimenTypeRepository.GetListAsync();
@@ -454,7 +477,9 @@ public class TestMethodAppService : ApplicationService, ITestMethodAppService
         // Get all indicators including potential sub-indicators
         var allIndicators = await AsyncExecuter.ToListAsync(indicatorQuery);
         var liveIndicatorIds = allIndicators.Select(i => i.Id).ToHashSet();
-        tmIndicators = tmIndicators.Where(tmi => liveIndicatorIds.Contains(tmi.IndicatorId)).ToList();
+        tmIndicators = ExcludeSubRowsFollowingParent(
+            tmIndicators.Where(tmi => liveIndicatorIds.Contains(tmi.IndicatorId)).ToList(),
+            allIndicators.ToDictionary(i => i.Id));
 
         // Get specimen types for enrichment
         var specimenTypes = await _specimenTypeRepository.GetListAsync();

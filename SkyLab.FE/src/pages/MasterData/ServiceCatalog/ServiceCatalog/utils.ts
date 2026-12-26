@@ -56,14 +56,77 @@ export const effectivePriceOf = (s: ServiceCatalogItemDto, edits: PriceEdits): n
  * KHÔNG kế thừa giá sang nền mẫu khác.
  */
 export const isPendingPrice = (s: ServiceCatalogItemDto, edits: PriceEdits): boolean =>
-  s.isActive && effectivePriceOf(s, edits) == null;
+  !isSubRow(s) && s.isActive && effectivePriceOf(s, edits) == null;
 
-export const hasSubcontract = (s: ServiceCatalogItemDto): boolean => s.isSubcontract;
+export const hasSubcontract = (s: ServiceCatalogItemDto): boolean => !isSubRow(s) && s.isSubcontract;
+
+// ===================== Chỉ tiêu phụ đi theo chỉ tiêu cha =====================
+
+/** Dòng chỉ tiêu phụ đi theo dòng cha (giá chỉ ở cha) — xem `markSubRows` */
+export const isSubRow = (s: ServiceCatalogItemDto): boolean => s.parentRowId != null;
+
+const rowKeyOf = (indicatorId: string, testMethodId: string, specimenTypeId?: string | null) =>
+  `${indicatorId}|${testMethodId}|${specimenTypeId ?? ""}`;
+
+/**
+ * BA 15/12: giá chỉ ở chỉ tiêu cha, chỉ tiêu phụ đi kèm cha. "Khai báo dịch vụ" / Nhập Excel vẫn tạo dòng cho con
+ * → dòng con có dòng cha cùng phương pháp + nền mẫu được gắn `parentRowId` (giống BE bỏ dòng con khi tạo phiếu).
+ * Dòng con không có dòng cha cùng phương pháp + nền mẫu → vẫn là dịch vụ thường (nhập giá riêng).
+ * Chỉ tạo object mới khi giá trị đổi → React.memo của các dòng khác không bị phá.
+ */
+export const markSubRows = (services: ServiceCatalogItemDto[]): ServiceCatalogItemDto[] => {
+  const rowIdByKey = new Map<string, string>();
+  for (const s of services) {
+    const key = rowKeyOf(s.indicatorId, s.testMethodId, s.specimenTypeId);
+    if (!rowIdByKey.has(key)) rowIdByKey.set(key, s.id);
+  }
+  return services.map((s) => {
+    const parentRowId = s.parentIndicatorId
+      ? rowIdByKey.get(rowKeyOf(s.parentIndicatorId, s.testMethodId, s.specimenTypeId))
+      : undefined;
+    if (s.parentRowId === parentRowId) return s;
+    if (parentRowId === undefined) {
+      const { parentRowId: _parentRowId, ...rest } = s;
+      return rest;
+    }
+    return { ...s, parentRowId };
+  });
+};
+
+/**
+ * Dòng con đi theo dòng cha khi lọc: lọc trên dòng cha (dòng con khớp ô tìm → hiện dòng cha của nó),
+ * rồi gắn lại mọi dòng con của các dòng cha đang hiện. Giữ thứ tự của `all`.
+ */
+export const followParentRows = (
+  filtered: ServiceCatalogItemDto[],
+  all: ServiceCatalogItemDto[]
+): ServiceCatalogItemDto[] => {
+  if (!all.some(isSubRow)) return filtered;
+  const shown = new Set<string>();
+  for (const s of filtered) shown.add(s.parentRowId ?? s.id);
+  const result = all.filter((s) => shown.has(s.parentRowId ?? s.id));
+  // Không đổi gì → giữ reference cũ (useMemo phía sau khỏi tính lại)
+  return result.length === filtered.length && result.every((s, i) => s === filtered[i]) ? filtered : result;
+};
+
+/** Dòng chỉ tiêu phụ của dòng cha cùng thẻ tên dịch vụ — đổi dịch vụ / xóa dòng cha thì con đi theo */
+export const subRowIdsInCard = (
+  parent: ServiceCatalogItemDto,
+  services: readonly ServiceCatalogItemDto[],
+  cardGroupId: string | null
+): string[] =>
+  services
+    .filter((s) => {
+      if (s.parentRowId !== parent.id) return false;
+      const memberIds = groupIdsOf(s);
+      return cardGroupId ? memberIds.includes(cardGroupId) : memberIds.length === 0;
+    })
+    .map((s) => s.id);
 
 // ===================== Chọn nhiều dòng → áp cùng giá =====================
 
-/** Dòng tích chọn được để áp giá: dịch vụ đang dùng (dòng "Ngừng" không sửa giá) */
-export const isSelectableService = (s: ServiceCatalogItemDto): boolean => s.isActive;
+/** Dòng tích chọn được để áp giá: dịch vụ đang dùng (dòng "Ngừng" không sửa giá), không phải dòng chỉ tiêu phụ */
+export const isSelectableService = (s: ServiceCatalogItemDto): boolean => s.isActive && !isSubRow(s);
 
 /** Ghi cùng 1 giá vào bản nháp cho các dịch vụ; trùng giá gốc = bỏ sửa (như sửa tay từng ô) */
 export const applyPriceToEdits = (
@@ -204,7 +267,10 @@ export interface ServiceSpecimenBlock {
   specimenTypeId: string | null;
   name: string;
   isAll: boolean;
+  /** Theo thứ tự hiển thị: dòng chỉ tiêu phụ nằm ngay dưới dòng cha */
   services: ServiceCatalogItemDto[];
+  /** Số dòng chỉ tiêu (không đếm dòng chỉ tiêu phụ đi theo cha) */
+  indicatorCount: number;
   pendingCount: number;
 }
 
@@ -257,22 +323,43 @@ const buildSpecimenBlocks = (groupKey: string, items: ServiceCatalogItemDto[], e
         name: s.specimenTypeName || ALL_SPECIMEN_NAME,
         isAll: specimenKey === ALL_SPECIMEN_KEY,
         services: [],
+        indicatorCount: 0,
         pendingCount: 0,
       };
       blocks.set(specimenKey, b);
     }
     b.services.push(s);
+    if (!isSubRow(s)) b.indicatorCount += 1;
     if (isPendingPrice(s, edits)) b.pendingCount += 1;
   }
   const result = [...blocks.values()].sort(
     (a, b) => compareSpecimenKey(a.specimenKey, b.specimenKey) || compareVi(a.name, b.name)
   );
-  for (const b of result) {
-    b.services.sort(
-      (x, y) => compareVi(x.indicatorName, y.indicatorName) || compareVi(x.testMethodName, y.testMethodName)
-    );
-  }
+  for (const b of result) b.services = orderWithSubRows(b.services);
   return result;
+};
+
+const compareServiceRow = (x: ServiceCatalogItemDto, y: ServiceCatalogItemDto) =>
+  compareVi(x.indicatorName, y.indicatorName) || compareVi(x.testMethodName, y.testMethodName);
+
+/** Xếp theo tên chỉ tiêu; dòng chỉ tiêu phụ ngay dưới dòng cha (cha không cùng khối → xếp như dòng thường) */
+const orderWithSubRows = (services: ServiceCatalogItemDto[]): ServiceCatalogItemDto[] => {
+  const ids = new Set(services.map((s) => s.id));
+  const childrenOf = new Map<string, ServiceCatalogItemDto[]>();
+  const top: ServiceCatalogItemDto[] = [];
+  for (const s of services) {
+    if (s.parentRowId && ids.has(s.parentRowId)) {
+      const list = childrenOf.get(s.parentRowId);
+      if (list) list.push(s);
+      else childrenOf.set(s.parentRowId, [s]);
+    } else {
+      top.push(s);
+    }
+  }
+  if (childrenOf.size === 0) return top.sort(compareServiceRow);
+  return top
+    .sort(compareServiceRow)
+    .flatMap((s) => [s, ...(childrenOf.get(s.id)?.sort(compareServiceRow) ?? [])]);
 };
 
 /**
@@ -305,7 +392,9 @@ export const buildServiceGroups = (
   const cards: ServiceGroupCard[] = [];
   for (const [groupKey, g] of groups) {
     const specimens = buildSpecimenBlocks(groupKey, g.items, edits);
-    const prices = g.items.map((s) => effectivePriceOf(s, edits)).filter((p): p is number => p != null && p > 0);
+    // Dòng chỉ tiêu phụ đi theo cha: không tính số chỉ tiêu / khoảng giá
+    const mainItems = g.items.filter((s) => !isSubRow(s));
+    const prices = mainItems.map((s) => effectivePriceOf(s, edits)).filter((p): p is number => p != null && p > 0);
     cards.push({
       foldKey: `S:${groupKey}`,
       groupId: g.id,
@@ -313,7 +402,7 @@ export const buildServiceGroups = (
       name: g.name,
       initials: initialsOf(g.name),
       specimenCount: specimens.length,
-      indicatorCount: new Set(g.items.map((s) => s.indicatorId)).size,
+      indicatorCount: new Set(mainItems.map((s) => s.indicatorId)).size,
       methodCount: new Set(g.items.map((s) => s.testMethodId)).size,
       pendingCount: specimens.reduce((n, b) => n + b.pendingCount, 0),
       subcontractCount: g.items.filter(hasSubcontract).length,
@@ -526,8 +615,8 @@ export const otherGroupNamesOf = (s: ServiceCatalogItemDto): string[] => {
 
 /** Bỏ trường chỉ dùng hiển thị trước khi đưa dòng về state */
 export const stripCardGroup = (s: ServiceCatalogItemDto): ServiceCatalogItemDto => {
-  if (s.cardGroupId === undefined) return s;
-  const { cardGroupId: _cardGroupId, ...rest } = s;
+  if (s.cardGroupId === undefined && s.parentRowId === undefined) return s;
+  const { cardGroupId: _cardGroupId, parentRowId: _parentRowId, ...rest } = s;
   return rest;
 };
 

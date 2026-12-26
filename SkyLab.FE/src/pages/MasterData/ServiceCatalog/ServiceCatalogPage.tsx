@@ -45,6 +45,9 @@ import {
   hasSubcontract,
   isPendingPrice,
   isSelectableService,
+  isSubRow,
+  followParentRows,
+  markSubRows,
   NO_GROUP_KEY,
   NO_GROUP_NAME,
   otherGroupNamesOf,
@@ -55,6 +58,7 @@ import {
   settleWithConcurrency,
   specimenKeyOf,
   stripCardGroup,
+  subRowIdsInCard,
   type AssignServiceFormData,
   type AssignTarget,
   type FoldState,
@@ -100,7 +104,9 @@ const EMPTY_SERVICE_IMPORT_PREVIEW: ServiceImportPreviewDto = {
 
 /** Container L2 — Dịch vụ & Bảng giá (Dịch vụ = nhóm chỉ tiêu ▸ Nền mẫu ▸ Chỉ tiêu & giá) */
 const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCatalogPage(_props, ref) {
-  const [services, setServices] = useState<ServiceCatalogItemDto[]>([]);
+  const [rawServices, setServices] = useState<ServiceCatalogItemDto[]>([]);
+  // Dòng chỉ tiêu phụ có dòng cha cùng PP + nền mẫu → gắn parentRowId (hiện dạng cây dưới cha, không nhập giá)
+  const services = useMemo(() => markSubRows(rawServices), [rawServices]);
   // Mọi "Tên dịch vụ" (kể cả chưa có dòng nào) — cho thẻ rỗng + Select chuyển dịch vụ
   const [groups, setGroups] = useState<ServiceGroupDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -256,18 +262,21 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
   useLeaveConfirm(edits.size > 0, discardConfirmText(edits.size));
 
   const serviceById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
-  const methodOptions = useMemo(() => buildMethodOptions(services), [services]);
-  const specimenOptions = useMemo(() => buildSpecimenOptions(services), [services]);
+  // Số trong ô lọc PP / nền mẫu: không đếm dòng chỉ tiêu phụ đi theo cha
+  const mainServices = useMemo(() => services.filter((s) => !isSubRow(s)), [services]);
+  const methodOptions = useMemo(() => buildMethodOptions(mainServices), [mainServices]);
+  const specimenOptions = useMemo(() => buildSpecimenOptions(mainServices), [mainServices]);
 
+  // Dòng chỉ tiêu phụ luôn đi cùng dòng cha: khớp tìm → hiện cả cha; cha hiện → hiện mọi con
   const baseFiltered = useMemo(
-    () => filterServices(services, { keyword: deferredKeyword, testMethodId, specimenKey }),
+    () => followParentRows(filterServices(services, { keyword: deferredKeyword, testMethodId, specimenKey }), services),
     [services, deferredKeyword, testMethodId, specimenKey]
   );
   const pendingCount = useMemo(() => baseFiltered.filter((s) => isPendingPrice(s, edits)).length, [baseFiltered, edits]);
   const subcontractCount = useMemo(() => baseFiltered.filter(hasSubcontract).length, [baseFiltered]);
   const visibleServices = useMemo(
-    () => applyQuickFilter(baseFiltered, quickFilter, edits),
-    [baseFiltered, quickFilter, edits]
+    () => followParentRows(applyQuickFilter(baseFiltered, quickFilter, edits), services),
+    [baseFiltered, quickFilter, edits, services]
   );
 
   // Xuất Excel: dịch vụ đang hiển thị (theo bộ lọc) đổ vào Template_BangGiaDichVu — sửa rồi Nhập Excel lại được
@@ -297,7 +306,10 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
     () => new Set(visibleServices.map((s) => specimenKeyOf(s.specimenTypeId))).size,
     [visibleServices]
   );
-  const indicatorCount = useMemo(() => new Set(visibleServices.map((s) => s.indicatorId)).size, [visibleServices]);
+  const indicatorCount = useMemo(
+    () => new Set(visibleServices.filter((s) => !isSubRow(s)).map((s) => s.indicatorId)).size,
+    [visibleServices]
+  );
 
   // "Chọn tất cả" = mọi dòng đang dùng khớp bộ lọc, kể cả dòng trong nhóm đang gập
   const selectableServices = useMemo(
@@ -476,8 +488,9 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
         const single = action === "assign";
         const blockSpecimenKey = specimenKeyOf(service.specimenTypeId);
         // Cả nền mẫu: các dòng đang thấy (theo bộ lọc) cùng thẻ dịch vụ + cùng nền mẫu
+        // Dòng chỉ tiêu phụ đi theo dòng cha (cả nền mẫu: đã có sẵn trong visibleServices)
         const ids = single
-          ? [service.id]
+          ? [service.id, ...subRowIdsInCard(service, services, cardGroupId)]
           : visibleServices
               .filter((s) => {
                 const memberIds = groupIdsOf(s);
@@ -504,6 +517,14 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
         try {
           await serviceCatalogService.toggleActive(service.id);
           replaceService({ ...service, isActive: !service.isActive });
+          // Dòng chỉ tiêu phụ đi theo cha: con đang cùng trạng thái cũ của cha thì đổi theo
+          const subRows = services.filter((s) => s.parentRowId === service.id && s.isActive === service.isActive);
+          const toggled = await settleWithConcurrency(subRows, SAVE_PRICE_CONCURRENCY, (s) =>
+            serviceCatalogService.toggleActive(s.id)
+          );
+          subRows.forEach((s, i) => {
+            if (toggled[i].status === "fulfilled") replaceService({ ...s, isActive: !s.isActive });
+          });
           message.success(
             service.isActive
               ? "Đã ngừng hoạt động — chỉ tiêu không còn hiện khi tạo phiếu thử nghiệm"
@@ -518,9 +539,11 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
       const cardGroupId = cardGroupIdOf(service);
       const others = otherGroupNamesOf(service);
       const shared = others.length > 0;
+      // Dòng chỉ tiêu phụ đi theo cha → xóa / gỡ cùng cha
+      const subRowIds = subRowIdsInCard(service, services, cardGroupId);
       const detail = `${service.testMethodName} · ${service.specimenTypeName || ALL_SPECIMEN_NAME}${
         service.serviceCode ? ` · ${service.serviceCode}` : ""
-      }.`;
+      }${subRowIds.length > 0 ? ` · kèm ${subRowIds.length} chỉ tiêu phụ` : ""}.`;
       Modal.confirm({
         title: shared
           ? `Gỡ chỉ tiêu “${service.indicatorName}” khỏi dịch vụ “${cardGroupNameOf(service)}”?`
@@ -534,13 +557,20 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
         onOk: async () => {
           try {
             await serviceCatalogService.delete(service.id, cardGroupId);
-            if (shared) {
+            // Con có thể còn ở tên dịch vụ khác (BE tự gỡ đúng tên của thẻ này)
+            await settleWithConcurrency(subRowIds, SAVE_PRICE_CONCURRENCY, (id) =>
+              serviceCatalogService.delete(id, cardGroupId)
+            );
+            if (shared || subRowIds.length > 0) {
               // Tên chính có thể đổi sang tên còn lại → tải lại cho đúng
               await loadServices();
-              message.success(`Đã gỡ khỏi dịch vụ “${cardGroupNameOf(service)}”`);
-              return;
+              if (shared) {
+                message.success(`Đã gỡ khỏi dịch vụ “${cardGroupNameOf(service)}”`);
+                return;
+              }
+            } else {
+              setServices((prev) => prev.filter((s) => s.id !== service.id));
             }
-            setServices((prev) => prev.filter((s) => s.id !== service.id));
             setEdits((prev) => {
               if (!prev.has(service.id)) return prev;
               const next = new Map(prev);
@@ -554,7 +584,7 @@ const ServiceCatalogPage = forwardRef<ServiceCatalogActions>(function ServiceCat
         },
       });
     },
-    [replaceService, visibleServices, assignForm, loadServices]
+    [replaceService, services, visibleServices, assignForm, loadServices]
   );
 
   const handleAssignOk = useCallback(

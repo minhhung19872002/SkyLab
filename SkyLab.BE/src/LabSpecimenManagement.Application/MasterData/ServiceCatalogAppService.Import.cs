@@ -52,6 +52,7 @@ public partial class ServiceCatalogAppService
     {
         var ctx = await LoadImportContextAsync();
         var services = serviceIds == null ? ctx.Services : ctx.Services.Where(s => serviceIds.Contains(s.Id)).ToList();
+        var subRowIds = SubRowsFollowingParent(ctx);
         // Mỗi tên dịch vụ của bộ 1 dòng (bộ chưa có tên → 1 dòng để trống tên)
         var rows = (await BuildDtosAsync(services, Clock.Now))
             .SelectMany(d =>
@@ -134,7 +135,8 @@ public partial class ServiceCatalogAppService
             ws.Cell(row, 4).Value = x.Sub ?? "";
             ws.Cell(row, 5).Value = x.Method;
             ws.Cell(row, 6).Value = x.Dto.Unit ?? "";
-            if (x.Dto.PriceAtDate.HasValue)
+            // Chỉ tiêu phụ có dòng cha cùng PP + nền mẫu: giá chỉ ở cha → để trống
+            if (x.Dto.PriceAtDate.HasValue && !subRowIds.Contains(x.Dto.Id))
             {
                 ws.Cell(row, 7).Value = x.Dto.PriceAtDate.Value;
             }
@@ -171,6 +173,21 @@ public partial class ServiceCatalogAppService
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    /// <summary>
+    /// Dòng chỉ tiêu phụ có dòng chỉ tiêu cha cùng phương pháp + nền mẫu (BA 15/12: giá chỉ ở cha, con đi kèm cha) —
+    /// cùng quy tắc với màn Bảng giá và danh sách chọn chỉ tiêu khi tạo phiếu.
+    /// </summary>
+    private static HashSet<Guid> SubRowsFollowingParent(ServiceImportContext ctx)
+    {
+        var rowKeys = ctx.Services.Select(s => (s.IndicatorId, s.TestMethodId, s.SpecimenTypeId)).ToHashSet();
+        return ctx.Services
+            .Where(s => ctx.Indicators.Contains(s.IndicatorId)
+                        && ctx.Indicators.Get(s.IndicatorId).ParentIndicatorId is Guid parentId
+                        && rowKeys.Contains((parentId, s.TestMethodId, s.SpecimenTypeId)))
+            .Select(s => s.Id)
+            .ToHashSet();
     }
 
     /// <summary>Nhãn ghi file: chỉ tiêu phụ → (chỉ tiêu cha, chỉ tiêu phụ); chỉ tiêu thường → (chỉ tiêu, null)</summary>

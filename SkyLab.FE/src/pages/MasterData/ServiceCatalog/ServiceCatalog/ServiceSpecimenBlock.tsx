@@ -68,7 +68,7 @@ const ServiceSpecimenBlock: React.FC<ServiceSpecimenBlockProps> = ({
           <span className="svc-specimen-name" title={block.name}>
             {block.name}
           </span>
-          <span className="svc-specimen-count">{block.services.length} chỉ tiêu</span>
+          <span className="svc-specimen-count">{block.indicatorCount} chỉ tiêu</span>
           {block.pendingCount > 0 && <span className="svc-tag-sm">{block.pendingCount} chờ giá</span>}
         </button>
       </div>

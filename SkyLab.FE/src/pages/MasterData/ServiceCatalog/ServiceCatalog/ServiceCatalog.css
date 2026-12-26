@@ -439,6 +439,41 @@
   background: #FFFDF2;
 }
 
+/* Dòng chỉ tiêu phụ: dạng cây dưới dòng cha, không nhập giá (BA 15/12) */
+.svc-row.is-sub {
+  min-height: 40px;
+  border-top-style: dashed;
+  background: #FCFCFC;
+}
+
+.svc-row.is-sub .svc-indicator {
+  padding-left: 18px;
+}
+
+.svc-row.is-sub .svc-indicator-name {
+  font-weight: 400;
+  color: #595959;
+}
+
+.svc-sub-branch {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  margin-top: -6px;
+  border-left: 1px solid #BFBFBF;
+  border-bottom: 1px solid #BFBFBF;
+}
+
+.svc-sub-price {
+  font-size: 12px;
+  color: #8C8C8C;
+  white-space: nowrap;
+}
+
+.svc-list.is-dense .svc-row.is-sub {
+  min-height: 30px;
+}
+
 .svc-cell {
   min-width: 0;
 }

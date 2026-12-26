@@ -5,7 +5,7 @@ import { IndicatorName } from "../../../../components/common";
 import { MeasureUnitLabel, storedUnitHtml } from "../../../../components/common/MeasureUnitSelect";
 import { CheckCircleOutlined, DeleteOutlined, StopOutlined } from "../../../../components/common/Icon";
 import type { ServiceCatalogItemDto } from "../../../../services/serviceCatalogService";
-import { formatPrice, otherGroupNamesOf, PENDING_PRICE_LABEL } from "./utils";
+import { formatPrice, isSubRow, otherGroupNamesOf, PENDING_PRICE_LABEL } from "./utils";
 
 export type ServiceRowAction = "toggle" | "delete";
 
@@ -123,6 +123,39 @@ const ToggleActiveButton = React.memo<{
 });
 
 /**
+ * Dòng chỉ tiêu phụ đi theo dòng cha (BA 15/12): hiện dạng cây dưới cha để xem — chỉ tên, PP, ĐVT;
+ * không ô giá / tích chọn / thao tác, không có `data-service-id` → không mở menu chuột phải.
+ */
+const SubServiceRow = React.memo<{ service: ServiceCatalogItemDto }>(function SubServiceRow({ service }) {
+  return (
+    <div className={`svc-grid svc-row is-sub${service.isActive ? "" : " is-inactive"}`}>
+      <span className="svc-cell svc-indicator" title={service.indicatorName}>
+        <span className="svc-sub-branch" aria-hidden="true" />
+        <IndicatorName
+          className="svc-clamp svc-indicator-name"
+          name={service.indicatorName}
+          formattedName={service.indicatorFormattedName ?? undefined}
+        />
+      </span>
+      <span className="svc-cell" title={service.testMethodName}>
+        <span className="svc-clamp">{service.testMethodName}</span>
+      </span>
+      <span className="svc-unit" title={service.unit ?? undefined}>
+        <MeasureUnitLabel value={storedUnitHtml(service.unit, service.formattedUnit)} empty="—" />
+      </span>
+      <span className="svc-price-cell">
+        <span className="svc-sub-price" title="Chỉ tiêu phụ đi kèm chỉ tiêu cha — giá tính ở chỉ tiêu cha">
+          Theo chỉ tiêu cha
+        </span>
+      </span>
+      <span className="svc-cell" />
+      <span className="svc-status-cell" />
+      <span className="svc-actions-cell" />
+    </div>
+  );
+});
+
+/**
  * 1 dòng Chỉ tiêu + Phương pháp + giá. React.memo: sửa 1 giá chỉ render lại đúng dòng đó.
  * Menu chuột phải dùng chung (ServiceCellContextMenu) qua `data-service-id`.
  */
@@ -141,6 +174,7 @@ const ServiceRow = React.memo<ServiceRowProps>(function ServiceRow({
   onToggleSelect,
   onRowAction,
 }) {
+  if (isSubRow(service)) return <SubServiceRow service={service} />;
   const edited = editedPrice !== undefined;
   const price = edited ? editedPrice : service.priceAtDate;
   const pending = service.isActive && price == null;

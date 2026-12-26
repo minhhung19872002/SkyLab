@@ -25,6 +25,11 @@ export interface ServiceCatalogItemDto {
   extraServiceGroups?: ServiceGroupDto[];
   /** Chỉ dùng ở FE (API không trả): thẻ tên dịch vụ đang hiển thị dòng này khi bộ thuộc nhiều tên */
   cardGroupId?: string | null;
+  /**
+   * Chỉ dùng ở FE (API không trả): dòng chỉ tiêu phụ có dòng chỉ tiêu cha cùng phương pháp + nền mẫu
+   * → id dòng cha. Dòng này đi theo cha (giá chỉ ở cha), Bảng giá hiện dạng cây dưới cha, không nhập giá.
+   */
+  parentRowId?: string;
   specimenTypeId?: string | null;
   specimenTypeCode?: string | null;
   specimenTypeName?: string | null;

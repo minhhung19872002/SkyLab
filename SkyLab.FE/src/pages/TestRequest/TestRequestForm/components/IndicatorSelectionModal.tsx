@@ -28,28 +28,21 @@ import dayjs from "dayjs";
 import {
   IndicatorGroupDto,
   IndicatorDto,
-  LaboratoryDto,
   SpecimenTypeWithIndicatorsDto,
   SpecimenTypeDto,
   SampleTypeCategoryDto,
 } from "../../../../services/masterDataService";
-import type {
-  QuickCreateIndicatorsFromTestRequestResult,
-  QuickCreateIndicatorResultItem,
-} from "../../../../services/testRequestService";
 import IndicatorName from "../../../../components/common/IndicatorName";
 import {
   IndicatorDateInfo,
   LaboratoryAssignment,
   IndicatorMethodKey,
   IndicatorMethodInfo,
-  PENDING_TEST_METHOD_ID,
   parseIndicatorMethodKey,
   createIndicatorMethodKey,
   isIndicatorLocked,
 } from "../types";
 import IndicatorRow, { METHOD_COLUMN_WIDTH } from "./IndicatorRow";
-import QuickCreateIndicatorModal from "./QuickCreateIndicatorModal";
 import {
   isHeavyMetalComboMet,
   isHgIndicator,
@@ -239,11 +232,6 @@ interface IndicatorSelectionModalProps {
   customPrices: Record<string, number>;
   onPriceChange: (key: string, price: number) => void;
   isRequestCompleted?: boolean;
-  testRequestId?: string;
-  contractNumber?: string;
-  /** Phòng — chọn khoa thực hiện khi tạo nhanh chỉ tiêu */
-  laboratories?: LaboratoryDto[];
-  onQuickIndicatorCreated: (result: QuickCreateIndicatorResultItem) => void;
   // Tên chỉ tiêu trên phiếu (admin sửa), key "sampleKey_indicatorMethodKey"
   customIndicatorNames: Record<string, CustomIndicatorName>;
   getMasterIndicator: (
@@ -295,10 +283,6 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   customPrices,
   onPriceChange,
   isRequestCompleted = false,
-  testRequestId,
-  contractNumber,
-  laboratories = [],
-  onQuickIndicatorCreated,
   customIndicatorNames,
   getMasterIndicator,
   canEditIndicatorName,
@@ -348,7 +332,6 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     return result;
   }, [rawIndicatorMethodsMap, openSnapshot]);
 
-  const [quickCreateVisible, setQuickCreateVisible] = useState(false);
   // Dòng chỉ tiêu đang sửa tên (IndicatorMethodKey)
   const [editingNameKey, setEditingNameKey] = useState<IndicatorMethodKey | null>(null);
   const editingMasterName = useMemo(() => {
@@ -1669,62 +1652,6 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
   }
   const leftPanelContent = leftPanelContentRef.current;
 
-  const registerSingleResult = useCallback(
-    (item: QuickCreateIndicatorResultItem, price: number) => {
-      onQuickIndicatorCreated(item);
-
-      const methodId = item.testMethodId || PENDING_TEST_METHOD_ID;
-      const methodKey = createIndicatorMethodKey(
-        item.indicator.id,
-        methodId,
-        item.specimenTypeId,
-      );
-
-      setTempSelectedIndicatorMethods((prev) =>
-        prev.includes(methodKey) ? prev : [...prev, methodKey],
-      );
-
-      setSelectedIndicatorDates((prev) => ({
-        ...prev,
-        [methodKey]: prev[methodKey] || {
-          transferDate: dayjs(),
-          requestDate: undefined,
-        },
-      }));
-
-      setExpandedIndicators((prev) =>
-        prev.includes(item.indicator.id) ? prev : [...prev, item.indicator.id],
-      );
-
-      onPriceChange(`${currentSampleKey}_${methodKey}`, price);
-    },
-    [
-      currentSampleKey,
-      onQuickIndicatorCreated,
-      onPriceChange,
-      setExpandedIndicators,
-      setSelectedIndicatorDates,
-      setTempSelectedIndicatorMethods,
-    ],
-  );
-
-  const handleQuickIndicatorCreated = useCallback(
-    (
-      result: QuickCreateIndicatorsFromTestRequestResult,
-      prices: Record<string, number>,
-    ) => {
-      for (const parentItem of result.results) {
-        registerSingleResult(parentItem, prices[parentItem.indicator.id] || 0);
-
-        for (const subItem of parentItem.subIndicatorResults) {
-          registerSingleResult(subItem, 0);
-        }
-      }
-      setQuickCreateVisible(false);
-    },
-    [registerSingleResult],
-  );
-
   return (
     <>
       {/* Drawer for mobile indicator picker */}
@@ -1835,17 +1762,6 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                   Danh sách đã chọn
                 </Text>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <Button
-                    size="small"
-                    onClick={() => setQuickCreateVisible(true)}
-                    style={{
-                      background: "#fff",
-                      color: "#1890ff",
-                      borderColor: "#fff",
-                    }}
-                  >
-                    Thêm chỉ tiêu mới
-                  </Button>
                   <Button
                     size="small"
                     icon={<Icon icon="bi:send" width={14} />}
@@ -2224,24 +2140,6 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
           setEditingNameKey(null);
         }}
         onCancel={() => setEditingNameKey(null)}
-      />
-      <QuickCreateIndicatorModal
-        open={quickCreateVisible}
-        onCancel={() => setQuickCreateVisible(false)}
-        indicatorGroups={indicatorGroups}
-        laboratories={laboratories}
-        specimenTypes={specimenTypes}
-        indicators={indicators}
-        indicatorToSpecimenTypesMap={indicatorToSpecimenTypesMap}
-        testRequestId={testRequestId}
-        contractNumber={contractNumber}
-        defaultIndicatorGroupId={
-          selectedGroupFilter !== "all" && selectedGroupFilter !== UNGROUPED_ID
-            ? selectedGroupFilter
-            : undefined
-        }
-        defaultSpecimenTypeId={currentSampleSpecimenTypeId}
-        onCreated={handleQuickIndicatorCreated}
       />
     </>
   );

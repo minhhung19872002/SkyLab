@@ -395,8 +395,9 @@ export const ROUTE_PERMISSION_MAP: Record<string, string[]> = {
   // Supplementary Tasks - all authenticated users (backend: [Authorize] only)
   '/supplementary-tasks': [VIRTUAL_PERMISSIONS.AnyAuthenticated],
 
-  // Settings
-  '/settings': [PERMISSIONS.Settings.Default],
+  // Settings — ai đăng nhập cũng vào được tab Hồ sơ / Thông báo (cài đặt cá nhân, BE: [Authorize] only);
+  // các tab quản trị tự chặn trong trang (admin / Settings.Edit)
+  '/settings': [VIRTUAL_PERMISSIONS.AnyAuthenticated],
 };
 
 /**

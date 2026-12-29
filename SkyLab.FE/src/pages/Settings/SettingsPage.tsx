@@ -58,29 +58,17 @@ import "./SettingsPage.css";
 
 /**
  * Settings Tab Permission Matrix:
- * - profile: All roles (everyone can edit their own profile)
- * - notifications: All roles (everyone can manage their notifications)
+ * - profile: mọi tài khoản đăng nhập (sửa hồ sơ của chính mình)
+ * - notifications: mọi tài khoản đăng nhập (cài đặt cá nhân: tần suất popup nhắc việc, khung Việc cần làm...)
+ *   — không xét tên nhóm quyền vì khách hàng tự tạo nhóm, tên tuỳ ý
  * - system: Admin only
  * - email: Admin only
  * - security: Admin only
  */
+const ANY_LOGGED_IN = "*";
 const SETTINGS_TAB_PERMISSIONS: Record<string, string[]> = {
-  profile: [
-    ROLES.ADMIN,
-    ROLES.QUALITY_MANAGER,
-    ROLES.LAB_TECHNICAL_MANAGER,
-    ROLES.SAMPLE_RECEIVER,
-    ROLES.LAB_TECHNICIAN,
-    ROLES.ACCOUNTANT,
-  ],
-  notifications: [
-    ROLES.ADMIN,
-    ROLES.QUALITY_MANAGER,
-    ROLES.LAB_TECHNICAL_MANAGER,
-    ROLES.SAMPLE_RECEIVER,
-    ROLES.LAB_TECHNICIAN,
-    ROLES.ACCOUNTANT,
-  ],
+  profile: [ANY_LOGGED_IN],
+  notifications: [ANY_LOGGED_IN],
   system: [ROLES.ADMIN],
   email: [ROLES.ADMIN],
   security: [ROLES.ADMIN],
@@ -138,6 +126,7 @@ const SettingsPage: React.FC = () => {
     }
     const allowedRoles = SETTINGS_TAB_PERMISSIONS[tabKey];
     if (!allowedRoles) return false;
+    if (allowedRoles.includes(ANY_LOGGED_IN)) return true;
     return userRoles.some((role) => allowedRoles.includes(role));
   };
 

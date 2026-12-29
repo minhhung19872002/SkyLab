@@ -4062,20 +4062,30 @@ public partial class TestRequestAppService :
             return new List<SampleReceiverPendingTaskDto>();
         }
 
-        // Query TestRequest do SampleReceiver hiện tại tạo (CreatorId = currentUserId)
-        // với status = Paid (cần gửi mẫu) hoặc ResultSent (cần trả kết quả)
+        // Phiếu do người dùng hiện tại tạo (CreatorId), tại chi nhánh đang chọn (filter IMultiBranch):
+        // - Cần chuyển mẫu: Đã thanh toán / Không cần thanh toán (mẫu nhiệm vụ)
+        // - Cần trả kết quả: Đã phát hành BC / Đã trả 1 phần KQ (ResultSent = trạng thái cũ, giữ cho dữ liệu cũ)
+        // Đồng bộ với mapSampleReceiverTasks (FE, khung Việc cần làm).
+        var transferStatuses = new[] { TestRequestStatus.Paid, TestRequestStatus.NoPaymentRequired };
+        var returnStatuses = new[]
+        {
+            TestRequestStatus.ReportPublished,
+            TestRequestStatus.PartialResultSent,
+            TestRequestStatus.ResultSent
+        };
+
         var query = await Repository.GetQueryableAsync();
         var testRequests = await AsyncExecuter.ToListAsync(
             query.Where(x =>
                 x.CreatorId == currentUserId.Value &&
-                (x.Status == TestRequestStatus.Paid || x.Status == TestRequestStatus.ResultSent))
+                (transferStatuses.Contains(x.Status) || returnStatuses.Contains(x.Status)))
         );
 
         return testRequests.Select(tr => new SampleReceiverPendingTaskDto
         {
             Id = tr.Id,
             ContractNumber = tr.ContractNumber ?? tr.RequestNumber,
-            TaskName = tr.Status == TestRequestStatus.Paid
+            TaskName = transferStatuses.Contains(tr.Status)
                 ? "Cần chuyển mẫu thử nghiệm"
                 : "Cần trả kết quả cho khách hàng",
             PendingDate = tr.PendingDate,

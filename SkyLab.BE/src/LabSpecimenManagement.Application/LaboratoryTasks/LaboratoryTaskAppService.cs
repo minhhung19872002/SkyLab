@@ -26,8 +26,9 @@ namespace LabSpecimenManagement.LaboratoryTasks;
 [Authorize]
 public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryTaskAppService
 {
-    // Support both English role names (from seed data) and Vietnamese role names (from production)
-    private static readonly string[] QualityManagerRoleNames = { "QualityManager", "Quản lý chất lượng" };
+    // QLCL = người có quyền vào màn Quản lý báo cáo kết quả (TestResults.Review) tại chi nhánh của việc —
+    // xét theo quyền, KHÔNG theo tên nhóm quyền (khách hàng tự tạo nhóm với tên tuỳ ý). Cùng điều kiện với popup / khung Việc cần làm của QLCL (FE).
+    private const string QualityManagerPermission = LabSpecimenManagementPermissions.TestResults.Review;
 
     // Positions that are considered as technicians (for dropdown filtering)
     private static readonly string[] TechnicianPositions = BranchConsts.TechnicianPositions;
@@ -1039,7 +1040,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
             if (!qualityManagerIds.Any())
             {
                 throw new Common.Exceptions.InvalidOperationException(
-                    "Không thể duyệt kết quả vì không có Quản lý chất lượng nào trong hệ thống. Vui lòng liên hệ quản trị viên để thêm người dùng có vai trò Quản lý chất lượng.", "qualityManager");
+                    "Không thể duyệt kết quả vì chi nhánh chưa có nhân viên nào có quyền vào màn Quản lý báo cáo kết quả. Vui lòng liên hệ quản trị viên để cấp quyền này cho nhóm quyền của người phụ trách.", "qualityManager");
             }
         }
 
@@ -1597,10 +1598,9 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
                 // Create new task (first time for this TestRequest)
                 var allTasks = await _laboratoryTaskRepository.GetListAsync(t => t.TestRequestId == labTask.TestRequestId);
 
+                // Max trên DateTime? → không việc nào có hạn thì null (DefaultIfEmpty trên DateTime cho MinValue → hiện "31/12/0000")
                 DateTime? maxCompletionDate = allTasks
-                    .Where(t => t.RequestCompletionDate.HasValue)
-                    .Select(t => t.RequestCompletionDate!.Value)
-                    .DefaultIfEmpty()
+                    .Select(t => t.RequestCompletionDate)
                     .Max();
 
                 var samples = await _sampleRepository.GetListAsync(s => s.TestRequestId == labTask.TestRequestId);
@@ -2486,7 +2486,7 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
     }
 
     /// <summary>
-    /// Lấy danh sách ID của tất cả QLCL (role QualityManager và IsActive)
+    /// Lấy danh sách ID của tất cả QLCL (có quyền <see cref="QualityManagerPermission"/> tại chi nhánh của task, IsActive)
     /// </summary>
     private async Task<List<Guid>> GetQualityManagerIdsAsync(LaboratoryTask task)
     {
@@ -2501,12 +2501,13 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
         var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
         var qualityManagerIds = new List<Guid>();
+        var holders = await GetQualityManagerHoldersAsync(users, task);
 
         foreach (var user in users)
         {
             // Chỉ QLCL làm việc tại chi nhánh của task
             var profile = profiles[user.Id];
-            if (!profile.IsMember || !profile.RoleNames.Any(r => QualityManagerRoleNames.Contains(r)))
+            if (!profile.IsMember || !holders.Contains(user.Id))
             {
                 continue;
             }
@@ -2527,6 +2528,10 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         return qualityManagerIds;
     }
 
+    private Task<HashSet<Guid>> GetQualityManagerHoldersAsync(IEnumerable<IdentityUser> users, LaboratoryTask task) =>
+        LazyServiceProvider.LazyGetRequiredService<BranchPermissionHolderFinder>()
+            .FindAsync(users.Select(u => u.Id), task.BranchId ?? BranchProfiles.CurrentBranchId, QualityManagerPermission);
+
     [Authorize]
     public async Task<ListResultDto<UserLookupDto>> GetQualityManagersAsync(Guid taskId)
     {
@@ -2537,13 +2542,14 @@ public partial class LaboratoryTaskAppService : ApplicationService, ILaboratoryT
         var users = (await _userRepository.GetListAsync()).Where(u => u.IsActive).ToList();
         var profiles = await BranchProfiles.GetManyAsync(users, task.BranchId);
         var qualityManagers = new List<UserLookupDto>();
+        var holders = await GetQualityManagerHoldersAsync(users, task);
 
         foreach (var user in users)
         {
             var profile = profiles[user.Id];
 
-            // Check if user has QualityManager role tại chi nhánh của task
-            if (!profile.IsMember || !profile.RoleNames.Any(r => QualityManagerRoleNames.Contains(r)))
+            // Check if user has quyền QLCL tại chi nhánh của task
+            if (!profile.IsMember || !holders.Contains(user.Id))
             {
                 continue;
             }

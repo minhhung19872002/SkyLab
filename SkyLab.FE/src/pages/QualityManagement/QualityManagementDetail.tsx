@@ -47,8 +47,7 @@ import {
 import PrintModal from "./components/PrintModal";
 import PrintMixedModal from "./components/PrintMixedModal";
 import { PATH_ROUTES } from "../../constants";
-import { authService } from "../../services/authService";
-import { ROLES } from "../../constants/roles";
+import { canSeeCustomerName } from "../../hooks/workRoles";
 import { useActionPermission } from "../../hooks/useActionPermission";
 import { useReportVersions } from "./ReportVersions/useReportVersions";
 import ReportVersionView from "./ReportVersions/ReportVersionView";
@@ -69,8 +68,8 @@ const QualityManagementDetail: React.FC = () => {
   const { canAll: canPrintResult } = useActionPermission("qualityManagement", "printResult");
   const navigate = useNavigate();
 
-  // QLKT không được xem tên khách hàng (đảm bảo duyệt khách quan)
-  const isQLKT = authService.getUserRoles().includes(ROLES.LAB_TECHNICAL_MANAGER);
+  // Không có quyền xem Phiếu yêu cầu thì không thấy tên khách hàng (xét quyền, không theo tên nhóm quyền)
+  const hideCustomer = !canSeeCustomerName();
 
   // State
   const [loading, setLoading] = useState(false);
@@ -287,7 +286,7 @@ const QualityManagementDetail: React.FC = () => {
               <div
                 style={{ display: "flex", flexDirection: "column", gap: 12 }}
               >
-                {!isQLKT && (
+                {!hideCustomer && (
                 <Row>
                   <Col flex="150px">
                     <Text type="secondary">Khách hàng:</Text>

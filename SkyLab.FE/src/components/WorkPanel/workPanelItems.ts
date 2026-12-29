@@ -9,12 +9,22 @@ import { WorkItem, hasCount, withCount } from "./utils";
  * Phân loại theo trạng thái / loại việc, không theo chuỗi taskName của BE.
  *
  * QLKT không được xem tên khách hàng → việc của QLKT/KTV hiện tên phòng thử nghiệm,
- * và nếu tài khoản có vai trò QLKT thì ẩn tên khách hàng ở mọi dòng (hideCustomer).
+ * và nếu tài khoản không có quyền xem Phiếu yêu cầu thì ẩn tên khách hàng ở mọi dòng (hideCustomer).
  */
 
 const METHOD_SETUP_PREFIX = /^Cần cập nhật phương pháp:\s*/;
 
-const contractOrNull = (value: string | null | undefined): string | null => value?.trim() || null;
+// Cùng điều kiện với API GetSampleReceiverPendingTasks (BE)
+// Cần chuyển mẫu: đã thanh toán / mẫu nhiệm vụ không cần thanh toán
+const SR_TRANSFER_STATUSES: TestRequestStatus[] = [TestRequestStatus.Paid, TestRequestStatus.NoPaymentRequired];
+// Cần trả KQ: đã phát hành BC / mới trả 1 phần (ResultSent = trạng thái cũ, giữ cho dữ liệu cũ)
+const SR_RETURN_STATUSES: TestRequestStatus[] = [
+  TestRequestStatus.ReportPublished,
+  TestRequestStatus.PartialResultSent,
+  TestRequestStatus.ResultSent,
+];
+
+const contractOrNull =(value: string | null | undefined): string | null => value?.trim() || null;
 
 export const mapSampleReceiverTasks = (
   tasks: SampleReceiverPendingTaskDto[],
@@ -27,7 +37,7 @@ export const mapSampleReceiverTasks = (
       dueDate: task.expectedCompletionDate ?? null,
       link: `/test-requests/${task.id}`,
     };
-    if (task.status === TestRequestStatus.Paid) {
+    if (SR_TRANSFER_STATUSES.includes(task.status)) {
       return [
         {
           ...base,
@@ -37,7 +47,7 @@ export const mapSampleReceiverTasks = (
         },
       ];
     }
-    if (task.status === TestRequestStatus.ResultSent) {
+    if (SR_RETURN_STATUSES.includes(task.status)) {
       return [{ ...base, key: `sr-return-${task.id}`, group: "returnResult", title: "Trả kết quả cho khách hàng" }];
     }
     return [];

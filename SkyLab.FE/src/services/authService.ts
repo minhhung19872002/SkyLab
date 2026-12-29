@@ -19,6 +19,26 @@ const AUTH_URL = '/api/v1/auth';
 /** Cache cờ "là người hỗ trợ" (useSupporterStatus) — thuộc phiên đăng nhập, không được dùng lại cho user khác */
 const SUPPORTER_CACHE_KEY = 'user_is_supporter';
 
+/** Key gốc mốc hiện 4 popup nhắc việc — key thật có hậu tố ":{userId}:{chi nhánh}" (useReminderPopup) */
+const REMINDER_LAST_SHOWN_KEYS = [
+  STORAGE_KEYS.WORK_REMINDER_LAST_SHOWN,
+  STORAGE_KEYS.LAB_TECH_MANAGER_REMINDER_LAST_SHOWN,
+  STORAGE_KEYS.LAB_TECHNICIAN_REMINDER_LAST_SHOWN,
+  STORAGE_KEYS.QUALITY_MANAGER_REMINDER_LAST_SHOWN,
+];
+
+/** Xoá mốc hiện popup nhắc việc của mọi tài khoản / chi nhánh (kể cả key cũ không hậu tố) */
+const clearReminderLastShown = (): void => {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key && REMINDER_LAST_SHOWN_KEYS.some((base) => key === base || key.startsWith(`${base}:`))) {
+      keys.push(key);
+    }
+  }
+  keys.forEach((key) => localStorage.removeItem(key));
+};
+
 /** Lần cuối tab này nhận user (roles/permissions) mới từ BE — để không gọi lại current-user dồn dập */
 let lastUserSyncAt = 0;
 /** Lời gọi lấy lại user đang chạy (gộp các lời gọi trùng nhau) */
@@ -384,10 +404,7 @@ export const authService = {
     localStorage.removeItem(STORAGE_KEYS.USER_INFO);
     clearStoredBranch(); // Chi nhánh đang chọn thuộc phiên này
     localStorage.removeItem(STORAGE_KEYS.OFFLINE_AUTH_CREDENTIALS); // Clear cached offline credentials on logout
-    localStorage.removeItem(STORAGE_KEYS.WORK_REMINDER_LAST_SHOWN); // Clear SampleReceiver work reminder state on logout
-    localStorage.removeItem(STORAGE_KEYS.LAB_TECH_MANAGER_REMINDER_LAST_SHOWN); // Clear LabTechManager work reminder state on logout
-    localStorage.removeItem(STORAGE_KEYS.LAB_TECHNICIAN_REMINDER_LAST_SHOWN); // Clear LabTechnician work reminder state on logout
-    localStorage.removeItem(STORAGE_KEYS.QUALITY_MANAGER_REMINDER_LAST_SHOWN); // Clear QualityManager work reminder state on logout
+    clearReminderLastShown(); // Đăng nhập lại → 4 popup nhắc việc kiểm tra việc ngay
     window.location.href = '/login';
   },
 

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ROLES } from "../constants";
 import { PERMISSIONS } from "../constants/permissionMapping";
 import { authService } from "../services/authService";
 import { laboratoryTaskService } from "../services/laboratoryTaskService";
@@ -15,6 +14,7 @@ import {
   mapQualityManagerTasks,
   mapSampleReceiverTasks,
 } from "../components/WorkPanel/workPanelItems";
+import { canSeeCustomerName, hasWorkRole, WorkRole } from "./workRoles";
 
 /**
  * Lấy việc cần làm cho khung "Việc cần làm" (độc lập với 4 popup nhắc việc).
@@ -24,7 +24,9 @@ import {
  * khi quay lại tab, khi đổi trang, khi mở khung — có giãn cách để không gọi API dồn dập.
  */
 
-type SourceKey = "sampleReceiver" | "labTechManager" | "labTechnician" | "qualityManager" | "pendingDestruction";
+type SourceKey = WorkRole | "pendingDestruction";
+
+const WORK_ROLES: WorkRole[] = ["sampleReceiver", "labTechManager", "labTechnician", "qualityManager"];
 
 const POLL_MS = 2 * 60 * 1000;
 const STALE_ON_FOCUS_MS = 30 * 1000;
@@ -32,12 +34,8 @@ const STALE_ON_ROUTE_MS = 15 * 1000;
 const NOTIFICATION_DEBOUNCE_MS = 1500;
 
 const getSources = (): SourceKey[] => {
-  const roles = authService.getUserRoles();
-  const sources: SourceKey[] = [];
-  if (roles.includes(ROLES.SAMPLE_RECEIVER)) sources.push("sampleReceiver");
-  if (roles.includes(ROLES.LAB_TECHNICAL_MANAGER)) sources.push("labTechManager");
-  if (roles.includes(ROLES.LAB_TECHNICIAN)) sources.push("labTechnician");
-  if (roles.includes(ROLES.QUALITY_MANAGER)) sources.push("qualityManager");
+  // Theo quyền, không theo tên nhóm quyền (khách hàng tự đặt tên nhóm) — cùng điều kiện với 4 popup nhắc việc
+  const sources: SourceKey[] = WORK_ROLES.filter(hasWorkRole);
   // Tiêu hủy làm ở tab phiên bản của trang chi tiết QLCL (route cần TestResults.Review) → cần cả 2 quyền
   if (authService.hasAllPermissions([PERMISSIONS.TestResults.Print, PERMISSIONS.TestResults.Review])) {
     sources.push("pendingDestruction");
@@ -91,7 +89,7 @@ export const useWorkPanelItems = (enabled: boolean, isOpen: boolean, pathname: s
   const runFetch = useCallback(async () => {
     const generation = generationRef.current;
     const sources = getSources();
-    const hideCustomer = authService.getUserRoles().includes(ROLES.LAB_TECHNICAL_MANAGER);
+    const hideCustomer = !canSeeCustomerName();
     lastStartedRef.current = Date.now();
 
     const results = await Promise.allSettled(sources.map((source) => fetchSource(source, hideCustomer)));

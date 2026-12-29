@@ -310,9 +310,9 @@ const DEFAULT_ROUTE_PRIORITY = [
   PATH_ROUTES.roleManagement.index,
   PATH_ROUTES.branches,
   PATH_ROUTES.auditLog,
-  PATH_ROUTES.settings,
   // Ai đăng nhập cũng vào được → để cuối, chỉ dùng khi user có quyền ở chi nhánh (xem hasAnyAccessAtCurrentBranch)
   PATH_ROUTES.supplementaryTasks,
+  PATH_ROUTES.settings,
 ];
 
 /**

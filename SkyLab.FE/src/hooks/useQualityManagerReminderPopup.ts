@@ -1,4 +1,4 @@
-import { useReminderPopup, ReminderPopupResult, ROLES } from "./useReminderPopup";
+import { useReminderPopup, ReminderPopupResult } from "./useReminderPopup";
 import { qualityManagementService } from "../services/qualityManagementService";
 import { QualityManagerPendingTaskDto } from "../types/qualityManagement";
 
@@ -20,7 +20,7 @@ const STORAGE_KEY = "qualityManagerReminderLastShownTime";
 export const useQualityManagerReminderPopup = (): ReminderPopupResult<QualityManagerPendingTaskDto> => {
   return useReminderPopup<QualityManagerPendingTaskDto>({
     storageKey: STORAGE_KEY,
-    requiredRole: ROLES.QUALITY_MANAGER,
+    workRole: "qualityManager",
     fetchTasks: () => qualityManagementService.getQualityManagerPendingTasks(),
     errorLogPrefix: "Error fetching quality manager pending tasks",
   });

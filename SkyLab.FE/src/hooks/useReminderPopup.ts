@@ -1,19 +1,21 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { ROLES, STORAGE_KEYS } from "../constants";
+import { STORAGE_KEYS } from "../constants";
+import { getStoredBranch } from "../services/branchContext";
 import {
   getReminderIntervalMinutes,
   onReminderIntervalChange,
   reminderMinutesToMs,
 } from "./reminderInterval";
+import { hasWorkRole, WorkRole } from "./workRoles";
 
 /**
  * Configuration for reminder popup hook
  */
 export interface ReminderPopupConfig<T> {
-  /** Key for storing last shown time in localStorage */
+  /** Key gốc lưu mốc hiện popup gần nhất (localStorage), tự thêm hậu tố tài khoản + chi nhánh */
   storageKey: string;
-  /** Role required to show reminder */
-  requiredRole: string;
+  /** Vai trò công việc — xét theo quyền, không theo tên nhóm quyền (khách hàng tự đặt tên nhóm) */
+  workRole: WorkRole;
   /** Function to fetch pending tasks */
   fetchTasks: () => Promise<T[]>;
   /** Error log message prefix */
@@ -51,19 +53,19 @@ const markShown = (storageKey: string) => {
 };
 
 /**
- * Check if user has required role
+ * Mốc hiện popup tách theo tài khoản + chi nhánh: đổi chi nhánh / đăng nhập tài khoản khác trên cùng máy
+ * thì kiểm tra việc ngay, không bị chặn bởi lần hiện của tài khoản / chi nhánh trước.
+ * Các tab cùng tài khoản + chi nhánh vẫn dùng chung mốc (tab này vừa hiện thì tab kia không hiện lại).
  */
-const checkUserRole = (requiredRole: string): boolean => {
+const getScopedStorageKey = (baseKey: string): string => {
+  let userId = "anonymous";
   try {
     const userInfoStr = localStorage.getItem(STORAGE_KEYS.USER_INFO);
-    if (!userInfoStr) return false;
-
-    const userInfo = JSON.parse(userInfoStr);
-    const roles = userInfo.roles || [];
-    return roles.includes(requiredRole);
+    userId = (userInfoStr ? JSON.parse(userInfoStr)?.id : null) ?? userId;
   } catch {
-    return false;
+    // dữ liệu hỏng → giữ "anonymous"
   }
+  return `${baseKey}:${userId}:${getStoredBranch() ?? "none"}`;
 };
 
 /**
@@ -79,7 +81,7 @@ const checkUserRole = (requiredRole: string): boolean => {
 export function useReminderPopup<T>(
   config: ReminderPopupConfig<T>
 ): ReminderPopupResult<T> {
-  const { storageKey, requiredRole, fetchTasks, errorLogPrefix } = config;
+  const { storageKey: baseStorageKey, workRole, fetchTasks, errorLogPrefix } = config;
 
   const [open, setOpen] = useState(false);
   const [tasks, setTasks] = useState<T[]>([]);
@@ -95,7 +97,9 @@ export function useReminderPopup<T>(
   }, []);
 
   useEffect(() => {
-    if (!checkUserRole(requiredRole)) return;
+    // Quyền / chi nhánh chỉ đổi khi đăng nhập lại hoặc đổi chi nhánh — cả hai đều dựng lại layout
+    if (!hasWorkRole(workRole)) return;
+    const storageKey = getScopedStorageKey(baseStorageKey);
 
     let disposed = false;
     let isOpen = false;
@@ -178,7 +182,7 @@ export function useReminderPopup<T>(
       unsubscribe();
       onClosedRef.current = null;
     };
-  }, [storageKey, requiredRole, errorLogPrefix]);
+  }, [baseStorageKey, workRole, errorLogPrefix]);
 
   return {
     open,
@@ -186,6 +190,3 @@ export function useReminderPopup<T>(
     closePopup,
   };
 }
-
-// Re-export ROLES for convenience
-export { ROLES };

@@ -1,4 +1,4 @@
-import { useReminderPopup, ReminderPopupResult, ROLES } from "./useReminderPopup";
+import { useReminderPopup, ReminderPopupResult } from "./useReminderPopup";
 import { testRequestService } from "../services/testRequestService";
 import { SampleReceiverPendingTaskDto } from "../types/testRequest";
 import { STORAGE_KEYS } from "../constants";
@@ -18,7 +18,7 @@ import { STORAGE_KEYS } from "../constants";
 export const useWorkReminderPopup = (): ReminderPopupResult<SampleReceiverPendingTaskDto> => {
   return useReminderPopup<SampleReceiverPendingTaskDto>({
     storageKey: STORAGE_KEYS.WORK_REMINDER_LAST_SHOWN,
-    requiredRole: ROLES.SAMPLE_RECEIVER,
+    workRole: "sampleReceiver",
     fetchTasks: () => testRequestService.getSampleReceiverPendingTasks(),
     errorLogPrefix: "Error fetching sample receiver pending tasks",
   });

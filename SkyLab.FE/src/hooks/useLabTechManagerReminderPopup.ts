@@ -1,4 +1,4 @@
-import { useReminderPopup, ReminderPopupResult, ROLES } from "./useReminderPopup";
+import { useReminderPopup, ReminderPopupResult } from "./useReminderPopup";
 import { laboratoryTaskService } from "../services/laboratoryTaskService";
 import { LabTechManagerPendingTaskDto } from "../types/laboratoryTask";
 
@@ -20,7 +20,7 @@ const STORAGE_KEY = "labTechManagerReminderLastShownTime";
 export const useLabTechManagerReminderPopup = (): ReminderPopupResult<LabTechManagerPendingTaskDto> => {
   return useReminderPopup<LabTechManagerPendingTaskDto>({
     storageKey: STORAGE_KEY,
-    requiredRole: ROLES.LAB_TECHNICAL_MANAGER,
+    workRole: "labTechManager",
     fetchTasks: () => laboratoryTaskService.getLabTechManagerPendingTasks(),
     errorLogPrefix: "Error fetching lab tech manager pending tasks",
   });

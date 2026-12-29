@@ -553,11 +553,12 @@ public class LabSpecimenManagementHttpApiHostModule : AbpModule
 
     private void ConfigureHangfireRecurringJobs()
     {
-        // Case 3 QLCL: Deadline reminder - chạy lúc 8h sáng hàng ngày (Vietnam timezone UTC+7)
-        // CRON: "0 8 * * *" = At 08:00 every day
-        RecurringJob.AddOrUpdate<QualityManagerReminderJob>(
+        // "Sắp đến hạn" - nhắc QLKT duyệt KQ khi còn <= 2 ngày tới Ngày YC (bug #20: trước gửi QLCL)
+        // Chạy lúc 8h sáng hàng ngày (Vietnam timezone UTC+7). CRON: "0 8 * * *" = At 08:00 every day
+        // Giữ job id cũ để AddOrUpdate thay hẳn job QLCL cũ trong Hangfire
+        RecurringJob.AddOrUpdate<TechnicalManagerReminderJob>(
             "deadline-reminder-job",
-            job => job.SendDeadlineRemindersAsync(),
+            job => job.SendResultApprovalDeadlineRemindersAsync(),
             "0 8 * * *",
             new RecurringJobOptions
             {

@@ -45,6 +45,15 @@ public interface INotificationCreator
         DateTime sentDate);
 
     /// <summary>
+    /// Bug #20: Nhắc QLKT duyệt KQ — công việc còn chỉ tiêu chờ QLKT duyệt, còn <= 2 ngày tới Ngày YC (kể cả quá hạn)
+    /// </summary>
+    Task NotifyDeadlineReminderAsync(
+        Guid technicalManagerId,
+        string contractNumber,
+        Guid taskId,
+        DateTime deadline);
+
+    /// <summary>
     /// Case 4 & 5: QLCL từ chối kết quả
     /// </summary>
     Task NotifyResultRejectedByQualityManagerAsync(
@@ -105,15 +114,6 @@ public interface INotificationCreator
         string? sampleName = null,
         string? indicatorName = null,
         string? methodName = null);
-
-    /// <summary>
-    /// Case 3 QLCL: Nhắc nhở deadline trả kết quả <= 2 ngày
-    /// </summary>
-    Task NotifyDeadlineReminderAsync(
-        Guid qualityManagerId,
-        string contractNumber,
-        Guid qualityTaskId,
-        DateTime deadline);
 
     /// <summary>
     /// Case 4 QLCL: Nhắc nhở bàn giao kết quả (sau khi duyệt >= 1 ngày)

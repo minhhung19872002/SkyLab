@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using LabSpecimenManagement.Common;
 using LabSpecimenManagement.LaboratoryTasks;
 using LabSpecimenManagement.MasterData;
 using LabSpecimenManagement.MasterData.Snapshots;
@@ -18,6 +19,7 @@ namespace LabSpecimenManagement.BackgroundJobs;
 /// <summary>
 /// Hangfire job để gửi thông báo nhắc nhở cho QLKT:
 /// - Case 3: Pending work assignment reminder (chưa phân công >= 2 ngày) - chạy lúc 8h sáng
+/// - "Sắp đến hạn": còn chỉ tiêu chờ QLKT duyệt KQ, ≤ 2 ngày tới Ngày YC (bug #20) - chạy lúc 8h sáng
 /// </summary>
 public class TechnicalManagerReminderJob : ITransientDependency
 {
@@ -111,6 +113,110 @@ public class TechnicalManagerReminderJob : ITransientDependency
         }
 
         _logger.LogInformation("TechnicalManagerReminderJob: Completed pending work assignment reminder check");
+    }
+
+    /// <summary>
+    /// Bug #20: Nhắc QLKT duyệt KQ — "Sắp đến hạn" (trước đây gửi QLCL; flow mới không còn QLCL duyệt).
+    /// - Công việc còn ≥1 chỉ tiêu TNV đã gửi KQ, QLKT chưa duyệt (Entered) — xét theo chỉ tiêu, không theo trạng thái
+    ///   hiển thị của công việc (trạng thái "cần xử lý nhất" có thể che mất "Chờ duyệt KQ")
+    /// - Hạn = Ngày YC sớm nhất trong các chỉ tiêu đó (Ngày YC chỉ tiêu ?? Ngày hoàn thành dự kiến phiếu ?? Ngày YC công việc,
+    ///   cùng công thức cột Ngày YC ở QLTN/QLCV); nhắc khi còn ≤ 2 ngày, quá hạn vẫn nhắc hằng ngày tới khi duyệt xong
+    /// - Người nhận: QLKT của công việc (mỗi phòng 1 thông báo / HĐ / ngày)
+    /// Chạy lúc 8h sáng hàng ngày
+    /// </summary>
+    [UnitOfWork]
+    public virtual async Task SendResultApprovalDeadlineRemindersAsync()
+    {
+        _logger.LogInformation("TechnicalManagerReminderJob: Starting result approval deadline reminder check...");
+
+        var today = VietnamTime.Today;
+
+        try
+        {
+            var dueTasks = await GetResultApprovalDueTasksAsync(today);
+
+            _logger.LogInformation("Found {Count} tasks with results waiting for QLKT approval due within 2 days", dueTasks.Count);
+
+            foreach (var task in dueTasks)
+            {
+                try
+                {
+                    foreach (var managerId in task.TechnicalManagerIds.Distinct())
+                    {
+                        await _notificationCreator.NotifyDeadlineReminderAsync(
+                            managerId,
+                            task.ContractNumber ?? "",
+                            task.Id,
+                            task.Deadline);
+                    }
+
+                    _logger.LogInformation(
+                        "Sent result approval deadline reminder for contract {ContractNumber} to QLKT {TechnicalManagerId}. Deadline: {Deadline:dd/MM/yyyy}",
+                        task.ContractNumber,
+                        string.Join(", ", task.TechnicalManagerIds),
+                        task.Deadline);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error sending result approval deadline reminder for task {TaskId}", task.Id);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "TechnicalManagerReminderJob: Error during result approval deadline reminder check");
+            throw;
+        }
+
+        _logger.LogInformation("TechnicalManagerReminderJob: Completed result approval deadline reminder check");
+    }
+
+    private sealed record DueTask(Guid Id, string? ContractNumber, List<Guid> TechnicalManagerIds, DateTime Deadline);
+
+    /// <summary>
+    /// Công việc có chỉ tiêu chờ QLKT duyệt KQ, hạn (Ngày YC sớm nhất) ≤ hôm nay + 2 ngày, phiếu còn đang xử lý.
+    /// Bỏ dòng cha của combo (KQ nhập/duyệt ở chỉ tiêu phụ).
+    /// </summary>
+    private async Task<List<DueTask>> GetResultApprovalDueTasksAsync(DateTime today)
+    {
+        var indicatorQueryable = await _laboratoryTaskIndicatorRepository.GetQueryableAsync();
+        var taskQueryable = await _laboratoryTaskRepository.GetQueryableAsync();
+        var testRequestQueryable = await _testRequestRepository.GetQueryableAsync();
+        var sampleIndicatorQueryable = await _sampleIndicatorRepository.GetQueryableAsync();
+
+        var rows = await _asyncExecuter.ToListAsync(
+            from ti in indicatorQueryable
+            join t in taskQueryable on ti.LaboratoryTaskId equals t.Id
+            join tr in testRequestQueryable on t.TestRequestId equals tr.Id
+            join si in sampleIndicatorQueryable on ti.TestRequestSampleIndicatorId equals si.Id
+            where ti.ApprovalStatus == IndicatorApprovalStatus.Entered &&
+                  t.TechnicalManagerIds.Count > 0 &&
+                  tr.Status != TestRequestStatus.Cancelled &&
+                  tr.Status != TestRequestStatus.Completed &&
+                  tr.Status != TestRequestStatus.ResultSent &&
+                  tr.Status != TestRequestStatus.ReportPublished
+            select new
+            {
+                TaskId = t.Id,
+                t.ContractNumber,
+                t.TechnicalManagerIds,
+                ti.TestRequestSampleIndicatorId,
+                Deadline = si.RequestDate ?? tr.ExpectedCompletionDate ?? t.RequestCompletionDate
+            });
+
+        var comboParentRowIds = await GetComboParentRowIdsAsync(rows.Select(r => r.TestRequestSampleIndicatorId));
+        var threshold = today.AddDays(2);
+
+        return rows
+            .Where(r => r.Deadline.HasValue && !comboParentRowIds.Contains(r.TestRequestSampleIndicatorId))
+            .GroupBy(r => r.TaskId)
+            .Select(g =>
+            {
+                var first = g.First();
+                return new DueTask(first.TaskId, first.ContractNumber, first.TechnicalManagerIds, g.Min(r => r.Deadline!.Value));
+            })
+            .Where(t => t.Deadline.Date <= threshold)
+            .ToList();
     }
 
     private sealed record CandidateTask(Guid Id, string? ContractNumber, List<Guid> TechnicalManagerIds, DateTime SentDate);

@@ -13,8 +13,8 @@ namespace LabSpecimenManagement.BackgroundJobs;
 
 /// <summary>
 /// Hangfire job để gửi thông báo nhắc nhở cho QLCL:
-/// - Case 3: Deadline reminder (deadline <= 2 ngày) - chạy lúc 8h sáng
 /// - Case 4: Handover reminder (đã duyệt >= 1 ngày) - chạy lúc 9h sáng
+/// (Case 3 "Sắp đến hạn" đã chuyển sang QLKT — TechnicalManagerReminderJob.SendResultApprovalDeadlineRemindersAsync, bug #20)
 /// </summary>
 public class QualityManagerReminderJob : ITransientDependency
 {
@@ -33,73 +33,6 @@ public class QualityManagerReminderJob : ITransientDependency
         _qualityTaskRepository = qualityTaskRepository;
         _notificationCreator = notificationCreator;
         _logger = logger;
-    }
-
-    /// <summary>
-    /// Case 3 QLCL: Gửi thông báo nhắc nhở deadline trả kết quả <= 2 ngày
-    /// Chạy lúc 8h sáng hàng ngày
-    /// </summary>
-    [UnitOfWork]
-    public virtual async Task SendDeadlineRemindersAsync()
-    {
-        _logger.LogInformation("QualityManagerReminderJob: Starting deadline reminder check...");
-
-        var now = DateTime.Now.Date;
-        var deadlineThreshold = now.AddDays(2);
-
-        try
-        {
-            // Lấy các QualityManagementTask đang chờ duyệt và có AssignedQualityManagerId
-            var pendingTasks = await _qualityTaskRepository.GetListAsync(
-                t => t.Status == QualityManagementStatus.PendingApproval &&
-                     t.AssignedQualityManagerId.HasValue);
-
-            _logger.LogInformation("Found {Count} pending tasks to check for deadline reminders", pendingTasks.Count);
-
-            foreach (var task in pendingTasks)
-            {
-                try
-                {
-                    var testRequest = await _testRequestRepository.FindAsync(task.TestRequestId);
-                    if (testRequest == null) continue;
-
-                    // Kiểm tra ResultDeliveryDate (ngày yêu cầu trả kết quả)
-                    if (testRequest.ResultDeliveryDate.HasValue)
-                    {
-                        var deadline = testRequest.ResultDeliveryDate.Value.Date;
-                        var daysRemaining = (deadline - now).Days;
-
-                        // Gửi thông báo nếu deadline <= 2 ngày
-                        if (daysRemaining <= 2)
-                        {
-                            await _notificationCreator.NotifyDeadlineReminderAsync(
-                                task.AssignedQualityManagerId!.Value,
-                                task.ContractNumber,
-                                task.Id,  // Pass qualityTaskId for navigation to quality management detail
-                                testRequest.ResultDeliveryDate.Value
-                            );
-
-                            _logger.LogInformation(
-                                "Sent deadline reminder for contract {ContractNumber} to QLCL {QualityManagerId}. Days remaining: {DaysRemaining}",
-                                task.ContractNumber,
-                                task.AssignedQualityManagerId,
-                                daysRemaining);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error sending deadline reminder for task {TaskId}", task.Id);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "QualityManagerReminderJob: Error during deadline reminder check");
-            throw;
-        }
-
-        _logger.LogInformation("QualityManagerReminderJob: Completed deadline reminder check");
     }
 
     /// <summary>

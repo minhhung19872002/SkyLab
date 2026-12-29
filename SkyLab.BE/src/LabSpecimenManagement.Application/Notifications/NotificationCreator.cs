@@ -205,6 +205,39 @@ public class NotificationCreator : INotificationCreator, ITransientDependency
     }
 
     /// <summary>
+    /// Bug #20: Nhắc QLKT duyệt KQ — còn <= 2 ngày tới Ngày YC (flow mới không còn QLCL duyệt nên chuyển từ QLCL sang QLKT)
+    /// </summary>
+    public async Task NotifyDeadlineReminderAsync(
+        Guid technicalManagerId,
+        string contractNumber,
+        Guid taskId,
+        DateTime deadline)
+    {
+        var title = "Sắp đến hạn";
+        var message = "Hợp đồng gần đến hạn trả kết quả";
+        var additionalData = new Dictionary<string, object?>
+        {
+            ["contractNumber"] = contractNumber
+        };
+
+        var notification = new Notification(
+            _guidGenerator.Create(),
+            technicalManagerId,
+            title,
+            message,
+            NotificationType.DeadlineReminder,
+            taskId.ToString(),
+            "LaboratoryTask",
+            deadline,
+            null,
+            null,
+            SerializeAdditionalData(additionalData)
+        );
+
+        await InsertNotificationAndPushAsync(notification);
+    }
+
+    /// <summary>
     /// Case 4 & 5: QLCL từ chối kết quả
     /// </summary>
     public async Task NotifyResultRejectedByQualityManagerAsync(
@@ -453,39 +486,6 @@ public class NotificationCreator : INotificationCreator, ITransientDependency
             null,
             senderName,
             indicatorCount,
-            SerializeAdditionalData(additionalData)
-        );
-
-        await InsertNotificationAndPushAsync(notification);
-    }
-
-    /// <summary>
-    /// Case 3 QLCL: Nhắc nhở deadline trả kết quả <= 2 ngày
-    /// </summary>
-    public async Task NotifyDeadlineReminderAsync(
-        Guid qualityManagerId,
-        string contractNumber,
-        Guid qualityTaskId,
-        DateTime deadline)
-    {
-        var title = "Sắp đến hạn";
-        var message = "Hợp đồng gần đến hạn trả kết quả";
-        var additionalData = new Dictionary<string, object?>
-        {
-            ["contractNumber"] = contractNumber
-        };
-
-        var notification = new Notification(
-            _guidGenerator.Create(),
-            qualityManagerId,
-            title,
-            message,
-            NotificationType.DeadlineReminder,
-            qualityTaskId.ToString(),
-            "QualityManagement",
-            deadline,
-            null,
-            null,
             SerializeAdditionalData(additionalData)
         );
 

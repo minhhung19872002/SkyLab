@@ -442,6 +442,9 @@ public partial class TestRequestAppService
     /// </summary>
     private async Task UpdateTestRequestStatusAfterConfirmationAsync(TestRequest testRequest)
     {
+        // Trừ tiền luôn chạy, kể cả khi phiếu còn phòng chờ đánh giá / chờ KH phản hồi (return sớm bên dưới)
+        await RecalculateTotalCostAfterConfirmationAsync(testRequest);
+
         // Lấy tất cả tasks của TestRequest này
         var tasks = await _laboratoryTaskRepository.GetListAsync(t => t.TestRequestId == testRequest.Id);
 
@@ -480,28 +483,36 @@ public partial class TestRequestAppService
             testRequest.RequestApprovedDate = DateTime.Now;
         }
 
-        // ===== THÊM MỚI: Recalculate TotalCost sau khi xác nhận =====
-        // Chỉ tính lại nếu KHÔNG phải mẫu nhiệm vụ
-        if (!testRequest.SampleTypeTask)
+        await Repository.UpdateAsync(testRequest);
+    }
+
+    /// <summary>
+    /// Tính lại TotalCost sau khi KH xác nhận (không tính mẫu nhiệm vụ), lưu lịch sử nếu tiền đổi
+    /// </summary>
+    private async Task RecalculateTotalCostAfterConfirmationAsync(TestRequest testRequest)
+    {
+        if (testRequest.SampleTypeTask)
         {
-            var oldTotalCost = testRequest.TotalCost;
-            var newTotalCost = await RecalculateTotalCostExcludingCancelledAsync(testRequest.Id)
-                + testRequest.OtherServiceCost; // dịch vụ khác không bị trừ khi hủy chỉ tiêu
-
-            if (oldTotalCost != newTotalCost)
-            {
-                // Lưu lịch sử thay đổi tiền
-                await SaveCostChangeHistoryAsync(
-                    testRequest.Id,
-                    CostChangeType.IndicatorCancelled,
-                    oldTotalCost,
-                    newTotalCost,
-                    reason: "Trừ tiền chỉ tiêu KH hủy / từ chối thử nghiệm đã được KH xác nhận");
-
-                testRequest.TotalCost = newTotalCost;
-            }
+            return;
         }
 
+        var oldTotalCost = testRequest.TotalCost;
+        var newTotalCost = await RecalculateTotalCostExcludingCancelledAsync(testRequest.Id)
+            + testRequest.OtherServiceCost; // dịch vụ khác không bị trừ khi hủy chỉ tiêu
+
+        if (oldTotalCost == newTotalCost)
+        {
+            return;
+        }
+
+        await SaveCostChangeHistoryAsync(
+            testRequest.Id,
+            CostChangeType.IndicatorCancelled,
+            oldTotalCost,
+            newTotalCost,
+            reason: "Trừ tiền chỉ tiêu KH hủy / từ chối thử nghiệm đã được KH xác nhận");
+
+        testRequest.TotalCost = newTotalCost;
         await Repository.UpdateAsync(testRequest);
     }
 

@@ -29,7 +29,8 @@ import {
   IndicatorMethodKey,
   IndicatorMethodInfo,
   SampleCostInfo,
-  isIndicatorLocked,
+  isIndicatorDeleteLocked,
+  isConfirmedRejectedIndicator,
 } from "../types";
 import {
   IndicatorDto,
@@ -263,8 +264,9 @@ const SampleRow = React.memo(function SampleRow({
     : (sample.indicatorIds || []).length;
   const no = index + 1;
 
+  // Chỉ tiêu từ chối TN đã được KH xác nhận không chặn xoá mẫu
   const hasSentIndicator = methods.some((methodKey) =>
-    isIndicatorLocked(indicatorLaboratoryMap[`${sample.key}_${methodKey}`]),
+    isIndicatorDeleteLocked(indicatorLaboratoryMap[`${sample.key}_${methodKey}`]),
   );
 
   const organized = useMemo(
@@ -304,7 +306,6 @@ const SampleRow = React.memo(function SampleRow({
   const renderIndicatorRow = ({ key, isSubIndicator, lab }: OrganizedIndicator, i: number) => {
     const { indicator, method } = getIndicatorMethodInfo(key);
     const custom = customIndicatorNames[`${sample.key}_${key}`];
-    const indicatorLocked = isIndicatorLocked(lab);
     const childCount = isSubIndicator
       ? 0
       : organized.filter(
@@ -313,7 +314,9 @@ const SampleRow = React.memo(function SampleRow({
             indicator?.id &&
             getIndicatorMethodInfo(o.key).indicator?.parentIndicatorId === indicator.id,
         ).length;
-    const deleteDisabled = locked || indicatorLocked;
+    // Chỉ tiêu từ chối TN đã được KH xác nhận: vẫn khoá sửa nhưng cho xoá hẳn khỏi phiếu
+    const deleteDisabled = locked || isIndicatorDeleteLocked(lab);
+    const isConfirmedRejected = isConfirmedRejectedIndicator(lab);
     const className = [
       "trf-tr",
       "trf-prow",
@@ -364,9 +367,11 @@ const SampleRow = React.memo(function SampleRow({
         ) : (
           <Popconfirm
             title={
-              childCount > 0
-                ? `Xóa chỉ tiêu này và ${childCount} chỉ tiêu con?`
-                : "Xóa chỉ tiêu này?"
+              isConfirmedRejected
+                ? "Xoá hẳn chỉ tiêu đã từ chối TN khỏi phiếu? Chỉ tiêu sẽ không còn trên phiếu thử nghiệm."
+                : childCount > 0
+                  ? `Xóa chỉ tiêu này và ${childCount} chỉ tiêu con?`
+                  : "Xóa chỉ tiêu này?"
             }
             okText="Xóa"
             cancelText="Hủy"

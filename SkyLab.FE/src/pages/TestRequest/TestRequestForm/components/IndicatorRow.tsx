@@ -75,6 +75,7 @@ interface IndicatorRowProps {
   approvalStatus?: IndicatorApprovalStatus; // Trạng thái duyệt từ LaboratoryTaskIndicator
   isSentToQLKT?: boolean; // Đã gửi đến QLKT
   sentToDepartment?: boolean; // Đã gửi đến phòng
+  isRejectionConfirmed?: boolean; // Từ chối TN đã được KH xác nhận → cho xoá hẳn
   onCheckChange: (id: string) => void;
   onDateChange: (
     id: string,
@@ -114,6 +115,7 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
   approvalStatus,
   isSentToQLKT,
   sentToDepartment,
+  isRejectionConfirmed = false,
   onCheckChange,
   onDateChange,
   onRemove,
@@ -141,6 +143,10 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
     (approvalStatus === undefined || approvalStatus === null) &&
     !isSentToQLKT &&
     !sentToDepartment;
+  // Từ chối TN đã được KH xác nhận: vẫn khoá sửa nhưng cho xoá hẳn khỏi phiếu
+  const canRemove =
+    canDelete ||
+    (approvalStatus === IndicatorApprovalStatus.TestingRejected && isRejectionConfirmed);
   const canReassign = approvalStatus === IndicatorApprovalStatus.Pending;
   const statusLabel =
     approvalStatus !== undefined && approvalStatus !== null
@@ -304,11 +310,19 @@ const IndicatorRow: React.FC<IndicatorRowProps> = ({
         </>
       )}
       {/* Nút xóa - chỉ tiêu phụ xoá riêng qua onRemoveSub (không có → để trống) */}
-      {isSubIndicator && canDelete && !onRemoveSub ? (
+      {isSubIndicator && canRemove && !onRemoveSub ? (
         <span style={{ width: 32, flexShrink: 0 }} />
       ) : (
-        canDelete ? (
-          <Tooltip title={isSubIndicator ? "Bỏ chỉ tiêu phụ khỏi mẫu" : undefined}>
+        canRemove ? (
+          <Tooltip
+            title={
+              isSubIndicator
+                ? "Bỏ chỉ tiêu phụ khỏi mẫu"
+                : canDelete
+                  ? undefined
+                  : "Xoá hẳn chỉ tiêu đã từ chối TN khỏi phiếu"
+            }
+          >
             <Button
               type="text"
               size="small"

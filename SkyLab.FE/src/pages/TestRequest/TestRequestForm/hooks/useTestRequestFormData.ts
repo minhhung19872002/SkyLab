@@ -61,6 +61,7 @@ import {
   PENDING_TEST_METHOD_NAME,
   createIndicatorMethodKey,
   parseIndicatorMethodKey,
+  isConfirmedRejectedIndicator,
 } from "../types";
 import { extractOrderNum, generateSampleCode, pickSampleExtraInfo } from "../utils";
 import { createExcludedIndicatorCollector, type ExcludeReason } from "../utils/excludedIndicatorsModal";
@@ -855,6 +856,7 @@ export const useTestRequestFormData = () => {
                 approvalStatus: ind.approvalStatus,
                 isSentToQLKT: ind.isSentToQLKT,
                 sentToDepartment: ind.sentToDepartment,
+                isRejectionConfirmed: ind.isRejectionConfirmed,
               };
               if (!expandedLabs.includes(ind.laboratoryId)) {
                 expandedLabs.push(ind.laboratoryId);
@@ -1317,7 +1319,8 @@ export const useTestRequestFormData = () => {
               (ecoliComboMetBySpecimenType[stComboKey] && isEcoliIndicator(ind?.name)));
             const charged = isComboFree ? 0 : price;
             info.prices[key] = { price: charged, isComboFree };
-            info.total += charged;
+            // Chỉ tiêu từ chối TN đã được KH xác nhận: vẫn hiện giá ở dòng nhưng không cộng vào tổng (khớp BE IsExcludedFromCost)
+            if (!isConfirmedRejectedIndicator(indicatorLaboratoryMap[`${sample.key}_${key}`])) info.total += charged;
           }
         });
       } else {
@@ -1335,7 +1338,7 @@ export const useTestRequestFormData = () => {
       map[sample.key] = info;
     });
     return map;
-  }, [samples, resolveIndicator, resolveIndicatorMethod, specimenTypeById, indicatorMethodsMap, customPrices]);
+  }, [samples, resolveIndicator, resolveIndicatorMethod, specimenTypeById, indicatorMethodsMap, customPrices, indicatorLaboratoryMap]);
 
   const calculateTotalCost = useCallback(() => {
     let total = 0;

@@ -291,6 +291,7 @@ public class TestRequestDtoEnricher : ITransientDependency
             TestDate = labTaskIndicator?.TestDate,
             ParentIndicatorId = indicator?.ParentIndicatorId,
             IsSentToQLKT = labTaskIndicator != null,
+            IsRejectionConfirmed = labTaskIndicator?.IsTestingRejectionConfirmed() == true,
             IsSubcontract = indicatorLink.IsSubcontract,
             Images = images.Select(x => new Testing.IndicatorImageDto
             {

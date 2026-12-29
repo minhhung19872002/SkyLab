@@ -19,7 +19,7 @@ import {
   PENDING_TEST_METHOD_ID,
   createIndicatorMethodKey,
   parseIndicatorMethodKey,
-  isIndicatorLocked,
+  isIndicatorDeleteLocked,
 } from "../types";
 import { generateSampleCode, getNextOrderNum, splitSampleCode, isNumericSuffix, printBarcode as printBarcodeUtil, SampleBarcodeInfo, isValidTakenSampleCount, pickSampleExtraInfo } from "../utils";
 import { PATH_ROUTES } from "../../../../constants";
@@ -447,7 +447,7 @@ export const useTestRequestFormActions = ({
       const hasSentIndicator = (sample.indicatorMethods || []).some((methodKey) => {
         const labMapKey = `${key}_${methodKey}`;
         const labInfo = indicatorLaboratoryMap[labMapKey];
-        return isIndicatorLocked(labInfo);
+        return isIndicatorDeleteLocked(labInfo);
       });
       if (hasSentIndicator) {
         message.warning("Không thể xóa mẫu có chỉ tiêu đã gửi tới phòng");
@@ -706,8 +706,9 @@ export const useTestRequestFormActions = ({
       methodKey,
       ...(isSub ? [] : getSubIndicatorKeysForParent(indicatorId, testMethodId, specimenTypeId)),
     ];
+    // Chỉ tiêu từ chối TN đã được KH xác nhận vẫn cho xoá hẳn
     const hasLocked = keysToRemove.some((k) =>
-      isIndicatorLocked(indicatorLaboratoryMap[`${sampleKey}_${k}`])
+      isIndicatorDeleteLocked(indicatorLaboratoryMap[`${sampleKey}_${k}`])
     );
     if (hasLocked) {
       message.warning("Không thể xoá chỉ tiêu đã gửi tới phòng");
@@ -784,20 +785,23 @@ export const useTestRequestFormActions = ({
     const key = createIndicatorMethodKey(indicatorId, testMethodId, specimenTypeId);
     const isCurrentlySelected = tempSelectedIndicatorMethods.includes(key);
 
-    // Không cho bỏ chọn chỉ tiêu đã gửi tới phòng
-    if (isCurrentlySelected && currentSampleKey) {
-      const labMapKey = `${currentSampleKey}_${key}`;
-      const labInfo = indicatorLaboratoryMap[labMapKey];
-      if (isIndicatorLocked(labInfo)) {
-        return; // Chỉ tiêu đã gửi, không cho bỏ chọn
-      }
-    }
-
     // Check if this is a sub-indicator (has parentIndicatorId)
     const isSub = isSubIndicatorForMethod(indicatorId, testMethodId, specimenTypeId);
 
     // Get sub-indicator keys if this is a parent
     const subKeys = isSub ? [] : getSubIndicatorKeysForParent(indicatorId, testMethodId, specimenTypeId);
+
+    // Không cho bỏ chọn chỉ tiêu đã gửi tới phòng (bỏ cha = bỏ cả con → xét cả con),
+    // trừ chỉ tiêu từ chối TN đã được KH xác nhận (cho xoá hẳn)
+    if (isCurrentlySelected && currentSampleKey) {
+      const hasDeleteLocked = [key, ...subKeys].some(
+        (k) => tempSelectedIndicatorMethods.includes(k) &&
+          isIndicatorDeleteLocked(indicatorLaboratoryMap[`${currentSampleKey}_${k}`])
+      );
+      if (hasDeleteLocked) {
+        return; // Chỉ tiêu đã gửi, không cho bỏ chọn
+      }
+    }
 
     setTempSelectedIndicatorMethods((prev) => {
       if (isCurrentlySelected) {

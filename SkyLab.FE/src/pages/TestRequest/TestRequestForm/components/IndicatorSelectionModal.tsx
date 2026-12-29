@@ -41,6 +41,7 @@ import {
   parseIndicatorMethodKey,
   createIndicatorMethodKey,
   isIndicatorLocked,
+  isIndicatorDeleteLocked,
 } from "../types";
 import IndicatorRow, { METHOD_COLUMN_WIDTH } from "./IndicatorRow";
 import {
@@ -366,7 +367,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     // Không cho xóa chỉ tiêu đã gửi tới phòng
     const labMapKey = `${currentSampleKey}_${key}`;
     const labInfo = indicatorLaboratoryMap[labMapKey];
-    if (isIndicatorLocked(labInfo)) {
+    if (isIndicatorDeleteLocked(labInfo)) {
       return;
     }
 
@@ -502,7 +503,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
     (subKey: IndicatorMethodKey) => {
       // Không cho xóa chỉ tiêu đã gửi tới phòng
       const labMapKey = `${currentSampleKey}_${subKey}`;
-      if (isIndicatorLocked(indicatorLaboratoryMap[labMapKey])) {
+      if (isIndicatorDeleteLocked(indicatorLaboratoryMap[labMapKey])) {
         return;
       }
 
@@ -523,7 +524,7 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
       // Không cho xóa chỉ tiêu đã gửi tới phòng
       const parentLabMapKey = `${currentSampleKey}_${parentKey}`;
       const labInfo = indicatorLaboratoryMap[parentLabMapKey];
-      if (isIndicatorLocked(labInfo)) {
+      if (isIndicatorDeleteLocked(labInfo)) {
         return;
       }
 
@@ -2067,6 +2068,9 @@ const IndicatorSelectionModal: React.FC<IndicatorSelectionModalProps> = ({
                                       isSentToQLKT={labInfo?.isSentToQLKT}
                                       sentToDepartment={
                                         labInfo?.sentToDepartment
+                                      }
+                                      isRejectionConfirmed={
+                                        labInfo?.isRejectionConfirmed
                                       }
                                       onCheckChange={toggleCheckedIndicator}
                                       onDateChange={handleIndicatorDateChange}

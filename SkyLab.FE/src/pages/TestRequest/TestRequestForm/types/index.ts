@@ -115,6 +115,8 @@ export interface LaboratoryAssignment {
   isSentToQLKT?: boolean;
   /** Đã gửi tới phòng (sentToDepartment trên TestRequestSampleIndicator) */
   sentToDepartment?: boolean;
+  /** QLKT từ chối TN và KH đã xác nhận → cho xoá hẳn (vẫn khoá sửa) */
+  isRejectionConfirmed?: boolean;
 }
 
 /**
@@ -128,6 +130,16 @@ export const isIndicatorLocked = (labInfo?: LaboratoryAssignment | null): boolea
   if (labInfo.sentToDepartment === true) return true;
   return false;
 };
+
+/** Chỉ tiêu từ chối TN đã được KH xác nhận: vẫn khoá sửa nhưng được xoá hẳn khỏi phiếu */
+export const isConfirmedRejectedIndicator = (labInfo?: LaboratoryAssignment | null): boolean =>
+  !!labInfo &&
+  labInfo.approvalStatus === IndicatorApprovalStatus.TestingRejected &&
+  labInfo.isRejectionConfirmed === true;
+
+/** Khoá xoá: đã gửi phòng, trừ chỉ tiêu từ chối TN đã được KH xác nhận */
+export const isIndicatorDeleteLocked = (labInfo?: LaboratoryAssignment | null): boolean =>
+  isIndicatorLocked(labInfo) && !isConfirmedRejectedIndicator(labInfo);
 
 // Map để lưu TestRequestSampleIndicator.id cho mỗi indicator trong sample
 // Key format: "sampleKey_indicatorMethodKey" -> TestRequestSampleIndicator.id

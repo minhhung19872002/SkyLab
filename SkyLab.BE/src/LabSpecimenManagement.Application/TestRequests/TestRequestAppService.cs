@@ -429,6 +429,7 @@ public partial class TestRequestAppService :
                     ParentIndicatorId = indicatorEntity?.ParentIndicatorId,
                     Images = indicatorImages,
                     IsSentToQLKT = labTaskIndicator != null,
+                    IsRejectionConfirmed = labTaskIndicator?.IsTestingRejectionConfirmed() == true,
                     IsSubcontract = indicator.IsSubcontract
                 });
                 if (labTaskIndicator == null || !labTaskIndicator.IsExcludedFromCost())
@@ -1140,6 +1141,7 @@ public partial class TestRequestAppService :
                 {
                     var indicators = await _sampleIndicatorRepository.GetListAsync(i => i.TestRequestSampleId == existingSample.Id);
                     bool hasLabTask = false;
+                    var deletedIndicatorIds = new HashSet<Guid>();
 
                     foreach (var indicator in indicators)
                     {
@@ -1147,6 +1149,14 @@ public partial class TestRequestAppService :
                         var labTaskIndicator = await _laboratoryTaskIndicatorRepository.FirstOrDefaultAsync(
                             lti => lti.TestRequestSampleIndicatorId == indicator.Id
                         );
+
+                        // Từ chối TN đã được KH xác nhận → xóa hẳn; mẫu chỉ còn loại này thì xóa luôn mẫu
+                        if (labTaskIndicator != null && labTaskIndicator.IsTestingRejectionConfirmed())
+                        {
+                            await DeleteConfirmedRejectedIndicatorAsync(labTaskIndicator, indicator);
+                            deletedIndicatorIds.Add(indicator.Id);
+                            continue;
+                        }
 
                         if (labTaskIndicator != null)
                         {
@@ -1160,7 +1170,7 @@ public partial class TestRequestAppService :
                     // Only delete sample if no LaboratoryTask exists
                     if (!hasLabTask)
                     {
-                        foreach (var indicator in indicators)
+                        foreach (var indicator in indicators.Where(i => !deletedIndicatorIds.Contains(i.Id)))
                         {
                             await _sampleIndicatorRepository.DeleteAsync(indicator);
                         }
@@ -1235,6 +1245,12 @@ public partial class TestRequestAppService :
                         var labTaskIndicator = await _laboratoryTaskIndicatorRepository.FirstOrDefaultAsync(
                             lti => lti.TestRequestSampleIndicatorId == existingIndicator.Id
                         );
+
+                        if (labTaskIndicator != null && labTaskIndicator.IsTestingRejectionConfirmed())
+                        {
+                            await DeleteConfirmedRejectedIndicatorAsync(labTaskIndicator, existingIndicator);
+                            continue;
+                        }
 
                         if (labTaskIndicator != null)
                         {
@@ -2013,6 +2029,18 @@ public partial class TestRequestAppService :
                 await _laboratoryTaskRepository.UpdateAsync(t, autoSave: true);
             }
         }
+    }
+
+    /// <summary>
+    /// Sếp chốt: chỉ tiêu QLKT từ chối TN đã được KH xác nhận thì cho xoá hẳn khỏi phiếu
+    /// (mất khỏi phiếu TN in ra; tiền đã được trừ từ lúc KH xác nhận). Ảnh/ghi chú đi kèm xoá theo (cascade);
+    /// công việc rỗng được dọn ở cuối UpdateAsync.
+    /// </summary>
+    private async Task DeleteConfirmedRejectedIndicatorAsync(
+        LaboratoryTaskIndicator labTaskIndicator, TestRequestSampleIndicator sampleIndicator)
+    {
+        await _laboratoryTaskIndicatorRepository.DeleteAsync(labTaskIndicator, autoSave: true);
+        await _sampleIndicatorRepository.DeleteAsync(sampleIndicator, autoSave: true);
     }
 
     #region Status Validation Helpers
@@ -2872,6 +2900,13 @@ public partial class TestRequestAppService :
                         lti => lti.TestRequestSampleIndicatorId == indicator.Id
                     );
 
+                    // Từ chối TN đã được KH xác nhận → xóa hẳn; mẫu chỉ còn loại này thì xóa luôn mẫu
+                    if (labTaskIndicator != null && labTaskIndicator.IsTestingRejectionConfirmed())
+                    {
+                        await DeleteConfirmedRejectedIndicatorAsync(labTaskIndicator, indicator);
+                        continue;
+                    }
+
                     if (labTaskIndicator != null)
                     {
                         hasLabTask = true;
@@ -2990,7 +3025,11 @@ public partial class TestRequestAppService :
                         lti => lti.TestRequestSampleIndicatorId == existingIndicator.Id
                     );
 
-                    if (labTaskIndicator != null)
+                    if (labTaskIndicator != null && labTaskIndicator.IsTestingRejectionConfirmed())
+                    {
+                        await DeleteConfirmedRejectedIndicatorAsync(labTaskIndicator, existingIndicator);
+                    }
+                    else if (labTaskIndicator != null)
                     {
                         // Không cho phép hủy chỉ tiêu đã có kết quả (Entered, Approved, Rejected)
                         if (labTaskIndicator.ApprovalStatus == IndicatorApprovalStatus.Entered ||

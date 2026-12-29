@@ -321,6 +321,11 @@ public class TestRequestSampleIndicatorDto
     public bool IsSentToQLKT { get; set; }
 
     /// <summary>
+    /// QLKT từ chối TN và KH đã xác nhận → form sửa phiếu cho xoá hẳn chỉ tiêu này
+    /// </summary>
+    public bool IsRejectionConfirmed { get; set; }
+
+    /// <summary>
     /// Hợp đồng phụ (từ TestMethodIndicator.IsSubcontract)
     /// </summary>
     public bool IsSubcontract { get; set; }

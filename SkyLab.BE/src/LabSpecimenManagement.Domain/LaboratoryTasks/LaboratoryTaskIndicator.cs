@@ -288,6 +288,14 @@ public class LaboratoryTaskIndicator : Entity<Guid>, IMultiBranch
     }
 
     /// <summary>
+    /// QLKT từ chối TN và KH đã xác nhận → được xoá hẳn khỏi phiếu (không in, không tính tiền)
+    /// </summary>
+    public bool IsTestingRejectionConfirmed()
+    {
+        return ApprovalStatus == IndicatorApprovalStatus.TestingRejected && CustomerConfirmationDate.HasValue;
+    }
+
+    /// <summary>
     /// Bản static của <see cref="IsExcludedFromCost()"/> cho query chỉ select vài cột (vd báo cáo lab)
     /// </summary>
     public static bool IsExcludedFromCost(IndicatorApprovalStatus approvalStatus, DateTime? customerConfirmationDate)

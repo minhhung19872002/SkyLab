@@ -300,6 +300,8 @@ export interface TestRequestSampleIndicatorDto {
   parentIndicatorId?: string;
   /** Đã gửi đến QLKT (true = đã gửi, không thể gửi lại) */
   isSentToQLKT?: boolean;
+  /** QLKT từ chối TN và KH đã xác nhận → cho xoá hẳn khỏi phiếu */
+  isRejectionConfirmed?: boolean;
   /** Hợp đồng phụ (từ TestMethodIndicator.IsSubcontract) */
   isSubcontract?: boolean;
 }

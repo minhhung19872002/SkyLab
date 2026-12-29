@@ -639,8 +639,10 @@ public partial class LaboratoryTaskAppService
         // Kiểm tra có chỉ tiêu cần KH xác nhận không (ưu tiên cao nhất)
         var hasMethodChangeRequested = activeIndicators.Any(ti =>
             ti.ApprovalStatus == IndicatorApprovalStatus.MethodChangeRequested);
+        // Chỉ tính từ chối TN chưa được KH xác nhận; đã xác nhận rồi thì không còn chờ KH
+        // (trước đây đánh giá tiếp chỉ tiêu khác làm phiếu kẹt "Chờ KH xác nhận" mà không có gì để xác nhận)
         var hasTestingRejected = activeIndicators.Any(ti =>
-            ti.ApprovalStatus == IndicatorApprovalStatus.TestingRejected);
+            ti.ApprovalStatus == IndicatorApprovalStatus.TestingRejected && !ti.CustomerConfirmationDate.HasValue);
         var hasSupplementaryRequested = activeIndicators.Any(ti =>
             ti.ApprovalStatus == IndicatorApprovalStatus.SupplementaryRequested);
 

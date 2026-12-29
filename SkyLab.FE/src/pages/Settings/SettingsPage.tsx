@@ -1175,7 +1175,10 @@ const SettingsPage: React.FC = () => {
           </Card>
         </Col>
         <Col xs={24} md={17} lg={18}>
-          <div className="settings-content">
+          {/* key theo tab: mỗi tab đều là <Spin><Card><Form> cùng vị trí → không có key thì React tái dùng
+              Form/Form.Item của tab trước, các ô đó vẫn gắn với form cũ nên không nhận setFieldsValue
+              và bị thiếu khi validateFields → lưu lên BE thành giá trị mặc định */}
+          <div className="settings-content" key={activeTab}>
             {activeTabContent}
           </div>
         </Col>

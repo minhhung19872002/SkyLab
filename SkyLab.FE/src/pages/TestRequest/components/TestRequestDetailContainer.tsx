@@ -338,9 +338,11 @@ const TestRequestDetailContainer: React.FC<TestRequestDetailContainerProps> = ({
       );
     }
 
-    // Xác nhận KH - khi status = WaitingCustomerConfirm VÀ có quyền sendToAccounting (BPGN)
+    // Xác nhận KH - khi còn chỉ tiêu chờ KH xác nhận VÀ có quyền sendToAccounting (BPGN).
+    // Không chỉ lúc "Chờ KH xác nhận": sau khi gửi mẫu QLKT vẫn có thể từ chối TN / đổi PP / YC bổ sung
     if (
-      data.status === TestRequestStatus.WaitingCustomerConfirm &&
+      (data.status === TestRequestStatus.WaitingCustomerConfirm ||
+        data.hasIndicatorsPendingConfirmation) &&
       canSendToAccountingAction
     ) {
       const confirmCustomerButton = (

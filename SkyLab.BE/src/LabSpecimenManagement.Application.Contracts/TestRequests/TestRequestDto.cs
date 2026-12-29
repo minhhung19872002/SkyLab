@@ -123,6 +123,8 @@ public class TestRequestDto : FullAuditedEntityDto<Guid>
     public DateTime RequestDate { get; set; }
     public string? Notes { get; set; }
     public TestRequestStatus Status { get; set; }
+    /// <summary>Còn chỉ tiêu chờ KH xác nhận (đổi PP / YC bổ sung / từ chối TN) — chỉ có ở API chi tiết</summary>
+    public bool HasIndicatorsPendingConfirmation { get; set; }
     public DateTime? ExpectedCompletionDate { get; set; }
     public string? Subcontractor { get; set; }
 

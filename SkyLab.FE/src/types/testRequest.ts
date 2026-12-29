@@ -573,6 +573,8 @@ export interface TestRequestDto extends TestRequestCustomerRequirementFields {
   requestDate: string;
   notes?: string;
   status: TestRequestStatus;
+  /** Còn chỉ tiêu chờ KH xác nhận (đổi PP / YC bổ sung / từ chối TN) — chỉ có ở API chi tiết */
+  hasIndicatorsPendingConfirmation?: boolean;
   expectedCompletionDate?: string;
   subcontractor?: string;
 

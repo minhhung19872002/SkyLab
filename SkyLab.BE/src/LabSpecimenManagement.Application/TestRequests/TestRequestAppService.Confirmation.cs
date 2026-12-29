@@ -24,8 +24,7 @@ public partial class TestRequestAppService
     {
         var testRequest = await Repository.GetAsync(id);
 
-        // Validate: TR must be in WaitingCustomerConfirm status
-        if (testRequest.Status != TestRequestStatus.WaitingCustomerConfirm)
+        if (!CanConfirmCustomerIndicators(testRequest))
         {
             return new List<IndicatorPendingConfirmationDto>();
         }
@@ -67,12 +66,7 @@ public partial class TestRequestAppService
     {
         var testRequest = await Repository.GetAsync(id);
 
-        // Validate: TR must be in WaitingCustomerConfirm status
-        if (testRequest.Status != TestRequestStatus.WaitingCustomerConfirm)
-        {
-            throw new Common.Exceptions.InvalidOperationException(
-                "Chỉ có thể xác nhận chỉ tiêu khi trạng thái là 'Chờ KH xác nhận'", "testRequest");
-        }
+        EnsureCanConfirmCustomerIndicators(testRequest);
 
         var taskIndicator = await _laboratoryTaskIndicatorRepository.GetAsync(indicatorId);
         var task = await _laboratoryTaskRepository.GetAsync(taskIndicator.LaboratoryTaskId);
@@ -81,6 +75,11 @@ public partial class TestRequestAppService
         if (task.TestRequestId != id)
         {
             throw new ValidationException("indicatorId", "Chỉ tiêu không thuộc phiếu yêu cầu này");
+        }
+
+        if (!LaboratoryTaskStatusRefresher.IsAwaitingCustomerConfirmation(taskIndicator))
+        {
+            throw new ValidationException("indicatorId", "Chỉ tiêu không còn chờ KH xác nhận");
         }
 
         // Gom chỉ tiêu phụ TRƯỚC khi xử lý cha (xử lý xong cha đổi trạng thái, không ghép được nữa)
@@ -105,12 +104,7 @@ public partial class TestRequestAppService
     {
         var testRequest = await Repository.GetAsync(id);
 
-        // Validate: TR must be in WaitingCustomerConfirm status
-        if (testRequest.Status != TestRequestStatus.WaitingCustomerConfirm)
-        {
-            throw new Common.Exceptions.InvalidOperationException(
-                "Chỉ có thể xác nhận chỉ tiêu khi trạng thái là 'Chờ KH xác nhận'", "testRequest");
-        }
+        EnsureCanConfirmCustomerIndicators(testRequest);
 
         if (!input.IndicatorIds.Any())
         {
@@ -129,6 +123,8 @@ public partial class TestRequestAppService
 
             var taskIndicator = await _laboratoryTaskIndicatorRepository.FindAsync(indicatorId);
             if (taskIndicator == null) continue;
+
+            if (!LaboratoryTaskStatusRefresher.IsAwaitingCustomerConfirmation(taskIndicator)) continue;
 
             var task = await _laboratoryTaskRepository.GetAsync(taskIndicator.LaboratoryTaskId);
             if (task.TestRequestId != id) continue;
@@ -151,7 +147,7 @@ public partial class TestRequestAppService
         foreach (var taskId in affectedTasks)
         {
             var task = await _laboratoryTaskRepository.GetAsync(taskId);
-            await UpdateTaskStatusAfterConfirmationAsync(task);
+            await UpdateTaskStatusAfterConfirmationAsync(task, testRequest);
         }
 
         // Update TestRequest status
@@ -163,6 +159,24 @@ public partial class TestRequestAppService
     #endregion
 
     #region Private Confirmation Helper Methods
+
+    /// <summary>
+    /// KH xác nhận được ở mọi trạng thái phiếu còn đang xử lý (không chỉ "Chờ KH xác nhận"):
+    /// sau khi đã gửi mẫu, QLKT vẫn có thể từ chối TN / đổi PP / YC bổ sung → phiếu giữ "Đã gửi mẫu"/"Đang TN"
+    /// nhưng công việc chờ KH phản hồi. Danh sách chỉ trả chỉ tiêu đang chờ nên không mở rộng gì thêm.
+    /// </summary>
+    private static bool CanConfirmCustomerIndicators(TestRequest testRequest) =>
+        testRequest.Status != TestRequestStatus.Cancelled &&
+        testRequest.Status != TestRequestStatus.Completed;
+
+    private static void EnsureCanConfirmCustomerIndicators(TestRequest testRequest)
+    {
+        if (!CanConfirmCustomerIndicators(testRequest))
+        {
+            throw new Common.Exceptions.InvalidOperationException(
+                "Phiếu đã hủy hoặc đã hoàn thành, không thể xác nhận chỉ tiêu", "testRequest");
+        }
+    }
 
     /// <summary>Chỉ tiêu phụ đi theo chỉ tiêu cha khi KH xác nhận</summary>
     private sealed record FollowingSubIndicator(LaboratoryTaskIndicator TaskIndicator, string Name);
@@ -366,15 +380,28 @@ public partial class TestRequestAppService
         LaboratoryTask task,
         TestRequest testRequest)
     {
-        await UpdateTaskStatusAfterConfirmationAsync(task);
+        await UpdateTaskStatusAfterConfirmationAsync(task, testRequest);
         await UpdateTestRequestStatusAfterConfirmationAsync(testRequest);
     }
 
     /// <summary>
     /// Cập nhật trạng thái Task sau khi xác nhận
     /// </summary>
-    private async Task UpdateTaskStatusAfterConfirmationAsync(LaboratoryTask task)
+    private async Task UpdateTaskStatusAfterConfirmationAsync(LaboratoryTask task, TestRequest testRequest)
     {
+        // Phiếu đã qua bước duyệt yêu cầu (đã gửi mẫu / đang TN...): chỉ tiêu khác có thể đã phân công / đang TN
+        // → tính theo logic chung của Quản lý công việc thay vì chỉ các trạng thái "chấp nhận"
+        if (testRequest.Status != TestRequestStatus.WaitingCustomerConfirm)
+        {
+            var refreshed = await TaskStatusRefresher.CalculateAsync(task);
+            if (refreshed != task.Status)
+            {
+                task.Status = refreshed;
+                await _laboratoryTaskRepository.UpdateAsync(task);
+            }
+            return;
+        }
+
         var taskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
             ti => ti.LaboratoryTaskId == task.Id);
 
@@ -444,6 +471,19 @@ public partial class TestRequestAppService
     {
         // Trừ tiền luôn chạy, kể cả khi phiếu còn phòng chờ đánh giá / chờ KH phản hồi (return sớm bên dưới)
         await RecalculateTotalCostAfterConfirmationAsync(testRequest);
+        await UpdateTestRequestStatusFromTasksAsync(testRequest);
+    }
+
+    /// <summary>
+    /// Phiếu "Chờ KH xác nhận" → tính lại trạng thái phiếu theo các phòng (còn chờ KH / đánh giá lại / đã duyệt / hủy).
+    /// Phiếu ở trạng thái khác (đã gửi mẫu, đang TN...) giữ nguyên, không kéo lùi về bước duyệt yêu cầu.
+    /// </summary>
+    private async Task UpdateTestRequestStatusFromTasksAsync(TestRequest testRequest)
+    {
+        if (testRequest.Status != TestRequestStatus.WaitingCustomerConfirm)
+        {
+            return;
+        }
 
         // Lấy tất cả tasks của TestRequest này
         var tasks = await _laboratoryTaskRepository.GetListAsync(t => t.TestRequestId == testRequest.Id);

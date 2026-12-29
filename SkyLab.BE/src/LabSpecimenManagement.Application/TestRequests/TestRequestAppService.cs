@@ -156,6 +156,7 @@ public partial class TestRequestAppService :
 
     /// <summary>Snapshot master data cho chứng từ (lazy, không đổi constructor)</summary>
     private MasterDataSnapshotService Snapshot => LazyServiceProvider.LazyGetRequiredService<MasterDataSnapshotService>();
+    private LaboratoryTaskStatusRefresher TaskStatusRefresher => LazyServiceProvider.LazyGetRequiredService<LaboratoryTaskStatusRefresher>();
     private SampleResultPrintGuard PrintGuard => LazyServiceProvider.LazyGetRequiredService<SampleResultPrintGuard>();
     private ReportVersionManager ReportVersions => LazyServiceProvider.LazyGetRequiredService<ReportVersionManager>();
     private QualityTaskStatusUpdater TaskStatusUpdater => LazyServiceProvider.LazyGetRequiredService<QualityTaskStatusUpdater>();
@@ -298,6 +299,7 @@ public partial class TestRequestAppService :
         var allLabTaskIndicators = await _laboratoryTaskIndicatorRepository.GetListAsync(
             lti => sampleIndicatorIdList.Contains(lti.TestRequestSampleIndicatorId));
         var labTaskIndicatorsBySampleIndicator = allLabTaskIndicators.ToLookup(lti => lti.TestRequestSampleIndicatorId);
+        dto.HasIndicatorsPendingConfirmation = allLabTaskIndicators.Any(LaboratoryTaskStatusRefresher.IsAwaitingCustomerConfirmation);
 
         var labTaskIndicatorIds = allLabTaskIndicators.Select(lti => lti.Id).ToList();
         var imagesByLabTaskIndicator = (await _indicatorImageRepository.GetListAsync(
@@ -992,6 +994,7 @@ public partial class TestRequestAppService :
         var entity = await Repository.GetAsync(id);
         NormalizeAndValidateSampleType(input, entity);
         NormalizeAndValidateCustomerRequirements(input);
+        var deletedConfirmedRejected = false;
 
         // [TEMPORARY] Tạm tắt approval flow
         // var previousStatus = entity.Status;
@@ -1155,6 +1158,7 @@ public partial class TestRequestAppService :
                         {
                             await DeleteConfirmedRejectedIndicatorAsync(labTaskIndicator, indicator);
                             deletedIndicatorIds.Add(indicator.Id);
+                            deletedConfirmedRejected = true;
                             continue;
                         }
 
@@ -1249,6 +1253,7 @@ public partial class TestRequestAppService :
                         if (labTaskIndicator != null && labTaskIndicator.IsTestingRejectionConfirmed())
                         {
                             await DeleteConfirmedRejectedIndicatorAsync(labTaskIndicator, existingIndicator);
+                            deletedConfirmedRejected = true;
                             continue;
                         }
 
@@ -1509,6 +1514,13 @@ public partial class TestRequestAppService :
                 labTask.TotalSampleCount = distinctSampleIds.Count;
                 await _laboratoryTaskRepository.UpdateAsync(labTask, autoSave: true);
             }
+        }
+
+        // Xoá chỉ tiêu từ chối TN đã KH xác nhận: phòng đã tính lại trạng thái lúc xoá, phòng rỗng đã dọn ở trên
+        // → phiếu đang "Chờ KH xác nhận" tính lại theo các phòng còn lại
+        if (deletedConfirmedRejected)
+        {
+            await UpdateTestRequestStatusFromTasksAsync(entity);
         }
 
         // Sync RequestCompletionDate on LaboratoryTasks & QualityManagementTasks
@@ -2034,13 +2046,27 @@ public partial class TestRequestAppService :
     /// <summary>
     /// Sếp chốt: chỉ tiêu QLKT từ chối TN đã được KH xác nhận thì cho xoá hẳn khỏi phiếu
     /// (mất khỏi phiếu TN in ra; tiền đã được trừ từ lúc KH xác nhận). Ảnh/ghi chú đi kèm xoá theo (cascade);
-    /// công việc rỗng được dọn ở cuối UpdateAsync.
+    /// công việc rỗng được dọn ở cuối UpdateAsync. Công việc còn chỉ tiêu thì tính lại trạng thái
+    /// (vd "Chấp nhận 1 phần" → "Chấp nhận TN" khi xoá hết chỉ tiêu bị từ chối).
     /// </summary>
     private async Task DeleteConfirmedRejectedIndicatorAsync(
         LaboratoryTaskIndicator labTaskIndicator, TestRequestSampleIndicator sampleIndicator)
     {
         await _laboratoryTaskIndicatorRepository.DeleteAsync(labTaskIndicator, autoSave: true);
         await _sampleIndicatorRepository.DeleteAsync(sampleIndicator, autoSave: true);
+
+        var task = await _laboratoryTaskRepository.FindAsync(labTaskIndicator.LaboratoryTaskId);
+        if (task == null)
+        {
+            return;
+        }
+
+        var refreshed = await TaskStatusRefresher.CalculateAsync(task);
+        if (refreshed != task.Status)
+        {
+            task.Status = refreshed;
+            await _laboratoryTaskRepository.UpdateAsync(task, autoSave: true);
+        }
     }
 
     #region Status Validation Helpers
